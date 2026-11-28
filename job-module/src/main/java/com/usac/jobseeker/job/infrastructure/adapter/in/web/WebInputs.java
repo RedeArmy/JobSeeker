@@ -4,9 +4,11 @@ import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsQuery;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.security.Principal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /** Lo que toda ruta de la vacante hace con su entrada antes de llamar a un caso de uso. */
@@ -34,6 +36,15 @@ final class WebInputs {
       return new JobPostingId(UUID.fromString(raw));
     } catch (IllegalArgumentException _) {
       throw new NotFoundException();
+    }
+  }
+
+  /** El listado pedido; un valor desconocido es un 400 con su campo, no un 500. */
+  static ListJobPostingsQuery.Scope scope(String raw) {
+    try {
+      return ListJobPostingsQuery.Scope.valueOf(raw.strip().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException _) {
+      throw new ValidationFailedException(List.of(new FieldViolation("scope", "INVALID_VALUE")));
     }
   }
 

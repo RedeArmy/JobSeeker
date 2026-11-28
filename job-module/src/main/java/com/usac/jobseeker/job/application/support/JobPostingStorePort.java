@@ -45,4 +45,19 @@ public interface JobPostingStorePort {
    * usa las lecturas que las excluyen.
    */
   List<JobPosting> findAllByIdsIncludingDeleted(Collection<JobPostingId> ids);
+
+  /**
+   * Una página de las vacantes de la cuenta, salvo las eliminadas, de la más nueva a la más vieja.
+   */
+  List<JobPosting> findOwned(AccountId owner, long offset, int limit);
+
+  long countOwned(AccountId owner);
+
+  /**
+   * Una página del listado general (BR-JOB-11): solo `PUBLISHED` y `CLOSED`, las publicadas primero
+   * y cada grupo de la publicación más reciente a la más vieja, sin las de `excludedOwner`.
+   */
+  List<JobPosting> findVisibleToCandidates(AccountId excludedOwner, long offset, int limit);
+
+  long countVisibleToCandidates(AccountId excludedOwner);
 }
