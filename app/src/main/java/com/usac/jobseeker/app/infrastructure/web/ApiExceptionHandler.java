@@ -6,6 +6,7 @@ import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
+import com.usac.jobseeker.common.domain.error.GoneException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.InvalidTransitionException;
@@ -234,6 +235,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request,
                 "IDEMPOTENCY_KEY_REUSED",
                 "Esa clave de idempotencia ya se usó con otra petición."));
+  }
+
+  /**
+   * Existió y ya no existe: 410, distinto de un 404 para quien tenía acceso. Por ejemplo, el CV de
+   * un candidato que eliminó su cuenta (BR-DATA-05, tdd/ats-tracker-modules.md §8).
+   */
+  @ExceptionHandler(GoneException.class)
+  ResponseEntity<Object> gone(GoneException exception, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.GONE)
+        .body(ErrorEnvelope.body(request, "RESOURCE_GONE", "Ya no está disponible."));
   }
 
   /** Lo que se quiso crear ya existe: 409 con su propio código, distinto de una versión vieja. */
