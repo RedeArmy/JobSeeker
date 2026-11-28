@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.27 — sub-pasos 3 y 4 de `ats`: TD-048 nueva (proyección del pipeline, D4) y TD-R57 (recálculo de pares postulados) |
+| **Versión** | 1.28 — Spring Boot 4.2: TD-023 resuelta (TD-R58) y TD-049 nueva (fin de soporte de la 4.2) |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 8 · **Planificadas:** 5 · **Resueltas:** 57 · **Aceptadas:** 7.
+- **Abiertas:** 8 · **Planificadas:** 5 · **Resueltas:** 58 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -72,11 +72,11 @@ Corte: 27-nov-2026.
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
 | TD-048 | El pipeline ordena en memoria con un tope de 1 000 postulaciones por vacante | Rendimiento | S4 | M | Leída | Abierta | Una vacante con más de 1 000 postulaciones, o el pipeline medido por encima de 1 s |
-| TD-023 | Fin de soporte de Spring Boot 4.1 (31-jul-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-04-30 (inicio de la subida) |
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-040 | `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa | Dominio | S3 | S | Leída | Planificada | Postulación y pipeline mínimos (`ats`) |
+| TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
 
 ### Fichas
 
@@ -166,17 +166,6 @@ Corte: 27-nov-2026.
 - **Criterio de cierre:** El pipeline ordena y pagina en la base con cualquier número de postulaciones, probado con más de 1 000.
 - **Referencias:** `docs/03-architecture/tdd/ats-tracker-modules.md` §6 (regla 6), §10.2 y D4
 
-#### TD-023 — Fin de soporte de Spring Boot 4.1 (31-jul-2027)
-
-**Plataforma** · **S3 Media** · esfuerzo **L** · confianza **Medida** · **Planificada**
-
-- **Evidencia:** ADR-0014 fija Boot 4.1.x y advierte que su soporte de código abierto termina el 31-jul-2027.
-- **Interés (qué cuesta no pagarla):** Sin parches de seguridad después de esa fecha.
-- **Disparador:** 2027-04-30 (inicio de la subida).
-- **Remediación propuesta:** Subida de versión menor con la suite completa y el arnés como red.
-- **Criterio de cierre:** Aplicación en la última versión menor soportada.
-- **Referencias:** `docs/03-architecture/adr/0014-baseline-spring-boot-4-and-dependency-hygiene.md`
-
 #### TD-026 — Habilidades sin enlace a la taxonomía
 
 **Dominio** · **S4 Baja** · esfuerzo **L** · confianza **Medida** · **Planificada**
@@ -220,6 +209,17 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Que el caso de uso de postular llame a `snapshotapplicationprofile` con `APPLIED` y el de cambio de etapa con `STAGE_CHANGED`, dentro de la misma transacción de la postulación, pasando el identificador opaco de la postulación.
 - **Criterio de cierre:** Una postulación de punta a punta deja su copia del perfil y la foto del puntaje, probado en un e2e de `ats`.
 - **Referencias:** `docs/03-architecture/tdd/matching-module.md` §4 y §10.4
+
+#### TD-049 — Fin de soporte de Spring Boot 4.2 (31-dic-2027)
+
+**Plataforma** · **S3 Media** · esfuerzo **L** · confianza **Medida** · **Planificada**
+
+- **Evidencia:** ADR-0014 (versión 1.3) fija Boot 4.2.x, cuyo soporte de código abierto termina el 31-dic-2027 según endoflife.date. Sustituye a TD-023, la de la 4.1, que se cerró al subir a la 4.2.
+- **Interés (qué cuesta no pagarla):** Sin parches de seguridad después de esa fecha.
+- **Disparador:** 2027-09-30 (inicio de la subida).
+- **Remediación propuesta:** Subida a la *minor* vigente con la suite completa, la CI y la prueba de humo del JAR como red, como se hizo con la 4.2.
+- **Criterio de cierre:** Aplicación en la última versión menor soportada.
+- **Referencias:** `docs/03-architecture/adr/0014-baseline-spring-boot-4-and-dependency-hygiene.md`
 
 ## 6. Deuda resuelta
 
@@ -282,6 +282,7 @@ Corte: 27-nov-2026.
 | TD-R55 | El análisis de Sonar del CI descargaba su plugin de Maven Central en cada ejecución y fallaba con un `429` (detectada en los PR #53, #54 y #58) | Operación | S3 | 2026-11-27 | Rama `ci/sonar-own-maven-cache` | Con la caché de `setup-java`, el job restauraba la que guarda el build (sin el plugin de Sonar) y, como la clave coincidía, nunca guardaba la suya. Ahora usa `actions/cache` con su propia clave (`sonar-maven-…`): descarga todo una vez y lo guarda, así que no vuelve a descargar mientras no cambien los `pom.xml` (y, si cambian, parte de su caché anterior). Comprobado en el PR #59: «Cache saved with key: sonar-maven-Linux-…». No puede partir de la caché de `setup-java`, porque `actions/cache` solo restaura cachés de las mismas rutas. |
 | TD-R56 | `idempotency_keys` sin escritor ni purga (TD-010) | Arquitectura | S4 | 2026-11-27 | Rama `feat/ats-submit-application` | Postular es el primer endpoint con `Idempotency-Key`. Puerto `IdempotencyKeysPort` en `common` y adaptador `JdbcIdempotencyKeys` en `app`: la reserva es un `INSERT … ON CONFLICT DO NOTHING` en la transacción del efecto, así un reintento simultáneo espera al primero y recibe su respuesta, y si el efecto falla la clave queda libre. Purga cada hora con retención de 24 h (`jobseeker.idempotency.retention`, nunca menos de una hora), por tandas y con su métrica. Probado contra Postgres, también la espera entre dos transacciones. |
 | TD-R57 | El recálculo no creaba el puntaje de una postulación enviada antes de que existiera el vector | Dominio | S2 | 2026-11-28 | Rama `feat/ats-tracker-and-pipeline` | Encontrada al construir el pipeline: el recálculo solo recorría `compatibility_scores_current`, así que una postulación sin vector al postular quedaba «pendiente» para siempre. Ahora recorre también los pares de `application_profile_snapshots` (índice nuevo `idx_aps_job`) y los guarda con el motivo `APPLIED`. Probado por perfil y por vacante, y que un sugerido sigue sugerido; de punta a punta con el Ollama simulado (postular sin vectores, embeber, y el pipeline pasa de `PENDING` a `OK`), una prueba que falla si se quita la corrección. |
+| TD-R58 | Fin de soporte de Spring Boot 4.1 (TD-023) | Plataforma | S3 | 2026-11-28 | #70 y rama `docs/boot-4.2-baseline` | La aplicación pasó a Spring Boot 4.2.0, la última *minor*, con soporte hasta el 31-dic-2027: se cumple el criterio de cierre. Verificado con la CI de `main`, `mvn verify` completo y la prueba de humo del JAR; registrado en el ADR-0014 (versión 1.3). El próximo fin de soporte se sigue en TD-049. |
 
 ## 7. Deuda aceptada
 
@@ -327,6 +328,7 @@ Corte: 27-nov-2026.
 | 1.25 | 2026-11-27 | Se registra y se paga en la misma PR el fallo recurrente del análisis de Sonar en el CI (TD-R55): tres PR seguidas fallaron por un `429` de Maven Central porque el job no tenía caché propia. Quedan 13 abiertas o planificadas, 55 resueltas y 7 aceptadas. |
 | 1.26 | 2026-11-27 | Sub-pasos 1 y 2 de `ats` (postular): se paga TD-010 (TD-R56) y TD-040 queda a medias (falta el cambio de etapa). Quedan 12 abiertas o planificadas, 56 resueltas y 7 aceptadas. |
 | 1.27 | 2026-11-28 | Sub-pasos 3 y 4 de `ats` (retirar, tracker, pipeline y detalle). Se registra TD-048, el disparador de la proyección del pipeline que D4 pedía anotar, y se resuelve TD-R57, un hueco del recálculo encontrado al construirlo. Quedan 13 abiertas o planificadas, 57 resueltas y 7 aceptadas. |
+| 1.28 | 2026-11-28 | Spring Boot 4.2.0 en `main` (PR #70), verificado y registrado en el ADR-0014: TD-023 se resuelve (TD-R58) y TD-049 sigue el fin de soporte de la 4.2. |
 
 ## 9. Plantilla de ficha
 

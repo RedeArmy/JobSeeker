@@ -40,7 +40,7 @@ flowchart TB
         Browser["Navegador\n(Thymeleaf + HTMX,\nsin SPA — ADR-0005)"]
     end
 
-    subgraph App["Aplicación (monolito modular, Spring Boot 4.1)"]
+    subgraph App["Aplicación (monolito modular, Spring Boot 4.2)"]
         Auth[auth-module]
         CV[cv-module]
         Job[job-module]
