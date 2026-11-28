@@ -190,10 +190,10 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
         new AccountId(rows.getObject("candidate_account_id", UUID.class)),
         rows.getObject("job_posting_id", UUID.class),
         rows.getObject("cv_file_id", UUID.class),
-        ApplicationStatus.valueOf(rows.getString("status")),
-        PipelineStage.valueOf(rows.getString("stage")),
+        ApplicationStatus.valueOf(rows.getString(STATUS)),
+        PipelineStage.valueOf(rows.getString(STAGE)),
         reason == null ? null : RejectionReason.valueOf(reason),
-        rows.getLong("version"),
+        rows.getLong(VERSION),
         instant(rows, "applied_at"),
         instant(rows, "updated_at"));
   }

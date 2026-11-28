@@ -29,8 +29,9 @@ class CvApplicantProfilesTest {
 
     var result = adapter.of(List.of(ana, gone));
 
-    assertThat(result.get(ana))
-        .isEqualTo(
+    assertThat(result)
+        .containsEntry(
+            ana,
             new ApplicantProfilesPort.Profile(
                 "Ana", "Backend", "ana@example.test", "+502 1", false));
     assertThat(result.get(gone).anonymized()).isTrue();
