@@ -198,7 +198,7 @@ Se construyeron los sub-pasos 2, 4, 5 y 7 del orden de entrega (ver `12-lectura-
 - **API** `GET /api/v1/matching/jobs/{id}/score` (`202 PENDING_EMBEDDING` si falta un vector) y `POST /api/v1/matching/jobs/{id}/score/what-if`.
 - **Desvío del ADR-0017 (ADR-0031, aprobado):** no hay caché en Redis por huella; el recálculo corre dentro del trabajador de la cola; el puntaje del candidato se calcula al pedirlo (p50 42 ms).
 - **El recálculo recorre también los pares postulados (28-nov-2026, TD-R57):** si al postular faltaba un vector, el puntaje se crea cuando llega, con el motivo `APPLIED`; antes la postulación quedaba pendiente para siempre en el pipeline. `application_profile_snapshots` gana el índice `idx_aps_job`.
-- **`ats` ya la invoca al postular (27-nov-2026, TD-040):** dentro de la transacción de la postulación. Falta el cambio de etapa (sub-paso 5 de `ats`). Su comando lleva ahora la vacante como `UUID` y un motivo propio del caso de uso (`APPLIED`, `STAGE_CHANGED`), porque los tipos del dominio de `matching` no pueden cruzar a otro módulo (ARCH-04).
+- **`ats` la invoca al postular y al cambiar de etapa (27 y 28-nov-2026, TD-040 cerrada):** dentro de la transacción de cada cambio. Su comando lleva la vacante como `UUID` y un motivo propio del caso de uso (`APPLIED`, `STAGE_CHANGED`), porque los tipos del dominio de `matching` no pueden cruzar a otro módulo (ARCH-04).
 
 ### 10.5 Aliases de habilidades y herramientas de calibración (25-nov-2026, TD-038 y TD-037)
 

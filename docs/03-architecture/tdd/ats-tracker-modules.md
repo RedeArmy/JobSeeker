@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 0.4. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; sub-pasos 0 a 4 construidos (§10) |
+| **Versión** | 0.5. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; la Ola 1 completa, sub-pasos 0 a 6 (§10) |
 | **Fecha** | 26-nov-2026 |
 | **Documentos relacionados** | ADR-0016 (bandeja de salida), ADR-0017 (F6, copia del perfil al postular), ADR-0021 (archivos), ADR-0027 (dueño de tablas), ADR-0031 (puntaje guardado), `domain-model.md` §3 a §6, `data-model.md` §4.8, §4.16 y §4.17, `03-lld.md` §4.1 y §7, `tdd/job-module.md`, `tdd/cv-module.md` §7, `tdd/matching-module.md` §4, BR-TRACK-01 y 02, BR-CAND-01, BR-ACCT-05, BR-JOB-09 y 10, BR-VIS-01 a 03, BR-DATA-04 y 05, REQ-C-03, REQ-C-07, REQ-R-01 y 03, TD-010, TD-017, TD-040 |
 
@@ -129,7 +129,7 @@ Casos de uso **internos** nuevos que `ats` y `tracker` consumen. Se nombran aqu�
 | `job` | `getpostingsummaries` (existe) | Por lotes, el título y el estado de unas vacantes, **también las eliminadas** (BR-JOB-09), para el tracker del candidato. Nombrado el 28-nov-2026 al construir el sub-paso 3: la primera redacción decía «la lectura de vacantes de `job`» sin nombrarla | `getjobposting` y el almacén excluyen las eliminadas, y el candidato debe seguir viendo su postulación, marcada (regla 9) |
 | `cv` | `checkapplicationreadiness` (existe) | Qué le falta a la cuenta para postular según BR-CAND-01 (nombre, contacto, CV), el perfil de candidato y el identificador del CV vigente | El perfil de candidato no sabe si hay CV; la regla vive con el dato |
 | `cv` | `getapplicantprofiles` (existe) | Por lotes: nombre, titular y contacto de los postulantes. Solo lo llama `ats` **después** de autorizar al reclutador | `getprofilesnapshot` excluye nombre y contacto a propósito (minimización); el reclutador de una postulación sí debe verlos (REQ-C-07) |
-| `cv` | `presigncvdownload` | La URL firmada de una versión concreta del CV (ADR-0021 §3), sin autorizar: autoriza quien la pide | La autorización depende de la postulación, que `cv` no conoce (ARCH-06) |
+| `cv` | `presigncvdownload` (existe) | La URL firmada de una versión concreta del CV (ADR-0021 §3), sin autorizar: autoriza quien la pide | La autorización depende de la postulación, que `cv` no conoce (ARCH-06) |
 | `matching` | `snapshotapplicationprofile` (existe) | Copia del perfil y foto del puntaje al postular y al cambiar de etapa. Su comando lleva la vacante como `UUID` y un motivo propio (`APPLIED`, `STAGE_CHANGED`): antes exponía tipos del dominio de `matching` y ARCH-04 impedía a `ats` construirlos | Cierra TD-040 |
 | `matching` | `getapplicantscores` (existe) | Por lotes, para una vacante y un conjunto de perfiles: el puntaje vigente con su desglose y el de la postulación | Hoy no hay lectura pública de puntajes guardados para el reclutador |
 | `auth` | `resolveactor` (existe) | La capacidad del actor; una cuenta en periodo de gracia ya se rechaza (`PENDING_DELETION`), lo que cumple BR-DATA-04 («no puede postular») | — |
@@ -207,6 +207,7 @@ Rutas de ejemplo; el contrato lo genera springdoc (ADR-0010) y hereda las conven
 | `GET /api/v1/ats/applications/{id}` | `getapplication` | lectura | 404 |
 | `PUT /api/v1/ats/applications/{id}/stage` | `changeapplicationstage` | escritura | 404, 409 `INVALID_TRANSITION` / `STALE_STATE` |
 | `POST /api/v1/ats/applications/{id}/decision` `{HIRED \| REJECTED, reason}` | `decideapplication` | escritura | 400 sin motivo al descartar, 409 |
+| `POST /api/v1/ats/applications/{id}/reopening` `{version}` | `reopenapplication` | escritura | 404, 409 `INVALID_TRANSITION` (no está descartada) / `INVALID_STATE` (vacante archivada) / `STALE_STATE` |
 | `GET /api/v1/ats/applications/{id}/cv` | `getapplicationcv` | lectura | `302` a la URL firmada; 404; 410 si el titular eliminó su cuenta |
 | `GET /api/v1/tracker/applications` | `listmyapplications` | lectura | — |
 | `GET /api/v1/tracker/applications/{id}` | `getmyapplication` | lectura | 404 |
@@ -238,8 +239,8 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
 | 2 | `getapplicationgate` en `job`; `submitapplication` con idempotencia, copia en `matching` (TD-040) y su evento; API. **Hecho** el 27-nov-2026 (§10.1) | 1 |
 | 3 | `withdrawapplication`; `listcandidateapplications`; `tracker` con `listmyapplications` y `getmyapplication` **Hecho** el 28-nov-2026 (§10.2) | 2 |
 | 4 | `getapplicantscores` en `matching` y `getapplicantprofiles` en `cv`; `listjobapplications` y `getapplication` **Hecho** el 28-nov-2026 (§10.2) | 2 |
-| 5 | `changeapplicationstage`, `decideapplication` y `reopenapplication`; `presigncvdownload` y `getapplicationcv` | 4, 0 |
-| 6 | Pantallas HTMX del candidato y del pipeline | 3, 5 |
+| 5 | `changeapplicationstage`, `decideapplication` y `reopenapplication`; `presigncvdownload` y `getapplicationcv`. **Hecho** el 28-nov-2026 (§10.3) | 4, 0 |
+| 6 | Pantallas HTMX del candidato y del pipeline. **Hecho** el 28-nov-2026 (§10.3) | 3, 5 |
 
 ### 10.1 Lo construido en los sub-pasos 1 y 2 (27-nov-2026)
 
@@ -266,6 +267,26 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
 - **El detalle** (`GET /api/v1/ats/applications/{id}`) da al dueño de la vacante el contacto (REQ-C-07), el puntaje con su desglose y el de postular, y el historial con los motivos. Se autoriza antes de pedir nada a `cv`. Tras anonimizar al candidato, la postulación sigue con el marcador «Candidato eliminado» y sin contacto (BR-DATA-05).
 - **Hueco encontrado y corregido en `matching`** (TD-R57): el recálculo solo recorría los pares con puntaje guardado. Una postulación enviada antes de que existiera el vector del perfil o de la vacante habría quedado «pendiente» para siempre en el pipeline. Ahora el recálculo también recorre los pares postulados (`application_profile_snapshots`, con un índice nuevo por vacante) y los guarda con el motivo `APPLIED`.
 - **El puntaje real, de punta a punta:** dos casos en `MatchingEmbeddingEndToEndIntegrationTest`, que tiene un Ollama simulado. Con los vectores ya calculados, el pipeline y el detalle muestran el puntaje, su desglose de seis dimensiones, el de postular y el motivo `APPLIED`. Si se postula antes de que existan, el pipeline dice `PENDING` y el puntaje aparece cuando el trabajador los calcula (TD-R57). Este segundo caso se validó quitando la corrección: la prueba falla con `PENDING` donde esperaba `OK`.
+
+### 10.3 Lo construido en los sub-pasos 5 y 6 (28-nov-2026)
+
+- **Movimientos del reclutador.** Cambiar de etapa, decidir y reabrir comparten un solo flujo (`RecruiterMoves`):
+  1. la capacidad de reclutador;
+  2. la postulación de una vacante propia, o `404`;
+  3. el estado de la vacante, que debe permitir el movimiento;
+  4. la versión que el reclutador leyó, que debe ser la guardada, o `409 STALE_STATE`;
+  5. el movimiento del dominio;
+  6. el compare-and-set con su historial, y el evento.
+
+  La API pide la versión en el cuerpo, como la de `job`.
+- **Cambiar de etapa** (`PUT …/stage`) pide además a `matching` la foto `STAGE_CHANGED`, en la misma transacción: **TD-040 queda cerrada**, probado de punta a punta con el Ollama simulado.
+- **Decidir** (`POST …/decision`): descartar exige un motivo del catálogo de D5 y contratar lo prohíbe.
+- **Reabrir** (`POST …/reopening`, la ruta que esta tabla no tenía) se rechaza con `409 INVALID_STATE` si la vacante está archivada; si está eliminada, la postulación ya no existe para el reclutador.
+- **El CV** (`GET …/cv`): `ats` autoriza y `presigncvdownload` de `cv` firma la versión con que se postuló, también si después se subió otra. Si el titular eliminó su cuenta, la versión existe pero está borrada, y la respuesta es `410 RESOURCE_GONE` (error nuevo `GoneException` en `common`). Probado contra el almacén S3 real: los bytes descargados son los de la versión enviada.
+- **Pantallas** (Thymeleaf + HTMX, con las mismas convenciones que las de `cv`: CSRF en la cabecera, CSP sin estilos ni scripts en línea, los conflictos como `422` que solo reemplazan la zona de errores):
+  - candidato, en `tracker`: `/app/applications` (lista) y `/app/applications/{id}` (detalle con historial y el botón de retirar, que llama a `withdrawapplication` de `ats`). Las etiquetas están en español y nunca aparece el motivo de un descarte (BR-TRACK-03);
+  - reclutador, en `ats`: `/app/jobs/{id}/pipeline` (el tablero, con las cuatro columnas públicas de D1 y aparte las terminadas, hasta 100 por puntaje con aviso si hay más) y `/app/pipeline/applications/{id}` (contacto, desglose del puntaje, historial con motivos, formularios para mover, descartar, contratar y reabrir, y el enlace al CV).
+- **Hueco que queda (TD-050).** Ninguna pantalla lleva todavía a estas: el candidato no puede postular desde la web, porque no hay pantalla de vacantes, y el reclutador no tiene una lista de sus vacantes desde la que llegar al tablero. Son pantallas de `job` que ningún TDD nombra, y se dejan para el diseño de la búsqueda (ADR-0023). La API cubre los dos flujos.
 
 ## 11. Decisiones abiertas
 
