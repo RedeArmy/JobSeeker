@@ -56,7 +56,7 @@ public class GetApplicationService implements GetApplicationUseCase {
     Application application =
         store
             .findById(id)
-            .filter(a -> jobs.owns(query.recruiter(), a.jobPostingId()))
+            .filter(a -> jobs.jobStatus(query.recruiter(), a.jobPostingId()).isPresent())
             .orElseThrow(() -> failed("not_found", new NotFoundException()));
     ApplicantScoresPort.Score score =
         scores

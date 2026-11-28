@@ -56,11 +56,20 @@ class SubmitApplicationServiceTest {
   private final List<String> metrics = new ArrayList<>();
 
   private final ApplicationSnapshotPort snapshotPort =
-      (account, jobId, application) -> {
-        if (snapshotFailure != null) {
-          throw snapshotFailure;
+      new ApplicationSnapshotPort() {
+        @Override
+        public void snapshotOnSubmit(AccountId account, UUID jobId, ApplicationId application) {
+          if (snapshotFailure != null) {
+            throw snapshotFailure;
+          }
+          snapshots.add(application.value());
         }
-        snapshots.add(application.value());
+
+        @Override
+        public void snapshotOnStageChange(
+            AccountId account, UUID jobId, ApplicationId application) {
+          throw new UnsupportedOperationException("postular no cambia de etapa");
+        }
       };
 
   private final SubmitApplicationService service =

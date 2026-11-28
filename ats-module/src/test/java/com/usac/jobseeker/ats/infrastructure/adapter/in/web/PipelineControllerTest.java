@@ -5,15 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
+import com.usac.jobseeker.ats.application.support.MovedApplication;
+import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageCommand;
+import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.getapplication.ApplicationDetail;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationQuery;
+import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvQuery;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsQuery;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelineItem;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelinePage;
+import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationCommand;
 import com.usac.jobseeker.ats.domain.model.ApplicationStatus;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
+import com.usac.jobseeker.ats.domain.model.RejectionReason;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import java.net.URI;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -91,7 +98,20 @@ class PipelineControllerTest {
                         null, null, "ACTIVE", "NEW", "CANDIDATE", null, AT),
                     new ApplicationDetail.Change(
                         "ACTIVE", "OFFER", "REJECTED", "OFFER", "RECRUITER", "NOT_A_FIT", AT)));
-          });
+          },
+          new PipelineController.Moves(
+              command -> moved(command),
+              command -> moved(command),
+              command -> moved(command),
+              query -> {
+                received.add(query);
+                return URI.create("https://almacen.example/firmada");
+              }));
+
+  private MovedApplication moved(Object command) {
+    received.add(command);
+    return new MovedApplication(application, "ACTIVE", "OFFER", null, 4, AT);
+  }
 
   @Test
   void thePipelineTranslatesFiltersAndRoundsTheScoreWithoutContact() {
@@ -198,11 +218,83 @@ class PipelineControllerTest {
                         AT,
                         AT,
                         ApplicantScoresPort.Score.notCalculatedYet(),
-                        List.of()))
+                        List.of()),
+                new PipelineController.Moves(null, null, null, null))
             .getApplication(principal, application.toString());
 
     assertThat(pendingDetail.candidate()).isNull();
     assertThat(pendingDetail.score().breakdown()).isNull();
     assertThat(pendingDetail.score().overall()).isNull();
+  }
+
+  // ---- movimientos del reclutador (sub-paso 5) ----
+
+  @Test
+  void movingTranslatesTheStageAndVersionAndAnswersWithTheDetail() {
+    PipelineResponses.Detail detail =
+        controller.changeStage(
+            principal, application.toString(), new PipelineRequests.Stage(" offer ", 3L));
+
+    ChangeApplicationStageCommand command = (ChangeApplicationStageCommand) received.get(0);
+    assertThat(command.recruiter().value()).isEqualTo(caller);
+    assertThat(command.stage()).isEqualTo(PipelineStage.OFFER);
+    assertThat(command.expectedVersion()).isEqualTo(3);
+    assertThat(received.get(1)).isInstanceOf(GetApplicationQuery.class);
+    assertThat(detail.id()).isEqualTo(application);
+  }
+
+  @Test
+  void decidingCarriesTheDecisionAndTheReason() {
+    controller.decide(
+        principal,
+        application.toString(),
+        new PipelineRequests.Decision("rejected", "candidate_unresponsive", 2L));
+    controller.decide(
+        principal, application.toString(), new PipelineRequests.Decision("HIRED", null, 2L));
+
+    DecideApplicationCommand rejected = (DecideApplicationCommand) received.get(0);
+    assertThat(rejected.decision()).isEqualTo(DecideApplicationCommand.Decision.REJECTED);
+    assertThat(rejected.reason()).isEqualTo(RejectionReason.CANDIDATE_UNRESPONSIVE);
+    DecideApplicationCommand hired = (DecideApplicationCommand) received.get(2);
+    assertThat(hired.decision()).isEqualTo(DecideApplicationCommand.Decision.HIRED);
+    assertThat(hired.reason()).isNull();
+  }
+
+  @Test
+  void reopeningCarriesTheVersion() {
+    controller.reopen(principal, application.toString(), new PipelineRequests.Reopen(5L));
+
+    assertThat(((ReopenApplicationCommand) received.get(0)).expectedVersion()).isEqualTo(5);
+  }
+
+  @Test
+  void everyMoveNeedsTheVersionAndAValidValue() {
+    String id = application.toString();
+    var noVersion = new PipelineRequests.Stage("OFFER", null);
+    var noStage = new PipelineRequests.Stage(null, 1L);
+    var badDecision = new PipelineRequests.Decision("MAYBE", null, 1L);
+
+    assertThatThrownBy(() -> controller.changeStage(principal, id, noVersion))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e -> assertThat(e.violations()).extracting("field").containsExactly("version"));
+    assertThatThrownBy(() -> controller.changeStage(principal, id, noStage))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e -> assertThat(e.violations()).extracting("field").containsExactly("stage"));
+    assertThatThrownBy(() -> controller.decide(principal, id, badDecision))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThat(received).isEmpty();
+  }
+
+  @Test
+  void theCvRedirectsToTheSignedUrlWithoutCaching() {
+    var response = controller.downloadCv(principal, application.toString());
+
+    assertThat(response.getStatusCode().value()).isEqualTo(302);
+    assertThat(response.getHeaders().getLocation())
+        .isEqualTo(URI.create("https://almacen.example/firmada"));
+    assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(((GetApplicationCvQuery) received.get(0)).applicationId()).isEqualTo(application);
   }
 }

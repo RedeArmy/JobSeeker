@@ -37,4 +37,25 @@ class MatchingApplicationSnapshotTest {
                 application.value(),
                 SnapshotApplicationProfileCommand.Reason.APPLIED));
   }
+
+  @Test
+  void aStageChangeAsksForTheStageChangedSnapshot() {
+    List<SnapshotApplicationProfileCommand> asked = new ArrayList<>();
+    var adapter =
+        new MatchingApplicationSnapshot(
+            command -> {
+              asked.add(command);
+              return new SnapshotApplicationProfileUseCase.SnapshotResult(false, true);
+            });
+    ApplicationId application = new ApplicationId(UUID.randomUUID());
+
+    adapter.snapshotOnStageChange(new AccountId(UUID.randomUUID()), UUID.randomUUID(), application);
+
+    assertThat(asked)
+        .singleElement()
+        .satisfies(
+            c ->
+                assertThat(c.reason())
+                    .isEqualTo(SnapshotApplicationProfileCommand.Reason.STAGE_CHANGED));
+  }
 }

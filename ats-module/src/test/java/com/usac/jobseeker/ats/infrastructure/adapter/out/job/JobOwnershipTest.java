@@ -15,7 +15,7 @@ class JobOwnershipTest {
   private final UUID job = UUID.randomUUID();
 
   @Test
-  void ownsOnlyWhenJobAnswersWithTheState() {
+  void theStatusComesOnlyWhenJobAnswersForItsOwner() {
     var owned =
         new JobOwnership(
             query -> {
@@ -25,7 +25,7 @@ class JobOwnershipTest {
             });
     var foreign = new JobOwnership(query -> Optional.empty());
 
-    assertThat(owned.owns(recruiter, job)).isTrue();
-    assertThat(foreign.owns(recruiter, job)).isFalse();
+    assertThat(owned.jobStatus(recruiter, job)).contains("PUBLISHED");
+    assertThat(foreign.jobStatus(recruiter, job)).isEmpty();
   }
 }

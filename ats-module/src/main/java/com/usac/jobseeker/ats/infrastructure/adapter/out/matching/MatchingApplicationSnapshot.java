@@ -31,4 +31,15 @@ public class MatchingApplicationSnapshot implements ApplicationSnapshotPort {
             application.value(),
             SnapshotApplicationProfileCommand.Reason.APPLIED));
   }
+
+  @Override
+  public void snapshotOnStageChange(
+      AccountId candidate, UUID jobPostingId, ApplicationId application) {
+    snapshot.execute(
+        new SnapshotApplicationProfileCommand(
+            candidate,
+            jobPostingId,
+            application.value(),
+            SnapshotApplicationProfileCommand.Reason.STAGE_CHANGED));
+  }
 }
