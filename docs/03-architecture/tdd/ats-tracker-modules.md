@@ -286,7 +286,7 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
 - **Pantallas** (Thymeleaf + HTMX, con las mismas convenciones que las de `cv`: CSRF en la cabecera, CSP sin estilos ni scripts en línea, los conflictos como `422` que solo reemplazan la zona de errores):
   - candidato, en `tracker`: `/app/applications` (lista) y `/app/applications/{id}` (detalle con historial y el botón de retirar, que llama a `withdrawapplication` de `ats`). Las etiquetas están en español y nunca aparece el motivo de un descarte (BR-TRACK-03);
   - reclutador, en `ats`: `/app/jobs/{id}/pipeline` (el tablero, con las cuatro columnas públicas de D1 y aparte las terminadas, hasta 100 por puntaje con aviso si hay más) y `/app/pipeline/applications/{id}` (contacto, desglose del puntaje, historial con motivos, formularios para mover, descartar, contratar y reabrir, y el enlace al CV).
-- **Hueco que queda (TD-050).** Ninguna pantalla lleva todavía a estas: el candidato no puede postular desde la web, porque no hay pantalla de vacantes, y el reclutador no tiene una lista de sus vacantes desde la que llegar al tablero. Son pantallas de `job` que ningún TDD nombra, y se dejan para el diseño de la búsqueda (ADR-0023). La API cubre los dos flujos.
+- **Cómo se llega a ellas (TD-050, resuelta el 28-nov-2026).** Las pantallas de vacantes de `job` (`tdd/job-module.md` §10.3) llevan a estas: el candidato postula desde el detalle de una vacante (el envío lo atiende `tracker` con `submitapplication`) y el reclutador llega al tablero desde «Mis vacantes».
 
 ## 11. Decisiones abiertas
 

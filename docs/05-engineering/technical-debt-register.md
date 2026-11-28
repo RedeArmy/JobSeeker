@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.29 — Ola 1 de `ats` completa: TD-040 resuelta (TD-R59) y TD-050 nueva (sin pantallas de vacantes) |
+| **Versión** | 1.30 — TD-050 resuelta (TD-R60): pantallas de vacantes y `listjobpostings` |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 9 · **Planificadas:** 4 · **Resueltas:** 59 · **Aceptadas:** 7.
+- **Abiertas:** 8 · **Planificadas:** 4 · **Resueltas:** 60 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -72,7 +72,6 @@ Corte: 27-nov-2026.
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
 | TD-048 | El pipeline ordena en memoria con un tope de 1 000 postulaciones por vacante | Rendimiento | S4 | M | Leída | Abierta | Una vacante con más de 1 000 postulaciones, o el pipeline medido por encima de 1 s |
-| TD-050 | Sin pantallas de vacantes: el candidato no puede postular desde la web ni el reclutador llegar a su pipeline | Producto | S3 | M | Leída | Abierta | Diseño de la búsqueda (ADR-0023) o antes del piloto con usuarios |
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
@@ -165,17 +164,6 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Una proyección del puntaje en `ats`, alimentada por un evento de `matching`, para ordenar y paginar en SQL (D4).
 - **Criterio de cierre:** El pipeline ordena y pagina en la base con cualquier número de postulaciones, probado con más de 1 000.
 - **Referencias:** `docs/03-architecture/tdd/ats-tracker-modules.md` §6 (regla 6), §10.2 y D4
-
-#### TD-050 — Sin pantallas de vacantes: el candidato no puede postular desde la web ni el reclutador llegar a su pipeline
-
-**Producto** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** las pantallas del sub-paso 6 de `ats` existen (`/app/applications/**` y `/app/jobs/{id}/pipeline`), pero ninguna pantalla lleva a ellas: `job` no tiene pantallas, así que el candidato no ve vacantes ni puede postular desde la web, y el reclutador no tiene una lista de sus vacantes. La API cubre los dos flujos.
-- **Interés (qué cuesta no pagarla):** el producto no se puede usar de punta a punta desde el navegador; un piloto con usuarios reales lo necesita.
-- **Disparador:** el diseño de la búsqueda (ADR-0023), o antes del piloto con usuarios.
-- **Remediación propuesta:** nombrar en el TDD de `job` las pantallas de vacantes del candidato (listado, detalle y botón de postular) y la lista de vacantes del reclutador con su enlace al pipeline, y construirlas con las convenciones de las pantallas existentes.
-- **Criterio de cierre:** un candidato postula y un reclutador llega a su pipeline solo con el navegador, probado en una prueba de pantallas.
-- **Referencias:** `docs/03-architecture/tdd/ats-tracker-modules.md` §10.3
 
 #### TD-026 — Habilidades sin enlace a la taxonomía
 
@@ -284,6 +272,7 @@ Corte: 27-nov-2026.
 | TD-R57 | El recálculo no creaba el puntaje de una postulación enviada antes de que existiera el vector | Dominio | S2 | 2026-11-28 | Rama `feat/ats-tracker-and-pipeline` | Encontrada al construir el pipeline: el recálculo solo recorría `compatibility_scores_current`, así que una postulación sin vector al postular quedaba «pendiente» para siempre. Ahora recorre también los pares de `application_profile_snapshots` (índice nuevo `idx_aps_job`) y los guarda con el motivo `APPLIED`. Probado por perfil y por vacante, y que un sugerido sigue sugerido; de punta a punta con el Ollama simulado (postular sin vectores, embeber, y el pipeline pasa de `PENDING` a `OK`), una prueba que falla si se quita la corrección. |
 | TD-R58 | Fin de soporte de Spring Boot 4.1 (TD-023) | Plataforma | S3 | 2026-11-28 | #70 y rama `docs/boot-4.2-baseline` | La aplicación pasó a Spring Boot 4.2.0, la última *minor*, con soporte hasta el 31-dic-2027: se cumple el criterio de cierre. Verificado con la CI de `main`, `mvn verify` completo y la prueba de humo del JAR; registrado en el ADR-0014 (versión 1.3). El próximo fin de soporte se sigue en TD-049. |
 | TD-R59 | `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa (TD-040) | Dominio | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | Postular ya lo hacía (#62); `changeapplicationstage` pide ahora la foto `STAGE_CHANGED` en la misma transacción del cambio. Probado de punta a punta con el Ollama simulado: tras postular y mover de etapa, `compatibility_score_snapshots` tiene `APPLIED` y `STAGE_CHANGED`. |
+| TD-R60 | Sin pantallas de vacantes: el candidato no podía postular desde la web ni el reclutador llegar a su pipeline (TD-050) | Producto | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | `listjobpostings` (sub-paso 5 de `job`, filtrado en SQL) con su API, y las pantallas `/app/jobs` (listado), `/app/jobs/{id}` (detalle con el botón de postular, que atiende `tracker` con `submitapplication` y una clave de idempotencia) y `/app/jobs/mine` (con el enlace al pipeline). `JobScreensIntegrationTest` cumple el criterio de cierre: un candidato postula y un reclutador llega a su pipeline solo con el navegador. Crear y editar vacantes sigue por la API (`tdd/job-module.md` §12). |
 
 ## 7. Deuda aceptada
 
@@ -331,6 +320,7 @@ Corte: 27-nov-2026.
 | 1.27 | 2026-11-28 | Sub-pasos 3 y 4 de `ats` (retirar, tracker, pipeline y detalle). Se registra TD-048, el disparador de la proyección del pipeline que D4 pedía anotar, y se resuelve TD-R57, un hueco del recálculo encontrado al construirlo. Quedan 13 abiertas o planificadas, 57 resueltas y 7 aceptadas. |
 | 1.28 | 2026-11-28 | Spring Boot 4.2.0 en `main` (PR #70), verificado y registrado en el ADR-0014: TD-023 se resuelve (TD-R58) y TD-049 sigue el fin de soporte de la 4.2. |
 | 1.29 | 2026-11-28 | Sub-pasos 5 y 6 de `ats`: la Ola 1 de postulación y pipeline queda completa. TD-040 se resuelve (TD-R59) y se registra TD-050, las pantallas de vacantes que faltan para usar el producto solo con el navegador. |
+| 1.30 | 2026-11-28 | TD-050 se resuelve (TD-R60) con `listjobpostings` y las pantallas de vacantes. |
 
 ## 9. Plantilla de ficha
 
