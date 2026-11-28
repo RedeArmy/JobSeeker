@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Fragmentos que reemplazan zonas de la pantalla de una vacante (templates/job/posting.html):
+     `done` sustituye #apply al postular y `errors` sustituye #apply-errors ante un 422. -->
+<section id="apply" th:fragment="done">
+  <h2>Postular</h2>
+  <p class="notice">Postulación enviada. La verás en «Mis postulaciones» con su estado.</p>
+  <p><a th:href="@{/app/applications/{id}(id=${applicationId})}">Ver mi postulación</a></p>
+</section>
+
+<div id="apply-errors" th:fragment="errors" role="alert" aria-live="polite">
+  <ul class="errors">
+    <li th:each="message : ${errors}" th:text="${message}">error</li>
+    <li th:each="link : ${links}"><a th:href="@{${link.href()}}" th:text="${link.text()}">Mi CV</a></li>
+  </ul>
+</div>
+</body>
+</html>

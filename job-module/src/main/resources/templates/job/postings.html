@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Vacantes · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Vacantes</h1>
+  <!-- BR-JOB-11: solo publicadas y cerradas; las cerradas van al final y marcadas. -->
+  <p th:text="|${total} vacantes|">12 vacantes</p>
+  <p th:if="${jobs.isEmpty()}">No hay vacantes publicadas por ahora.</p>
+  <ul class="card-list">
+    <li class="card" th:each="j : ${jobs}">
+      <a th:href="@{/app/jobs/{id}(id=${j.id()})}" th:text="${j.title()}">Backend</a>
+      <span class="badge" th:if="${j.closed()}">Cerrada</span>
+      <span class="badge" th:if="${j.paused()}">No recibe postulaciones por ahora</span>
+      <p>
+        <span th:if="${j.modality() != null}" th:text="${j.modality()}">Remoto</span>
+        <span th:if="${j.country() != null}" th:text="|· ${j.country()}|">· GT</span>
+        <span th:if="${j.salary() != null}" th:text="|· ${j.salary()}|">· 3000 USD al mes</span>
+      </p>
+      <p class="hint" th:if="${j.publishedOn() != null}" th:text="|Publicada el ${j.publishedOn()}|">Publicada</p>
+    </li>
+  </ul>
+  <nav class="pager">
+    <a th:if="${previous != null}" th:href="@{/app/jobs(page=${previous})}">Anteriores</a>
+    <a th:if="${next != null}" th:href="@{/app/jobs(page=${next})}">Siguientes</a>
+  </nav>
+</main>
+</body>
+</html>

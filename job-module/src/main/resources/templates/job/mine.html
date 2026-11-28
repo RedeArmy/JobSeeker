@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mis vacantes · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Mis vacantes</h1>
+  <p th:text="|${total} vacantes|">3 vacantes</p>
+  <p th:if="${jobs.isEmpty()}">Todavía no tienes vacantes.</p>
+  <ul class="card-list">
+    <li class="card" th:each="j : ${jobs}">
+      <a th:href="@{/app/jobs/{id}(id=${j.id()})}" th:text="${j.title()}">Backend</a>
+      <span class="badge" th:text="${j.status()}">Publicada</span>
+      <span class="badge" th:if="${j.paused()}">Postulaciones en pausa</span>
+      <!-- Un borrador no recibe postulaciones: su pipeline siempre estaría vacío. -->
+      <p th:unless="${j.draft()}"><a th:href="@{/app/jobs/{id}/pipeline(id=${j.id()})}">Ver el pipeline</a></p>
+    </li>
+  </ul>
+  <nav class="pager">
+    <a th:if="${previous != null}" th:href="@{/app/jobs/mine(page=${previous})}">Anteriores</a>
+    <a th:if="${next != null}" th:href="@{/app/jobs/mine(page=${next})}">Siguientes</a>
+  </nav>
+</main>
+</body>
+</html>

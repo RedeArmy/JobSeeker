@@ -30,3 +30,5 @@ main.wide { max-width: 72rem; }
 .breakdown { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
 .breakdown th, .breakdown td { border-bottom: 1px solid #d5d9e0; padding: 0.25rem 0.5rem; text-align: left; }
 @media (max-width: 48rem) { .board { grid-template-columns: 1fr; } }
+.description { white-space: pre-line; }
+.pager a { margin-right: 1rem; }
