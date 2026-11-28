@@ -53,6 +53,10 @@ public record JobPostingPageResponse(
           owner ? p.recruitingStage() : null,
           owner ? iso(p.updatedAt()) : null);
     }
+
+    private static String iso(Instant instant) {
+      return instant == null ? null : instant.toString();
+    }
   }
 
   static JobPostingPageResponse from(JobPostingPage page) {
@@ -61,9 +65,5 @@ public record JobPostingPageResponse(
         page.page(),
         page.size(),
         page.totalElements());
-  }
-
-  private static String iso(Instant instant) {
-    return instant == null ? null : instant.toString();
   }
 }

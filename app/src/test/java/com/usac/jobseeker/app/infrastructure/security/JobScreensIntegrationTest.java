@@ -282,7 +282,7 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[0].id").value(job))
         .andExpect(jsonPath("$.content[0].recruitingStage").value("HIRING"));
-    mvc.perform(api(get("/api/v1/job/postings").param("scope", "TODO"), recruiter))
+    mvc.perform(api(get("/api/v1/job/postings").param("scope", "ALL"), recruiter))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
     mvc.perform(api(get("/api/v1/job/postings").param("size", "51"), account(true, false)))

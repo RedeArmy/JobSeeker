@@ -1,6 +1,7 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
+import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageCommand;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationCommand;
@@ -256,22 +257,7 @@ public class PipelineScreenController {
     model.addAttribute("app", Detail.of(d));
     model.addAttribute("candidate", who);
     model.addAttribute("score", PipelineLabels.score(d.score()));
-    model.addAttribute(
-        "dimensions",
-        d.score().breakdown() == null
-            ? List.of()
-            : d.score().breakdown().dimensions().stream()
-                .map(
-                    x ->
-                        new Dimension(
-                            PipelineLabels.dimension(x.dimension()),
-                            PipelineLabels.dimensionStatus(x.status()),
-                            "AVAILABLE".equals(x.status())
-                                ? Math.round(x.score() * 100) + " %"
-                                : "—",
-                            Math.round(x.weight() * 100) + " %",
-                            x.explanation()))
-                .toList());
+    model.addAttribute("dimensions", dimensions(d.score().breakdown()));
     model.addAttribute(
         "history",
         d.history().stream()
@@ -291,6 +277,29 @@ public class PipelineScreenController {
             .map(code -> Map.entry(code, PipelineLabels.stage(code)))
             .toList());
     model.addAttribute("reasons", PipelineLabels.REASONS);
+  }
+
+  // BR-MATCH-02: cada dimensión con su explicación; sin desglose (puntaje pendiente), ninguna.
+  private static List<Dimension> dimensions(ApplicantScoresPort.Breakdown breakdown) {
+    if (breakdown == null) {
+      return List.of();
+    }
+    return breakdown.dimensions().stream()
+        .map(
+            x ->
+                new Dimension(
+                    PipelineLabels.dimension(x.dimension()),
+                    PipelineLabels.dimensionStatus(x.status()),
+                    comparedScore(x),
+                    Math.round(x.weight() * 100) + " %",
+                    x.explanation()))
+        .toList();
+  }
+
+  // Solo una dimensión comparada tiene puntaje; la que el candidato no declaró se excluye y se
+  // renormaliza (ADR-0017), así que mostrarle un número sería engañoso.
+  private static String comparedScore(ApplicantScoresPort.Dimension x) {
+    return "AVAILABLE".equals(x.status()) ? Math.round(x.score() * 100) + " %" : "—";
   }
 
   private static long required(Long version) {

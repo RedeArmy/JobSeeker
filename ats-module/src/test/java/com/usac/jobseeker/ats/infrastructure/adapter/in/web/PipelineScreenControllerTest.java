@@ -132,7 +132,7 @@ class PipelineScreenControllerTest {
               assertThat(c.reason()).isEqualTo("No encaja con el puesto");
               assertThat(c.score()).isEqualTo("Puntaje pendiente");
             });
-    assertThat(model.get("partial")).isEqualTo(false);
+    assertThat(model).containsEntry("partial", false);
   }
 
   @Test
@@ -142,7 +142,7 @@ class PipelineScreenControllerTest {
 
     controller.board(principal, job.toString(), model);
 
-    assertThat(model.get("partial")).isEqualTo(true);
+    assertThat(model).containsEntry("partial", true);
   }
 
   @Test
@@ -152,7 +152,7 @@ class PipelineScreenControllerTest {
     assertThat(controller.application(principal, application.toString(), model))
         .isEqualTo("ats/application");
 
-    assertThat(model.get("score")).isEqualTo("73 % · preliminar");
+    assertThat(model).containsEntry("score", "73 % · preliminar");
     @SuppressWarnings("unchecked")
     var dimensions = (List<PipelineScreenController.Dimension>) model.get("dimensions");
     assertThat(dimensions)

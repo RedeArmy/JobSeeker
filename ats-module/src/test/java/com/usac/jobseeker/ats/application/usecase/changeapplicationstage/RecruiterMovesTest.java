@@ -205,10 +205,11 @@ class RecruiterMovesTest {
   void theSameColumnOrAFinishedApplicationIsAnInvalidTransition() {
     Application a = applied();
     Application finished = rejected(PipelineStage.NEW);
+    long finishedVersion = finished.version();
 
     assertThatThrownBy(() -> moveTo(a, PipelineStage.NEW, 1))
         .isInstanceOf(InvalidTransitionException.class);
-    assertThatThrownBy(() -> moveTo(finished, PipelineStage.OFFER, finished.version()))
+    assertThatThrownBy(() -> moveTo(finished, PipelineStage.OFFER, finishedVersion))
         .isInstanceOf(InvalidTransitionException.class);
     assertThat(metrics).containsExactly("invalid_transition", "invalid_transition");
   }

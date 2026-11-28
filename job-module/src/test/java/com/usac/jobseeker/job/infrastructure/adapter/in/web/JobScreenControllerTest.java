@@ -133,8 +133,8 @@ class JobScreenControllerTest {
               assertThat(r.publishedOn()).isEqualTo("2026-11-28");
               assertThat(r.paused()).isFalse();
             });
-    assertThat(model.get("previous")).isEqualTo(0);
-    assertThat(model.get("next")).isEqualTo(2);
+    assertThat(model).containsEntry("previous", 0);
+    assertThat(model).containsEntry("next", 2);
   }
 
   @Test
@@ -199,7 +199,7 @@ class JobScreenControllerTest {
     assertThat(controller.posting(principal, UUID.randomUUID().toString(), model))
         .isEqualTo("job/posting");
 
-    assertThat(model.get("applyKey")).isEqualTo(KEY.toString());
+    assertThat(model).containsEntry("applyKey", KEY.toString());
     @SuppressWarnings("unchecked")
     var requirements = (List<String>) model.get("requirements");
     assertThat(requirements)

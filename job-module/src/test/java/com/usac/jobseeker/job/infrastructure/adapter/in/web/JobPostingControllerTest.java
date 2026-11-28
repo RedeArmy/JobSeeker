@@ -9,8 +9,6 @@ import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
-import com.usac.jobseeker.job.application.usecase.listjobpostings.JobPostingPage;
-import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsQuery;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsCommand;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageCommand;
@@ -54,16 +52,7 @@ class JobPostingControllerTest {
           command -> answer(command),
           command -> answer(command),
           command -> answer(command),
-          command -> answer(command),
-          query -> page(query));
-
-  // El listado devuelve la vacante de `answer` con el `ownedByViewer` que pida el listado.
-  private JobPostingPage page(ListJobPostingsQuery query) {
-    received.add(query);
-    boolean mine = query.scope() == ListJobPostingsQuery.Scope.MINE;
-    return new JobPostingPage(
-        List.of(answer(query).posting()), query.page(), query.size(), 21, mine);
-  }
+          command -> answer(command));
 
   private JobPostingView answer(Object request) {
     received.add(request);
@@ -202,50 +191,6 @@ class JobPostingControllerTest {
     assertThat(items.get(2).minYears()).isEqualTo(5);
     assertThat(items.get(3).language()).isEqualTo("en");
     assertThat(items.get(3).minProficiency()).isEqualTo("B2");
-  }
-
-  // ---- listar ----
-
-  @Test
-  void theOpenListingIsTheDefaultAndCarriesNoManagementFields() {
-    var page = controller.listPostings(principal(caller), "OPEN", 1, 20);
-
-    assertThat(page.page()).isEqualTo(1);
-    assertThat(page.size()).isEqualTo(20);
-    assertThat(page.totalElements()).isEqualTo(21);
-    assertThat(page.content())
-        .singleElement()
-        .satisfies(
-            item -> {
-              assertThat(item.title()).isEqualTo("Backend");
-              assertThat(item.status()).isEqualTo(JobStatus.PUBLISHED);
-              assertThat(item.salary().currency()).isEqualTo("USD");
-              assertThat(item.recruitingStage()).isNull();
-              assertThat(item.updatedAt()).isNull();
-            });
-    assertThat(received.get(0))
-        .isInstanceOfSatisfying(
-            ListJobPostingsQuery.class,
-            query -> {
-              assertThat(query.viewer().value()).isEqualTo(caller);
-              assertThat(query.scope()).isEqualTo(ListJobPostingsQuery.Scope.OPEN);
-            });
-  }
-
-  @Test
-  void theOwnListingShowsTheManagementFieldsAndAcceptsAnyCase() {
-    var item = controller.listPostings(principal(caller), " mine ", 0, 5).content().get(0);
-
-    assertThat(item.recruitingStage()).isEqualTo(RecruitingStage.HIRING);
-    assertThat(item.updatedAt()).isNotNull();
-  }
-
-  @Test
-  void anUnknownScopeIsAValidationErrorOnItsField() {
-    assertThatThrownBy(() -> controller.listPostings(principal(caller), "ALL", 0, 20))
-        .isInstanceOfSatisfying(
-            ValidationFailedException.class,
-            e -> assertThat(e.violations()).extracting(v -> v.field()).containsExactly("scope"));
   }
 
   @Test

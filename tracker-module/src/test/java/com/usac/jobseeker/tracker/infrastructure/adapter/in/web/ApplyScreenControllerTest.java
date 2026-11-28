@@ -50,7 +50,7 @@ class ApplyScreenControllerTest {
     assertThat(controller.apply(principal, job.toString(), "clave-1", model))
         .isEqualTo("tracker/apply :: done");
 
-    assertThat(model.get("applicationId")).isEqualTo(application);
+    assertThat(model).containsEntry("applicationId", application);
     assertThat(sent)
         .singleElement()
         .satisfies(

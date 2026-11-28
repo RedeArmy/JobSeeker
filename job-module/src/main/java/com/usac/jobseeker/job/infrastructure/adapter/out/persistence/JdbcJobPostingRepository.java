@@ -159,7 +159,7 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
                     + " :salaryMax, :currency, :period, :status, :accepting, :stage, :version,"
                     + " :createdAt, :updatedAt, :publishedAt, :closedAt, :archivedAt, :deletedAt)"),
             posting)
-        .param("owner", posting.recruiterAccountId().value())
+        .param(OWNER, posting.recruiterAccountId().value())
         .param("createdAt", utc(posting.createdAt()))
         .update();
   }
