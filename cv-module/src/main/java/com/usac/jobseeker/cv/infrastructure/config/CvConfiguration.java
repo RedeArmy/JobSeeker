@@ -40,6 +40,8 @@ import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperie
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsService;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUseCase;
+import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadService;
+import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadUseCase;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.OrphanReconciliationPolicy;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesService;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesUseCase;
@@ -321,6 +323,13 @@ class CvConfiguration {
       CvFilePolicy policy,
       UseCaseMetricsPort metrics) {
     return new UploadCvService(change, sources, policy, metrics, Stamp.system());
+  }
+
+  // Interna para `ats`: firma la versión con que se postuló, tras autorizar (ADR-0021 §3).
+  @Bean
+  PresignCvDownloadUseCase presignCvDownloadUseCase(
+      JdbcCvFileRepository files, ObjectStoragePort storage, UseCaseMetricsPort metrics) {
+    return new PresignCvDownloadService(files, storage, metrics);
   }
 
   // Interna para `ats`, solo tras autorizar al reclutador (REQ-C-07, TDD de `ats` §5).

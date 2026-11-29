@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mis postulaciones · JobSeeker</title>
+  <!-- ADR-0020: el token CSRF viaja en una <meta>; HTMX lo adjunta a cada petición (hx-headers). -->
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/candidate-cv}">Mi CV</a></p>
+  <h1>Mis postulaciones</h1>
+
+  <p th:if="${applications.isEmpty()}">Aún no has postulado a ninguna vacante.</p>
+
+  <!-- BR-TRACK-03: el candidato ve la columna del tablero o el final, nunca el motivo de un descarte. -->
+  <ul class="card-list" th:unless="${applications.isEmpty()}">
+    <li class="card" th:each="a : ${applications}">
+      <a th:href="@{/app/applications/{id}(id=${a.id()})}" th:text="${a.job()}">Backend</a>
+      <span class="badge" th:if="${a.jobMark() != null}" th:text="${a.jobMark()}">Cerrada</span>
+      <p><strong th:text="${a.state()}">En revisión</strong>
+        · postulaste el <span th:text="${a.appliedOn()}">2026-11-28</span></p>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

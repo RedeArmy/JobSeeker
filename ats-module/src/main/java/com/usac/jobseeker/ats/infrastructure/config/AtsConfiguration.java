@@ -3,14 +3,24 @@ package com.usac.jobseeker.ats.infrastructure.config;
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
+import com.usac.jobseeker.ats.application.support.ApplicationCvPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
+import com.usac.jobseeker.ats.application.support.RecruiterMoves;
+import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageService;
+import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
+import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationService;
+import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationService;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
+import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
+import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicantReadinessPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobApplicationGatePort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationService;
@@ -102,5 +112,43 @@ class AtsConfiguration {
       ApplicantProfilesPort profiles,
       UseCaseMetricsPort metrics) {
     return new GetApplicationService(capabilities, jobs, store, scores, profiles, metrics);
+  }
+
+  // El flujo común de los movimientos del reclutador: autorización, versión, historial y evento.
+  @Bean
+  RecruiterMoves recruiterMoves(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository store,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new RecruiterMoves(
+        capabilities, jobs, store, events, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  @Bean
+  ChangeApplicationStageUseCase changeApplicationStageUseCase(
+      RecruiterMoves moves, ApplicationSnapshotPort snapshots) {
+    return new ChangeApplicationStageService(moves, snapshots);
+  }
+
+  @Bean
+  DecideApplicationUseCase decideApplicationUseCase(RecruiterMoves moves) {
+    return new DecideApplicationService(moves);
+  }
+
+  @Bean
+  ReopenApplicationUseCase reopenApplicationUseCase(RecruiterMoves moves) {
+    return new ReopenApplicationService(moves);
+  }
+
+  @Bean
+  GetApplicationCvUseCase getApplicationCvUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository store,
+      ApplicationCvPort cvs,
+      UseCaseMetricsPort metrics) {
+    return new GetApplicationCvService(capabilities, jobs, store, cvs, metrics);
   }
 }

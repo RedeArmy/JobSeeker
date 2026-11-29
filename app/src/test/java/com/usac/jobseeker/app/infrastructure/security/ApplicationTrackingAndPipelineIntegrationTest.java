@@ -287,4 +287,108 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
             .getContentAsString();
     assertThat(body).doesNotContain(NAME).doesNotContain(EMAIL);
   }
+
+  // ---- sub-paso 5: los movimientos del reclutador ----
+
+  private MockHttpServletRequestBuilder move(UUID recruiter, String path, String body) {
+    return json(path.startsWith("PUT ") ? put(path.substring(4)) : post(path), recruiter, body);
+  }
+
+  @Test
+  void theRecruiterMovesRejectsAndReopensAndTheCandidateSeesItWithoutTheReason() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Backend");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+    String base = APPLICATIONS + application;
+
+    mvc.perform(
+            move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stage").value("INTERVIEW"))
+        .andExpect(jsonPath("$.version").value(2));
+    mvc.perform(move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"OFFER\",\"version\":1}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("STALE_STATE"));
+    mvc.perform(move(recruiter, base + "/decision", "{\"decision\":\"REJECTED\",\"version\":2}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.details[0].field").value("reason"));
+    mvc.perform(
+            move(
+                recruiter,
+                base + "/decision",
+                "{\"decision\":\"REJECTED\",\"reason\":\"CANDIDATE_UNRESPONSIVE\",\"version\":2}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("REJECTED"))
+        .andExpect(jsonPath("$.rejectionReason").value("CANDIDATE_UNRESPONSIVE"));
+
+    String seen =
+        mvc.perform(authed(get(TRACKER + "/" + application), candidate))
+            .andExpect(jsonPath("$.status").value("REJECTED"))
+            .andExpect(jsonPath("$.stage").value("INTERVIEW"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(seen).doesNotContain("CANDIDATE_UNRESPONSIVE");
+
+    // D3: vuelve a la columna que tenía, y el motivo queda solo en el historial del reclutador.
+    mvc.perform(move(recruiter, base + "/reopening", "{\"version\":3}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"))
+        .andExpect(jsonPath("$.stage").value("INTERVIEW"))
+        .andExpect(jsonPath("$.rejectionReason").doesNotExist())
+        .andExpect(jsonPath("$.history[2].rejectionReason").value("CANDIDATE_UNRESPONSIVE"));
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from outbox_events where event_type ="
+                    + " 'ats.application_status_changed' and aggregate_id = ?::uuid",
+                Integer.class,
+                application))
+        .isEqualTo(3);
+  }
+
+  @Test
+  void aHireIsFinalAndAnotherRecruiterCannotMoveAnything() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Backend");
+    String application = apply(candidate(), job);
+    String base = APPLICATIONS + application;
+
+    mvc.perform(
+            move(
+                account(false, true), base + "/decision", "{\"decision\":\"HIRED\",\"version\":1}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(move(recruiter, base + "/decision", "{\"decision\":\"HIRED\",\"version\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("HIRED"));
+    mvc.perform(move(recruiter, base + "/reopening", "{\"version\":2}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("INVALID_TRANSITION"));
+    mvc.perform(move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"OFFER\",\"version\":2}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("INVALID_TRANSITION"));
+  }
+
+  // BR-TRACK-04: con la vacante archivada, un descarte ya no se reabre.
+  @Test
+  void aRejectionOnAnArchivedPostingCannotBeReopened() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Backend");
+    String application = apply(candidate(), job);
+    String base = APPLICATIONS + application;
+    mvc.perform(
+            move(
+                recruiter,
+                base + "/decision",
+                "{\"decision\":\"REJECTED\",\"reason\":\"NOT_A_FIT\",\"version\":1}"))
+        .andExpect(status().isOk());
+    jdbc.update(
+        "update job_postings set status = 'ARCHIVED', closed_at = now(), archived_at = now()"
+            + " where id = ?::uuid",
+        job);
+
+    mvc.perform(move(recruiter, base + "/reopening", "{\"version\":2}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("INVALID_STATE"));
+  }
 }

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.1 (sub-pasos 1 a 4 y 6 de la Ola 1 construidos, §10.1) |
+| **Versión** | 1.2 (Ola 1 construida: sub-pasos 1 a 6, §10.1, y las pantallas de vacantes, §10.3) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
@@ -80,7 +80,7 @@ Carpetas de `job-module/src/main/java/com/usac/jobseeker/job/application/usecase
 | `setacceptingapplications` | Pausa o reanuda la recepción de postulaciones | reclutador, dueño | — |
 | `setrecruitingstage` | Cambia `HIRING` / `REVIEWING` | reclutador, dueño | `JobPostingRecruitingStageChanged` (BR-MATCH-08) |
 | `getjobposting` | Una vacante, para su dueño o para un candidato **según su visibilidad** | cualquiera | — |
-| `listjobpostings` | Listado propio del reclutador y listado general del candidato (§5) | cualquiera | — |
+| `listjobpostings` | **Construido (28-nov-2026, TD-050).** Listado propio del reclutador (`MINE`) y listado general del candidato (`OPEN`), filtrados en SQL (§5, §10.3) | reclutador / candidato | — |
 | `getownedjobstate` | Estado y etapa de una vacante **propia**, como texto, sin leerla entera: vacío si no existe, está eliminada o es de otro (BR-VIS-03); lo usa `matching` para comprobar la propiedad | interna | — |
 | `getapplicationgate` | **Construido (sub-paso 2 de `ats`, 27-nov-2026).** Para una cuenta y una vacante: `OPEN`, `NOT_FOUND`, `NOT_ACCEPTING` (BR-JOB-10) u `OWN_JOB` (BR-ACCT-05) (`tdd/ats-tracker-modules.md` §5) | interna | — |
 | `getpostingsummaries` | **Construido (sub-paso 3 de `ats`, 28-nov-2026).** Por lotes, el título y el estado de unas vacantes **incluidas las eliminadas** (BR-JOB-09), para el tracker del candidato (`tdd/ats-tracker-modules.md` §5) | interna | — |
@@ -162,9 +162,9 @@ Rutas de ejemplo; el contrato lo genera springdoc (ADR-0010). Heredan convencion
 | `PUT /api/v1/job/postings/{id}/requirements` | `managejobrequirements` | escritura | 400, 404 |
 | `POST /api/v1/job/postings/{id}/transitions` `{to}` | `transitionjobposting` | escritura | 409 `INVALID_TRANSITION` / `STALE_STATE`, 400 si falta un requisito para publicar |
 | `PUT /api/v1/job/postings/{id}/accepting-applications` y `…/recruiting-stage` | los dos `set…` | escritura | 404, 409 |
-| `GET /api/v1/job/postings` | `listjobpostings` | lectura | filtros y paginación `page`, `size` |
+| `GET /api/v1/job/postings?scope=OPEN\|MINE` | `listjobpostings` | lectura | 400 (`scope` desconocido, `page` negativa, `size` fuera de 1 a 50), 403 `FORBIDDEN_CAPABILITY`; paginación `page`, `size` |
 
-Las rutas de la Ola 2 y 3 se concretan al empezarlas. Las pantallas HTMX (`/app/jobs/**`) se construyen una vez con el flujo completo de cada ola, no por endpoint.
+Las rutas de la Ola 2 y 3 se concretan al empezarlas. Las pantallas HTMX (`/app/jobs/**`) se construyen una vez con el flujo completo de cada ola, no por endpoint; las de la Ola 1 están en §10.3.
 
 ## 9. Pruebas
 
@@ -185,7 +185,7 @@ Las rutas de la Ola 2 y 3 se concretan al empezarlas. Las pantallas HTMX (`/app/
 | 2 | ✅ `createjobposting`, `updatejobposting`, `getjobposting` y el controlador JSON | 1 |
 | 3 | ✅ `managejobrequirements` (habilidades en texto libre hasta ADR-0019) | 1, ADR-0019 (enlace de habilidades; hasta entonces, texto libre) |
 | 4 | ✅ `transitionjobposting`, `setacceptingapplications`, `setrecruitingstage` y sus eventos | 2 |
-| 5 | ⏳ `listjobpostings` con el filtro de visibilidad en SQL | 4 |
+| 5 | ✅ `listjobpostings` con el filtro de visibilidad en SQL (§10.3) | 4 |
 | 6 | ✅ `getjobsignals` para `matching` (la lectura; el consumo en `matching` es TD-028) | 3, TDD de `matching` |
 
 ### 10.1 Sub-pasos 1 a 4 y 6: qué se construyó y en qué se desvió de este documento
@@ -215,9 +215,26 @@ Pasar a `PUBLISHED`, sea desde borrador o reabriendo una cerrada, cruza una puer
 
 **Quién verifica:** un operador, por `PUT /api/v1/admin/recruiters/{id}/verification` (`auth`, `reviewrecruiter`, BR-ACCT-11), con auditoría. Es **revisión manual**: la vía automática por correo corporativo verificado (REQ-R-10) necesita un proveedor de correo (ADR-0022) y queda para después. **Lo que esto no cierra:** que las sugerencias de candidatos exijan `VERIFIED` más la cuota diaria de perfiles vistos (REQ-R-10, REQ-R-11): las sugerencias aún no existen y es TD-033.
 
-**Pendiente de esta ola:** `listjobpostings` (sub-paso 5), que necesita el filtro de visibilidad en SQL; el consumo de `getjobsignals` en `matching` (`JobSignals`, `job_embeddings`; TD-028); y el procedimiento que verifica a un reclutador (TD-032), porque la puerta de publicar de §10.2 ya funciona pero hoy nadie pasa una cuenta a `VERIFIED`.
+**Pendiente de esta ola:** el consumo de `getjobsignals` en `matching` (`JobSignals`, `job_embeddings`; TD-028); y el procedimiento que verifica a un reclutador (TD-032), porque la puerta de publicar de §10.2 ya funciona pero hoy nadie pasa una cuenta a `VERIFIED`.
 
 La Ola 2 empieza por `manageeligibilityrules` y `validatejobeligibility` (que ya tienen carpeta), después la invitación y por último las preguntas; la Ola 3, por el archivado.
+
+### 10.3 `listjobpostings` y las pantallas de vacantes (28-nov-2026, TD-050)
+
+Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no se llegaba a ellas desde el navegador (TD-050). Se construyó lo mínimo para que un candidato postule y un reclutador llegue a su pipeline sin la API; crear y editar vacantes sigue por la API (§12).
+
+- **`listjobpostings`, dos listados con su capacidad.**
+  - `OPEN`: el general del candidato (BR-JOB-11). Solo `PUBLISHED` y `CLOSED`, las publicadas primero y cada grupo de la publicación más reciente a la más vieja. Excluye las vacantes propias de quien lo pide: una cuenta con las dos capacidades no puede postular a ellas (BR-ACCT-05) y ya las ve en el suyo.
+  - `MINE`: las propias en cualquier estado salvo eliminada, de la más nueva a la más vieja.
+
+  Cada uno exige su capacidad (`403` si falta, BR-ACCT-04). El filtro va en el SQL (§5, regla 4) y la paginación desempata por `id`, para que una página no repita ni salte filas. El filtro por elegibilidad (BR-ELIG-04) y la invitación (BR-VIS-08) son de la Ola 2: hoy no hay reglas, así que no filtran nada.
+- **API.** `GET /api/v1/job/postings?scope=OPEN|MINE&page&size`, con `size` de 1 a 50 y el sobre paginado de la convención. Cada fila es un resumen sin descripción ni requisitos; los campos de gestión (etapa de reclutamiento, última edición) solo van en `MINE` (BR-VIS-03).
+- **Pantallas** (las mismas convenciones que las de `cv` y `ats`: CSRF en la cabecera, CSP sin estilos ni scripts en línea, los rechazos como `422` que solo reemplazan la zona de errores):
+  - `/app/jobs`: el listado del candidato. Las cerradas van marcadas y la pausa de postulaciones se avisa (BR-JOB-10).
+  - `/app/jobs/{id}`: el detalle, con requisitos en español (los niveles de formación con las mismas palabras del perfil del candidato). Al dueño le muestra el enlace al pipeline y nunca el botón de postular.
+  - `/app/jobs/mine`: «Mis vacantes» del reclutador, con el enlace al pipeline salvo en un borrador.
+  - Los dos listados se enlazan desde el inicio.
+- **Postular desde el detalle.** El botón solo aparece si la vacante está publicada, recibe y no es propia; `ats` lo vuelve a comprobar al enviar, porque entre pintar y enviar puede cambiar. El formulario lleva una clave de idempotencia nueva en cada pintado, así que un doble clic devuelve la misma postulación. Lo atiende `tracker` (`POST /app/jobs/{id}/application`), que llama a `submitapplication` de `ats` igual que la API: `job` solo pinta. Cada rechazo es un mensaje en español; si falta algo para postular, la lista de lo que falta con el enlace a la pantalla donde se completa.
 
 ## 11. Decisiones abiertas
 
@@ -231,6 +248,7 @@ La Ola 2 empieza por `manageeligibilityrules` y `validatejobeligibility` (que ya
 
 ## 12. No cubierto todavía
 
-- Las pantallas HTMX y la búsqueda de vacantes (ADR-0023, texto completo y vector).
+- La búsqueda de vacantes (ADR-0023, texto completo y vector) y los filtros del listado.
+- Las pantallas para crear y editar vacantes, sus requisitos y sus transiciones: hoy se hace por la API.
 - La normalización de requisitos contra la taxonomía (ADR-0019), que llega con su sub-paso en `cv`.
 - Notificaciones al candidato cuando una vacante que siguió cambia de estado: ninguna regla la pide.

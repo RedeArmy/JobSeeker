@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Postulación · JobSeeker</title>
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <!-- Un 422 solo reemplaza la zona de errores; sin eval ni estilos en línea (CSP estricta). -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"responseHandling":[{"code":"422","swap":true,"error":false,"target":"#application-errors","swapOverride":"outerHTML"},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <div id="application-content" th:fragment="content">
+    <p><a th:href="@{/app/jobs/{id}/pipeline(id=${app.jobPostingId()})}">Volver al pipeline</a></p>
+    <h1 th:text="${candidate == null ? 'Candidato' : candidate.fullName()}">Ana</h1>
+
+    <div id="application-errors" th:fragment="errors" role="alert" aria-live="polite">
+      <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+      <ul class="errors" th:if="${errors != null and !errors.isEmpty()}">
+        <li th:each="message : ${errors}" th:text="${message}">error</li>
+      </ul>
+    </div>
+
+    <p class="notice" th:if="${candidate != null and candidate.anonymized()}">
+      Esta persona eliminó su cuenta: se conserva la postulación, sin sus datos de contacto ni su CV.
+    </p>
+
+    <!-- REQ-C-07: al postular deja de estar enmascarado; solo lo ve el dueño de la vacante. -->
+    <dl th:if="${candidate != null and !candidate.anonymized()}">
+      <dt>Titular</dt><dd th:text="${candidate.headline() ?: '—'}">Backend</dd>
+      <dt>Correo</dt><dd th:text="${candidate.contactEmail() ?: '—'}">ana@example.test</dd>
+      <dt>Teléfono</dt><dd th:text="${candidate.contactPhone() ?: '—'}">+502</dd>
+    </dl>
+    <p th:if="${candidate == null or !candidate.anonymized()}">
+      <a th:href="@{/app/pipeline/applications/{id}/cv(id=${app.id()})}">Descargar el CV con que postuló</a>
+    </p>
+
+    <p>Estado: <strong th:text="${app.statusLabel()}">En proceso</strong>
+      · columna <strong th:text="${app.stageLabel()}">Entrevista</strong>
+      <span th:if="${app.reason() != null}" th:text="|· motivo: ${app.reason()}|">· motivo</span></p>
+    <p>Postuló el <span th:text="${app.appliedOn()}">2026-11-28</span>.</p>
+
+    <section>
+      <h2>Compatibilidad: <span th:text="${score}">73 %</span></h2>
+      <!-- BR-MATCH-02: nunca un número sin su explicación por dimensión. -->
+      <table class="breakdown" th:unless="${dimensions.isEmpty()}">
+        <thead><tr><th>Dimensión</th><th>Estado</th><th>Puntaje</th><th>Peso</th><th>Explicación</th></tr></thead>
+        <tbody>
+        <tr th:each="d : ${dimensions}">
+          <td th:text="${d.name()}">Habilidades</td>
+          <td th:text="${d.status()}">Comparada</td>
+          <td th:text="${d.score()}">90 %</td>
+          <td th:text="${d.weight()}">35 %</td>
+          <td th:text="${d.explanation()}">Java cubierto</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section th:if="${app.status() == 'ACTIVE'}">
+      <h2>Mover, descartar o contratar</h2>
+      <form th:attr="hx-post=@{/app/pipeline/applications/{id}/stage(id=${app.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML">
+        <input type="hidden" name="version" th:value="${app.version()}"/>
+        <label>Mover a
+          <select name="stage">
+            <option th:each="s : ${otherStages}" th:value="${s.key}" th:text="${s.value}">Oferta</option>
+          </select>
+        </label>
+        <button type="submit">Mover</button>
+      </form>
+      <form th:attr="hx-post=@{/app/pipeline/applications/{id}/decision(id=${app.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML">
+        <input type="hidden" name="version" th:value="${app.version()}"/>
+        <input type="hidden" name="decision" value="REJECTED"/>
+        <label>Motivo del descarte (interno: el candidato no lo verá)
+          <select name="reason">
+            <option value="">Elige un motivo</option>
+            <option th:each="r : ${reasons}" th:value="${r.key}" th:text="${r.value}">No encaja</option>
+          </select>
+        </label>
+        <button type="submit" class="danger">Descartar</button>
+      </form>
+      <form th:attr="hx-post=@{/app/pipeline/applications/{id}/decision(id=${app.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML"
+            hx-confirm="¿Marcar como contratado? Una contratación no se puede reabrir.">
+        <input type="hidden" name="version" th:value="${app.version()}"/>
+        <input type="hidden" name="decision" value="HIRED"/>
+        <button type="submit">Contratar</button>
+      </form>
+    </section>
+
+    <section th:if="${app.status() == 'REJECTED'}">
+      <h2>Reabrir</h2>
+      <p>Vuelve al proceso en la columna que tenía, con su historial (D3).</p>
+      <form th:attr="hx-post=@{/app/pipeline/applications/{id}/reopening(id=${app.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML">
+        <input type="hidden" name="version" th:value="${app.version()}"/>
+        <button type="submit">Reabrir postulación</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Historial</h2>
+      <ol class="history">
+        <li th:each="step : ${history}">
+          <strong th:text="${step.status()}">En proceso</strong> · <span th:text="${step.stage()}">Recibida</span>
+          <span th:if="${step.reason() != null}" th:text="|· ${step.reason()}|">· motivo</span>
+          · <span th:text="${step.by()}">Candidato</span> · <span th:text="${step.on()}">2026-11-28</span>
+        </li>
+      </ol>
+    </section>
+  </div>
+</main>
+</body>
+</html>

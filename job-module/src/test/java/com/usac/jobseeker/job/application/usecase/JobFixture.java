@@ -163,6 +163,45 @@ public final class JobFixture {
     }
 
     @Override
+    public List<JobPosting> findOwned(AccountId owner, long offset, int limit) {
+      return owned(owner).skip(offset).limit(limit).toList();
+    }
+
+    @Override
+    public long countOwned(AccountId owner) {
+      return owned(owner).count();
+    }
+
+    @Override
+    public List<JobPosting> findVisibleToCandidates(AccountId excluded, long offset, int limit) {
+      return visible(excluded).skip(offset).limit(limit).toList();
+    }
+
+    @Override
+    public long countVisibleToCandidates(AccountId excluded) {
+      return visible(excluded).count();
+    }
+
+    private java.util.stream.Stream<JobPosting> owned(AccountId owner) {
+      return postings.values().stream()
+          .filter(p -> p.isOwnedBy(owner) && p.status() != JobStatus.DELETED)
+          .sorted(
+              java.util.Comparator.comparing(JobPosting::createdAt)
+                  .reversed()
+                  .thenComparing(p -> p.id().value()));
+    }
+
+    // Lo mismo que el SQL real: publicadas antes que cerradas, de la más reciente a la más vieja.
+    private java.util.stream.Stream<JobPosting> visible(AccountId excluded) {
+      return postings.values().stream()
+          .filter(p -> p.status().isVisibleToCandidates() && !p.isOwnedBy(excluded))
+          .sorted(
+              java.util.Comparator.comparing((JobPosting p) -> p.status() == JobStatus.CLOSED)
+                  .thenComparing(JobPosting::publishedAt, java.util.Comparator.reverseOrder())
+                  .thenComparing(p -> p.id().value()));
+    }
+
+    @Override
     public List<JobRequirement> findByPosting(JobPostingId id) {
       return requirements.getOrDefault(id, List.of());
     }

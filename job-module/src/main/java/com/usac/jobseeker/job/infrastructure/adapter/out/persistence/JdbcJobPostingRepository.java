@@ -32,6 +32,9 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 public class JdbcJobPostingRepository implements JobPostingStorePort {
 
   private static final String ID = "id";
+  private static final String OWNER = "owner";
+  private static final String LIMIT = "limit";
+  private static final String OFFSET = "offset";
   private static final String COLUMNS =
       "id, recruiter_account_id, title, description, modality, country, salary_min, salary_max,"
           + " salary_currency, salary_period, status, accepting_applications, recruiting_stage,"
@@ -76,6 +79,56 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
         .list();
   }
 
+  // idx_jp_recruiter (cuenta, creación desc) sirve el filtro y el orden; `id` desempata para que
+  // una página no repita ni salte filas con la misma fecha.
+  @Override
+  public List<JobPosting> findOwned(AccountId owner, long offset, int limit) {
+    return jdbc.sql(
+            SELECT
+                + " where recruiter_account_id = :owner and status <> 'DELETED'"
+                + " order by created_at desc, id limit :limit offset :offset")
+        .param(OWNER, owner.value())
+        .param(LIMIT, limit)
+        .param(OFFSET, offset)
+        .query((rows, n) -> postingOf(rows))
+        .list();
+  }
+
+  @Override
+  public long countOwned(AccountId owner) {
+    return jdbc.sql(
+            "select count(*) from job_postings where recruiter_account_id = :owner"
+                + " and status <> 'DELETED'")
+        .param(OWNER, owner.value())
+        .query(Long.class)
+        .single();
+  }
+
+  // BR-JOB-11: el estado visible se filtra aquí, en SQL, nunca después en memoria (TDD de job §5,
+  // regla 4). Las cerradas van detrás de las publicadas: siguen visibles, pero ya no reciben.
+  @Override
+  public List<JobPosting> findVisibleToCandidates(AccountId excludedOwner, long offset, int limit) {
+    return jdbc.sql(
+            SELECT
+                + " where status in ('PUBLISHED', 'CLOSED') and recruiter_account_id <> :owner"
+                + " order by status = 'CLOSED', published_at desc, id limit :limit offset :offset")
+        .param(OWNER, excludedOwner.value())
+        .param(LIMIT, limit)
+        .param(OFFSET, offset)
+        .query((rows, n) -> postingOf(rows))
+        .list();
+  }
+
+  @Override
+  public long countVisibleToCandidates(AccountId excludedOwner) {
+    return jdbc.sql(
+            "select count(*) from job_postings where status in ('PUBLISHED', 'CLOSED')"
+                + " and recruiter_account_id <> :owner")
+        .param(OWNER, excludedOwner.value())
+        .query(Long.class)
+        .single();
+  }
+
   // El candado de transacción por reclutador pone en fila las publicaciones de una misma cuenta:
   // sin
   // él, dos simultáneas contarían ambas «una menos que el tope» y pasarían las dos. Es por cuenta,
@@ -89,7 +142,7 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
     return jdbc.sql(
             "select count(*) from job_postings where recruiter_account_id = :owner"
                 + " and status = 'PUBLISHED'")
-        .param("owner", owner.value())
+        .param(OWNER, owner.value())
         .query(Long.class)
         .single();
   }
@@ -106,7 +159,7 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
                     + " :salaryMax, :currency, :period, :status, :accepting, :stage, :version,"
                     + " :createdAt, :updatedAt, :publishedAt, :closedAt, :archivedAt, :deletedAt)"),
             posting)
-        .param("owner", posting.recruiterAccountId().value())
+        .param(OWNER, posting.recruiterAccountId().value())
         .param("createdAt", utc(posting.createdAt()))
         .update();
   }

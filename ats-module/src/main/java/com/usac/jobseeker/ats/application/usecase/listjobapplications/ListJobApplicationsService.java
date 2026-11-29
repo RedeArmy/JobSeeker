@@ -79,7 +79,7 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
     if (!capabilities.isRecruiter(query.recruiter())) {
       throw failed("forbidden", new ForbiddenCapabilityException());
     }
-    if (!jobs.owns(query.recruiter(), query.jobPostingId())) {
+    if (jobs.jobStatus(query.recruiter(), query.jobPostingId()).isEmpty()) {
       throw failed("not_found", new NotFoundException());
     }
     // Se pide una de más para saber si la vacante pasa del tope sin contarlas todas.

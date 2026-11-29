@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mi postulación · JobSeeker</title>
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <!-- Como en las demás pantallas: un 422 solo reemplaza la zona de errores; sin eval ni estilos en
+       línea (CSP estricta). -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"responseHandling":[{"code":"422","swap":true,"error":false,"target":"#application-errors","swapOverride":"outerHTML"},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/applications}">Mis postulaciones</a></p>
+
+  <div id="application-content" th:fragment="content">
+    <h1 th:text="${mine.job()}">Backend</h1>
+    <p><span class="badge" th:if="${mine.jobMark() != null}" th:text="${mine.jobMark()}">Cerrada</span></p>
+
+    <div id="application-errors" th:fragment="errors" role="alert" aria-live="polite">
+      <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+      <ul class="errors" th:if="${errors != null and !errors.isEmpty()}">
+        <li th:each="message : ${errors}" th:text="${message}">error</li>
+      </ul>
+    </div>
+
+    <p>Estado: <strong th:text="${mine.state()}">En revisión</strong></p>
+    <p>Postulaste el <span th:text="${mine.appliedOn()}">2026-11-28</span>;
+      último cambio el <span th:text="${mine.updatedOn()}">2026-11-28</span>.</p>
+
+    <section>
+      <h2>Historial</h2>
+      <!-- BR-TRACK-02: cada cambio es visible, con quién lo hizo y cuándo. -->
+      <ol class="history">
+        <li th:each="step : ${history}">
+          <strong th:text="${step.state()}">Recibida</strong>
+          · <span th:text="${step.by()}">Tú</span> · <span th:text="${step.on()}">2026-11-28</span>
+        </li>
+      </ol>
+    </section>
+
+    <section th:if="${mine.active()}">
+      <h2>Retirar la postulación</h2>
+      <p>Dejas el proceso. Podrás volver a postular a esta vacante mientras acepte postulaciones.</p>
+      <form th:attr="hx-post=@{/app/applications/{id}/withdrawal(id=${mine.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML"
+            hx-confirm="¿Seguro que quieres retirar tu postulación?">
+        <button type="submit" class="danger">Retirar postulación</button>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>

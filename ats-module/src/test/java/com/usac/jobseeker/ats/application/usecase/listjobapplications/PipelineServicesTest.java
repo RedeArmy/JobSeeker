@@ -72,7 +72,10 @@ class PipelineServicesTest {
   private ListJobApplicationsService list() {
     return new ListJobApplicationsService(
         capabilities,
-        (owner, jobId) -> owner.equals(recruiter) && jobId.equals(job),
+        (owner, jobId) ->
+            owner.equals(recruiter) && jobId.equals(job)
+                ? java.util.Optional.of("PUBLISHED")
+                : java.util.Optional.empty(),
         store,
         (jobId, ids) -> {
           Map<UUID, ApplicantScoresPort.Score> found = new HashMap<>();
@@ -90,7 +93,10 @@ class PipelineServicesTest {
   private final GetApplicationService get =
       new GetApplicationService(
           capabilities,
-          (owner, jobId) -> owner.equals(recruiter) && jobId.equals(job),
+          (owner, jobId) ->
+              owner.equals(recruiter) && jobId.equals(job)
+                  ? java.util.Optional.of("PUBLISHED")
+                  : java.util.Optional.empty(),
           store,
           (jobId, ids) -> Map.of(),
           profiles,

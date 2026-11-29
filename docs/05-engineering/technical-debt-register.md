@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.28 — Spring Boot 4.2: TD-023 resuelta (TD-R58) y TD-049 nueva (fin de soporte de la 4.2) |
+| **Versión** | 1.30 — TD-050 resuelta (TD-R60): pantallas de vacantes y `listjobpostings` |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 8 · **Planificadas:** 5 · **Resueltas:** 58 · **Aceptadas:** 7.
+- **Abiertas:** 8 · **Planificadas:** 4 · **Resueltas:** 60 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -75,7 +75,6 @@ Corte: 27-nov-2026.
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
-| TD-040 | `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa | Dominio | S3 | S | Leída | Planificada | Postulación y pipeline mínimos (`ats`) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
 
 ### Fichas
@@ -199,17 +198,6 @@ Corte: 27-nov-2026.
 - **Criterio de cierre:** Sinónimos conocidos cubren el mismo requisito y la experiencia relevante sustituye al total, medido en el conjunto dorado.
 - **Referencias:** ADR-0019; `12-lectura-por-lotes-y-persistencia-del-puntaje.md` §4
 
-#### TD-040 — `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa
-
-**Dominio** · **S3 Media** · esfuerzo **S** · confianza **Leída** · **Planificada**
-
-- **Evidencia:** `ats` ya la llama al postular, dentro de la transacción de la postulación, y una prueba de punta a punta comprueba la copia (27-nov-2026). Falta el cambio de etapa, que llega con `changeapplicationstage` (sub-paso 5 de `ats`).
-- **Interés (qué cuesta no pagarla):** Sin la llamada, el reclutador evaluaría el perfil que el candidato edite después y no el que presentó (ADR-0017, F6), y no habría historial del puntaje por etapa.
-- **Disparador:** Postulación y pipeline mínimos (`ats`).
-- **Remediación propuesta:** Que el caso de uso de postular llame a `snapshotapplicationprofile` con `APPLIED` y el de cambio de etapa con `STAGE_CHANGED`, dentro de la misma transacción de la postulación, pasando el identificador opaco de la postulación.
-- **Criterio de cierre:** Una postulación de punta a punta deja su copia del perfil y la foto del puntaje, probado en un e2e de `ats`.
-- **Referencias:** `docs/03-architecture/tdd/matching-module.md` §4 y §10.4
-
 #### TD-049 — Fin de soporte de Spring Boot 4.2 (31-dic-2027)
 
 **Plataforma** · **S3 Media** · esfuerzo **L** · confianza **Medida** · **Planificada**
@@ -283,6 +271,8 @@ Corte: 27-nov-2026.
 | TD-R56 | `idempotency_keys` sin escritor ni purga (TD-010) | Arquitectura | S4 | 2026-11-27 | Rama `feat/ats-submit-application` | Postular es el primer endpoint con `Idempotency-Key`. Puerto `IdempotencyKeysPort` en `common` y adaptador `JdbcIdempotencyKeys` en `app`: la reserva es un `INSERT … ON CONFLICT DO NOTHING` en la transacción del efecto, así un reintento simultáneo espera al primero y recibe su respuesta, y si el efecto falla la clave queda libre. Purga cada hora con retención de 24 h (`jobseeker.idempotency.retention`, nunca menos de una hora), por tandas y con su métrica. Probado contra Postgres, también la espera entre dos transacciones. |
 | TD-R57 | El recálculo no creaba el puntaje de una postulación enviada antes de que existiera el vector | Dominio | S2 | 2026-11-28 | Rama `feat/ats-tracker-and-pipeline` | Encontrada al construir el pipeline: el recálculo solo recorría `compatibility_scores_current`, así que una postulación sin vector al postular quedaba «pendiente» para siempre. Ahora recorre también los pares de `application_profile_snapshots` (índice nuevo `idx_aps_job`) y los guarda con el motivo `APPLIED`. Probado por perfil y por vacante, y que un sugerido sigue sugerido; de punta a punta con el Ollama simulado (postular sin vectores, embeber, y el pipeline pasa de `PENDING` a `OK`), una prueba que falla si se quita la corrección. |
 | TD-R58 | Fin de soporte de Spring Boot 4.1 (TD-023) | Plataforma | S3 | 2026-11-28 | #70 y rama `docs/boot-4.2-baseline` | La aplicación pasó a Spring Boot 4.2.0, la última *minor*, con soporte hasta el 31-dic-2027: se cumple el criterio de cierre. Verificado con la CI de `main`, `mvn verify` completo y la prueba de humo del JAR; registrado en el ADR-0014 (versión 1.3). El próximo fin de soporte se sigue en TD-049. |
+| TD-R59 | `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa (TD-040) | Dominio | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | Postular ya lo hacía (#62); `changeapplicationstage` pide ahora la foto `STAGE_CHANGED` en la misma transacción del cambio. Probado de punta a punta con el Ollama simulado: tras postular y mover de etapa, `compatibility_score_snapshots` tiene `APPLIED` y `STAGE_CHANGED`. |
+| TD-R60 | Sin pantallas de vacantes: el candidato no podía postular desde la web ni el reclutador llegar a su pipeline (TD-050) | Producto | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | `listjobpostings` (sub-paso 5 de `job`, filtrado en SQL) con su API, y las pantallas `/app/jobs` (listado), `/app/jobs/{id}` (detalle con el botón de postular, que atiende `tracker` con `submitapplication` y una clave de idempotencia) y `/app/jobs/mine` (con el enlace al pipeline). `JobScreensIntegrationTest` cumple el criterio de cierre: un candidato postula y un reclutador llega a su pipeline solo con el navegador. Crear y editar vacantes sigue por la API (`tdd/job-module.md` §12). |
 
 ## 7. Deuda aceptada
 
@@ -329,6 +319,8 @@ Corte: 27-nov-2026.
 | 1.26 | 2026-11-27 | Sub-pasos 1 y 2 de `ats` (postular): se paga TD-010 (TD-R56) y TD-040 queda a medias (falta el cambio de etapa). Quedan 12 abiertas o planificadas, 56 resueltas y 7 aceptadas. |
 | 1.27 | 2026-11-28 | Sub-pasos 3 y 4 de `ats` (retirar, tracker, pipeline y detalle). Se registra TD-048, el disparador de la proyección del pipeline que D4 pedía anotar, y se resuelve TD-R57, un hueco del recálculo encontrado al construirlo. Quedan 13 abiertas o planificadas, 57 resueltas y 7 aceptadas. |
 | 1.28 | 2026-11-28 | Spring Boot 4.2.0 en `main` (PR #70), verificado y registrado en el ADR-0014: TD-023 se resuelve (TD-R58) y TD-049 sigue el fin de soporte de la 4.2. |
+| 1.29 | 2026-11-28 | Sub-pasos 5 y 6 de `ats`: la Ola 1 de postulación y pipeline queda completa. TD-040 se resuelve (TD-R59) y se registra TD-050, las pantallas de vacantes que faltan para usar el producto solo con el navegador. |
+| 1.30 | 2026-11-28 | TD-050 se resuelve (TD-R60) con `listjobpostings` y las pantallas de vacantes. |
 
 ## 9. Plantilla de ficha
 

@@ -2,6 +2,7 @@ package com.usac.jobseeker.cv.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.common.application.storage.FilePurpose;
 import com.usac.jobseeker.common.domain.rules.FileType;
+import com.usac.jobseeker.cv.application.usecase.presigncvdownload.CvVersionLookupPort;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.CvFileReferencePort;
 import com.usac.jobseeker.cv.application.usecase.uploadcv.CvFileStorePort;
 import com.usac.jobseeker.cv.domain.model.CandidateProfileId;
@@ -23,7 +24,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * anonimizar no salen de ninguna lectura. «Una sola vigente por perfil» la garantiza el índice
  * único parcial; el bloqueo del perfil ordena las altas simultáneas para que nunca choquen con él.
  */
-public class JdbcCvFileRepository implements CvFileStorePort, CvFileReferencePort {
+public class JdbcCvFileRepository
+    implements CvFileStorePort, CvFileReferencePort, CvVersionLookupPort {
 
   private static final String PROFILE = "profile";
   private static final String COLUMNS =
@@ -62,6 +64,25 @@ public class JdbcCvFileRepository implements CvFileStorePort, CvFileReferencePor
         .param(PROFILE, profile.value())
         .param("id", fileId)
         .query(JdbcCvFileRepository::fileOf)
+        .optional();
+  }
+
+  // A diferencia del resto, incluye las borradas: `ats` responde 410 y no 404 cuando el titular
+  // eliminó su cuenta (BR-DATA-05).
+  @Override
+  public Optional<CvVersion> findVersion(UUID candidateProfileId, UUID cvFileId) {
+    return jdbc.sql(
+            "select object_key, display_name, file_type, deleted_at is not null as deleted"
+                + " from candidate_cv_files where candidate_profile_id = :profile and id = :id")
+        .param(PROFILE, candidateProfileId)
+        .param("id", cvFileId)
+        .query(
+            (rows, n) ->
+                new CvVersion(
+                    rows.getString("object_key"),
+                    rows.getString("display_name"),
+                    FileType.valueOf(rows.getString("file_type")),
+                    rows.getBoolean("deleted")))
         .optional();
   }
 

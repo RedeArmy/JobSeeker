@@ -1,0 +1,58 @@
+package com.usac.jobseeker.job.application.usecase.listjobpostings;
+
+import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
+import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
+import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.domain.model.JobPosting;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Se registra como bean en `infrastructure.config` (ADR-0015, ARCH-02). Cada listado exige su
+ * capacidad (BR-ACCT-04: cada una se comporta como si fuera la única de la cuenta) y se filtra en
+ * SQL, no en memoria (TDD de job §5, regla 4). El listado general excluye las vacantes propias de
+ * quien lo pide: no puede postular a ellas (BR-ACCT-05) y ya las ve en el suyo.
+ *
+ * <p>La página y el total se leen en la misma transacción de solo lectura; aun así pueden diferir
+ * si otra transacción publica en medio, lo que en un listado es aceptable.
+ */
+public class ListJobPostingsService implements ListJobPostingsUseCase {
+
+  private static final String USE_CASE = "list_job_postings";
+
+  private final JobPostingStorePort postings;
+  private final CapabilityPort capabilities;
+  private final UseCaseMetricsPort metrics;
+
+  public ListJobPostingsService(
+      JobPostingStorePort postings, CapabilityPort capabilities, UseCaseMetricsPort metrics) {
+    this.postings = Objects.requireNonNull(postings, "postings");
+    this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public JobPostingPage execute(ListJobPostingsQuery query) {
+    boolean mine = query.scope() == ListJobPostingsQuery.Scope.MINE;
+    boolean allowed =
+        mine ? capabilities.isRecruiter(query.viewer()) : capabilities.isCandidate(query.viewer());
+    if (!allowed) {
+      metrics.count(USE_CASE, "forbidden");
+      throw new ForbiddenCapabilityException();
+    }
+    List<JobPosting> content;
+    long total;
+    if (mine) {
+      content = postings.findOwned(query.viewer(), query.offset(), query.size());
+      total = postings.countOwned(query.viewer());
+    } else {
+      content = postings.findVisibleToCandidates(query.viewer(), query.offset(), query.size());
+      total = postings.countVisibleToCandidates(query.viewer());
+    }
+    metrics.count(USE_CASE, mine ? "mine" : "open");
+    return new JobPostingPage(content, query.page(), query.size(), total, mine);
+  }
+}

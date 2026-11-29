@@ -1182,6 +1182,32 @@ class MatchingEmbeddingEndToEndIntegrationTest {
     assertThat(storedReason(pair.candidate(), pair.jobId())).isEqualTo("APPLIED");
   }
 
+  // TD-040, cerrada: postular deja la foto APPLIED y cada cambio de etapa otra STAGE_CHANGED, así
+  // el
+  // reclutador tiene el historial del puntaje por etapa.
+  @Test
+  void movingAnApplicationToAnotherStageLeavesAStageChangedSnapshot() throws Exception {
+    Pair pair = candidateAndPublishedJob();
+    withCv(pair.candidate());
+    String application = applyTo(pair.candidate(), pair.jobId());
+
+    mvc.perform(
+            authed(put("/api/v1/ats/applications/" + application + "/stage"), pair.owner())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stage").value("INTERVIEW"));
+
+    assertThat(
+            jdbc.queryForList(
+                "select reason from compatibility_score_snapshots where candidate_profile_id = ?"
+                    + " and job_posting_id = ?::uuid order by created_at",
+                String.class,
+                pair.profileId(),
+                pair.jobId()))
+        .containsExactly("APPLIED", "STAGE_CHANGED");
+  }
+
   // TD-R57: si al postular aún no había vectores, el pipeline dice «pendiente», y el puntaje
   // aparece cuando el trabajador los calcula, guardado como APPLIED. Antes quedaba pendiente para
   // siempre, porque el recálculo solo recorría los pares que ya tenían puntaje.

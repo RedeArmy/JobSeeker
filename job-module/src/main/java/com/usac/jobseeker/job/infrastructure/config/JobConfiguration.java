@@ -18,6 +18,8 @@ import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobSt
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateUseCase;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesService;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
+import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsService;
+import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsService;
@@ -82,6 +84,12 @@ class JobConfiguration {
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics) {
     return new GetJobPostingService(postings, requirements, capabilities, metrics);
+  }
+
+  @Bean
+  ListJobPostingsUseCase listJobPostingsUseCase(
+      JdbcJobPostingRepository postings, CapabilityPort capabilities, UseCaseMetricsPort metrics) {
+    return new ListJobPostingsService(postings, capabilities, metrics);
   }
 
   @Bean

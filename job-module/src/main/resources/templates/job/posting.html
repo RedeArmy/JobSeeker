@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title th:text="|${job.title()} · JobSeeker|">Vacante · JobSeeker</title>
+  <!-- ADR-0020: el token CSRF viaja en una <meta>; HTMX lo adjunta a cada petición (hx-headers). -->
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <!-- Un 422 solo reemplaza la zona de errores de postular; sin eval ni estilos en línea (CSP). -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"responseHandling":[{"code":"422","swap":true,"error":false,"target":"#apply-errors","swapOverride":"outerHTML"},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <p th:if="${job.owner()}"><a th:href="@{/app/jobs/mine}">Mis vacantes</a></p>
+  <p th:unless="${job.owner()}"><a th:href="@{/app/jobs}">Vacantes</a></p>
+  <h1 th:text="${job.title()}">Backend</h1>
+  <p>
+    <span class="badge" th:if="${job.owner() or job.closed()}" th:text="${job.status()}">Publicada</span>
+    <span th:if="${job.modality() != null}" th:text="${job.modality()}">Remoto</span>
+    <span th:if="${job.country() != null}" th:text="|· ${job.country()}|">· GT</span>
+    <span th:if="${job.salary() != null}" th:text="|· ${job.salary()}|">· 3000 USD al mes</span>
+  </p>
+  <p class="hint" th:if="${job.publishedOn() != null}" th:text="|Publicada el ${job.publishedOn()}|">Publicada</p>
+
+  <p th:if="${job.owner()}"><a th:href="@{/app/jobs/{id}/pipeline(id=${job.id()})}">Ver el pipeline</a></p>
+
+  <p class="description" th:text="${job.description()}">Descripción</p>
+
+  <section th:unless="${requirements.isEmpty()}">
+    <h2>Requisitos</h2>
+    <ul>
+      <li th:each="r : ${requirements}" th:text="${r}">Java</li>
+    </ul>
+  </section>
+
+  <!-- BR-JOB-11 y BR-JOB-10: una cerrada se ve pero no recibe, y una pausa se avisa. -->
+  <p class="notice" th:if="${!job.owner() and job.closed()}">Esta vacante está cerrada: ya no recibe postulaciones.</p>
+  <p class="notice" th:if="${!job.owner() and !job.closed() and job.paused()}">Esta vacante no está recibiendo postulaciones por ahora.</p>
+
+  <!-- Postular lo atiende `tracker` (que llama a `ats`): responde con el fragmento que reemplaza
+       #apply, o con un 422 que reemplaza #apply-errors. La clave hace idempotente el envío. -->
+  <section id="apply" th:if="${applyKey != null}">
+    <h2>Postular</h2>
+    <div id="apply-errors" role="alert" aria-live="polite"></div>
+    <form th:attr="hx-post=@{/app/jobs/{id}/application(id=${job.id()})}"
+          hx-target="#apply" hx-swap="outerHTML">
+      <input type="hidden" name="idempotencyKey" th:value="${applyKey}"/>
+      <p>Se enviará tu CV vigente junto con tu perfil de candidato.</p>
+      <button type="submit">Postular</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

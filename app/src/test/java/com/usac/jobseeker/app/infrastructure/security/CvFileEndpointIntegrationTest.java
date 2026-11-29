@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -500,6 +501,85 @@ class CvFileEndpointIntegrationTest {
             + " on p.id = f.candidate_profile_id where p.account_id = ?",
         Integer.class,
         account);
+  }
+
+  // ---- el CV con que se postuló, desde el pipeline de `ats` (sub-paso 5) ----
+
+  private String publishedJob(UUID recruiter) throws Exception {
+    String created =
+        mvc.perform(
+                authed(post("/api/v1/job/postings"), recruiter)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"Backend\",\"description\":\"Java\",\"version\":0}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(created, "$.id");
+    mvc.perform(
+            authed(put("/api/v1/job/postings/" + id + "/requirements"), recruiter)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"requirements\":[{\"type\":\"SKILL\",\"skillName\":\"Java\","
+                        + "\"minLevel\":3,\"mandatory\":true}],\"version\":1}"))
+        .andExpect(status().isOk());
+    mvc.perform(
+            authed(post("/api/v1/job/postings/" + id + "/transitions"), recruiter)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":\"PUBLISHED\",\"version\":2}"))
+        .andExpect(status().isOk());
+    return id;
+  }
+
+  // ADR-0021 §3 y §5: el reclutador descarga la versión con que se postuló, no la vigente, por una
+  // URL firmada; tras anonimizar al candidato, ese CV ya no existe (410, BR-DATA-05).
+  @Test
+  void theRecruiterDownloadsTheCvSentWithTheApplicationAndItIsGoneAfterAnonymizing()
+      throws Exception {
+    UUID candidate = withCandidateProfile();
+    mvc.perform(authed(multipart(CV).file(file("CV enviado.pdf", PDF)), candidate))
+        .andExpect(status().isCreated());
+    UUID recruiter = UUID.randomUUID();
+    jdbc.update("insert into accounts (id, is_recruiter_enabled) values (?, true)", recruiter);
+    String job = publishedJob(recruiter);
+    String application =
+        JsonPath.read(
+            mvc.perform(authed(post("/api/v1/ats/jobs/" + job + "/applications"), candidate))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    byte[] newer = "%PDF-1.7\nversión posterior\n%%EOF".getBytes(StandardCharsets.UTF_8);
+    mvc.perform(authed(multipart(CV).file(file("CV nuevo.pdf", newer)), candidate))
+        .andExpect(status().isCreated());
+
+    String location =
+        mvc.perform(authed(get("/api/v1/ats/applications/" + application + "/cv"), recruiter))
+            .andExpect(status().isFound())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andReturn()
+            .getResponse()
+            .getHeader("Location");
+    HttpResponse<byte[]> download =
+        HTTP.send(
+            HttpRequest.newBuilder(URI.create(location)).build(),
+            HttpResponse.BodyHandlers.ofByteArray());
+    assertThat(download.statusCode()).isEqualTo(200);
+    assertThat(download.body()).as("la versión con que postuló").isEqualTo(PDF);
+
+    UUID other = UUID.randomUUID();
+    jdbc.update("insert into accounts (id, is_recruiter_enabled) values (?, true)", other);
+    mvc.perform(authed(get("/api/v1/ats/applications/" + application + "/cv"), other))
+        .andExpect(status().isNotFound());
+
+    anonymize.execute(
+        new com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata
+            .AnonymizeProfileDataCommand(
+            new com.usac.jobseeker.common.domain.model.AccountId(candidate)));
+    mvc.perform(authed(get("/api/v1/ats/applications/" + application + "/cv"), recruiter))
+        .andExpect(status().isGone())
+        .andExpect(jsonPath("$.error.code").value("RESOURCE_GONE"));
   }
 
   private UUID withCandidateProfile() throws Exception {
