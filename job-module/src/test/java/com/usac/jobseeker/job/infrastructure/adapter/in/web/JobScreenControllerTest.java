@@ -133,8 +133,7 @@ class JobScreenControllerTest {
               assertThat(r.publishedOn()).isEqualTo("2026-11-28");
               assertThat(r.paused()).isFalse();
             });
-    assertThat(model).containsEntry("previous", 0);
-    assertThat(model).containsEntry("next", 2);
+    assertThat(model).containsEntry("previous", 0).containsEntry("next", 2);
   }
 
   @Test
