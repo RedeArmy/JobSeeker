@@ -108,6 +108,13 @@ Cada entorno tiene **su propia** clave. Van en el gestor de secretos del entorno
 
 ### 10.2 Crear, verificar, rotar y revocar
 
+**Antes de empezar** hacen falta las cuatro cosas; si falta una, no se crea la clave:
+
+1. El Clavaris de ese entorno, encendido y alcanzable por `https` (`CLAVARIS_ADMIN_BASE_URL`).
+2. La organización de JobSeeker registrada en él (`CLAVARIS_ORGANIZATION_ID`).
+3. Su credencial de plataforma, de quien opera ese Clavaris (`CLAVARIS_PLATFORM_CLIENT_ID` y `…_SECRET`).
+4. Un JobSeeker desplegado en ese entorno, con un gestor de secretos donde guardar la clave: una clave sin dónde guardarse es un secreto de borrado suelto.
+
 `scripts/clavaris-secret-key.sh` (su cabecera lista las variables). La credencial de plataforma de Clavaris, que alcanza todas las organizaciones, la usa solo el operador de Clavaris para esa ejecución; JobSeeker no la guarda.
 
 1. **Crear:** `scripts/clavaris-secret-key.sh create ./clave.env`. Se niega si ya hay una clave de borrado activa y no imprime el secreto.

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.36 — TD-R66: el borrado en Clavaris ya no se da por perdido; TD-057: crear la Secret Key en cada entorno real |
+| **Versión** | 1.37 — TD-057: requisitos y estado de los entornos |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -195,8 +195,9 @@ Corte: 27-nov-2026.
 
 - **Evidencia:** todo lo que depende del repositorio está hecho (script, variables en el contenedor, arranque que falla en `prod`, reintento y alerta; `tdd/account-lifecycle.md` §10), pero no existe ningún entorno donde crear la clave.
 - **Interés (qué cuesta no pagarla):** sin la clave no se puede cumplir BR-DATA-06; en `prod` la aplicación ni arranca.
+- **Estado al 30-nov-2026:** JobSeeker no tiene ningún entorno desplegado (`cd-staging.yml` es un marcador de posición y ADR-0026 sigue propuesto). Clavaris sí tiene un entorno de preproducción, pero su máquina estaba apagada ese día y su último despliegue registrado (25-nov-2026) falló; el anterior fue correcto. No se ha comprobado que la organización de JobSeeker exista en él.
 - **Disparador:** al crear *staging* y producción (ADR-0026).
-- **Remediación propuesta:** seguir `tdd/account-lifecycle.md` §10.2 en cada uno, con la credencial de plataforma de su Clavaris.
+- **Remediación propuesta:** con los requisitos de `tdd/account-lifecycle.md` §10.2 cumplidos, seguir sus pasos en cada uno, con la credencial de plataforma de su Clavaris.
 - **Criterio de cierre:** `scripts/clavaris-secret-key.sh verify` pasa en cada entorno real.
 - **Referencias:** ADR-0013, ADR-0026, `docs/03-architecture/tdd/account-lifecycle.md` §10
 
@@ -357,6 +358,7 @@ Corte: 27-nov-2026.
 | 1.34 | 2026-11-29 | TD-053 se resuelve (TD-R63) con BR-JOB-26. Se registran TD-055 y TD-056. |
 | 1.35 | 2026-11-29 | TD-055 y TD-056 se resuelven (TD-R64 y TD-R65). |
 | 1.36 | 2026-11-30 | TD-R66 (reintento del borrado en Clavaris y entrega de la clave) y TD-057 (crearla en cada entorno real). |
+| 1.37 | 2026-11-30 | TD-057: requisitos para crear la clave y estado de los entornos; sigue sin poder pagarse. |
 
 ## 9. Plantilla de ficha
 
