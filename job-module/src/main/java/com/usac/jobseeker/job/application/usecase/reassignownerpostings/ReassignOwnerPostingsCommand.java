@@ -10,17 +10,22 @@ public sealed interface ReassignOwnerPostingsCommand {
 
   AccountId owner();
 
+  // Los tres movimientos exigen la cuenta dueña con el mismo mensaje.
+  private static void requireOwner(AccountId owner) {
+    Objects.requireNonNull(owner, "owner");
+  }
+
   /** Pidió eliminarse o canceló: el estado actual dice cuál de las dos. */
   record DeletionStateChanged(AccountId owner) implements ReassignOwnerPostingsCommand {
     public DeletionStateChanged {
-      Objects.requireNonNull(owner, "owner");
+      requireOwner(owner);
     }
   }
 
   /** Venció la gracia. */
   record Anonymized(AccountId owner) implements ReassignOwnerPostingsCommand {
     public Anonymized {
-      Objects.requireNonNull(owner, "owner");
+      requireOwner(owner);
     }
   }
 
@@ -28,7 +33,7 @@ public sealed interface ReassignOwnerPostingsCommand {
   record LeftCompany(AccountId owner, UUID companyId, Optional<AccountId> backup)
       implements ReassignOwnerPostingsCommand {
     public LeftCompany {
-      Objects.requireNonNull(owner, "owner");
+      requireOwner(owner);
       Objects.requireNonNull(companyId, "companyId");
       Objects.requireNonNull(backup, "backup");
     }

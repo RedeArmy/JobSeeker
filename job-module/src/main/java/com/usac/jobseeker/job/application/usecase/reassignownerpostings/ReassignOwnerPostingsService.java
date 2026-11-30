@@ -51,10 +51,9 @@ public class ReassignOwnerPostingsService implements ReassignOwnerPostingsUseCas
     Instant now = clock.instant();
     Result result =
         switch (command) {
-          case ReassignOwnerPostingsCommand.DeletionStateChanged changed ->
-              onDeletionState(changed.owner(), now);
-          case ReassignOwnerPostingsCommand.Anonymized anonymized ->
-              onAnonymized(anonymized.owner(), now);
+          case ReassignOwnerPostingsCommand.DeletionStateChanged(var owner) ->
+              onDeletionState(owner, now);
+          case ReassignOwnerPostingsCommand.Anonymized(var owner) -> onAnonymized(owner, now);
           case ReassignOwnerPostingsCommand.LeftCompany left -> onLeft(left, now);
         };
     change.done(USE_CASE, outcomeOf(result));

@@ -44,6 +44,12 @@ public class GetRecontactScopeService implements GetRecontactScopeUseCase {
   @Override
   @Transactional(readOnly = true)
   public boolean canInviteTo(AccountId recruiter, UUID jobPostingId) {
+    return invitable(recruiter, jobPostingId);
+  }
+
+  // Sin anotación: la usan los dos métodos públicos, cada uno ya dentro de su transacción. Llamar a
+  // uno anotado desde `this` no pasaría por el proxy de Spring.
+  private boolean invitable(AccountId recruiter, UUID jobPostingId) {
     var active = succession.plan(recruiter).companyId();
     JobPostingId id = new JobPostingId(jobPostingId);
     return active.isPresent()
@@ -60,7 +66,7 @@ public class GetRecontactScopeService implements GetRecontactScopeUseCase {
   public List<InvitablePosting> invitablePostings(AccountId recruiter) {
     var active = succession.plan(recruiter).companyId();
     return postings.findOwned(recruiter, active, 0, LIMIT).stream()
-        .filter(p -> canInviteTo(recruiter, p.id().value()))
+        .filter(p -> invitable(recruiter, p.id().value()))
         .map(p -> new InvitablePosting(p.id().value(), p.details().title()))
         .toList();
   }

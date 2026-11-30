@@ -45,7 +45,7 @@ public class JdbcLegalAcceptanceRepository implements LegalAcceptanceStorePort {
   // ON CONFLICT DO NOTHING: aceptar dos veces la misma versión conserva la primera fecha, que es la
   // evidencia de cuándo se aceptó.
   @Override
-  public void record(AccountId account, Collection<LegalDocument> documents, Instant at) {
+  public void save(AccountId account, Collection<LegalDocument> documents, Instant at) {
     jdbc.sql(
             "insert into legal_acceptances (account_id, document, version, accepted_at)"
                 + " select :account, d.document, d.version, :at"

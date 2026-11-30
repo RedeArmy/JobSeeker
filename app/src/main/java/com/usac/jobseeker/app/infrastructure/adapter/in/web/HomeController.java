@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 class HomeController {
 
   // Los textos de los avisos (BR-ACCT-16); `auth` solo guarda el código.
-  private static final Map<String, String> NOTICES =
+  private static final Map<String, String> NOTICE_TEXTS =
       Map.ofEntries(
           Map.entry(
               "MEMBERSHIP_APPROVED",
@@ -74,7 +74,7 @@ class HomeController {
         "notices",
         notices.execute(actor.id()).stream()
             .filter(n -> !n.read())
-            .map(n -> NOTICES.getOrDefault(n.type().name(), n.type().name()))
+            .map(n -> NOTICE_TEXTS.getOrDefault(n.type().name(), n.type().name()))
             .toList());
     return "app/home";
   }

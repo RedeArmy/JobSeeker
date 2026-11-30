@@ -12,5 +12,5 @@ public interface LegalAcceptanceStorePort {
   boolean acceptedAll(AccountId account, Collection<LegalDocument> documents);
 
   /** Registra la aceptación; aceptar otra vez la misma versión no cambia la fecha original. */
-  void record(AccountId account, Collection<LegalDocument> documents, Instant at);
+  void save(AccountId account, Collection<LegalDocument> documents, Instant at);
 }

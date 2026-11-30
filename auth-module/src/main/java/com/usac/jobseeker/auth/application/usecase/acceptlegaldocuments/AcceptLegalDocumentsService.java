@@ -52,7 +52,7 @@ public class AcceptLegalDocumentsService implements AcceptLegalDocumentsUseCase 
       throw new StaleStateException();
     }
     List<LegalDocument> accepted = policy.required();
-    acceptances.record(command.account(), accepted, clock.instant());
+    acceptances.save(command.account(), accepted, clock.instant());
     metrics.count(USE_CASE, "accepted");
     LOG.info("event=legal_documents_accepted documents={} Documentos legales aceptados", current);
   }

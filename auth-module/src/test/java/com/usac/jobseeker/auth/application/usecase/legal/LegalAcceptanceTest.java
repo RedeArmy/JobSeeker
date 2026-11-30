@@ -49,7 +49,7 @@ class LegalAcceptanceTest {
         }
 
         @Override
-        public void record(AccountId who, Collection<LegalDocument> documents, Instant at) {
+        public void save(AccountId who, Collection<LegalDocument> documents, Instant at) {
           documents.forEach(d -> stored.add(key(who, d)));
         }
       };
@@ -105,7 +105,8 @@ class LegalAcceptanceTest {
 
     assertThatThrownBy(() -> service.execute(oldVersion)).isInstanceOf(StaleStateException.class);
     assertThatThrownBy(() -> service.execute(missing)).isInstanceOf(StaleStateException.class);
-    assertThatThrownBy(() -> accept().execute(nothingRequired))
+    var withoutPolicy = accept();
+    assertThatThrownBy(() -> withoutPolicy.execute(nothingRequired))
         .isInstanceOf(StaleStateException.class);
     assertThat(stored).isEmpty();
     assertThat(metrics).containsOnly("accept_legal_documents:stale");

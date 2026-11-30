@@ -23,7 +23,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public class JdbcCompanyRepository implements CompanyStorePort, NoticeStorePort {
 
-  private static final String ID = "id";
   private static final String ACCOUNT = "account";
   private static final String OWNER = "owner";
   private static final String BACKUP = "backup";

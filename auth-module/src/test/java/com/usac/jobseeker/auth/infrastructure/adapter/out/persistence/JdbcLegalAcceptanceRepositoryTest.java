@@ -35,9 +35,9 @@ class JdbcLegalAcceptanceRepositoryTest {
     AccountId id = account();
 
     assertThat(repository.acceptedAll(id, List.of(TERMS, PRIVACY))).isFalse();
-    repository.record(id, List.of(TERMS), FIRST);
+    repository.save(id, List.of(TERMS), FIRST);
     assertThat(repository.acceptedAll(id, List.of(TERMS, PRIVACY))).isFalse();
-    repository.record(id, List.of(TERMS, PRIVACY), FIRST.plusSeconds(60));
+    repository.save(id, List.of(TERMS, PRIVACY), FIRST.plusSeconds(60));
 
     assertThat(repository.acceptedAll(id, List.of(TERMS, PRIVACY))).isTrue();
     assertThat(

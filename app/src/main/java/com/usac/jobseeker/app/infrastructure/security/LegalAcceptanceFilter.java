@@ -23,12 +23,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public final class LegalAcceptanceFilter extends OncePerRequestFilter {
 
-  /** La pantalla de aceptación. */
-  public static final String ACCEPTANCE_PATH = "/app/legal/acceptance";
+  /** La pantalla de aceptación: una ruta de esta aplicación, la misma que sirve `auth`. */
+  private static final String ACCEPTANCE_SCREEN = "/app/legal/acceptance";
 
   private static final Set<String> ALWAYS_OPEN =
       Set.of(
-          ACCEPTANCE_PATH, "/app/logout", "/app/account/deletion", "/api/v1/me/deletion-request");
+          ACCEPTANCE_SCREEN, "/app/logout", "/app/account/deletion", "/api/v1/me/deletion-request");
 
   private final CheckLegalAcceptanceUseCase check;
   private final boolean browser;
@@ -61,7 +61,7 @@ public final class LegalAcceptanceFilter extends OncePerRequestFilter {
           "Acepta en la web los términos y la política de privacidad vigentes para continuar.");
     } else if (Boolean.parseBoolean(request.getHeader("HX-Request"))) {
       // Un fragmento HTMX no puede mostrar la pantalla entera: se pide navegar a ella.
-      response.setHeader("HX-Redirect", ACCEPTANCE_PATH);
+      response.setHeader("HX-Redirect", ACCEPTANCE_SCREEN);
       ErrorEnvelope.write(
           request,
           response,
@@ -69,7 +69,7 @@ public final class LegalAcceptanceFilter extends OncePerRequestFilter {
           "LEGAL_ACCEPTANCE_REQUIRED",
           "Acepta los documentos vigentes para continuar.");
     } else {
-      response.sendRedirect(request.getContextPath() + ACCEPTANCE_PATH);
+      response.sendRedirect(request.getContextPath() + ACCEPTANCE_SCREEN);
     }
   }
 }
