@@ -24,12 +24,14 @@ public enum JobStatus {
   ARCHIVED,
   DELETED;
 
-  private static final Map<JobStatus, Map<JobStatus, Initiator>> TRANSITIONS =
+  // Quién puede disparar cada par. Cerrar una publicada también lo hace el sistema cuando la cuenta
+  // dueña se anonimiza (BR-JOB-23): nadie atendería sus postulaciones.
+  private static final Map<JobStatus, Map<JobStatus, Set<Initiator>>> TRANSITIONS =
       Map.of(
-          DRAFT, Map.of(PUBLISHED, Initiator.OWNER, DELETED, Initiator.OWNER),
-          PUBLISHED, Map.of(CLOSED, Initiator.OWNER),
-          CLOSED, Map.of(PUBLISHED, Initiator.OWNER, ARCHIVED, Initiator.SYSTEM),
-          ARCHIVED, Map.of(DELETED, Initiator.OWNER),
+          DRAFT, Map.of(PUBLISHED, Set.of(Initiator.OWNER), DELETED, Set.of(Initiator.OWNER)),
+          PUBLISHED, Map.of(CLOSED, Set.of(Initiator.OWNER, Initiator.SYSTEM)),
+          CLOSED, Map.of(PUBLISHED, Set.of(Initiator.OWNER), ARCHIVED, Set.of(Initiator.SYSTEM)),
+          ARCHIVED, Map.of(DELETED, Set.of(Initiator.OWNER)),
           DELETED, Map.of());
 
   /** Los estados que ven los candidatos en el listado general (BR-JOB-11). */
@@ -37,7 +39,7 @@ public enum JobStatus {
 
   /** Si el par `(this, to)` existe y lo puede disparar `by`. */
   public boolean canMoveTo(JobStatus to, Initiator by) {
-    return TRANSITIONS.get(this).get(to) == by;
+    return TRANSITIONS.get(this).getOrDefault(to, Set.of()).contains(by);
   }
 
   /**

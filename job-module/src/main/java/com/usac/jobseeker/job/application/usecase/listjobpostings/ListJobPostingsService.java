@@ -4,6 +4,7 @@ import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.SuccessionPort;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import java.util.List;
 import java.util.Objects;
@@ -25,12 +26,17 @@ public class ListJobPostingsService implements ListJobPostingsUseCase {
   private final JobPostingStorePort postings;
   private final CapabilityPort capabilities;
   private final UseCaseMetricsPort metrics;
+  private final SuccessionPort succession;
 
   public ListJobPostingsService(
-      JobPostingStorePort postings, CapabilityPort capabilities, UseCaseMetricsPort metrics) {
+      JobPostingStorePort postings,
+      CapabilityPort capabilities,
+      UseCaseMetricsPort metrics,
+      SuccessionPort succession) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.succession = Objects.requireNonNull(succession, "succession");
   }
 
   @Override
@@ -46,8 +52,10 @@ public class ListJobPostingsService implements ListJobPostingsUseCase {
     List<JobPosting> content;
     long total;
     if (mine) {
-      content = postings.findOwned(query.viewer(), query.offset(), query.size());
-      total = postings.countOwned(query.viewer());
+      // BR-JOB-26: las de una empresa que dejó desaparecen de su lista.
+      var company = succession.plan(query.viewer()).companyId();
+      content = postings.findOwned(query.viewer(), company, query.offset(), query.size());
+      total = postings.countOwned(query.viewer(), company);
     } else {
       content = postings.findVisibleToCandidates(query.viewer(), query.offset(), query.size());
       total = postings.countVisibleToCandidates(query.viewer());

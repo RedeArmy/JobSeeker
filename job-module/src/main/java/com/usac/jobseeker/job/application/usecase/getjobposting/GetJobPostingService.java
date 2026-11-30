@@ -6,6 +6,7 @@ import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.JobRequirementsStorePort;
+import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,19 @@ public class GetJobPostingService implements GetJobPostingUseCase {
   private final JobRequirementsStorePort requirements;
   private final CapabilityPort capabilities;
   private final UseCaseMetricsPort metrics;
+  private final PostingAccess access;
 
   public GetJobPostingService(
       JobPostingStorePort postings,
       JobRequirementsStorePort requirements,
       CapabilityPort capabilities,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      PostingAccess access) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.requirements = Objects.requireNonNull(requirements, "requirements");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.access = Objects.requireNonNull(access, "access");
   }
 
   @Override
@@ -44,7 +48,8 @@ public class GetJobPostingService implements GetJobPostingUseCase {
         postings
             .findById(query.id())
             .orElseThrow(() -> failed("not_found", new NotFoundException()));
-    boolean owner = posting.isOwnedBy(query.viewer());
+    // Quien dejó la empresa la ve, como mucho, como cualquier candidato (BR-JOB-26).
+    boolean owner = access.manages(query.viewer(), posting);
     // Quien no es el dueño ni candidato recibe lo mismo que ante un identificador inexistente: un
     // 403 aquí confirmaría que la vacante existe (TDD de job §5, regla 2).
     if (!owner

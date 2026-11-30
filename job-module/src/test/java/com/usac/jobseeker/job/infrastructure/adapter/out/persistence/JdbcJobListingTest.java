@@ -79,14 +79,14 @@ class JdbcJobListingTest {
         draft(owner, "borrada", CREATED.plusSeconds(4)), JobStatus.DELETED, CREATED.plusSeconds(5));
     draft(viewer, "ajena", CREATED.plusSeconds(6));
 
-    assertThat(postings.countOwned(owner)).isEqualTo(3);
-    assertThat(postings.findOwned(owner, 0, 2))
+    assertThat(postings.countOwned(owner, java.util.Optional.empty())).isEqualTo(3);
+    assertThat(postings.findOwned(owner, java.util.Optional.empty(), 0, 2))
         .extracting(JobPosting::id)
         .containsExactly(newest.id(), middle.id());
-    assertThat(postings.findOwned(owner, 2, 2))
+    assertThat(postings.findOwned(owner, java.util.Optional.empty(), 2, 2))
         .extracting(JobPosting::id)
         .containsExactly(oldest.id());
-    assertThat(postings.findOwned(owner, 4, 2)).isEmpty();
+    assertThat(postings.findOwned(owner, java.util.Optional.empty(), 4, 2)).isEmpty();
   }
 
   // BR-JOB-11: borrador, archivada y eliminada nunca aparecen; las cerradas van detrás.
@@ -122,5 +122,94 @@ class JdbcJobListingTest {
     assertThat(postings.findVisibleToCandidates(owner, 0, 1))
         .extracting(JobPosting::id)
         .containsExactly(own.id());
+  }
+
+  // BR-JOB-23: solo las publicadas de esa cuenta, para cerrarlas al anonimizarla.
+  @Test
+  void onlyThePublishedPostingsOfTheOwnerAreFoundForClosing() {
+    // Fechas viejas: no deben adelantarse a las del listado general de la otra prueba.
+    JobPosting published = published(owner, "publicada", CREATED);
+    draft(owner, "borrador", CREATED);
+    moved(published(owner, "cerrada", CREATED), JobStatus.CLOSED, CREATED.plusSeconds(1));
+    published(viewer, "ajena", CREATED);
+
+    assertThat(postings.findPublishedOwnedBy(owner))
+        .extracting(JobPosting::id)
+        .containsExactly(published.id());
+  }
+
+  // BR-JOB-24 y 25: pasan las publicadas y cerradas de la empresa, y vuelven al cancelar.
+  @Test
+  void companyPostingsMoveToTheBackupAndComeBack() {
+    UUID company = UUID.randomUUID();
+    JobPosting published = published(owner, "de la empresa", CREATED);
+    JobPosting closed =
+        moved(published(owner, "cerrada", CREATED), JobStatus.CLOSED, CREATED.plusSeconds(1));
+    JobPosting personal = published(owner, "personal", CREATED);
+    JobPosting draft = draft(owner, "borrador", CREATED);
+    postings.tagCompany(published.id(), company);
+    postings.tagCompany(closed.id(), company);
+    postings.tagCompany(draft.id(), company);
+
+    assertThat(postings.findPublishedOfCompany(owner, company))
+        .extracting(JobPosting::id)
+        .containsExactly(published.id());
+    int moved =
+        postings.transfer(
+            owner,
+            viewer,
+            company,
+            com.usac.jobseeker.job.application.support.PostingTransferPort.Reason.DELETION,
+            CREATED.plusSeconds(10));
+
+    assertThat(moved).isEqualTo(2);
+    assertThat(postings.findById(published.id()).orElseThrow().recruiterAccountId())
+        .isEqualTo(viewer);
+    assertThat(postings.findById(published.id()).orElseThrow().version())
+        .isEqualTo(published.version() + 1);
+    assertThat(postings.findById(personal.id()).orElseThrow().isOwnedBy(owner)).isTrue();
+    assertThat(postings.findById(draft.id()).orElseThrow().isOwnedBy(owner)).isTrue();
+
+    assertThat(postings.revertDeletionTransfers(owner, CREATED.plusSeconds(20))).isEqualTo(2);
+    assertThat(postings.revertDeletionTransfers(owner, CREATED.plusSeconds(30))).isZero();
+    assertThat(postings.findById(closed.id()).orElseThrow().isOwnedBy(owner)).isTrue();
+  }
+
+  // BR-JOB-26: las de una empresa solo se listan mientras sea la empresa activa.
+  @Test
+  void companyPostingsAreListedOnlyWithThatActiveCompany() {
+    UUID company = UUID.randomUUID();
+    JobPosting ofCompany = draft(owner, "de la empresa", CREATED);
+    JobPosting personal = draft(owner, "personal", CREATED.plusSeconds(1));
+    postings.tagCompany(ofCompany.id(), company);
+
+    assertThat(postings.companyOf(ofCompany.id())).contains(company);
+    assertThat(postings.companyOf(personal.id())).isEmpty();
+    assertThat(postings.countOwned(owner, java.util.Optional.of(company))).isEqualTo(2);
+    assertThat(postings.findOwned(owner, java.util.Optional.of(UUID.randomUUID()), 0, 10))
+        .extracting(JobPosting::id)
+        .containsExactly(personal.id());
+    assertThat(postings.countOwned(owner, java.util.Optional.empty())).isOne();
+  }
+
+  // BR-JOB-27 y BR-VIS-09: asignar registra el cambio, y quien la tuvo la ve como proceso anterior.
+  @Test
+  void anAssignedCompanyPostingMovesAndStaysAsAFormerProcessOfItsOldRecruiter() {
+    UUID company = UUID.randomUUID();
+    JobPosting published = published(owner, "huérfana", CREATED);
+    postings.tagCompany(published.id(), company);
+
+    assertThat(postings.findCompanyProcesses(1_000))
+        .anySatisfy(p -> assertThat(p.posting().id()).isEqualTo(published.id()));
+    assertThat(postings.findFormerProcesses(owner, java.util.Optional.empty()))
+        .containsExactly(published.id().value());
+    assertThat(postings.findFormerProcesses(owner, java.util.Optional.of(company))).isEmpty();
+
+    assertThat(postings.assign(published.id(), owner, viewer, CREATED.plusSeconds(5))).isTrue();
+    assertThat(postings.assign(published.id(), owner, viewer, CREATED.plusSeconds(6))).isFalse();
+
+    assertThat(postings.findById(published.id()).orElseThrow().isOwnedBy(viewer)).isTrue();
+    assertThat(postings.findFormerProcesses(owner, java.util.Optional.empty()))
+        .containsExactly(published.id().value());
   }
 }

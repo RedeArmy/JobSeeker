@@ -45,7 +45,7 @@ class FlagsAndReadsTest {
       new SetRecruitingStageService(f.change, f.clock());
   private final GetJobPostingService get =
       new GetJobPostingService(
-          f.store, f.store, f.capabilities, (u, o) -> f.metrics.add(u + ":" + o));
+          f.store, f.store, f.capabilities, (u, o) -> f.metrics.add(u + ":" + o), f.access);
   private final GetJobSignalsService signals =
       new GetJobSignalsService(f.store, f.store, (u, o) -> f.metrics.add(u + ":" + o));
   private final AccountId candidate = new AccountId(UUID.randomUUID());
@@ -241,7 +241,8 @@ class FlagsAndReadsTest {
             "USD",
             SalaryPeriod.MONTH);
     JobPostingView created =
-        new CreateJobPostingService(f.store, f.change, f.clock(), UUID::randomUUID)
+        new CreateJobPostingService(
+                f.store, f.change, f.clock(), UUID::randomUUID, f.successions, f.successions)
             .execute(new CreateJobPostingCommand(f.owner, input));
     JobPostingView withRequirements =
         new ManageJobRequirementsService(f.store, f.change, f.clock())
@@ -304,7 +305,8 @@ class FlagsAndReadsTest {
   void aPostingWithoutModalityOrSalaryHasNullsInItsSignals() {
     var bare = new JobDetailsInput("Solo título", "d", null, null, null, null, null, null);
     JobPostingView created =
-        new CreateJobPostingService(f.store, f.change, f.clock(), UUID::randomUUID)
+        new CreateJobPostingService(
+                f.store, f.change, f.clock(), UUID::randomUUID, f.successions, f.successions)
             .execute(new CreateJobPostingCommand(f.owner, bare));
     JobPostingView withSkill =
         new ManageJobRequirementsService(f.store, f.change, f.clock())

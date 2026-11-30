@@ -20,6 +20,8 @@ class JobStatusTest {
           new Move(JobStatus.DRAFT, JobStatus.PUBLISHED, Initiator.OWNER),
           new Move(JobStatus.DRAFT, JobStatus.DELETED, Initiator.OWNER),
           new Move(JobStatus.PUBLISHED, JobStatus.CLOSED, Initiator.OWNER),
+          // BR-JOB-23: el sistema cierra las publicadas de una cuenta anonimizada.
+          new Move(JobStatus.PUBLISHED, JobStatus.CLOSED, Initiator.SYSTEM),
           new Move(JobStatus.CLOSED, JobStatus.PUBLISHED, Initiator.OWNER),
           new Move(JobStatus.CLOSED, JobStatus.ARCHIVED, Initiator.SYSTEM),
           new Move(JobStatus.ARCHIVED, JobStatus.DELETED, Initiator.OWNER));

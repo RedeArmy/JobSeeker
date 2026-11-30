@@ -2,6 +2,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.PostingTransferPort;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
@@ -29,12 +30,14 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
  * *compare-and-set* que hace seguras a la vez la edición, las transiciones manuales y, en la Ola 3,
  * los lotes (TDD de job §5, regla 1).
  */
-public class JdbcJobPostingRepository implements JobPostingStorePort {
+public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTransferPort {
 
   private static final String ID = "id";
   private static final String OWNER = "owner";
   private static final String LIMIT = "limit";
   private static final String OFFSET = "offset";
+  private static final String COMPANY = "company";
+  private static final String NOW = "now";
   private static final String COLUMNS =
       "id, recruiter_account_id, title, description, modality, country, salary_min, salary_max,"
           + " salary_currency, salary_period, status, accepting_applications, recruiting_stage,"
@@ -82,12 +85,16 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
   // idx_jp_recruiter (cuenta, creación desc) sirve el filtro y el orden; `id` desempata para que
   // una página no repita ni salte filas con la misma fecha.
   @Override
-  public List<JobPosting> findOwned(AccountId owner, long offset, int limit) {
+  public List<JobPosting> findOwned(
+      AccountId owner, Optional<UUID> activeCompany, long offset, int limit) {
     return jdbc.sql(
             SELECT
                 + " where recruiter_account_id = :owner and status <> 'DELETED'"
+                // Sin empresa activa el parámetro es nulo y solo quedan las personales.
+                + " and (company_id is null or company_id = cast(:company as uuid))"
                 + " order by created_at desc, id limit :limit offset :offset")
         .param(OWNER, owner.value())
+        .param(COMPANY, activeCompany.orElse(null))
         .param(LIMIT, limit)
         .param(OFFSET, offset)
         .query((rows, n) -> postingOf(rows))
@@ -95,11 +102,13 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
   }
 
   @Override
-  public long countOwned(AccountId owner) {
+  public long countOwned(AccountId owner, Optional<UUID> activeCompany) {
     return jdbc.sql(
             "select count(*) from job_postings where recruiter_account_id = :owner"
-                + " and status <> 'DELETED'")
+                + " and status <> 'DELETED'"
+                + " and (company_id is null or company_id = cast(:company as uuid))")
         .param(OWNER, owner.value())
+        .param(COMPANY, activeCompany.orElse(null))
         .query(Long.class)
         .single();
   }
@@ -127,6 +136,128 @@ public class JdbcJobPostingRepository implements JobPostingStorePort {
         .param(OWNER, excludedOwner.value())
         .query(Long.class)
         .single();
+  }
+
+  // idx_jp_recruiter sirve el filtro por cuenta; pocas filas por cuenta, sin paginar.
+  @Override
+  public List<JobPosting> findPublishedOwnedBy(AccountId owner) {
+    return jdbc.sql(
+            SELECT + " where recruiter_account_id = :owner and status = 'PUBLISHED' order by id")
+        .param(OWNER, owner.value())
+        .query((rows, n) -> postingOf(rows))
+        .list();
+  }
+
+  // ---- empresa y traspasos (BR-JOB-24 y 25) ----
+
+  @Override
+  public Optional<UUID> companyOf(JobPostingId posting) {
+    return jdbc.sql("select company_id from job_postings where id = :id")
+        .param(ID, posting.value())
+        .query((rows, n) -> Optional.ofNullable(rows.getObject("company_id", UUID.class)))
+        .optional()
+        .flatMap(company -> company);
+  }
+
+  @Override
+  public void tagCompany(JobPostingId posting, UUID companyId) {
+    jdbc.sql("update job_postings set company_id = :company where id = :id")
+        .param(COMPANY, companyId)
+        .param(ID, posting.value())
+        .update();
+  }
+
+  // Una sola sentencia: el cambio de dueño y su registro van juntos. La versión sube para que una
+  // edición que el anterior dueño tuviera abierta falle en vez de pisar la vacante.
+  @Override
+  public int transfer(AccountId from, AccountId to, UUID companyId, Reason reason, Instant now) {
+    return jdbc.sql(
+            "with moved as (update job_postings set recruiter_account_id = :target,"
+                + " version = version + 1, updated_at = :now where recruiter_account_id = :owner"
+                + " and company_id = :company and status in ('PUBLISHED', 'CLOSED') returning id)"
+                + " insert into job_posting_transfers (id, job_posting_id, from_account_id,"
+                + " to_account_id, reason, transferred_at)"
+                + " select gen_random_uuid(), id, :owner, :target, :reason, :now from moved")
+        .param("target", to.value())
+        .param(NOW, utc(now))
+        .param(OWNER, from.value())
+        .param(COMPANY, companyId)
+        .param("reason", reason.name())
+        .update();
+  }
+
+  // Si quien la recibió la borró entre medias, no se resucita.
+  @Override
+  public int revertDeletionTransfers(AccountId original, Instant now) {
+    return jdbc.sql(
+            "with reverted as (update job_posting_transfers set reverted_at = :now"
+                + " where from_account_id = :owner and reason = 'DELETION' and reverted_at is null"
+                + " returning job_posting_id)"
+                + " update job_postings p set recruiter_account_id = :owner, version = version + 1,"
+                + " updated_at = :now from (select distinct job_posting_id from reverted) r"
+                + " where p.id = r.job_posting_id and p.status <> 'DELETED'")
+        .param(NOW, utc(now))
+        .param(OWNER, original.value())
+        .update();
+  }
+
+  @Override
+  public List<CompanyPosting> findCompanyProcesses(int limit) {
+    return jdbc.sql(
+            "select "
+                + COLUMNS
+                + ", company_id from job_postings where company_id is not null"
+                + " and status in ('PUBLISHED', 'CLOSED') order by updated_at, id limit :limit")
+        .param(LIMIT, limit)
+        .query(
+            (rows, n) ->
+                new CompanyPosting(postingOf(rows), rows.getObject("company_id", UUID.class)))
+        .list();
+  }
+
+  @Override
+  public boolean assign(JobPostingId posting, AccountId from, AccountId to, Instant now) {
+    return jdbc.sql(
+                "with moved as (update job_postings set recruiter_account_id = :target,"
+                    + " version = version + 1, updated_at = :now where id = :id"
+                    + " and recruiter_account_id = :owner and company_id is not null returning id)"
+                    + " insert into job_posting_transfers (id, job_posting_id, from_account_id,"
+                    + " to_account_id, reason, transferred_at)"
+                    + " select gen_random_uuid(), id, :owner, :target, 'ASSIGNED', :now from moved")
+            .param("target", to.value())
+            .param(NOW, utc(now))
+            .param(ID, posting.value())
+            .param(OWNER, from.value())
+            .update()
+        == 1;
+  }
+
+  @Override
+  public List<UUID> findFormerProcesses(AccountId account, Optional<UUID> activeCompany) {
+    return jdbc.sql(
+            "select id from job_postings where recruiter_account_id = :owner"
+                + " and company_id is not null"
+                + " and company_id is distinct from cast(:company as uuid)"
+                + " union select t.job_posting_id from job_posting_transfers t"
+                + " join job_postings p on p.id = t.job_posting_id"
+                + " where t.from_account_id = :owner and t.reason in ('LEFT_COMPANY', 'ASSIGNED')"
+                + " and p.company_id is distinct from cast(:company as uuid)")
+        .param(OWNER, account.value())
+        .param(COMPANY, activeCompany.orElse(null))
+        .query(UUID.class)
+        .list();
+  }
+
+  @Override
+  public List<JobPosting> findPublishedOfCompany(AccountId owner, UUID companyId) {
+    return jdbc.sql(
+            SELECT
+                + " where recruiter_account_id = :owner and company_id = :company"
+                + " and status = 'PUBLISHED' order by id")
+        .param(OWNER, owner.value())
+        .param(COMPANY, companyId)
+        .query((rows, n) -> postingOf(rows))
+        .list();
   }
 
   // El candado de transacción por reclutador pone en fila las publicaciones de una misma cuenta:

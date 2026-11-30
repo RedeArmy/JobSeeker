@@ -1,12 +1,19 @@
 package com.usac.jobseeker.job.infrastructure.config;
 
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.JobChange;
+import com.usac.jobseeker.job.application.support.OrphanedPostings;
+import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
+import com.usac.jobseeker.job.application.support.SuccessionPort;
+import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingService;
+import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
@@ -18,10 +25,16 @@ import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobSt
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateUseCase;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesService;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
+import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeService;
+import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeUseCase;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsService;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
+import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
+import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
+import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsService;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsUseCase;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageService;
@@ -30,6 +43,7 @@ import com.usac.jobseeker.job.application.usecase.transitionjobposting.Transitio
 import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingUseCase;
+import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import java.time.Clock;
@@ -56,20 +70,80 @@ class JobConfiguration {
 
   // La bandeja la aporta `app` (ADR-0016) y el reloj de dominio es el del sistema en UTC; los
   // identificadores se generan aquí para que el caso de uso sea determinista en las pruebas.
+  // BR-JOB-26: quién gestiona una vacante, en un solo sitio.
+  @Bean
+  PostingAccess postingAccess(JdbcJobPostingRepository postings, SuccessionPort succession) {
+    return new PostingAccess(postings, succession);
+  }
+
   @Bean
   JobChange jobChange(
       JdbcJobPostingRepository postings,
       JdbcJobRequirementsRepository requirements,
       CapabilityPort capabilities,
       DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics,
+      PostingAccess access) {
+    return new JobChange(
+        postings, requirements, capabilities, events, metrics, UUID::randomUUID, access);
+  }
+
+  // BR-JOB-23 a 25: qué pasa con las vacantes de quien se va.
+  @Bean
+  ReassignOwnerPostingsUseCase reassignOwnerPostingsUseCase(
+      JdbcJobPostingRepository postings, SuccessionPort succession, JobChange change) {
+    return new ReassignOwnerPostingsService(
+        new ReassignOwnerPostingsService.Stores(postings, postings),
+        succession,
+        change,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  OwnerAccountEventsConsumer ownerAccountEventsConsumer(ReassignOwnerPostingsUseCase reassign) {
+    return new OwnerAccountEventsConsumer(reassign);
+  }
+
+  // ---- vacantes sin gestor (BR-JOB-27) y alcance para volver a invitar (BR-VIS-09 y 10) ----
+
+  @Bean
+  OrphanedPostings orphanedPostings(JdbcJobPostingRepository postings, SuccessionPort succession) {
+    return new OrphanedPostings(postings, succession);
+  }
+
+  @Bean
+  ListOrphanedPostingsUseCase listOrphanedPostingsUseCase(
+      OperatorPolicyPort operators, OrphanedPostings orphans) {
+    return new ListOrphanedPostingsService(operators, orphans);
+  }
+
+  @Bean
+  AssignOrphanedPostingUseCase assignOrphanedPostingUseCase(
+      OperatorPolicyPort operators,
+      OrphanedPostings orphans,
+      JdbcJobPostingRepository postings,
+      SuccessionPort succession,
+      AuditPort audit,
       UseCaseMetricsPort metrics) {
-    return new JobChange(postings, requirements, capabilities, events, metrics, UUID::randomUUID);
+    return new AssignOrphanedPostingService(
+        operators,
+        orphans,
+        new AssignOrphanedPostingService.Effects(postings, succession, audit),
+        metrics,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  GetRecontactScopeUseCase getRecontactScopeUseCase(
+      JdbcJobPostingRepository postings, PostingAccess access, SuccessionPort succession) {
+    return new GetRecontactScopeService(postings, postings, access, succession);
   }
 
   @Bean
   CreateJobPostingUseCase createJobPostingUseCase(
-      JdbcJobPostingRepository postings, JobChange change) {
-    return new CreateJobPostingService(postings, change, Clock.systemUTC(), UUID::randomUUID);
+      JdbcJobPostingRepository postings, JobChange change, SuccessionPort succession) {
+    return new CreateJobPostingService(
+        postings, change, Clock.systemUTC(), UUID::randomUUID, postings, succession);
   }
 
   @Bean
@@ -82,14 +156,18 @@ class JobConfiguration {
       JdbcJobPostingRepository postings,
       JdbcJobRequirementsRepository requirements,
       CapabilityPort capabilities,
-      UseCaseMetricsPort metrics) {
-    return new GetJobPostingService(postings, requirements, capabilities, metrics);
+      UseCaseMetricsPort metrics,
+      PostingAccess access) {
+    return new GetJobPostingService(postings, requirements, capabilities, metrics, access);
   }
 
   @Bean
   ListJobPostingsUseCase listJobPostingsUseCase(
-      JdbcJobPostingRepository postings, CapabilityPort capabilities, UseCaseMetricsPort metrics) {
-    return new ListJobPostingsService(postings, capabilities, metrics);
+      JdbcJobPostingRepository postings,
+      CapabilityPort capabilities,
+      UseCaseMetricsPort metrics,
+      SuccessionPort succession) {
+    return new ListJobPostingsService(postings, capabilities, metrics, succession);
   }
 
   @Bean
@@ -141,8 +219,8 @@ class JobConfiguration {
 
   @Bean
   GetOwnedJobStateUseCase getOwnedJobStateUseCase(
-      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics) {
-    return new GetOwnedJobStateService(postings, metrics);
+      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics, PostingAccess access) {
+    return new GetOwnedJobStateService(postings, metrics, access);
   }
 
   // Un solo bean para la lectura individual y la de lotes: dos instancias darían a Spring dos
