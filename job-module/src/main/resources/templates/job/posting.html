@@ -26,6 +26,15 @@
   <p class="hint" th:if="${job.publishedOn() != null}" th:text="|Publicada el ${job.publishedOn()}|">Publicada</p>
 
   <p th:if="${job.owner()}"><a th:href="@{/app/jobs/{id}/pipeline(id=${job.id()})}">Ver el pipeline</a></p>
+  <!-- BR-MATCH-06: solo una publicada genera sugeridos; es un enlace porque cada consulta gasta cuota. -->
+  <p th:if="${job.owner() and job.published()}"><a th:href="@{/app/jobs/{id}/suggestions(id=${job.id()})}">Ver candidatos sugeridos</a></p>
+
+  <!-- BR-VIS-01: la compatibilidad la pinta `matching`, de quien `job` no depende: HTMX llena el
+       hueco al cargar, y sin JavaScript queda el enlace. -->
+  <section id="score" th:unless="${job.owner()}"
+           th:attr="hx-get=@{/app/jobs/{id}/score(id=${job.id()})}" hx-trigger="load" hx-swap="outerHTML">
+    <p><a th:href="@{/app/jobs/{id}/score(id=${job.id()})}">Ver mi compatibilidad</a></p>
+  </section>
 
   <p class="description" th:text="${job.description()}">Descripción</p>
 

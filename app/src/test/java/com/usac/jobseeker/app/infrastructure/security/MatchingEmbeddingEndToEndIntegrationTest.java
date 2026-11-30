@@ -1552,4 +1552,135 @@ class MatchingEmbeddingEndToEndIntegrationTest {
         millis.get(millis.size() - 1));
     System.out.flush();
   }
+
+  // ---- las pantallas del puntaje y de los sugeridos (TD de matching §13), con la sesión web ----
+
+  private String screen(
+      String path,
+      UUID account,
+      boolean htmx,
+      org.springframework.test.web.servlet.ResultMatcher expected)
+      throws Exception {
+    var request =
+        get(path)
+            .with(
+                org.springframework.security.test.web.servlet.request
+                    .SecurityMockMvcRequestPostProcessors.oidcLogin()
+                    .idToken(token -> token.subject(account.toString())));
+    if (htmx) {
+      request.header("HX-Request", "true");
+    }
+    String html =
+        mvc.perform(request).andExpect(expected).andReturn().getResponse().getContentAsString();
+    // La CSP no admite estilos en línea (ADR-0020).
+    assertThat(html).doesNotContainPattern("<[^>]+ style=");
+    return html;
+  }
+
+  @Test
+  void theCandidateSeesItsCompatibilityFromThePostingPage() throws Exception {
+    Pair pair = candidateAndPublishedJob();
+    String detail = "/app/jobs/" + pair.jobId();
+
+    assertThat(screen(detail, pair.candidate(), false, status().isOk()))
+        .contains("hx-get=\"" + detail + "/score\"")
+        .doesNotContain("/suggestions");
+
+    assertThat(screen(detail + "/score", pair.candidate(), true, status().isOk()))
+        .contains("Tu compatibilidad", "Puntaje preliminar", "Habilidades", "Afinidad semántica")
+        .doesNotContain("<html");
+    assertThat(screen(detail + "/score", pair.candidate(), false, status().isOk()))
+        .contains("<html", "Volver a la vacante", "Habilidades");
+    assertThat(storedCount()).isOne();
+  }
+
+  @Test
+  void withoutAScoreToShowTheCandidateIsToldWhyAndOthersGetAnEmptySlot() throws Exception {
+    Pair pair = candidateAndPublishedJob();
+    String path = "/app/jobs/" + pair.jobId() + "/score";
+
+    // Sin perfil o sin vector: se explica, nunca un número a medias.
+    assertThat(screen(path, candidate(), true, status().isOk()))
+        .containsAnyOf("Completa tu perfil de candidato", "Todavía se está calculando")
+        .doesNotContain("breakdown");
+    // Una cuenta que no es candidata: hueco vacío en la ficha, 403 en la página completa.
+    UUID recruiterOnly = recruiter();
+    assertThat(screen(path, recruiterOnly, true, status().isOk()))
+        .contains("id=\"score\"")
+        .doesNotContain("Tu compatibilidad");
+    assertThat(screen(path, recruiterOnly, false, status().isForbidden()))
+        .contains("no está disponible para tu cuenta");
+    assertThat(
+            screen(
+                "/app/jobs/" + UUID.randomUUID() + "/score",
+                pair.candidate(),
+                false,
+                status().isNotFound()))
+        .contains("No encontramos esa vacante");
+  }
+
+  @Test
+  void theOwnerReachesTheMaskedSuggestionsFromThePostingPage() throws Exception {
+    World world = worldWithAVerifiedOwner();
+    String detail = "/app/jobs/" + world.jobId();
+
+    assertThat(screen(detail, world.owner(), false, status().isOk()))
+        .contains(detail + "/suggestions")
+        .doesNotContain(detail + "/score");
+
+    String page = screen(detail + "/suggestions", world.owner(), false, status().isOk());
+    assertThat(page)
+        .contains("Candidatos sugeridos", "1. Backend", "Habilidades", "preliminar")
+        .doesNotContain(
+            SECRET_NAME,
+            SECRET_EMAIL,
+            SECRET_PHONE,
+            "Empresa Confidencial",
+            "Mi biografia privada",
+            world.profileId().toString(),
+            world.candidate().toString());
+    assertThat(viewLogRows()).isOne();
+  }
+
+  @Test
+  void theSuggestionsScreenRefusesWhoMayNotSeeThemAndLogsNothing() throws Exception {
+    World world = worldWithAVerifiedOwner();
+    String path = "/app/jobs/" + world.jobId() + "/suggestions";
+
+    assertThat(screen(path, recruiterWith("VERIFIED"), false, status().isNotFound()))
+        .contains("No encontramos esa vacante");
+    jdbc.update(
+        "update accounts set recruiter_verification = 'UNVERIFIED' where id = ?", world.owner());
+    assertThat(screen(path, world.owner(), false, status().isForbidden()))
+        .contains("todavía no está verificada");
+    UUID verified = recruiterWith("VERIFIED");
+    assertThat(
+            screen(
+                "/app/jobs/" + draftJob(verified, "Borrador") + "/suggestions",
+                verified,
+                false,
+                status().isUnprocessableContent()))
+        .contains("no está publicada");
+    assertThat(viewLogRows()).isZero();
+  }
+
+  @Test
+  void anExhaustedQuotaIsExplainedOnTheSuggestionsScreen() throws Exception {
+    World world = worldWithAVerifiedOwner();
+    // El valor por defecto de la cuota: 200 perfiles únicos en la ventana.
+    jdbc.update(
+        "insert into profile_view_log (id, viewer_account_id, candidate_profile_id,"
+            + " job_posting_id, context) select gen_random_uuid(), ?, gen_random_uuid(), ?::uuid,"
+            + " 'SUGGESTION' from generate_series(1, 200)",
+        world.owner(),
+        world.jobId());
+
+    assertThat(
+            screen(
+                "/app/jobs/" + world.jobId() + "/suggestions",
+                world.owner(),
+                false,
+                status().isTooManyRequests()))
+        .contains("Alcanzaste el máximo");
+  }
 }
