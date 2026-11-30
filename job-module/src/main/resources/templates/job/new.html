@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Nueva vacante · JobSeeker</title>
+  <!-- ADR-0020: el token CSRF viaja en una <meta>; HTMX lo adjunta a cada petición (hx-headers). -->
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <!-- Un rechazo (422) o un cambio ajeno (409) solo reemplazan los avisos: lo escrito no se pierde. -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"responseHandling":[{"code":"204","swap":false},{"code":"422","swap":true,"error":false,"target":"#job-errors","swapOverride":"outerHTML"},{"code":"409","swap":true,"error":false,"target":"#job-errors","swapOverride":"outerHTML"},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <p><a th:href="@{/app/jobs/mine}">Mis vacantes</a></p>
+  <h1>Nueva vacante</h1>
+  <p class="hint">Se guarda como borrador. Los requisitos y la publicación van en el paso siguiente.</p>
+  <div id="job-errors" role="alert" aria-live="polite"></div>
+  <form th:attr="hx-post=@{/app/jobs}" hx-target="#job-errors">
+    <th:block th:replace="~{job/fields :: fields(null)}"></th:block>
+    <button type="submit">Crear borrador</button>
+  </form>
+</main>
+</body>
+</html>
