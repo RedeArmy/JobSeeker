@@ -49,7 +49,7 @@ public class IdentityErasureMetrics implements MeterBinder {
 
   private double oldestAgeSeconds() {
     var oldest = read().oldestAnonymizedAt();
-    return oldest == null ? 0 : Duration.between(oldest, clock.instant()).toSeconds();
+    return oldest == null ? 0.0 : (double) Duration.between(oldest, clock.instant()).toSeconds();
   }
 
   // Un raspado lee dos medidores: una sola consulta para ambos.
