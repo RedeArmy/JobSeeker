@@ -11,6 +11,8 @@ import com.usac.jobseeker.app.infrastructure.security.liveness.RefreshTokenClien
 import com.usac.jobseeker.app.infrastructure.security.liveness.RevokingLogoutHandler;
 import com.usac.jobseeker.app.infrastructure.security.webhook.ClavarisWebhookFilter;
 import com.usac.jobseeker.app.infrastructure.security.webhook.WebhookProperties;
+import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelAccountDeletionUseCase;
+import com.usac.jobseeker.auth.application.usecase.checklegalacceptance.CheckLegalAcceptanceUseCase;
 import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleClavarisWebhookUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
@@ -134,6 +136,7 @@ class SecurityConfiguration {
       @Qualifier(ApiConfiguration.CORS_SOURCE) CorsConfigurationSource cors,
       ProvisionAccountUseCase provisionAccount,
       ResolveActorUseCase resolveActor,
+      CheckLegalAcceptanceUseCase legal,
       ClavarisProperties clavaris,
       RateLimitFilters rateLimits) {
     // Los Bearer no traen autoridades de negocio: las capacidades las decide la cuenta local
@@ -166,7 +169,9 @@ class SecurityConfiguration {
                 resolveActor, provisionAccount, JwtAuthenticationToken.class::isInstance, Set.of()),
             BearerTokenAuthenticationFilter.class)
         // Límite por cuenta: ya se sabe quién llama (ADR-0011).
-        .addFilterAfter(rateLimits.afterAuthentication(), ActorFilter.class);
+        .addFilterAfter(rateLimits.afterAuthentication(), ActorFilter.class)
+        // TD-052: los documentos legales vigentes, en cuanto se sabe quién llama.
+        .addFilterAfter(new LegalAcceptanceFilter(legal, false), ActorFilter.class);
     return http.build();
   }
 
@@ -190,6 +195,8 @@ class SecurityConfiguration {
       HttpSecurity http,
       ClientRegistrationRepository clients,
       ProvisionAccountUseCase provisionAccount,
+      CancelAccountDeletionUseCase cancelDeletion,
+      CheckLegalAcceptanceUseCase legal,
       ResolveActorUseCase resolveActor,
       SessionProperties session,
       ClavarisProperties clavaris,
@@ -239,7 +246,8 @@ class SecurityConfiguration {
                         e -> e.authorizationRequestResolver(authorizationRequests))
                     // El refresh token va cifrado a Redis, no en claro en la sesión (regla 3).
                     .authorizedClientRepository(authorizedClients)
-                    .successHandler(new AccountProvisioningSuccessHandler(provisionAccount)))
+                    .successHandler(
+                        new AccountProvisioningSuccessHandler(provisionAccount, cancelDeletion)))
         .logout(
             logout ->
                 logout
@@ -271,7 +279,8 @@ class SecurityConfiguration {
                 OAuth2AuthenticationToken.class::isInstance,
                 Set.of("/app/logout")),
             AnonymousAuthenticationFilter.class)
-        .addFilterAfter(rateLimits.afterAuthentication(), ActorFilter.class);
+        .addFilterAfter(rateLimits.afterAuthentication(), ActorFilter.class)
+        .addFilterAfter(new LegalAcceptanceFilter(legal, true), ActorFilter.class);
     return http.build();
   }
 

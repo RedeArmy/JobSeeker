@@ -99,4 +99,123 @@ class AuthConfigurationTest {
     assertThat(configuration.jdbcIdentityStateRepository(jdbc, providerOf(null)).accountExists(id))
         .isFalse();
   }
+
+  // El ciclo de eliminación queda montado de punta a punta sobre la misma tabla (BR-DATA-04 a 06).
+  @Test
+  void theDeletionLifecycleIsAssembledOnTheSameStore() {
+    var deletions = configuration.jdbcAccountDeletionRepository(jdbc, providerOf(null));
+    var properties =
+        new AuthProperties(
+            new AuthProperties.AccountDeletion(30),
+            new AuthProperties.Legal(
+                new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)));
+    var metrics =
+        (com.usac.jobseeker.common.application.observability.UseCaseMetricsPort)
+            (useCase, outcome) -> {};
+    AccountId id = new AccountId(UUID.randomUUID());
+    provision.execute(new ProvisionAccountCommand(id));
+    var companies = configuration.jdbcCompanyRepository(jdbc);
+    var announce = configuration.deletionEvents(configuration.backupLinks(companies), event -> {});
+
+    var scheduled =
+        configuration
+            .requestAccountDeletionUseCase(deletions, properties, announce, metrics)
+            .execute(
+                new com.usac.jobseeker.auth.application.usecase.requestaccountdeletion
+                    .RequestAccountDeletionCommand(id));
+    boolean cancelled =
+        configuration
+            .cancelAccountDeletionUseCase(deletions, announce, metrics)
+            .execute(
+                new com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion
+                    .CancelAccountDeletionCommand(id));
+
+    assertThat(scheduled.scheduledAnonymizationAt()).isAfter(scheduled.requestedAt());
+    assertThat(cancelled).isTrue();
+    assertThat(configuration.listExpiredAccountDeletionsUseCase(deletions)).isNotNull();
+    assertThat(configuration.completeAccountDeletionUseCase(deletions, event -> {}, metrics))
+        .isNotNull();
+    var erase =
+        configuration.eraseClavarisIdentityUseCase(
+            deletions,
+            account ->
+                com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity
+                    .IdentityErasurePort.Outcome.ERASED,
+            metrics);
+    assertThat(configuration.accountAnonymizedConsumer(erase)).isNotNull();
+  }
+
+  // TD-052: sin versión no se exige nada; con versión hace falta saber dónde leerla.
+  @Test
+  void theLegalPolicyRequiresOnlyDocumentsWithAVersionAndAPlaceToReadThem() {
+    var none =
+        AuthConfiguration.legalPolicyOf(
+            new AuthProperties.Legal(
+                new AuthProperties.Document(null, null), new AuthProperties.Document("", "")));
+    var terms =
+        AuthConfiguration.legalPolicyOf(
+            new AuthProperties.Legal(
+                new AuthProperties.Document(" 2026-12-01 ", "https://legal.example/terminos"),
+                new AuthProperties.Document(null, null)));
+    var missingUrl =
+        new AuthProperties.Legal(
+            new AuthProperties.Document(null, null), new AuthProperties.Document("v1", " "));
+
+    assertThat(none.enabled()).isFalse();
+    assertThat(terms.required())
+        .singleElement()
+        .satisfies(
+            d -> {
+              assertThat(d.kind())
+                  .isEqualTo(com.usac.jobseeker.auth.domain.model.LegalDocument.Kind.TERMS);
+              assertThat(d.version()).isEqualTo("2026-12-01");
+            });
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> AuthConfiguration.legalPolicyOf(missingUrl))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("PRIVACY");
+    var repository = configuration.jdbcLegalAcceptanceRepository(jdbc);
+    assertThat(configuration.checkLegalAcceptanceUseCase(repository, terms)).isNotNull();
+    assertThat(
+            configuration.acceptLegalDocumentsUseCase(repository, terms, (useCase, outcome) -> {}))
+        .isNotNull();
+    assertThat(
+            configuration
+                .legalPolicy(
+                    new AuthProperties(
+                        new AuthProperties.AccountDeletion(30),
+                        new AuthProperties.Legal(
+                            new AuthProperties.Document(null, null),
+                            new AuthProperties.Document(null, null))))
+                .enabled())
+        .isFalse();
+  }
+
+  // ADR-0024: las piezas de empresa y respaldo se montan sobre el mismo repositorio.
+  @Test
+  void theCompanyAndBackupUseCasesAreAssembled() {
+    var companies = configuration.jdbcCompanyRepository(jdbc);
+    var recruiters = configuration.jdbcRecruiterVerificationRepository(jdbc, providerOf(null));
+    com.usac.jobseeker.common.application.observability.UseCaseMetricsPort metrics =
+        (useCase, outcome) -> {};
+    var eligibility = configuration.backupEligibility(companies, recruiters);
+    var links = configuration.backupLinks(companies);
+    var departure = configuration.companyDeparture(companies, links, event -> {});
+
+    assertThat(
+            java.util.List.of(
+                configuration.requestCompanyMembershipUseCase(companies, recruiters, metrics),
+                configuration.reviewCompanyMembershipUseCase(
+                    account -> false, companies, departure, entry -> {}, metrics),
+                configuration.listPendingMembershipsUseCase(account -> false, companies),
+                configuration.leaveCompanyUseCase(departure, metrics),
+                configuration.getMyCompanyUseCase(companies, recruiters, eligibility),
+                configuration.configureBackupUseCase(companies, eligibility, metrics),
+                configuration.removeBackupUseCase(companies, metrics),
+                configuration.acceptBackupUseCase(companies, eligibility, metrics),
+                configuration.getSuccessionPlanUseCase(companies, eligibility),
+                configuration.listMyNoticesUseCase(companies),
+                configuration.notifyAccountUseCase(companies)))
+        .doesNotContainNull();
+  }
 }

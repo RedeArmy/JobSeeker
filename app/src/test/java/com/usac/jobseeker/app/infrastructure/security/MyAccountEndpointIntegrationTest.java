@@ -91,11 +91,17 @@ class MyAccountEndpointIntegrationTest {
 
   private void createAccount(UUID id, boolean candidate, boolean recruiter, String deletion) {
     jdbc.update(
-        "insert into accounts (id, is_candidate_enabled, is_recruiter_enabled, deletion_status)"
-            + " values (?, ?, ?, ?)",
+        // Las fechas acompañan al estado de eliminación (ck_accounts_deletion_dates).
+        "insert into accounts (id, is_candidate_enabled, is_recruiter_enabled, deletion_status,"
+            + " deletion_requested_at, scheduled_anonymization_at, anonymized_at)"
+            + " values (?, ?, ?, ?, case when ? <> 'ACTIVE' then now() end,"
+            + " case when ? <> 'ACTIVE' then now() end, case when ? = 'ANONYMIZED' then now() end)",
         id,
         candidate,
         recruiter,
+        deletion,
+        deletion,
+        deletion,
         deletion);
   }
 

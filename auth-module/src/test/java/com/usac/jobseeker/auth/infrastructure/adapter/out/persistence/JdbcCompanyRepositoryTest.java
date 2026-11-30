@@ -1,0 +1,101 @@
+package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.usac.jobseeker.auth.domain.model.CompanyMembership;
+import com.usac.jobseeker.auth.domain.model.NoticeType;
+import com.usac.jobseeker.auth.infrastructure.AuthPostgres;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/** Empresas, respaldos y avisos contra PostgreSQL 17 (ADR-0032). */
+class JdbcCompanyRepositoryTest {
+
+  private static final Instant T0 = Instant.parse("2026-11-29T10:00:00Z");
+
+  private final JdbcClient jdbc = JdbcClient.create(AuthPostgres.dataSource());
+  private final JdbcCompanyRepository repository = new JdbcCompanyRepository(jdbc);
+
+  private AccountId account() {
+    UUID id = UUID.randomUUID();
+    jdbc.sql("insert into accounts (id, is_recruiter_enabled) values (:id, true)")
+        .param("id", id)
+        .update();
+    return new AccountId(id);
+  }
+
+  private CompanyMembership member(String name) {
+    AccountId id = account();
+    assertThat(repository.requestMembership(id, name, T0)).isTrue();
+    return repository.approve(id, T0).orElseThrow();
+  }
+
+  @Test
+  void oneLiveRequestPerAccountAndOneCompanyPerNameIgnoringCase() {
+    String name = "Acme " + UUID.randomUUID();
+    AccountId ana = account();
+
+    assertThat(repository.requestMembership(ana, name, T0)).isTrue();
+    assertThat(repository.requestMembership(ana, "Otra", T0)).isFalse();
+    assertThat(repository.pendingRequests(1_000))
+        .anySatisfy(m -> assertThat(m.account()).isEqualTo(ana));
+    CompanyMembership approved = repository.approve(ana, T0).orElseThrow();
+    CompanyMembership other = member(name.toUpperCase(java.util.Locale.ROOT));
+
+    assertThat(approved.isActive()).isTrue();
+    assertThat(other.companyId()).isEqualTo(approved.companyId());
+    assertThat(repository.activeMembers(approved.companyId()))
+        .containsExactlyInAnyOrder(ana, other.account());
+    assertThat(repository.approve(ana, T0)).isEmpty();
+    assertThat(repository.reject(ana, T0)).isFalse();
+    assertThat(repository.end(ana, T0)).isTrue();
+    assertThat(repository.liveMembership(ana)).isEmpty();
+    assertThat(repository.requestMembership(ana, name, T0)).isTrue();
+    assertThat(repository.reject(ana, T0)).isTrue();
+  }
+
+  @Test
+  void aBackupIsReplacedAcceptedAndRemoved() {
+    String name = "Backup " + UUID.randomUUID();
+    CompanyMembership ana = member(name);
+    AccountId beto = member(name).account();
+    AccountId carla = member(name).account();
+
+    repository.saveBackup(ana.account(), beto, ana.companyId(), T0);
+    assertThat(repository.acceptBackup(ana.account(), carla, T0)).isFalse();
+    assertThat(repository.acceptBackup(ana.account(), beto, T0)).isTrue();
+    assertThat(repository.backing(beto))
+        .singleElement()
+        .satisfies(b -> assertThat(b.accepted()).isTrue());
+    repository.saveBackup(ana.account(), carla, ana.companyId(), T0);
+
+    assertThat(repository.backupOf(ana.account()))
+        .hasValueSatisfying(
+            b -> {
+              assertThat(b.backup()).isEqualTo(carla);
+              assertThat(b.accepted()).isFalse();
+            });
+    assertThat(repository.removeBackup(ana.account())).isTrue();
+    assertThat(repository.removeBackup(ana.account())).isFalse();
+  }
+
+  @Test
+  void noticesAreListedNewestFirstAndMarkedRead() {
+    AccountId ana = account();
+    repository.add(ana, NoticeType.BACKUP_REMOVED, T0);
+    repository.add(ana, NoticeType.POSTINGS_RECEIVED, T0.plusSeconds(5));
+
+    assertThat(repository.latest(ana, 10))
+        .extracting(n -> n.type())
+        .containsExactly(NoticeType.POSTINGS_RECEIVED, NoticeType.BACKUP_REMOVED);
+    assertThat(repository.countUnread(ana)).isEqualTo(2);
+    repository.markAllRead(ana, T0.plusSeconds(9));
+    assertThat(repository.countUnread(ana)).isZero();
+    assertThat(repository.latest(ana, 1))
+        .singleElement()
+        .satisfies(n -> assertThat(n.read()).isTrue());
+  }
+}

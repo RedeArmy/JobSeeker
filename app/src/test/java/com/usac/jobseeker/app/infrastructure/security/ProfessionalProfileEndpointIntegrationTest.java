@@ -296,7 +296,9 @@ class ProfessionalProfileEndpointIntegrationTest {
   void anAccountPendingDeletionCannotReadNorWriteItsProfile() throws Exception {
     UUID id = UUID.randomUUID();
     jdbc.update(
-        "insert into accounts (id, is_candidate_enabled, deletion_status) values (?, true, 'PENDING_DELETION')",
+        "insert into accounts (id, is_candidate_enabled, deletion_status, deletion_requested_at,"
+            + " scheduled_anonymization_at) values (?, true, 'PENDING_DELETION', now(),"
+            + " now() + interval '30 days')",
         id);
 
     mvc.perform(read(id)).andExpect(status().isForbidden());

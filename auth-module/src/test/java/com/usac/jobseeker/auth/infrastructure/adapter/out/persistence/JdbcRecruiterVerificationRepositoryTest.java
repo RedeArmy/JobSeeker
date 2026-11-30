@@ -28,8 +28,13 @@ class JdbcRecruiterVerificationRepositoryTest {
   private AccountId account(boolean recruiter, String deletionStatus, String identityStatus) {
     UUID id = UUID.randomUUID();
     jdbc.sql(
+            // Las fechas acompañan al estado de eliminación (ck_accounts_deletion_dates).
             "insert into accounts (id, is_candidate_enabled, is_recruiter_enabled, deletion_status,"
-                + " identity_status) values (:id, true, :recruiter, :deletion, :identity)")
+                + " identity_status, deletion_requested_at, scheduled_anonymization_at,"
+                + " anonymized_at) values (:id, true, :recruiter, :deletion, :identity,"
+                + " case when :deletion <> 'ACTIVE' then now() end,"
+                + " case when :deletion <> 'ACTIVE' then now() end,"
+                + " case when :deletion = 'ANONYMIZED' then now() end)")
         .param("id", id)
         .param("recruiter", recruiter)
         .param("deletion", deletionStatus)

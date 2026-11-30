@@ -15,7 +15,12 @@
 <body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
   <main>
     <h1>JobSeeker</h1>
+    <p class="notice" th:if="${deletionCancelled}">Cancelamos la eliminación de tu cuenta: todo sigue como estaba.</p>
     <p>Sesión iniciada.</p>
+    <section th:if="${notices != null and !notices.isEmpty()}">
+      <ul class="notice"><li th:each="n : ${notices}" th:text="${n}">aviso</li></ul>
+      <form th:action="@{/app/notices/read}" method="post"><button type="submit">Marcar como leídos</button></form>
+    </section>
     <dl>
       <dt>Cuenta</dt><dd id="account-id" th:text="${accountId}">id</dd>
       <dt>Capacidades</dt><dd id="capabilities" th:text="${#strings.setJoin(capabilities, ', ')}">CANDIDATE</dd>
@@ -26,7 +31,11 @@
     <p><a th:href="@{/app/candidate-visibility}">Quién puede verme</a></p>
     <p><a th:href="@{/app/jobs}">Vacantes</a></p>
     <p><a th:href="@{/app/applications}">Mis postulaciones</a></p>
+    <p><a th:href="@{/app/invitations}">Invitaciones</a></p>
     <p><a th:href="@{/app/jobs/mine}">Mis vacantes (reclutador)</a></p>
+    <p><a th:href="@{/app/company}">Mi empresa y respaldo (reclutador)</a></p>
+    <p><a th:href="@{/app/recontact}">Invitar de nuevo (reclutador)</a></p>
+    <p><a th:href="@{/app/account/deletion}">Eliminar mi cuenta</a></p>
     <form th:action="@{/app/logout}" method="post">
       <button type="submit">Cerrar sesión</button>
     </form>
