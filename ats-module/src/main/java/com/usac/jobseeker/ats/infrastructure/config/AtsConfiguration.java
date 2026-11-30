@@ -5,7 +5,11 @@ import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.support.ApplicationCvPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
+import com.usac.jobseeker.ats.application.support.ContactableCandidatesPort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
+import com.usac.jobseeker.ats.application.support.PastCandidates;
+import com.usac.jobseeker.ats.application.support.RecontactNoticePort;
+import com.usac.jobseeker.ats.application.support.RecontactScopePort;
 import com.usac.jobseeker.ats.application.support.RecruiterMoves;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageService;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
@@ -15,12 +19,20 @@ import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationS
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
+import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateService;
+import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateUseCase;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
+import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
+import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesUseCase;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicantReadinessPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobApplicationGatePort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationService;
@@ -28,6 +40,7 @@ import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplic
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationService;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
@@ -150,5 +163,59 @@ class AtsConfiguration {
       ApplicationCvPort cvs,
       UseCaseMetricsPort metrics) {
     return new GetApplicationCvService(capabilities, jobs, store, cvs, metrics);
+  }
+
+  // ---- volver a invitar desde la empresa nueva (BR-VIS-09 a 11, TD-056) ----
+
+  @Bean
+  JdbcInvitationRepository jdbcInvitationRepository(JdbcClient jdbc) {
+    return new JdbcInvitationRepository(jdbc);
+  }
+
+  @Bean
+  PastCandidates pastCandidates(
+      JdbcInvitationRepository store,
+      RecontactScopePort scope,
+      ContactableCandidatesPort contactable) {
+    return new PastCandidates(store, scope, contactable);
+  }
+
+  @Bean
+  ListPastCandidatesUseCase listPastCandidatesUseCase(
+      ActorCapabilityPort capabilities, PastCandidates past, UseCaseMetricsPort metrics) {
+    return new ListPastCandidatesService(capabilities, past, metrics);
+  }
+
+  @Bean
+  InviteCandidateUseCase inviteCandidateUseCase(
+      ActorCapabilityPort capabilities,
+      RecontactScopePort scope,
+      PastCandidates past,
+      JdbcInvitationRepository store,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics) {
+    return new InviteCandidateService(
+        capabilities,
+        new InviteCandidateService.Targets(scope, past),
+        new InviteCandidateService.Writes(store, notices),
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  ListMyInvitationsUseCase listMyInvitationsUseCase(
+      ActorCapabilityPort capabilities, JdbcInvitationRepository store) {
+    return new ListMyInvitationsService(capabilities, store);
+  }
+
+  @Bean
+  RespondInvitationUseCase respondInvitationUseCase(
+      JdbcInvitationRepository store,
+      RecontactScopePort scope,
+      SubmitApplicationUseCase submit,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics) {
+    return new RespondInvitationService(store, scope, submit, notices, metrics, Clock.systemUTC());
   }
 }

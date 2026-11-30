@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Invitaciones · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Invitaciones</h1>
+  <p class="notice" th:if="${message != null}" th:text="${message}">mensaje</p>
+  <p th:if="${invitations.isEmpty()}">No tienes invitaciones pendientes.</p>
+  <ul class="card-list">
+    <li class="card" th:each="i : ${invitations}">
+      <a th:href="@{/app/jobs/{id}(id=${i.jobPostingId()})}">Ver la vacante</a>
+      <span class="hint" th:text="|Enviada el ${i.sentOn()}|">Enviada</span>
+      <!-- BR-VIS-10: aceptar es postular, y se dice antes de hacerlo. -->
+      <p>Si aceptas, postulas con tu CV vigente y quien invita verá tus datos de contacto.</p>
+      <form th:action="@{/app/invitations/{id}/acceptance(id=${i.id()})}" method="post"><button type="submit">Aceptar y postular</button></form>
+      <form th:action="@{/app/invitations/{id}/rejection(id=${i.id()})}" method="post"><button type="submit">Rechazar</button></form>
+    </li>
+  </ul>
+</main>
+</body>
+</html>
