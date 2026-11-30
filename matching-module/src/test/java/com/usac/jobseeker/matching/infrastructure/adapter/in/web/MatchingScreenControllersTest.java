@@ -105,8 +105,10 @@ class MatchingScreenControllersTest {
     for (RuntimeException denied :
         List.of(new ForbiddenCapabilityException(), new NotFoundException())) {
       failure = denied;
-      assertThat(screen.score(principal, job, HTMX, new ExtendedModelMap()))
-          .isEqualTo("matching/score :: empty");
+      var model = new ExtendedModelMap();
+      assertThat(screen.score(principal, job, HTMX, model)).isEqualTo("matching/score :: panel");
+      // Sin estado, la plantilla pinta el hueco vacío.
+      assertThat(model).doesNotContainKeys("state", "score");
       assertThatThrownBy(() -> screen.score(principal, job, null, new ExtendedModelMap()))
           .isSameAs(denied);
     }

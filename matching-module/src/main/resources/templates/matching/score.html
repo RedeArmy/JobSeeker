@@ -9,8 +9,9 @@
 <body>
 <main class="wide">
   <p><a th:href="@{/app/jobs/{id}(id=${jobId})}">Volver a la vacante</a></p>
+  <!-- Sin `state` no hay puntaje que mostrar a esta cuenta y el hueco de la ficha queda vacío. -->
   <section id="score" th:fragment="panel">
-    <h2>Tu compatibilidad</h2>
+    <h2 th:if="${state != null}">Tu compatibilidad</h2>
     <p class="notice" th:if="${state == 'NO_PROFILE'}">
       <a th:href="@{/app/candidate-profile}">Completa tu perfil de candidato</a> para ver tu compatibilidad.
     </p>
@@ -23,8 +24,6 @@
       <div th:replace="~{matching/breakdown :: breakdown(${score})}"></div>
     </th:block>
   </section>
-  <!-- Lo que recibe la ficha cuando no hay puntaje que mostrar a esta cuenta. -->
-  <th:block th:if="false"><section id="score" th:fragment="empty"></section></th:block>
 </main>
 </body>
 </html>

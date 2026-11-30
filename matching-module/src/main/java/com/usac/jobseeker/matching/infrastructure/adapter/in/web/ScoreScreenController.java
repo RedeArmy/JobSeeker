@@ -29,7 +29,6 @@ public class ScoreScreenController {
 
   private static final String PAGE = "matching/score";
   private static final String PANEL = "matching/score :: panel";
-  private static final String EMPTY = "matching/score :: empty";
   private static final String STATE = "state";
 
   private final ExplainScoreUseCase explainScore;
@@ -52,7 +51,7 @@ public class ScoreScreenController {
       // La ficha no reemplaza el hueco con una respuesta de error: para quien no tiene puntaje que
       // ver, se vacía con un 200. En la página completa el error se conserva.
       if (fragment) {
-        return EMPTY;
+        return PANEL;
       }
       throw e;
     } catch (InvalidStateException _) {
