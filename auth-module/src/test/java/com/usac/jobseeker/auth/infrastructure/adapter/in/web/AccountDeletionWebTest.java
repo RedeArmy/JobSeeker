@@ -77,4 +77,34 @@ class AccountDeletionWebTest {
     assertThat(consumer.handles("profile.anonymized")).isFalse();
     assertThat(consumer.name()).isEqualTo("auth-clavaris-identity-erasure");
   }
+
+  // El evento es el primer intento: que quede pendiente no lo deja en la bandeja de muertos.
+  @Test
+  void aPendingErasureDoesNotFailTheEvent() {
+    List<String> attempts = new ArrayList<>();
+    var consumer =
+        new AccountAnonymizedConsumer(
+            command -> {
+              attempts.add(command.account().toString());
+              throw new com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity
+                  .IdentityErasurePendingException(
+                  com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity
+                      .IdentityErasurePort.Outcome.UNAVAILABLE);
+            });
+    UUID account = UUID.randomUUID();
+    OutboxEvent event =
+        new OutboxEvent(
+            UUID.randomUUID(),
+            AccountAnonymized.AGGREGATE_TYPE,
+            account,
+            1,
+            AccountAnonymized.EVENT_TYPE,
+            1,
+            "{}",
+            null);
+
+    consumer.consume(event);
+
+    assertThat(attempts).containsExactly(account.toString());
+  }
 }

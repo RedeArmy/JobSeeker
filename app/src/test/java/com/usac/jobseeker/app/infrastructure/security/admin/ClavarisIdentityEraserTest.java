@@ -75,7 +75,12 @@ class ClavarisIdentityEraserTest {
   private ClavarisIdentityEraser eraser(String base) {
     return new ClavarisIdentityEraser(
         new ClavarisAdminProperties(
-            URI.create(base), KEY_ID, KEY_SECRET, Duration.ofSeconds(2), Duration.ofSeconds(2)));
+            URI.create(base),
+            KEY_ID,
+            KEY_SECRET,
+            false,
+            Duration.ofSeconds(2),
+            Duration.ofSeconds(2)));
   }
 
   private String base() {
@@ -139,16 +144,26 @@ class ClavarisIdentityEraserTest {
     var missing =
         new ClavarisIdentityEraser(
             new ClavarisAdminProperties(
-                URI.create(""), KEY_ID, KEY_SECRET, Duration.ofSeconds(1), Duration.ofSeconds(1)));
+                URI.create(""),
+                KEY_ID,
+                KEY_SECRET,
+                false,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(1)));
     var noSecret =
         new ClavarisIdentityEraser(
             new ClavarisAdminProperties(
-                URI.create(base()), KEY_ID, " ", Duration.ofSeconds(1), Duration.ofSeconds(1)));
+                URI.create(base()),
+                KEY_ID,
+                " ",
+                false,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(1)));
 
     assertThat(missing.erase(new AccountId(UUID.randomUUID()))).isEqualTo(Outcome.UNAVAILABLE);
     assertThat(noSecret.erase(new AccountId(UUID.randomUUID()))).isEqualTo(Outcome.UNAVAILABLE);
     assertThat(
-            new ClavarisAdminProperties(null, null, null, Duration.ZERO, Duration.ZERO)
+            new ClavarisAdminProperties(null, null, null, false, Duration.ZERO, Duration.ZERO)
                 .configured())
         .isFalse();
     assertThat(seen).isEmpty();

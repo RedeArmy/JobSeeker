@@ -14,6 +14,10 @@ spring:
 
 jobseeker:
   auth:
+    clavaris:
+      admin:
+        # BR-DATA-06: en producción no se arranca sin poder borrar identidades.
+        required: true
     session:
       # El prefijo `__Host-` exige HTTPS, Path=/ y ningún Domain (ADR-0020).
       cookie-name: __Host-SESSION

@@ -80,6 +80,31 @@ final class InMemoryAccountDeletions implements AccountDeletionStorePort {
   }
 
   @Override
+  public List<AccountId> findPendingErasures(int limit) {
+    return rows.entrySet().stream()
+        .filter(e -> pendingErasure(e.getValue()))
+        .sorted(Comparator.comparing(e -> e.getValue().anonymizedAt))
+        .map(Map.Entry::getKey)
+        .limit(limit)
+        .toList();
+  }
+
+  @Override
+  public PendingErasures pendingErasures() {
+    List<Row> pending =
+        rows.values().stream().filter(InMemoryAccountDeletions::pendingErasure).toList();
+    return new PendingErasures(
+        pending.size(),
+        pending.stream().map(r -> r.anonymizedAt).min(Comparator.naturalOrder()).orElse(null));
+  }
+
+  private static boolean pendingErasure(Row row) {
+    return row.status == DeletionStatus.ANONYMIZED
+        && row.erasedAt == null
+        && row.identity != IdentityStatus.DELETED;
+  }
+
+  @Override
   public Optional<ErasureState> erasureState(AccountId account) {
     return Optional.ofNullable(rows.get(account))
         .map(row -> new ErasureState(row.status, row.identity, row.erasedAt));

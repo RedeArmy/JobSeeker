@@ -55,12 +55,16 @@ import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorServ
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsService;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsUseCase;
+import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresService;
+import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresUseCase;
 import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.ReviewCompanyMembershipService;
 import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.ReviewCompanyMembershipUseCase;
 import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruiterService;
 import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruiterUseCase;
 import com.usac.jobseeker.auth.domain.model.LegalDocument;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.AccountAnonymizedConsumer;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
@@ -206,6 +210,27 @@ class AuthConfiguration {
       IdentityErasurePort clavaris,
       UseCaseMetricsPort metrics) {
     return new EraseClavarisIdentityService(accounts, clavaris, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  RetryPendingIdentityErasuresUseCase retryPendingIdentityErasuresUseCase(
+      JdbcAccountDeletionRepository accounts,
+      EraseClavarisIdentityUseCase erase,
+      AuthProperties properties,
+      UseCaseMetricsPort metrics) {
+    return new RetryPendingIdentityErasuresService(
+        accounts, erase, metrics, properties.accountDeletion().erasureRetryBatchSize());
+  }
+
+  @Bean
+  IdentityErasureRetryJob identityErasureRetryJob(RetryPendingIdentityErasuresUseCase retry) {
+    return new IdentityErasureRetryJob(retry);
+  }
+
+  // Spring Boot enlaza al registro de métricas cualquier `MeterBinder`.
+  @Bean
+  IdentityErasureMetrics identityErasureMetrics(JdbcAccountDeletionRepository accounts) {
+    return new IdentityErasureMetrics(accounts, Clock.systemUTC());
   }
 
   @Bean

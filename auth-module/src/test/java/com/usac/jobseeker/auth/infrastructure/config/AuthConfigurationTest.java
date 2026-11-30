@@ -106,7 +106,7 @@ class AuthConfigurationTest {
     var deletions = configuration.jdbcAccountDeletionRepository(jdbc, providerOf(null));
     var properties =
         new AuthProperties(
-            new AuthProperties.AccountDeletion(30),
+            new AuthProperties.AccountDeletion(30, 200),
             new AuthProperties.Legal(
                 new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)));
     var metrics =
@@ -143,6 +143,12 @@ class AuthConfigurationTest {
                     .IdentityErasurePort.Outcome.ERASED,
             metrics);
     assertThat(configuration.accountAnonymizedConsumer(erase)).isNotNull();
+    var retry =
+        configuration.retryPendingIdentityErasuresUseCase(deletions, erase, properties, metrics);
+    assertThat(configuration.identityErasureRetryJob(retry)).isNotNull();
+    assertThat(configuration.identityErasureMetrics(deletions)).isNotNull();
+    new com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob(() -> null)
+        .run();
   }
 
   // TD-052: sin versión no se exige nada; con versión hace falta saber dónde leerla.
@@ -183,7 +189,7 @@ class AuthConfigurationTest {
             configuration
                 .legalPolicy(
                     new AuthProperties(
-                        new AuthProperties.AccountDeletion(30),
+                        new AuthProperties.AccountDeletion(30, 200),
                         new AuthProperties.Legal(
                             new AuthProperties.Document(null, null),
                             new AuthProperties.Document(null, null))))

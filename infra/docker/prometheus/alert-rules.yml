@@ -12,6 +12,19 @@ groups:
         annotations:
           summary: "JobSeeker no responde"
           description: "Ningún destino de /actuator/prometheus respondió en los últimos 2 minutos."
+  # Borrado de identidades en Clavaris (BR-DATA-06): se reintenta cada hora, así que un pendiente
+  # de más de un día ya no es un corte pasajero sino la clave sin configurar, revocada o una cuenta
+  # que Clavaris no reconoce.
+  - name: account-erasure
+    rules:
+      - alert: IdentityErasureOverdue
+        expr: max(jobseeker_auth_identity_erasure_oldest_age_seconds{job="jobseeker"}) > 86400
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hay identidades sin borrar en Clavaris desde hace más de un día"
+          description: "La anonimización se hizo pero Clavaris no ha confirmado el borrado (BR-DATA-06). Revisar la Secret Key de borrado (docs/03-architecture/tdd/account-lifecycle.md §10)."
   # Frescura de matching (NFR-PERF-07, ADR-0017 decisión 10): tras editar un perfil, el vector debe
   # estar actualizado en p95 ≤ 120 s. Las dos primeras avisan de una cola atascada o con trabajo
   # perdido; la tercera, de que el objetivo no se cumple aunque la cola parezca sana.

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.35 — TD-055 (TD-R64) y TD-056 (TD-R65) resueltas |
+| **Versión** | 1.36 — TD-R66: el borrado en Clavaris ya no se da por perdido; TD-057: crear la Secret Key en cada entorno real |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 8 · **Planificadas:** 5 · **Resueltas:** 65 · **Aceptadas:** 7.
+- **Abiertas:** 8 · **Planificadas:** 6 · **Resueltas:** 66 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -74,6 +74,7 @@ Corte: 27-nov-2026.
 | TD-054 | Los avisos son solo dentro de la aplicación: sin correo no se enteran hasta entrar | Producto | S3 | M | Leída | Abierta | ADR-0022 y un proveedor de correo |
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-052 | Textos legales sin revisar: la aceptación está construida pero no se exige | Cumplimiento | S2 | S | Leída | Planificada | Revisión legal de `docs/06-operational/`; antes de usuarios reales |
+| TD-057 | La Secret Key de borrado no está creada en ningún entorno real | Operación | S2 | S | Leída | Planificada | Al crear *staging* y producción (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -188,6 +189,17 @@ Corte: 27-nov-2026.
 - **Criterio de cierre:** Controles D1–D4 verificados.
 - **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
 
+#### TD-057 — La Secret Key de borrado no está creada en ningún entorno real
+
+**Operación** · **S2 Alta** · esfuerzo **S** · confianza **Leída** · **Planificada**
+
+- **Evidencia:** todo lo que depende del repositorio está hecho (script, variables en el contenedor, arranque que falla en `prod`, reintento y alerta; `tdd/account-lifecycle.md` §10), pero no existe ningún entorno donde crear la clave.
+- **Interés (qué cuesta no pagarla):** sin la clave no se puede cumplir BR-DATA-06; en `prod` la aplicación ni arranca.
+- **Disparador:** al crear *staging* y producción (ADR-0026).
+- **Remediación propuesta:** seguir `tdd/account-lifecycle.md` §10.2 en cada uno, con la credencial de plataforma de su Clavaris.
+- **Criterio de cierre:** `scripts/clavaris-secret-key.sh verify` pasa en cada entorno real.
+- **Referencias:** ADR-0013, ADR-0026, `docs/03-architecture/tdd/account-lifecycle.md` §10
+
 #### TD-037 — El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales
 
 **Calidad** · **S2 Alta** · esfuerzo **M** · confianza **Leída** · **Planificada**
@@ -290,6 +302,7 @@ Corte: 27-nov-2026.
 | TD-R63 | Quien dejaba su empresa sin respaldo conservaba el acceso a sus vacantes cerradas y su pipeline (TD-053) | Privacidad | S2 | 2026-11-29 | Rama `feat/account-deletion` | El responsable decidió que los procesos son de la empresa (BR-JOB-26). `PostingAccess` en `job` corta el acceso en cada petición mientras no sea miembro activo; de él dependen `ats` y `matching`. `CompanyBackupIntegrationTest` lo comprueba antes de que se entregue ningún evento. |
 | TD-R64 | Los procesos de una empresa sin respaldo quedaban sin gestor (TD-055) | Producto | S2 | 2026-11-29 | Rama `feat/account-deletion` | BR-JOB-27: el operador las lista y asigna a otro miembro de la misma empresa, con auditoría y aviso. Probado en `job` y de punta a punta. |
 | TD-R65 | No se podía volver a invitar desde la empresa nueva a candidatos de procesos anteriores (TD-056) | Producto | S3 | 2026-11-29 | Rama `feat/account-deletion` | Con las opciones recomendadas que aprobó el responsable (BR-VIS-09 a 11): solo referencia, perfil actual sin contacto, invitación que el candidato acepta postulando, y solo a quien está abierto a trabajar, descubrible y no excluyó al reclutador. |
+| TD-R66 | El borrado de identidad en Clavaris se daba por perdido tras 10 intentos de la bandeja (unos minutos), y la Secret Key no llegaba al contenedor | Cumplimiento | S1 | 2026-11-30 | Rama `fix/clavaris-erasure-and-delete-key` | Defecto introducido con TD-R61 y no detectado entonces: sus pruebas no llegaban a agotar los intentos. Ahora `retrypendingidentityerasures` insiste cada hora desde el estado guardado, con dos métricas y la alerta `IdentityErasureOverdue`; `docker-compose.yml` pasa las variables; en `prod` no se arranca sin la clave; y `scripts/clavaris-secret-key.sh` la crea, verifica, rota y revoca (probado contra un Clavaris real aislado). |
 
 ## 7. Deuda aceptada
 
@@ -343,6 +356,7 @@ Corte: 27-nov-2026.
 | 1.33 | 2026-11-29 | TD-R62 se amplía con el reclutador de respaldo (ADR-0024, propuesto). Se registran TD-053 y TD-054. |
 | 1.34 | 2026-11-29 | TD-053 se resuelve (TD-R63) con BR-JOB-26. Se registran TD-055 y TD-056. |
 | 1.35 | 2026-11-29 | TD-055 y TD-056 se resuelven (TD-R64 y TD-R65). |
+| 1.36 | 2026-11-30 | TD-R66 (reintento del borrado en Clavaris y entrega de la clave) y TD-057 (crearla en cada entorno real). |
 
 ## 9. Plantilla de ficha
 

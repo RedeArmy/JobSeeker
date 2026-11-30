@@ -16,8 +16,10 @@ public record AuthProperties(
   /**
    * @param gracePeriodDays días durante los que un login cancela la eliminación; 30 por defecto
    *     (ADR-0013), de 1 a 365 (`AccountDeletionPolicy`)
+   * @param erasureRetryBatchSize borrados pendientes en Clavaris que reintenta cada pasada
    */
-  public record AccountDeletion(@DefaultValue("30") int gracePeriodDays) {}
+  public record AccountDeletion(
+      @DefaultValue("30") int gracePeriodDays, @DefaultValue("200") int erasureRetryBatchSize) {}
 
   /**
    * Los términos y la política de privacidad. Sin versión, el documento no se exige: así se

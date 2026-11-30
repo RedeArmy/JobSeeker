@@ -37,6 +37,7 @@ class ClavarisIdentityEraserLiveTest {
               URI.create(env("CLAVARIS_LIVE_ADMIN_BASE_URL")),
               env("CLAVARIS_LIVE_DELETE_KEY_ID"),
               env("CLAVARIS_LIVE_DELETE_KEY_SECRET"),
+              false,
               Duration.ofSeconds(5),
               Duration.ofSeconds(15)));
 

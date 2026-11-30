@@ -89,6 +89,34 @@ public class JdbcAccountDeletionRepository implements AccountDeletionStorePort {
             .update());
   }
 
+  // La misma condición que `ErasureState.identityGone()`, en SQL: sin 2xx registrado y sin que el
+  // webhook haya dicho que la identidad ya no existe.
+  @Override
+  public List<AccountId> findPendingErasures(int limit) {
+    return jdbc.sql(
+            "select id from accounts where deletion_status = 'ANONYMIZED'"
+                + " and identity_erased_at is null and identity_status <> 'DELETED'"
+                + " order by anonymized_at, id limit :limit")
+        .param("limit", limit)
+        .query((rows, n) -> new AccountId(rows.getObject(ID, UUID.class)))
+        .list();
+  }
+
+  @Override
+  public PendingErasures pendingErasures() {
+    return jdbc.sql(
+            "select count(*) as pending, min(anonymized_at) as oldest from accounts"
+                + " where deletion_status = 'ANONYMIZED' and identity_erased_at is null"
+                + " and identity_status <> 'DELETED'")
+        .query(
+            (rows, n) -> {
+              OffsetDateTime oldest = rows.getObject("oldest", OffsetDateTime.class);
+              return new PendingErasures(
+                  rows.getLong("pending"), oldest == null ? null : oldest.toInstant());
+            })
+        .single();
+  }
+
   @Override
   public Optional<ErasureState> erasureState(AccountId account) {
     return jdbc.sql(

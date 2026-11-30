@@ -106,3 +106,28 @@ tests:
       - eval_time: 30m
         alertname: MatchingFreshnessObjectiveMissed
         exp_alerts: []
+  # ---- borrado de identidades en Clavaris (BR-DATA-06) ----
+  - interval: 1m
+    input_series:
+      - series: 'jobseeker_auth_identity_erasure_oldest_age_seconds{job="jobseeker"}'
+        values: "90000+0x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: IdentityErasureOverdue
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: IdentityErasureOverdue
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "Hay identidades sin borrar en Clavaris desde hace más de un día"
+              description: "La anonimización se hizo pero Clavaris no ha confirmado el borrado (BR-DATA-06). Revisar la Secret Key de borrado (docs/03-architecture/tdd/account-lifecycle.md §10)."
+  - interval: 1m
+    # Un pendiente de una hora es un corte pasajero: no alerta.
+    input_series:
+      - series: 'jobseeker_auth_identity_erasure_oldest_age_seconds{job="jobseeker"}'
+        values: "3600+0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: IdentityErasureOverdue
+        exp_alerts: []
