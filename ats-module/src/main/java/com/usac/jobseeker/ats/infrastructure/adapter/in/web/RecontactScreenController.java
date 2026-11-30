@@ -8,9 +8,9 @@ import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.IdentifierRules;
 import java.security.Principal;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -52,7 +52,7 @@ public class RecontactScreenController {
       Principal principal,
       @RequestParam(name = "message", required = false) String message,
       Model model) {
-    AccountId recruiter = caller(principal);
+    AccountId recruiter = AccountId.fromSubject(principal.getName());
     model.addAttribute("candidates", past.execute(recruiter));
     model.addAttribute("postings", scope.invitablePostings(recruiter));
     model.addAttribute("message", message == null ? null : MESSAGES.get(message));
@@ -65,7 +65,10 @@ public class RecontactScreenController {
       @RequestParam(name = "candidateAccountId", required = false) String candidate,
       @RequestParam(name = "jobPostingId", required = false) String job) {
     invite.execute(
-        new InviteCandidateCommand(caller(principal), new AccountId(uuid(candidate)), uuid(job)));
+        new InviteCandidateCommand(
+            AccountId.fromSubject(principal.getName()),
+            new AccountId(IdentifierRules.uuidOrNotFound(candidate)),
+            IdentifierRules.uuidOrNotFound(job)));
     return BACK + "?message=sent";
   }
 
@@ -83,17 +86,5 @@ public class RecontactScreenController {
   @ResponseStatus(HttpStatus.FORBIDDEN)
   String forbidden() {
     return "ats/forbidden";
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw == null ? "" : raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

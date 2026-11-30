@@ -9,6 +9,7 @@ import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.IdentifierRules;
 import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
@@ -52,7 +53,7 @@ public class InvitationScreenController {
       Model model) {
     model.addAttribute(
         "invitations",
-        list.execute(caller(principal)).stream()
+        list.execute(AccountId.fromSubject(principal.getName())).stream()
             .map(
                 i ->
                     new Row(
@@ -65,13 +66,19 @@ public class InvitationScreenController {
   @PostMapping(PATH + "/{id}/acceptance")
   String accept(Principal principal, @PathVariable("id") String id) {
     var application =
-        respond.execute(new RespondInvitationCommand(caller(principal), uuid(id), true));
+        respond.execute(
+            new RespondInvitationCommand(
+                AccountId.fromSubject(principal.getName()),
+                IdentifierRules.uuidOrNotFound(id),
+                true));
     return "redirect:/app/applications/" + application.orElseThrow();
   }
 
   @PostMapping(PATH + "/{id}/rejection")
   String reject(Principal principal, @PathVariable("id") String id) {
-    respond.execute(new RespondInvitationCommand(caller(principal), uuid(id), false));
+    respond.execute(
+        new RespondInvitationCommand(
+            AccountId.fromSubject(principal.getName()), IdentifierRules.uuidOrNotFound(id), false));
     return BACK + "?message=declined";
   }
 
@@ -99,18 +106,6 @@ public class InvitationScreenController {
   @ResponseStatus(HttpStatus.FORBIDDEN)
   String forbidden() {
     return "tracker/forbidden";
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 
   /** Una invitación en la pantalla. */
