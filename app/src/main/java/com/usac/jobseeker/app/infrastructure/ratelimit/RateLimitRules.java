@@ -42,7 +42,8 @@ final class RateLimitRules {
     // Los sugeridos son la superficie más sensible al raspado de datos de candidatos (amenaza
     // T-N1):
     // tienen su propio cubo, más estricto que el de lectura, además de la cuota de perfiles únicos.
-    if (path.startsWith("/api/v1/matching/jobs/") && path.endsWith("/suggestions")) {
+    // La pantalla es la misma superficie que la API y comparte su cubo.
+    if (isSuggestions(path)) {
       return Optional.of(SUGGESTIONS);
     }
     // Toda subida de archivo tiene su propio cubo (ADR-0021 §4): cuesta un escaneo antivirus y
@@ -53,6 +54,11 @@ final class RateLimitRules {
       return Optional.of(UPLOAD);
     }
     return Optional.of(SAFE_METHODS.contains(request.getMethod()) ? READ : WRITE);
+  }
+
+  private static boolean isSuggestions(String path) {
+    return path.endsWith("/suggestions")
+        && (path.startsWith("/api/v1/matching/jobs/") || path.startsWith("/app/jobs/"));
   }
 
   private static boolean isExempt(String path) {

@@ -40,7 +40,7 @@ class SuggestionsControllerTest {
   private final List<SuggestCandidatesForJobQuery> received = new ArrayList<>();
   private final Principal principal = caller::toString;
 
-  private static SuggestedCandidate suggested(
+  static SuggestedCandidate suggested(
       CandidateProfileId profile, double overall, Availability availability) {
     var dimension =
         new DimensionScore(
@@ -53,6 +53,16 @@ class SuggestionsControllerTest {
     var card = new CandidateCard("Backend", "GT", 4.5, "BACHELOR", List.of("Java"));
     return new SuggestedCandidate(
         profile, new CompatibilityScore(overall, breakdown, VERSION, false), availability, card);
+  }
+
+  static MatchingProperties properties() {
+    return new MatchingProperties(
+        null,
+        null,
+        new MatchingProperties.Suggestions(
+            200, Duration.ofHours(24), 50, 200, 0.5, Duration.ofDays(90)),
+        new MatchingProperties.Retrieval(100),
+        null);
   }
 
   private final SuggestionsController controller =
@@ -68,13 +78,7 @@ class SuggestionsControllerTest {
                 VERSION,
                 false);
           },
-          new MatchingProperties(
-              null,
-              null,
-              new MatchingProperties.Suggestions(
-                  200, Duration.ofHours(24), 50, 200, 0.5, Duration.ofDays(90)),
-              new MatchingProperties.Retrieval(100),
-              null));
+          properties());
 
   @Test
   void theRecruiterComesFromTheTokenAndTheDefaultPageSizeIsTwenty() {

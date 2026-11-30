@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Candidatos sugeridos · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/jobs/mine}">Mis vacantes</a></p>
+  <h1>No puedes ver candidatos sugeridos</h1>
+  <p th:if="${reason == 'NOT_VERIFIED'}">Tu cuenta de reclutador todavía no está verificada. La verificación la hace el equipo de la plataforma.</p>
+  <p th:if="${reason == 'SUSPENDED'}">Tu cuenta de reclutador está suspendida.</p>
+  <p th:if="${reason == 'QUOTA_EXCEEDED'}">Alcanzaste el máximo de perfiles nuevos de las últimas 24 horas. Inténtalo más tarde.</p>
+</main>
+</body>
+</html>
