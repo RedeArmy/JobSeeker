@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión — depende de ADR-0017 y ADR-0019, **aprobados con condiciones el 23-nov-2026**; sus controles de aceptación (C1 a C5 y D1 a D4) entran en el orden de entrega |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 — §13: las pantallas del puntaje y de los sugeridos |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0017 (diseño del motor), ADR-0018 (embeddings), ADR-0019 (taxonomía), ADR-0016 (bandeja de salida), ADR-0003, `03-lld.md` §2, `02-hld-system-design.md` §4 y §5, `tdd/cv-module.md` §7, BR-MATCH-01 a 10, BR-VIS-01 a 08, BR-ELIG-06, BR-CAND-07, NFR-PERF-01, 04 y 07, NFR-AVAIL-02 |
 
@@ -229,7 +229,35 @@ Se construyeron los sub-pasos 2, 4, 5 y 7 del orden de entrega (ver `12-lectura-
 
 ## 12. No cubierto todavía
 
-- La interfaz del desglose, de los sugeridos y de los estados pendientes.
+- La pantalla del «qué pasaría si» (REQ-C-01), que sigue solo en la API, y el puntaje en el listado de vacantes.
 - Cuota diaria, verificación del reclutador y datos de contacto enmascarados (ADR-0025).
 - Búsqueda de vacantes (ADR-0023): comparte el modelo de embeddings pero es otro caso de uso, de `job`.
 - La notificación al candidato cuando un reclutador lo ve en sugeridos: ninguna regla la pide.
+
+## 13. Pantallas del puntaje y de los sugeridos (30-nov-2026)
+
+Thymeleaf y HTMX (ADR-0005) sobre la cadena web (ADR-0020). **No hay casos de uso nuevos:** son adaptadores de entrada de `matching` sobre `ExplainScoreUseCase` y `SuggestCandidatesForJobUseCase`, así que el control de acceso, la cuota, el registro de lo visto y las métricas son los de la API.
+
+| Ruta | Quién | Qué muestra |
+|---|---|---|
+| `GET /app/jobs/{id}/score` | El candidato (BR-VIS-01) | Su porcentaje y el desglose por dimensión (BR-MATCH-02) |
+| `GET /app/jobs/{id}/suggestions` | El reclutador verificado y dueño (BR-VIS-03 y 04) | Los candidatos sugeridos, enmascarados, con su desglose |
+
+### 13.1 El puntaje del candidato
+
+- La ficha de la vacante es de `job`, que no puede depender de `matching`: reserva un hueco que HTMX llena al cargar (`hx-get`), con un enlace de respaldo. Solo se reserva si la vacante no es propia.
+- Sin la cabecera `HX-Request`, la misma ruta devuelve la página completa.
+- Con HTMX **siempre responde 200** a los estados que se pueden explicar, porque la ficha no reemplaza el hueco con una respuesta de error: puntaje, «aún se está calculando», «completa tu perfil» (enlace a `/app/candidate-profile`) y, para una cuenta sin capacidad de candidato o una vacante que no es para ella, un hueco vacío. En la página completa, esos dos últimos conservan su 403 y 404.
+- `updating` se avisa: el número que se ve va a cambiar (BR-MATCH-03).
+
+### 13.2 Los sugeridos
+
+- Se llega por un enlace desde la ficha propia **publicada**. Nunca se cargan solos: cada consulta gasta cuota de perfiles únicos y queda registrada (amenaza T-N1).
+- Comparte con la API la política de límite de tasa `suggestions`, que es más estricta que la de lectura (ADR-0011).
+- Muestra solo la tarjeta enmascarada (REQ-C-07): titular, país, años de experiencia, formación, hasta cinco habilidades y la disponibilidad que **este** reclutador puede ver (BR-VIS-06; `UNSET` no se pinta). Ni nombre, ni contacto, ni identificadores.
+- Estados con su explicación: `PAUSED`, `PENDING_EMBEDDING`, sin candidatos, sin verificar (403), suspendida (403), cuota agotada (429), vacante no publicada (422) y ajena o inexistente (404).
+
+### 13.3 Cómo se presenta el puntaje
+
+- Mientras `calibrated` sea falso se dice que es **preliminar** y que no es una probabilidad (ADR-0030).
+- Se muestran la afinidad semántica calibrada con su peso `α` (ADR-0017), la completitud y, por dimensión, estado, puntaje, peso y explicación. Solo una dimensión comparada tiene número. El coseno bruto no aparece.

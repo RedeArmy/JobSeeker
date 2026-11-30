@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Desglose del puntaje · JobSeeker</title>
+</head>
+<body>
+<!-- BR-MATCH-02: nunca un número sin su explicación. ADR-0017: la afinidad va con su peso α. -->
+<th:block th:fragment="breakdown(score)">
+  <p class="hint"
+     th:text="|Afinidad semántica: ${score.semantic()} (peso ${score.alpha()}). Completitud de lo que pide la vacante: ${score.completeness()}.|">Afinidad semántica</p>
+  <table class="breakdown" th:unless="${score.dimensions().isEmpty()}">
+    <thead><tr><th>Dimensión</th><th>Estado</th><th>Puntaje</th><th>Peso</th><th>Explicación</th></tr></thead>
+    <tbody>
+    <tr th:each="d : ${score.dimensions()}">
+      <td th:text="${d.name()}">Habilidades</td>
+      <td th:text="${d.status()}">Comparada</td>
+      <td th:text="${d.score()}">90 %</td>
+      <td th:text="${d.weight()}">35 %</td>
+      <td th:text="${d.explanation()}">Java cubierto</td>
+    </tr>
+    </tbody>
+  </table>
+</th:block>
+</body>
+</html>

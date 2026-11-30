@@ -45,6 +45,13 @@
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations</artifactId>
         </dependency>
+        <!-- Solo para fijar el código de estado desde un controlador de pantalla. `provided`: el
+             contenedor de `app` ya la trae en ejecución; ARCH-02 impide usarla fuera de la web. -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- Lectura pública de `cv` (su snapshot): matching depende de cv, nunca al revés (ARCH-06). Solo la
              toca el adaptador `infrastructure.adapter.out.cv` (ARCH-04). -->
         <dependency>

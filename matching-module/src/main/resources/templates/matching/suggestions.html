@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Candidatos sugeridos · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main class="wide">
+  <p><a th:href="@{/app/jobs/{id}(id=${jobId})}">Volver a la vacante</a></p>
+  <h1>Candidatos sugeridos</h1>
+  <p class="notice" th:if="${state == 'PAUSED'}">La vacante está en revisión de postulantes: no genera sugerencias nuevas.</p>
+  <p class="notice" th:if="${state == 'PENDING_EMBEDDING'}">La vacante todavía se está procesando. Vuelve en unos minutos.</p>
+  <p th:if="${state == 'OK' and candidates.isEmpty()}">Todavía no hay candidatos que sugerir para esta vacante.</p>
+  <p class="hint" th:text="|Perfiles nuevos que puedes ver en las próximas 24 horas: ${remaining}.|">Cuota</p>
+  <!-- ADR-0030: sin calibración, es preliminar y no una probabilidad. -->
+  <p class="hint" th:if="${preliminary and !candidates.isEmpty()}">El puntaje es preliminar: sirve para ordenar, no es una probabilidad de éxito.</p>
+
+  <ul class="card-list">
+    <li class="card" th:each="c : ${candidates}">
+      <h2 th:text="|${c.rank()}. ${c.headline()}|">1. Backend</h2>
+      <p><strong th:text="${c.score().overall()}">73 %</strong>
+        <span class="badge" th:if="${c.availability() != null}" th:text="${c.availability()}">Abierto a oportunidades</span></p>
+      <p>
+        <span th:if="${c.country() != null}" th:text="|${c.country()} · |">GT · </span>
+        <span th:text="${c.experience()}">4 años de experiencia</span>
+        <span th:if="${c.education() != null}" th:text="|· ${c.education()}|">· Maestría</span>
+      </p>
+      <p th:unless="${c.skills().isEmpty()}" th:text="${#strings.listJoin(c.skills(), ', ')}">Java, SQL</p>
+      <details>
+        <summary>Ver el desglose</summary>
+        <div th:replace="~{matching/breakdown :: breakdown(${c.score()})}"></div>
+      </details>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

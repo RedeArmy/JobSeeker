@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tu compatibilidad · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main class="wide">
+  <p><a th:href="@{/app/jobs/{id}(id=${jobId})}">Volver a la vacante</a></p>
+  <!-- Sin `state` no hay puntaje que mostrar a esta cuenta y el hueco de la ficha queda vacío. -->
+  <section id="score" th:fragment="panel">
+    <h2 th:if="${state != null}">Tu compatibilidad</h2>
+    <p class="notice" th:if="${state == 'NO_PROFILE'}">
+      <a th:href="@{/app/candidate-profile}">Completa tu perfil de candidato</a> para ver tu compatibilidad.
+    </p>
+    <p class="notice" th:if="${state == 'PENDING_EMBEDDING'}">Todavía se está calculando. Vuelve en unos minutos.</p>
+    <th:block th:if="${score != null}">
+      <p><strong th:text="${score.overall()}">73 %</strong></p>
+      <!-- ADR-0030: sin calibración, es preliminar y no una probabilidad. -->
+      <p class="hint" th:if="${score.preliminary()}">Puntaje preliminar: sirve para orientarte, no es una probabilidad de éxito.</p>
+      <p class="notice" th:if="${updating}">Hay un cambio reciente en proceso: este puntaje se va a actualizar.</p>
+      <div th:replace="~{matching/breakdown :: breakdown(${score})}"></div>
+    </th:block>
+  </section>
+</main>
+</body>
+</html>
