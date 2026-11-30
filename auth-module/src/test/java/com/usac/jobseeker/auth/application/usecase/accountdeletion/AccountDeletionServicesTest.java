@@ -19,6 +19,8 @@ import com.usac.jobseeker.auth.application.usecase.listexpiredaccountdeletions.L
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.DeletionScheduled;
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionCommand;
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionService;
+import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresService;
+import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresUseCase.Result;
 import com.usac.jobseeker.auth.domain.event.AccountAnonymized;
 import com.usac.jobseeker.auth.domain.model.DeletionStatus;
 import com.usac.jobseeker.auth.domain.model.IdentityStatus;
@@ -275,5 +277,36 @@ class AccountDeletionServicesTest {
     assertThat(metrics)
         .containsExactly(
             "erase_clavaris_identity:not_anonymized", "erase_clavaris_identity:not_anonymized");
+  }
+
+  // BR-DATA-06: sin clave o con Clavaris caído no se da por perdido; se insiste hasta que conste.
+  @Test
+  void pendingErasuresAreRetriedUntilClavarisConfirmsThem() {
+    AccountId first = anonymized();
+    var retry =
+        new RetryPendingIdentityErasuresService(
+            store, erase, (u, o) -> metrics.add(u + ":" + o), 10);
+    clavarisAnswers = Outcome.UNAVAILABLE;
+
+    assertThat(retry.execute()).isEqualTo(new Result(1, 0, 1));
+    assertThat(retry.execute()).isEqualTo(new Result(1, 0, 1));
+    assertThat(store.pendingErasures().count()).isOne();
+    assertThat(store.pendingErasures().oldestAnonymizedAt()).isEqualTo(now);
+    clavarisAnswers = Outcome.ERASED;
+
+    assertThat(retry.execute()).isEqualTo(new Result(1, 1, 0));
+    assertThat(retry.execute()).isEqualTo(new Result(0, 0, 0));
+
+    assertThat(store.rows.get(first).erasedAt).isEqualTo(now);
+    assertThat(erasures).hasSize(3);
+    assertThat(metrics)
+        .contains(
+            "retry_pending_identity_erasures:pending", "retry_pending_identity_erasures:clean");
+  }
+
+  @Test
+  void theRetryBatchSizeMustBePositive() {
+    assertThatThrownBy(() -> new RetryPendingIdentityErasuresService(store, erase, (u, o) -> {}, 0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

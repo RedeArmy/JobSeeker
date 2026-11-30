@@ -1,6 +1,6 @@
 package com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity;
 
-/** La identidad aún no consta como borrada en Clavaris: la bandeja debe reintentar (D3, D4). */
+/** La identidad aún no consta como borrada en Clavaris: habrá que reintentar (D3, D4). */
 public final class IdentityErasurePendingException extends RuntimeException {
 
   private static final long serialVersionUID = 1L;

@@ -138,4 +138,27 @@ class JdbcAccountDeletionRepositoryTest {
     assertThatThrownBy(erasedWithoutAnonymizing::update)
         .isInstanceOf(DataIntegrityViolationException.class);
   }
+
+  // BR-DATA-06: pendientes son las anonimizadas sin 2xx y sin identidad borrada por el webhook.
+  @Test
+  void pendingErasuresAreTheAnonymizedOnesNotYetConfirmed() {
+    AccountId waiting = account();
+    AccountId confirmed = account();
+    AccountId goneByWebhook = account();
+    for (AccountId id : List.of(waiting, confirmed, goneByWebhook)) {
+      repository.markPendingDeletion(id, T0, DUE);
+      repository.markAnonymized(id, DUE);
+    }
+    repository.markIdentityErased(confirmed, DUE.plusSeconds(1));
+    jdbc.sql("update accounts set identity_status = 'DELETED' where id = :id")
+        .param("id", goneByWebhook.value())
+        .update();
+
+    assertThat(repository.findPendingErasures(1_000))
+        .contains(waiting)
+        .doesNotContain(confirmed, goneByWebhook);
+    var pending = repository.pendingErasures();
+    assertThat(pending.count()).isPositive();
+    assertThat(pending.oldestAnonymizedAt()).isNotNull();
+  }
 }

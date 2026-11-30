@@ -27,6 +27,20 @@ public interface AccountDeletionStorePort {
   /** `PENDING_DELETION → ANONYMIZED` solo si el plazo venció en `now` (BR-DATA-05). */
   boolean markAnonymized(AccountId account, Instant now);
 
+  /**
+   * Las cuentas anonimizadas cuya identidad aún no consta como borrada en Clavaris, las más
+   * antiguas primero.
+   */
+  List<AccountId> findPendingErasures(int limit);
+
+  /** Cuántas hay y desde cuándo espera la más antigua; para vigilarlas (ADR-0012). */
+  PendingErasures pendingErasures();
+
+  /**
+   * @param oldestAnonymizedAt nulo si no hay ninguna pendiente
+   */
+  record PendingErasures(long count, Instant oldestAnonymizedAt) {}
+
   /** Lo que la cascada a Clavaris necesita saber de una cuenta. */
   Optional<ErasureState> erasureState(AccountId account);
 

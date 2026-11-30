@@ -35,6 +35,11 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
+        <!-- Medidores de los borrados pendientes (BR-DATA-06): solo la API; el registro lo pone `app`. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+        </dependency>
         <!-- Configuración tipada del plazo de gracia de la eliminación (`AuthProperties`, BR-DATA-04). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
