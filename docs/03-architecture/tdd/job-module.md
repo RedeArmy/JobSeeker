@@ -85,6 +85,7 @@ Carpetas de `job-module/src/main/java/com/usac/jobseeker/job/application/usecase
 | `getapplicationgate` | **Construido (sub-paso 2 de `ats`, 27-nov-2026).** Para una cuenta y una vacante: `OPEN`, `NOT_FOUND`, `NOT_ACCEPTING` (BR-JOB-10) u `OWN_JOB` (BR-ACCT-05) (`tdd/ats-tracker-modules.md` §5) | interna | — |
 | `getpostingsummaries` | **Construido (sub-paso 3 de `ats`, 28-nov-2026).** Por lotes, el título y el estado de unas vacantes **incluidas las eliminadas** (BR-JOB-09), para el tracker del candidato (`tdd/ats-tracker-modules.md` §5) | interna | — |
 | `getjobsignals` | Lectura para `matching`: requisitos, país, modalidad y salario con moneda y periodo, **sin** datos del reclutador | interna | — |
+| `reassignownerpostings` | **Construido (29-nov-2026, BR-JOB-23 a 25).** Traspasa al respaldo, devuelve o cierra las vacantes de quien pide eliminar su cuenta, la cancela, se anonimiza o deja su empresa; lo disparan los eventos de `auth` (`tdd/company-backup.md` §4) | interna | `JobPostingClosed` |
 
 ### 4.2 Ola 2: screening
 

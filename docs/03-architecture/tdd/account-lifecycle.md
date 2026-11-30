@@ -1,0 +1,117 @@
+# TDD — Ciclo de vida de la cuenta: eliminación, anonimización y cascada a Clavaris
+## Sistema Inteligente de Análisis de Compatibilidad CV-Vacante con CRM de Postulaciones
+
+| Campo | Valor |
+|---|---|
+| **Estado** | 🟡 En revisión |
+| **Versión** | 1.1. El bloque «Cumplimiento y ciclo de vida de cuenta» de la Ola 1: eliminación, cierre de las vacantes del reclutador eliminado (§8), aceptación de los documentos legales (§9) y la cascada validada contra Clavaris real (§10) |
+| **Fecha** | 29-nov-2026 |
+| **Documentos relacionados** | ADR-0013 (decisión), ADR-0016 (bandeja de salida), ADR-0020 (cadenas de seguridad), BR-DATA-02 a 06, `domain-model.md` §4.2, `security-architecture.md` §10, `tdd/auth-module.md`, `tdd/cv-module.md` §9, `architecture-review-2026-11/06-spike-contrato-clavaris.md` (G1, addenda 5 y 12), TD-020 |
+
+---
+
+## 1. Qué cubre este documento
+
+ADR-0013 decidió **qué** pasa cuando alguien elimina su cuenta: un periodo de gracia, la anonimización (nunca el borrado físico) y la cascada a Clavaris. Este documento decide **dónde y cómo**, porque hasta ahora faltaba todo menos una pieza. `anonymizeprofiledata` (de `cv`) existía y nadie la llamaba (TD-020).
+
+Ya existía:
+- **En `auth`:** las columnas `deletion_status`, `deletion_requested_at`, `scheduled_anonymization_at` y `anonymized_at` de `accounts`, y el rechazo de una cuenta en eliminación o anonimizada en cada petición (`resolveactor`).
+- **En `cv`:** `anonymizeprofiledata`, con su evento `profile.anonymized`, al que `matching` ya reacciona anulando el vector del perfil. También el borrado físico de la foto y los CV por la bandeja (ADR-0021 §6).
+- **En las sugerencias:** las cuentas que `auth` no resuelve como activas ya no se puntúan ni se sugieren, porque `cv` solo trata como candidatas las cuentas resueltas. Una cuenta en gracia, por tanto, ya no es descubrible (BR-DATA-04).
+
+## 2. Hallazgo previo: hoy no se puede cancelar volviendo a entrar
+
+BR-DATA-04 dice que volver a iniciar sesión durante la gracia cancela la eliminación. Hoy `ActorFilter` responde `403 ACCOUNT_PENDING_DELETION` a toda petición de una cuenta pendiente, y el login no hace nada con la eliminación. Así que una cuenta que la pidiera ya no podría deshacerla. Este documento añade la cancelación al login (§4, D2).
+
+## 3. Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| **D1** | **`auth` es dueño del estado y de Clavaris; `cv` es dueño del lote.** El estado de la cuenta (`ACTIVE → PENDING_DELETION → ANONYMIZED`) y la llamada a Clavaris viven en `auth`. El lote que recorre las solicitudes vencidas vive en `cv` | La dependencia entre módulos va de `cv` a `auth`, nunca al revés: solo un módulo que dependa de los dos puede, en una transacción, anonimizar los datos de `cv` y marcar la cuenta. Resuelve la pregunta abierta de `domain-model.md` §8 |
+| **D2** | **Solo un login interactivo cancela.** Lo cancela el login OIDC de la web, antes de resolver la cuenta. Un Bearer de la API de una cuenta pendiente sigue recibiendo `403 ACCOUNT_PENDING_DELETION`. Vencido el plazo, entrar ya no cancela: la cuenta espera al lote | «Volver a iniciar sesión» es un acto deliberado. Un Bearer emitido antes de la solicitud no lo es |
+| **D3** | **La cascada a Clavaris es asíncrona, con reintento.** El lote marca la cuenta como anonimizada y publica `account.anonymized` en la misma transacción. Un consumidor llama después a Clavaris, fuera de la transacción (ADR-0016) | Una llamada HTTP no puede ir dentro de la transacción. Si Clavaris está caído, por ejemplo con su Redis caído (addendum 6), el consumidor reintenta con espera creciente y la anonimización local no espera |
+| **D4** | **La cascada es idempotente sin oráculo.** Se considera hecha cuando ya se registró un 2xx (`identity_erased_at`) o cuando el webhook `account.deleted` ya marcó la identidad como borrada. Un 403 **no** es un éxito | Clavaris responde 403 igual a un id ajeno, inexistente o ya borrado (ADR-0047 de Clavaris). Si un 2xx se perdió, el webhook cierra el ciclo; si nunca llega, el evento termina en la bandeja de muertos y avisa |
+| **D5** | **Se elimina la cuenta entera.** No se ofrece eliminar una sola capacidad | Las dos capacidades comparten el `ProfessionalProfile` (ADR-0008); quitar una capacidad es otra función, no una eliminación (pregunta abierta de ADR-0013) |
+| **D6** | **La portabilidad (copia de los datos antes de borrar) queda fuera del MVP** | Pregunta abierta de ADR-0013 sin regla que la pida |
+| **D7** | **El plazo es configurable**: `jobseeker.auth.account-deletion.grace-period-days`, por defecto 30, de 1 a 365 | BR-DATA-04: no se fija en el código |
+
+## 4. Casos de uso
+
+| Módulo | Carpeta | Qué hace |
+|---|---|---|
+| `auth` | `requestaccountdeletion` | `ACTIVE → PENDING_DELETION`, con la fecha de la solicitud y la de anonimización (solicitud + plazo), como *compare-and-set* sobre el estado |
+| `auth` | `cancelaccountdeletion` | `PENDING_DELETION → ACTIVE`, solo si el plazo no venció; borra las dos fechas. Lo llama el login web |
+| `auth` | `listexpiredaccountdeletions` | Interna: las cuentas pendientes cuyo plazo venció, en lotes acotados |
+| `auth` | `completeaccountdeletion` | Interna: `PENDING_DELETION → ANONYMIZED` si el plazo venció, y en la misma transacción el evento `account.anonymized` (solo el identificador, BR-DATA-01) |
+| `auth` | `eraseclavarisidentity` | Interna, la dispara el evento: borra la identidad en Clavaris (BR-DATA-06) y registra el 2xx en `identity_erased_at` (D3, D4) |
+| `cv` | `anonymizeexpiredaccountdeletions` | El lote: por cada cuenta vencida, y en una transacción por cuenta, marca la cuenta en `auth` y anonimiza sus datos de `cv` con `anonymizeprofiledata`. Si alguien canceló justo antes, la marca falla y no se anonimiza nada |
+
+**Orden dentro de la transacción de cada cuenta:** primero se marca la cuenta en `auth` (el *compare-and-set*), después se anonimizan los datos de `cv`. Si la anonimización falla, la marca se deshace y el próximo pase lo reintenta.
+
+## 5. API y pantallas
+
+- **API:** `POST /api/v1/me/deletion-request` responde `202` con el estado y la fecha de anonimización. Una cuenta ya pendiente no llega (`403 ACCOUNT_PENDING_DELETION` de la cadena); una carrera perdida responde `409 STALE_STATE`.
+- **Pantallas:**
+  - `GET /app/account/deletion` explica qué se conserva, qué se anonimiza y el plazo.
+  - `POST /app/account/deletion` registra la solicitud y muestra cómo cancelarla, con el botón de cerrar sesión. La sesión ya no sirve para otra cosa, porque la cuenta queda suspendida.
+  - El inicio enlaza la pantalla, y muestra un aviso cuando un login acaba de cancelar una eliminación.
+
+## 6. Datos y configuración
+
+- **Migración de `auth`:** añade `identity_erased_at` (cuándo Clavaris confirmó el borrado).
+- **Clavaris:** una Secret Key de la organización de JobSeeker con solo `platform:accounts:delete` (ADR-0013).
+  - Pide un token nuevo en cada llamada, con `client_credentials` en `{base}/oauth2/token` (ADR-0023 de Clavaris), y llama a `POST {base}/api/v1/admin/accounts/{id}:delete`.
+  - Variables: `CLAVARIS_ADMIN_BASE_URL`, `CLAVARIS_SECRET_KEY_ACCOUNT_DELETE_ID` y `CLAVARIS_SECRET_KEY_ACCOUNT_DELETE_SECRET`.
+  - Sin esas variables, la cascada falla y reintenta; la anonimización local no depende de ella.
+- **El lote:** `jobseeker.cv.account-anonymization-interval` (1 h por defecto) y `…-batch-size` (100).
+
+## 7. Pruebas
+
+- **Unitarias:** cada caso de uso con almacenes en memoria, incluidas la cancelación con el plazo vencido, la carrera entre cancelar y anonimizar, y la cascada repetida.
+- **Adaptadores JDBC:** contra PostgreSQL 17, con el *compare-and-set* de cada transición.
+- **Cliente de Clavaris:** contra un servidor HTTP falso que comprueba el token, la ruta y cada respuesta (2xx, 403 y 5xx).
+- **Punta a punta en `app`:**
+  - pedir la eliminación por la web y por la API;
+  - quedar suspendido;
+  - cancelar con un login;
+  - vencer el plazo, ejecutar el lote y comprobar los datos de `cv` anonimizados, la postulación conservada y la llamada a Clavaris.
+
+## 8. Las vacantes de un reclutador que elimina su cuenta (BR-JOB-23 a 25, TD-051)
+
+Decidido por el responsable el 29-nov-2026, y **ampliado el mismo día** con un reclutador de respaldo: si la cuenta tiene uno aceptado en su empresa, las vacantes de la empresa pasan a él al pedir la eliminación y vuelven si se cancela; sin respaldo, las publicadas se cierran al anonimizar. El diseño completo está en `tdd/company-backup.md` y ADR-0024.
+
+## 9. Aceptación de la política de privacidad y los términos (TD-052)
+
+El mecanismo está construido. **Los textos no:** siguen siendo borradores sin revisión legal (🔴) y no se publican.
+
+- **Configuración:** cada documento (`TERMS`, `PRIVACY`) tiene una versión y la URL donde se publicó **ya revisado** (`LEGAL_*_VERSION`, `LEGAL_*_URL`).
+  - Sin versión no se exige: así se despliega hoy.
+  - Con versión y sin URL, la aplicación no arranca: nadie debe aceptar lo que no puede leer.
+- **Registro:** `legal_acceptances` guarda qué versión aceptó cada cuenta y cuándo. Solo se insertan filas, sin datos personales, y se conservan tras anonimizar, porque son la evidencia de la base del tratamiento.
+- **Cuándo se pide:** el filtro que sigue a la resolución de la cuenta lleva a `/app/legal/acceptance` (en HTMX, con `HX-Redirect`) mientras falte aceptar alguna versión vigente; la API responde `403 LEGAL_ACCEPTANCE_REQUIRED`. Una versión nueva vuelve a pedirla.
+- **Quien no acepta puede irse:** la pantalla, cerrar sesión y pedir la eliminación quedan siempre abiertas (BR-DATA-02).
+- **Nadie acepta lo que no vio:** si se publica otra versión entre ver la pantalla y enviarla, se vuelve a mostrar.
+- **Lo que falta, fuera del código:** la revisión legal de `docs/06-operational/`, publicar los textos revisados y configurar sus versiones y URL en cada entorno.
+
+## 10. La cascada en cada entorno, y su validación contra Clavaris real (29-nov-2026)
+
+**Puesta en marcha por entorno** (una vez, con la credencial de plataforma de Clavaris, que JobSeeker nunca guarda):
+1. Crear la Secret Key de la organización de JobSeeker con **solo** `platform:accounts:delete`: `POST {base}/api/v1/admin/organizations/{id}/secret-keys` con `{"allowedScopes":["platform:accounts:delete"]}`. Clavaris muestra el secreto una sola vez.
+2. Guardarla en el gestor de secretos del entorno como `CLAVARIS_SECRET_KEY_ACCOUNT_DELETE_ID` y `…_SECRET`, junto a `CLAVARIS_ADMIN_BASE_URL` (la raíz de Clavaris, sin `/o/{id}`).
+3. Validarla antes de confiarle el lote con `ClavarisIdentityEraserLiveTest`, que solo corre con las variables `CLAVARIS_LIVE_*`. Hace falta una cuenta **desechable** de la organización y otra de una organización distinta; **borra de verdad** la desechable.
+4. Revisar en las métricas `jobseeker_usecase_total{use_case="erase_clavaris_identity"}`: un `unavailable` sostenido es una credencial que falta o se revocó, y un `refused` sostenido es una cuenta que Clavaris no reconoce como de esta organización.
+
+**Validación hecha** contra una instancia aislada del JAR de Clavaris del 20-nov-2026, con Postgres y Redis propios y secretos de prueba (la instancia se desmontó y los secretos se borraron al terminar):
+- dos organizaciones creadas por la API real y una Secret Key de la primera con solo `platform:accounts:delete`;
+- una cuenta de cada organización, insertada en la base desechable con su credencial, porque la API no crea cuentas: nacen del registro alojado.
+
+| Caso | Resultado |
+|---|---|
+| Borrar la cuenta de la otra organización | `403`; la cuenta sigue en la base de Clavaris |
+| Borrar la cuenta propia | `2xx`; la cuenta desaparece de la base |
+| Repetir el borrado de la propia | `403` (no `404`): confirma que no se puede tomar un 403 por éxito (D4) |
+| Un identificador inexistente | `403` |
+
+## 11. Fuera de este documento
+
+- **El perfil de reclutador**, que no existe todavía (Ola 3): su anonimización llega con él.

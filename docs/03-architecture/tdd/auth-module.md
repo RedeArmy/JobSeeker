@@ -70,7 +70,7 @@ Los casos de uso de las demás funciones (`handleclavariswebhook`, el cierre de 
 
 ## 7. No cubierto todavía
 
-El flujo de cancelar la eliminación al volver a iniciar sesión (BR-DATA-04) y la solicitud de la capacidad de reclutador llegan con las funciones de cuenta de la Ola 1.
+La solicitud de la capacidad de reclutador llega con las funciones de cuenta de la Ola 1. La eliminación de la cuenta (pedirla, cancelarla al volver a iniciar sesión y la cascada a Clavaris) y la aceptación de los documentos legales están en `tdd/account-lifecycle.md`.
 
 ## 8. Sub-paso 4.2: qué se construyó y cómo se probó
 

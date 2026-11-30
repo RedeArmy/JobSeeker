@@ -333,12 +333,17 @@ erDiagram
 | deletion_requested_at | timestamptz | NULL | Momento de la solicitud de eliminación (BR-DATA-04) |
 | scheduled_anonymization_at | timestamptz | NULL | `deletion_requested_at + accountDeletionGracePeriodDays`; el batch de anonimización recorre por esta columna vencida, mismo patrón que `job_postings.closed_at` (BR-JOB-06) |
 | anonymized_at | timestamptz | NULL | Momento en que se ejecutó la anonimización (BR-DATA-05) — su presencia marca el estado terminal, análogo a `job_postings.deleted_at` |
+| identity_erased_at | timestamptz | NULL; solo con `deletion_status = 'ANONYMIZED'` | Cuándo Clavaris confirmó con un 2xx el borrado de la identidad (BR-DATA-06); marca de idempotencia de la cascada (`tdd/account-lifecycle.md` D4). Un `CHECK` exige además que las fechas anteriores acompañen a su estado |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación — creada la primera vez que Clavaris notifica (o JobSeeker consulta) una identidad nueva |
 | recruiter_verification | text | NOT NULL DEFAULT 'UNVERIFIED', CHECK IN ('UNVERIFIED','VERIFIED','SUSPENDED') | Confianza en la cuenta como reclutadora (BR-ACCT-10, REQ-R-10). Solo tiene sentido con `is_recruiter_enabled`; la escribe `auth` y la consulta `job` por su caso de uso. Decide cuántas vacantes se publican (BR-JOB-22) |
 
 CHECK `(is_candidate_enabled OR is_recruiter_enabled)` — toda cuenta debe tener al menos una capacidad activa; ninguna cuenta existe sin rol.
 
 **Esta tabla es un espejo local, no la fuente de identidad.** `email`, `password_hash`, sesiones y tokens ya **no** viven aquí — pertenecen exclusivamente a Clavaris (repositorio separado). JobSeeker resuelve la identidad y el email de un usuario leyendo el token/`userinfo` de Clavaris en cada request, nunca desde una copia local — evita que `accounts` quede desincronizada si el usuario cambia su email o contraseña directamente en Clavaris. Si JobSeeker necesita mostrar el email en una vista, lo pide a Clavaris (`/oauth2/userinfo` o el claim del id_token), no lo persiste aquí.
+
+**`legal_acceptances` (contexto `auth`, TD-052).** Qué versión de los términos (`TERMS`) y de la política de privacidad (`PRIVACY`) aceptó cada cuenta y cuándo: `account_id` (FK → `accounts.id`), `document`, `version`, `accepted_at`, con clave primaria por las tres primeras. Solo se insertan filas, sin datos personales, y se conservan tras anonimizar la cuenta porque son la evidencia de la base del tratamiento.
+
+**Empresa y respaldo (contexto `auth`, ADR-0024).** `companies` (nombre único sin distinguir mayúsculas), `company_memberships` (solicitud o pertenencia; una viva por cuenta), `recruiter_backups` (uno por titular, `PENDING` o `ACCEPTED`) y `account_notices` (avisos sin datos personales). En `job`, `job_postings.company_id` guarda la empresa del reclutador al crear la vacante y `job_posting_transfers` cada traspaso (al respaldo o asignado por un operador). En `ats`, `recontact_invitations` guarda las invitaciones a candidatos de procesos anteriores, sin datos personales. Detalle en `tdd/company-backup.md`.
 
 ### 4.2 `professional_profiles` (contexto `cv`)
 
