@@ -288,6 +288,10 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
   - reclutador, en `ats`: `/app/jobs/{id}/pipeline` (el tablero, con las cuatro columnas públicas de D1 y aparte las terminadas, hasta 100 por puntaje con aviso si hay más) y `/app/pipeline/applications/{id}` (contacto, desglose del puntaje, historial con motivos, formularios para mover, descartar, contratar y reabrir, y el enlace al CV).
 - **Cómo se llega a ellas (TD-050, resuelta el 28-nov-2026).** Las pantallas de vacantes de `job` (`tdd/job-module.md` §10.3) llevan a estas: el candidato postula desde el detalle de una vacante (el envío lo atiende `tracker` con `submitapplication`) y el reclutador llega al tablero desde «Mis vacantes».
 
+### 10.4 El pipeline que recibe un respaldo (29-nov-2026, ADR-0024)
+
+La autorización sigue siendo por dueño de la vacante, así que un traspaso mueve el acceso sin tocar `ats`. Una regla nueva: **un reclutador nunca ve en un pipeline su propia postulación** (BR-ACCT-05), tampoco en el listado, el detalle, el CV ni los movimientos, porque un respaldo puede haber postulado a una vacante que luego recibe.
+
 ## 11. Decisiones abiertas
 
 | ID | Pregunta | Recomendación |

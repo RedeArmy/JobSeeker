@@ -89,9 +89,11 @@ public final class RecruiterMoves {
     if (!capabilities.isRecruiter(recruiter)) {
       throw failed(useCase, "forbidden", new ForbiddenCapabilityException());
     }
+    // BR-ACCT-05: la propia no existe para quien la envió, aunque ahora la vacante sea suya.
     Application current =
         store
             .findById(new ApplicationId(applicationId))
+            .filter(a -> !a.candidateAccountId().equals(recruiter))
             .orElseThrow(() -> failed(useCase, "not_found", new NotFoundException()));
     String jobStatus =
         jobs.jobStatus(recruiter, current.jobPostingId())

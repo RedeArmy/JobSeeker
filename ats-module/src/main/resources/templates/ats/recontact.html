@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Invitar de nuevo · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Invitar de nuevo</h1>
+  <!-- BR-VIS-09: nada del proceso anterior; solo el perfil actual, sin contacto. -->
+  <p>Personas que postularon a procesos que llevaste antes y que hoy están abiertas a trabajar. De aquellos procesos no se conserva nada: si aceptan tu invitación, empieza uno nuevo.</p>
+  <p class="notice" th:if="${message != null}" th:text="${message}">mensaje</p>
+  <p th:if="${candidates.isEmpty()}">No hay nadie a quien puedas invitar ahora.</p>
+  <p th:if="${!candidates.isEmpty() and postings.isEmpty()}" class="notice">Publica una vacante en tu empresa actual para poder invitar.</p>
+  <ul class="card-list">
+    <li class="card" th:each="c : ${candidates}">
+      <strong th:text="${c.fullName()}">Ana</strong>
+      <p th:if="${c.headline() != null}" th:text="${c.headline()}">Backend</p>
+      <form th:if="${!postings.isEmpty()}" th:action="@{/app/recontact}" method="post">
+        <input type="hidden" name="candidateAccountId" th:value="${c.accountId()}"/>
+        <label>Vacante
+          <select name="jobPostingId">
+            <option th:each="p : ${postings}" th:value="${p.id()}" th:text="${p.title()}">Backend</option>
+          </select>
+        </label>
+        <button type="submit">Invitar</button>
+      </form>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

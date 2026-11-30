@@ -63,6 +63,7 @@ class AccountWritersNotifyTheObserverTest {
         .extracting(p -> p.getFileName().toString())
         .containsExactlyInAnyOrder(
             "JdbcAccountRepository.java",
+            "JdbcAccountDeletionRepository.java",
             "JdbcIdentityStateRepository.java",
             "JdbcRecruiterVerificationRepository.java");
     for (Path writer : writers) {

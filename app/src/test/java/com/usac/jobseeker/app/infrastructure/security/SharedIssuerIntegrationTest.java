@@ -50,6 +50,10 @@ abstract class SharedIssuerIntegrationTest {
     registry.add("jobseeker.auth.clavaris.client-id", () -> TestTokens.CLIENT_ID);
     registry.add("jobseeker.auth.clavaris.client-secret", () -> "secreto-de-prueba");
     registry.add("jobseeker.auth.operators.account-ids", OPERATOR::toString);
+    // La Secret Key de borrado contra el mismo servidor falso (BR-DATA-06).
+    registry.add("jobseeker.auth.clavaris.admin.base-url", ISSUER::adminBaseUri);
+    registry.add("jobseeker.auth.clavaris.admin.account-delete-key-id", () -> "sk_test_borrado");
+    registry.add("jobseeker.auth.clavaris.admin.account-delete-key-secret", () -> "secreto");
     // Topes pequeños y distintos para que el de una cuenta verificada se alcance en la prueba de
     // publicar; las demás no publican vacantes.
     registry.add("jobseeker.job.publishing.unverified-max-published", () -> "2");

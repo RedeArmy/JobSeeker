@@ -20,13 +20,48 @@ class JobConfigurationTest {
   void everyUseCaseIsBuiltFromItsAdapters() {
     JdbcJobPostingRepository postings = config.jdbcJobPostingRepository(jdbc);
     JdbcJobRequirementsRepository requirements = config.jdbcJobRequirementsRepository(jdbc);
+    var succession =
+        new com.usac.jobseeker.job.application.support.SuccessionPort() {
+          @Override
+          public Plan plan(com.usac.jobseeker.common.domain.model.AccountId account) {
+            return new Plan(java.util.Optional.empty(), java.util.Optional.empty());
+          }
+
+          @Override
+          public boolean canReceive(
+              com.usac.jobseeker.common.domain.model.AccountId backup, java.util.UUID companyId) {
+            return false;
+          }
+
+          @Override
+          public Standing standing(com.usac.jobseeker.common.domain.model.AccountId account) {
+            return Standing.ACTIVE;
+          }
+
+          @Override
+          public void notify(
+              com.usac.jobseeker.common.domain.model.AccountId account, String noticeType) {
+            // Esta prueba solo comprueba el cableado: nadie llega a avisar.
+          }
+        };
+    var access = config.postingAccess(postings, succession);
     JobChange change =
         config.jobChange(
-            postings, requirements, new AllowAll(), event -> {}, (useCase, outcome) -> {});
-
-    assertThat(config.createJobPostingUseCase(postings, change)).isNotNull();
+            postings, requirements, new AllowAll(), event -> {}, (useCase, outcome) -> {}, access);
+    assertThat(config.createJobPostingUseCase(postings, change, succession)).isNotNull();
+    var orphans = config.orphanedPostings(postings, succession);
+    assertThat(config.listOrphanedPostingsUseCase(account -> false, orphans)).isNotNull();
+    assertThat(
+            config.assignOrphanedPostingUseCase(
+                account -> false, orphans, postings, succession, entry -> {}, (u, o) -> {}))
+        .isNotNull();
+    assertThat(config.getRecontactScopeUseCase(postings, access, succession)).isNotNull();
+    var reassign = config.reassignOwnerPostingsUseCase(postings, succession, change);
+    assertThat(config.ownerAccountEventsConsumer(reassign)).isNotNull();
     assertThat(config.updateJobPostingUseCase(change)).isNotNull();
-    assertThat(config.getJobPostingUseCase(postings, requirements, new AllowAll(), (u, o) -> {}))
+    assertThat(
+            config.getJobPostingUseCase(
+                postings, requirements, new AllowAll(), (u, o) -> {}, access))
         .isNotNull();
     assertThat(config.manageJobRequirementsUseCase(requirements, change)).isNotNull();
     var gate =

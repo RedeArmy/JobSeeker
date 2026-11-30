@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.application.storage.MalwareScanPort;
 import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
+import com.usac.jobseeker.cv.application.usecase.anonymizeexpiredaccountdeletions.AccountDeletionsPort;
 import com.usac.jobseeker.cv.infrastructure.CvPostgres;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAvailabilityExclusionRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.unit.DataSize;
@@ -62,6 +66,45 @@ class CvConfigurationTest {
         .isNotNull();
   }
 
+  // El lote de anonimización toma su tamaño de la configuración y una transacción por cuenta.
+  @Test
+  void theAnonymizationBatchIsBuiltFromItsStepAndBatchSize() {
+    List<Integer> limits = new ArrayList<>();
+    AccountDeletionsPort accounts =
+        new AccountDeletionsPort() {
+          @Override
+          public List<AccountId> expired(int limit) {
+            limits.add(limit);
+            return List.of();
+          }
+
+          @Override
+          public boolean complete(AccountId account) {
+            return false;
+          }
+        };
+    var properties =
+        new CvFileProperties(
+            DataSize.ofMegabytes(5),
+            20,
+            Duration.ofHours(24),
+            500,
+            10_000,
+            500,
+            DataSize.ofMegabytes(2),
+            512,
+            40_000_000,
+            7);
+    var step = config.anonymizeExpiredAccount(accounts, command -> null);
+    var batch =
+        config.anonymizeExpiredAccountDeletionsUseCase(
+            accounts, step, (useCase, outcome) -> {}, properties);
+
+    assertThat(batch.execute().found()).isZero();
+    assertThat(limits).containsExactly(7);
+    assertThat(config.accountAnonymizationJob(batch)).isNotNull();
+  }
+
   // Los tres casos de uso de la foto comparten su adaptador y los límites de la configuración.
   @Test
   void thePhotoUseCasesAreBuiltFromTheirAdaptersAndLimits() {
@@ -75,7 +118,8 @@ class CvConfigurationTest {
             500,
             DataSize.ofMegabytes(2),
             512,
-            40_000_000);
+            40_000_000,
+            100);
     var photos = config.jdbcProfilePhotoRepository(jdbc);
     ObjectStoragePort storage =
         (ObjectStoragePort)

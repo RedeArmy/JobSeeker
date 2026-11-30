@@ -47,6 +47,14 @@ final class StubIssuer implements AutoCloseable {
   /** Texto que el documento añade al final del emisor que anuncia (p. ej. barras). */
   volatile String advertisedIssuerSuffix = "";
 
+  /**
+   * La API de administración (BR-DATA-06): el token de la Secret Key y el borrado de cuentas, en la
+   * raíz del servidor como en Clavaris. Guarda el `Authorization` de cada petición.
+   */
+  final List<String> adminRequests = new CopyOnWriteArrayList<>();
+
+  volatile int adminDeleteStatus = 204;
+
   /** Claves que el documento de descubrimiento no debe traer, para probar las obligatorias. */
   final Set<String> omittedFromDiscovery = new CopyOnWriteArraySet<>();
 
@@ -124,6 +132,28 @@ final class StubIssuer implements AutoCloseable {
           exchange.close();
         });
     server.createContext(
+        "/oauth2/token",
+        exchange -> {
+          adminRequests.add("token " + capture(exchange));
+          byte[] body = "{\"access_token\":\"admin-token\"}".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/admin/accounts/",
+        exchange -> {
+          adminRequests.add(
+              exchange.getRequestMethod()
+                  + " "
+                  + exchange.getRequestURI().getPath()
+                  + " "
+                  + exchange.getRequestHeaders().getFirst("Authorization"));
+          exchange.sendResponseHeaders(adminDeleteStatus, -1);
+          exchange.close();
+        });
+    server.createContext(
         "/o/test/oauth2/revoke",
         exchange -> {
           revokeRequests.add(capture(exchange));
@@ -142,6 +172,11 @@ final class StubIssuer implements AutoCloseable {
 
   String issuerUri() {
     return issuer;
+  }
+
+  /** La raíz del servidor, sin la organización: donde vive la API de administración. */
+  String adminBaseUri() {
+    return issuer.substring(0, issuer.indexOf("/o/test"));
   }
 
   @Override

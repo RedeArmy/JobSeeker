@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.30 — TD-050 resuelta (TD-R60): pantallas de vacantes y `listjobpostings` |
+| **Versión** | 1.35 — TD-055 (TD-R64) y TD-056 (TD-R65) resueltas |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 8 · **Planificadas:** 4 · **Resueltas:** 60 · **Aceptadas:** 7.
+- **Abiertas:** 8 · **Planificadas:** 5 · **Resueltas:** 65 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -67,12 +67,13 @@ Corte: 27-nov-2026.
 | TD-005 | Dimensionamiento de producción sin definir | Operación | S2 | S | Hipótesis | Abierta | Antes del primer despliegue (ADR-0026) |
 | TD-016 | Documentación y entrega sin cerrar | Documentación | S2 | L | Medida | Abierta | Antes del primer despliegue |
 | TD-017 | Suite de pruebas con demasiados contextos (25 → 18; objetivo ≤ 12) | Pruebas | S3 | M | Medida | Abierta | Cumplido (`verify` de CI > 5 min); siguiente paso al sumar `ats` |
-| TD-020 | Lote de anonimización sin dueño; descubribilidad al apagar la capacidad | Cumplimiento | S2 | L | Leída | Abierta | Antes de tener usuarios reales |
 | TD-022 | Calibración y cobertura de ESCO sin datos reales; arnés fuera de CI | Pruebas | S3 | L | Medida | Abierta | Antes de fijar el modelo de embeddings (ADR-0018) |
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
 | TD-048 | El pipeline ordena en memoria con un tope de 1 000 postulaciones por vacante | Rendimiento | S4 | M | Leída | Abierta | Una vacante con más de 1 000 postulaciones, o el pipeline medido por encima de 1 s |
+| TD-054 | Los avisos son solo dentro de la aplicación: sin correo no se enteran hasta entrar | Producto | S3 | M | Leída | Abierta | ADR-0022 y un proveedor de correo |
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
+| TD-052 | Textos legales sin revisar: la aceptación está construida pero no se exige | Cumplimiento | S2 | S | Leída | Planificada | Revisión legal de `docs/06-operational/`; antes de usuarios reales |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -111,17 +112,6 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** El siguiente paso es agrupar los límites de tasa en un contexto con todas las políticas a la vez, cada prueba con sus propias cuentas e IP, y las dos variantes de la cadena Bearer. Después, medir en CI si paralelizar las pruebas puras de los módulos compensa.
 - **Criterio de cierre:** Número de contextos medido (objetivo ≤ 12, revisado desde ≤ 5: los que quedan son configuraciones realmente distintas, ver la evidencia) y tiempo de `verify` en CI registrado.
 - **Referencias:** `docs/05-engineering/test-strategy.md` §5.1
-#### TD-020 — Lote de anonimización sin dueño; descubribilidad al apagar la capacidad
-
-**Cumplimiento** · **S2 Alta** · esfuerzo **L** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `anonymizeprofiledata` existe pero nadie lo invoca: el TDD de «Cumplimiento y ciclo de vida de cuenta» no existe, así que el lote, la llamada a Clavaris (BR-DATA-06) y el apagado de la descubribilidad al desactivar la capacidad no tienen dueño.
-- **Interés (qué cuesta no pagarla):** Sin el lote no se cumple el derecho al olvido prometido en la política de privacidad.
-- **Disparador:** Antes de tener usuarios reales.
-- **Remediación propuesta:** Escribir el TDD, decidir el módulo dueño e implementar el lote.
-- **Criterio de cierre:** TDD aprobado y lote que invoca `anonymizeprofiledata` y la API de administración de Clavaris.
-- **Referencias:** `docs/01-product/business-rules.md` (BR-DATA-04 a 06)
-
 #### TD-022 — Calibración y cobertura de ESCO sin datos reales; arnés fuera de CI
 
 **Pruebas** · **S3 Media** · esfuerzo **L** · confianza **Medida** · **Abierta**
@@ -164,6 +154,28 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Una proyección del puntaje en `ats`, alimentada por un evento de `matching`, para ordenar y paginar en SQL (D4).
 - **Criterio de cierre:** El pipeline ordena y pagina en la base con cualquier número de postulaciones, probado con más de 1 000.
 - **Referencias:** `docs/03-architecture/tdd/ats-tracker-modules.md` §6 (regla 6), §10.2 y D4
+
+#### TD-054 — Los avisos son solo dentro de la aplicación
+
+**Producto** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `account_notices` se muestra en el inicio y por `GET /api/v1/me/notices`; no hay correo porque ADR-0022 no existe y no hay proveedor.
+- **Interés (qué cuesta no pagarla):** quien pierde su respaldo o recibe vacantes no se entera hasta que entra.
+- **Disparador:** ADR-0022 y un proveedor de correo.
+- **Remediación propuesta:** enviar el mismo aviso por correo, por la bandeja de salida.
+- **Criterio de cierre:** los avisos de respaldo llegan por correo, con su prueba.
+- **Referencias:** ADR-0016, `docs/03-architecture/tdd/company-backup.md`
+
+#### TD-052 — Textos legales sin revisar: la aceptación está construida pero no se exige
+
+**Cumplimiento** · **S2 Alta** · esfuerzo **S** · confianza **Leída** · **Planificada**
+
+- **Evidencia:** el mecanismo existe desde el 29-nov-2026 (`tdd/account-lifecycle.md` §9): versiones y URL por configuración, registro en `legal_acceptances` y bloqueo hasta aceptar en la web y la API. Pero los textos de `docs/06-operational/` siguen siendo borradores sin revisión legal (🔴), así que no hay versión que configurar y no se exige nada.
+- **Interés (qué cuesta no pagarla):** sin aceptación registrada no hay base para tratar los datos de usuarios reales.
+- **Disparador:** la revisión legal de los textos, antes de tener usuarios reales.
+- **Remediación propuesta:** publicar los textos revisados y configurar `LEGAL_TERMS_VERSION`/`_URL` y `LEGAL_PRIVACY_VERSION`/`_URL` en cada entorno. No hace falta cambiar código.
+- **Criterio de cierre:** textos revisados publicados y sus versiones configuradas en producción.
+- **Referencias:** `docs/06-operational/`, `docs/03-architecture/tdd/account-lifecycle.md` §9
 
 #### TD-026 — Habilidades sin enlace a la taxonomía
 
@@ -273,6 +285,11 @@ Corte: 27-nov-2026.
 | TD-R58 | Fin de soporte de Spring Boot 4.1 (TD-023) | Plataforma | S3 | 2026-11-28 | #70 y rama `docs/boot-4.2-baseline` | La aplicación pasó a Spring Boot 4.2.0, la última *minor*, con soporte hasta el 31-dic-2027: se cumple el criterio de cierre. Verificado con la CI de `main`, `mvn verify` completo y la prueba de humo del JAR; registrado en el ADR-0014 (versión 1.3). El próximo fin de soporte se sigue en TD-049. |
 | TD-R59 | `ats` debe llamar a `snapshotapplicationprofile` al postular y al cambiar de etapa (TD-040) | Dominio | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | Postular ya lo hacía (#62); `changeapplicationstage` pide ahora la foto `STAGE_CHANGED` en la misma transacción del cambio. Probado de punta a punta con el Ollama simulado: tras postular y mover de etapa, `compatibility_score_snapshots` tiene `APPLIED` y `STAGE_CHANGED`. |
 | TD-R60 | Sin pantallas de vacantes: el candidato no podía postular desde la web ni el reclutador llegar a su pipeline (TD-050) | Producto | S3 | 2026-11-28 | Rama `feat/ats-decisions-and-screens` | `listjobpostings` (sub-paso 5 de `job`, filtrado en SQL) con su API, y las pantallas `/app/jobs` (listado), `/app/jobs/{id}` (detalle con el botón de postular, que atiende `tracker` con `submitapplication` y una clave de idempotencia) y `/app/jobs/mine` (con el enlace al pipeline). `JobScreensIntegrationTest` cumple el criterio de cierre: un candidato postula y un reclutador llega a su pipeline solo con el navegador. Crear y editar vacantes sigue por la API (`tdd/job-module.md` §12). |
+| TD-R61 | Lote de anonimización sin dueño; descubribilidad al apagar la capacidad (TD-020) | Cumplimiento | S2 | 2026-11-29 | Rama `feat/account-deletion` | TDD `tdd/account-lifecycle.md`. En `auth`: pedir la eliminación (API y pantalla), cancelarla al volver a iniciar sesión, cerrarla y la cascada a Clavaris por la bandeja con la Secret Key de borrado, idempotente sin tomar un 403 por éxito. En `cv`: el lote `anonymizeexpiredaccountdeletions`, una transacción por cuenta. Ya estaba cubierto que una cuenta en gracia o sin la capacidad de candidato no se sugiere, porque `cv` solo trata como candidatas las cuentas que `auth` resuelve con esa capacidad. `AccountDeletionIntegrationTest` lo prueba de punta a punta con un Clavaris falso. |
+| TD-R62 | Las vacantes de un reclutador que elimina su cuenta seguían abiertas sin dueño activo (TD-051) | Producto | S3 | 2026-11-29 | Rama `feat/account-deletion` | El responsable aprobó la recomendación: regla BR-JOB-23. Al anonimizar, `job` cierra por el sistema las publicadas (`closeownerpostings`, disparado por `account.anonymized`); durante la gracia no se tocan. Probado en `job` y de punta a punta en `AccountDeletionIntegrationTest`. |
+| TD-R63 | Quien dejaba su empresa sin respaldo conservaba el acceso a sus vacantes cerradas y su pipeline (TD-053) | Privacidad | S2 | 2026-11-29 | Rama `feat/account-deletion` | El responsable decidió que los procesos son de la empresa (BR-JOB-26). `PostingAccess` en `job` corta el acceso en cada petición mientras no sea miembro activo; de él dependen `ats` y `matching`. `CompanyBackupIntegrationTest` lo comprueba antes de que se entregue ningún evento. |
+| TD-R64 | Los procesos de una empresa sin respaldo quedaban sin gestor (TD-055) | Producto | S2 | 2026-11-29 | Rama `feat/account-deletion` | BR-JOB-27: el operador las lista y asigna a otro miembro de la misma empresa, con auditoría y aviso. Probado en `job` y de punta a punta. |
+| TD-R65 | No se podía volver a invitar desde la empresa nueva a candidatos de procesos anteriores (TD-056) | Producto | S3 | 2026-11-29 | Rama `feat/account-deletion` | Con las opciones recomendadas que aprobó el responsable (BR-VIS-09 a 11): solo referencia, perfil actual sin contacto, invitación que el candidato acepta postulando, y solo a quien está abierto a trabajar, descubrible y no excluyó al reclutador. |
 
 ## 7. Deuda aceptada
 
@@ -321,6 +338,11 @@ Corte: 27-nov-2026.
 | 1.28 | 2026-11-28 | Spring Boot 4.2.0 en `main` (PR #70), verificado y registrado en el ADR-0014: TD-023 se resuelve (TD-R58) y TD-049 sigue el fin de soporte de la 4.2. |
 | 1.29 | 2026-11-28 | Sub-pasos 5 y 6 de `ats`: la Ola 1 de postulación y pipeline queda completa. TD-040 se resuelve (TD-R59) y se registra TD-050, las pantallas de vacantes que faltan para usar el producto solo con el navegador. |
 | 1.30 | 2026-11-28 | TD-050 se resuelve (TD-R60) con `listjobpostings` y las pantallas de vacantes. |
+| 1.31 | 2026-11-29 | TD-020 se resuelve (TD-R61) con el ciclo de eliminación de la cuenta. Se registran TD-051 (vacantes de un reclutador eliminado, decisión pendiente) y TD-052 (aceptación de política y términos, bloqueada por la revisión legal). |
+| 1.32 | 2026-11-29 | TD-051 se resuelve (TD-R62) con BR-JOB-23. TD-052 pasa a planificada: el mecanismo de aceptación está construido y solo falta la revisión legal y configurar las versiones. La cascada a Clavaris se validó contra una instancia real (`tdd/account-lifecycle.md` §10). |
+| 1.33 | 2026-11-29 | TD-R62 se amplía con el reclutador de respaldo (ADR-0024, propuesto). Se registran TD-053 y TD-054. |
+| 1.34 | 2026-11-29 | TD-053 se resuelve (TD-R63) con BR-JOB-26. Se registran TD-055 y TD-056. |
+| 1.35 | 2026-11-29 | TD-055 y TD-056 se resuelven (TD-R64 y TD-R65). |
 
 ## 9. Plantilla de ficha
 

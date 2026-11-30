@@ -42,6 +42,9 @@ public final class JobFixture {
   public static final Instant START = Instant.parse("2026-11-24T10:00:00Z");
 
   public final Store store = new Store();
+  public final Successions successions = new Successions(store);
+  public final com.usac.jobseeker.job.application.support.PostingAccess access =
+      new com.usac.jobseeker.job.application.support.PostingAccess(successions, successions);
   public final Capabilities capabilities = new Capabilities();
   public final Map<AccountId, RecruiterVerification> standings = new HashMap<>();
   public final List<OutboxEvent> events = new ArrayList<>();
@@ -75,7 +78,8 @@ public final class JobFixture {
           capabilities,
           (DomainEventPublisherPort) events::add,
           (useCase, outcome) -> metrics.add(useCase + ":" + outcome),
-          UUID::randomUUID);
+          UUID::randomUUID,
+          new com.usac.jobseeker.job.application.support.PostingAccess(successions, successions));
 
   /**
    * Por defecto verificadas y con tope alto, para que las pruebas que no son del tope no lo noten.
@@ -109,7 +113,8 @@ public final class JobFixture {
 
   /** Crea una vacante en borrador del dueño por el caso de uso real. */
   public JobPostingView draft() {
-    return new CreateJobPostingService(store, change, clock, UUID::randomUUID)
+    return new CreateJobPostingService(
+            store, change, clock, UUID::randomUUID, successions, successions)
         .execute(new CreateJobPostingCommand(owner, input("Backend")));
   }
 
@@ -163,14 +168,18 @@ public final class JobFixture {
     }
 
     @Override
-    public List<JobPosting> findOwned(AccountId owner, long offset, int limit) {
-      return owned(owner).skip(offset).limit(limit).toList();
+    public List<JobPosting> findOwned(
+        AccountId owner, Optional<java.util.UUID> company, long offset, int limit) {
+      return owned(owner, company).skip(offset).limit(limit).toList();
     }
 
     @Override
-    public long countOwned(AccountId owner) {
-      return owned(owner).count();
+    public long countOwned(AccountId owner, Optional<java.util.UUID> company) {
+      return owned(owner, company).count();
     }
+
+    /** La empresa de cada vacante de empresa; las demás son personales. */
+    public final Map<JobPostingId, java.util.UUID> companies = new HashMap<>();
 
     @Override
     public List<JobPosting> findVisibleToCandidates(AccountId excluded, long offset, int limit) {
@@ -182,9 +191,21 @@ public final class JobFixture {
       return visible(excluded).count();
     }
 
-    private java.util.stream.Stream<JobPosting> owned(AccountId owner) {
+    @Override
+    public List<JobPosting> findPublishedOwnedBy(AccountId owner) {
+      return postings.values().stream()
+          .filter(p -> p.isOwnedBy(owner) && p.status() == JobStatus.PUBLISHED)
+          .toList();
+    }
+
+    private java.util.stream.Stream<JobPosting> owned(
+        AccountId owner, Optional<java.util.UUID> company) {
       return postings.values().stream()
           .filter(p -> p.isOwnedBy(owner) && p.status() != JobStatus.DELETED)
+          .filter(
+              p ->
+                  companies.get(p.id()) == null
+                      || company.filter(companies.get(p.id())::equals).isPresent())
           .sorted(
               java.util.Comparator.comparing(JobPosting::createdAt)
                   .reversed()
@@ -209,6 +230,148 @@ public final class JobFixture {
     @Override
     public void replace(JobPostingId id, List<JobRequirement> items) {
       requirements.put(id, List.copyOf(items));
+    }
+  }
+
+  /** La empresa, el respaldo y los traspasos en memoria, con las condiciones del SQL real. */
+  public static final class Successions
+      implements com.usac.jobseeker.job.application.support.PostingTransferPort,
+          com.usac.jobseeker.job.application.support.SuccessionPort {
+
+    private final Store store;
+
+    Successions(Store store) {
+      this.store = store;
+      this.companiesByPosting = store.companies;
+    }
+
+    public final Map<JobPostingId, java.util.UUID> companiesByPosting;
+
+    @Override
+    public Optional<java.util.UUID> companyOf(JobPostingId posting) {
+      return Optional.ofNullable(companiesByPosting.get(posting));
+    }
+
+    public final Map<AccountId, Plan> plans = new HashMap<>();
+    public final Map<AccountId, Standing> standings = new HashMap<>();
+    public final Set<AccountId> receivers = new HashSet<>();
+    public final List<String> notices = new ArrayList<>();
+    private final Map<JobPostingId, AccountId> movedByDeletion = new HashMap<>();
+
+    @Override
+    public void tagCompany(JobPostingId posting, java.util.UUID companyId) {
+      companiesByPosting.put(posting, companyId);
+    }
+
+    @Override
+    public int transfer(
+        AccountId from,
+        AccountId to,
+        java.util.UUID companyId,
+        Reason reason,
+        java.time.Instant now) {
+      List<JobPosting> moving =
+          store.postings.values().stream()
+              .filter(p -> p.isOwnedBy(from) && companyId.equals(companiesByPosting.get(p.id())))
+              .filter(p -> p.status().isVisibleToCandidates())
+              .toList();
+      for (JobPosting p : moving) {
+        store.postings.put(p.id(), ownedBy(p, to));
+        if (reason == Reason.DELETION) {
+          movedByDeletion.put(p.id(), from);
+        }
+      }
+      return moving.size();
+    }
+
+    @Override
+    public int revertDeletionTransfers(AccountId original, java.time.Instant now) {
+      List<JobPostingId> back =
+          movedByDeletion.entrySet().stream()
+              .filter(e -> e.getValue().equals(original))
+              .map(Map.Entry::getKey)
+              .toList();
+      back.forEach(
+          id -> {
+            store.postings.put(id, ownedBy(store.postings.get(id), original));
+            movedByDeletion.remove(id);
+          });
+      return back.size();
+    }
+
+    @Override
+    public List<JobPosting> findPublishedOfCompany(AccountId owner, java.util.UUID companyId) {
+      return store.findPublishedOwnedBy(owner).stream()
+          .filter(p -> companyId.equals(companiesByPosting.get(p.id())))
+          .toList();
+    }
+
+    @Override
+    public List<CompanyPosting> findCompanyProcesses(int limit) {
+      return store.postings.values().stream()
+          .filter(p -> companiesByPosting.containsKey(p.id()) && p.status().isVisibleToCandidates())
+          .map(p -> new CompanyPosting(p, companiesByPosting.get(p.id())))
+          .limit(limit)
+          .toList();
+    }
+
+    @Override
+    public boolean assign(
+        JobPostingId posting, AccountId from, AccountId to, java.time.Instant now) {
+      JobPosting current = store.postings.get(posting);
+      if (current == null || !current.isOwnedBy(from)) {
+        return false;
+      }
+      store.postings.put(posting, ownedBy(current, to));
+      return true;
+    }
+
+    /**
+     * Lo que se devolvería como procesos anteriores; la consulta real se prueba contra Postgres.
+     */
+    public final List<java.util.UUID> former = new ArrayList<>();
+
+    @Override
+    public List<java.util.UUID> findFormerProcesses(
+        AccountId account, Optional<java.util.UUID> activeCompany) {
+      return former;
+    }
+
+    @Override
+    public Plan plan(AccountId account) {
+      return plans.getOrDefault(account, new Plan(Optional.empty(), Optional.empty()));
+    }
+
+    @Override
+    public boolean canReceive(AccountId backup, java.util.UUID companyId) {
+      return receivers.contains(backup);
+    }
+
+    @Override
+    public Standing standing(AccountId account) {
+      return standings.getOrDefault(account, Standing.ACTIVE);
+    }
+
+    @Override
+    public void notify(AccountId account, String noticeType) {
+      notices.add(noticeType);
+    }
+
+    private static JobPosting ownedBy(JobPosting p, AccountId owner) {
+      return new JobPosting(
+          p.id(),
+          owner,
+          p.details(),
+          p.status(),
+          p.acceptingApplications(),
+          p.recruitingStage(),
+          p.version() + 1,
+          p.createdAt(),
+          p.updatedAt(),
+          p.publishedAt(),
+          p.closedAt(),
+          p.archivedAt(),
+          p.deletedAt());
     }
   }
 

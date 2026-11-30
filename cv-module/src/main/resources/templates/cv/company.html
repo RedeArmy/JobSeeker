@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mi empresa y respaldo · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Mi empresa y respaldo</h1>
+  <ul class="errors" th:if="${error != null}"><li th:text="${error}">error</li></ul>
+
+  <!-- BR-ACCT-12: la pertenencia la aprueba un operador. -->
+  <section th:if="${membership == null}">
+    <p>No perteneces a ninguna empresa en JobSeeker.</p>
+    <form th:action="@{/app/company}" method="post">
+      <label>Nombre de tu empresa <input type="text" name="companyName" maxlength="120" required/></label>
+      <button type="submit">Pedir pertenencia</button>
+    </form>
+    <p class="hint">Un operador de la plataforma la revisará.</p>
+  </section>
+
+  <section th:if="${membership != null and !active}">
+    <p class="notice" th:text="|Tu solicitud para «${membership.companyName()}» está pendiente de que un operador la apruebe.|">Pendiente</p>
+    <form th:action="@{/app/company/leave}" method="post"><button type="submit">Retirar la solicitud</button></form>
+  </section>
+
+  <th:block th:if="${active}">
+    <p>Perteneces a <strong th:text="${membership.companyName()}">Acme</strong>.</p>
+
+    <section>
+      <h2>Mi reclutador de respaldo</h2>
+      <!-- BR-JOB-24: qué recibirá el respaldo y cuándo. -->
+      <p>Los procesos que creas en la empresa son de la empresa. Si la dejas o eliminas tu cuenta, las vacantes publicadas y cerradas pasan a tu respaldo, con sus postulaciones. Sin respaldo aceptado, las publicadas se cierran.</p>
+      <p th:if="${backup == null}" class="notice">No tienes respaldo configurado.</p>
+      <p th:if="${backup != null}">
+        Respaldo: <strong th:text="${backup.name()}">Beto</strong>
+        <span class="badge" th:text="${backup.accepted()} ? 'Aceptado' : 'Pendiente de que acepte'">Aceptado</span>
+      </p>
+      <form th:if="${!colleagues.isEmpty()}" th:action="@{/app/company/backup}" method="post">
+        <label>Elegir un colega
+          <select name="backupAccountId">
+            <option th:each="c : ${colleagues}" th:value="${c.id()}" th:text="${c.name()}">Beto</option>
+          </select>
+        </label>
+        <button type="submit">Designar como respaldo</button>
+      </form>
+      <p th:if="${colleagues.isEmpty()}" class="hint">Todavía no hay otro reclutador aprobado en tu empresa que pueda respaldarte.</p>
+      <form th:if="${backup != null}" th:action="@{/app/company/backup/removal}" method="post"><button type="submit">Quitar respaldo</button></form>
+    </section>
+
+    <section th:unless="${requests.isEmpty()}">
+      <h2>Te piden ser su respaldo</h2>
+      <ul class="card-list">
+        <li class="card" th:each="r : ${requests}">
+          <span th:text="${r.name()}">Ana</span>
+          <p class="hint">Si aceptas, podrías recibir sus vacantes y los datos de quienes postularon a ellas.</p>
+          <form th:action="@{/app/company/requests/{id}/acceptance(id=${r.id()})}" method="post"><button type="submit">Aceptar</button></form>
+        </li>
+      </ul>
+    </section>
+
+    <section th:unless="${backingFor.isEmpty()}">
+      <h2>Eres respaldo de</h2>
+      <ul><li th:each="p : ${backingFor}" th:text="${p.name()}">Ana</li></ul>
+    </section>
+
+    <section>
+      <h2>Dejar la empresa</h2>
+      <!-- BR-JOB-26: la pérdida de acceso es inmediata, con o sin respaldo. -->
+      <p><strong>Perderás de inmediato el acceso a todos los procesos de la empresa</strong>: sus vacantes, postulaciones y candidatos desaparecen de tu perfil. Pasan a tu respaldo; sin respaldo, las publicadas se cierran. También dejas de respaldar a otros.</p>
+      <form th:action="@{/app/company/leave}" method="post"><button type="submit" class="danger">Dejar la empresa</button></form>
+    </section>
+  </th:block>
+</main>
+</body>
+</html>

@@ -113,11 +113,14 @@ class AccountPersistenceIntegrationTest {
         .isInstanceOf(ActorResolution.Resolved.class);
 
     jdbc.update(
-        "update accounts set deletion_status = 'PENDING_DELETION' where id = ?", id.value());
+        "update accounts set deletion_status = 'PENDING_DELETION', deletion_requested_at = now(), scheduled_anonymization_at = now() + interval '30 days' where id = ?",
+        id.value());
     assertThat(resolve.execute(new ResolveActorQuery(id)))
         .isEqualTo(new ActorResolution.Rejected(Reason.PENDING_DELETION));
 
-    jdbc.update("update accounts set deletion_status = 'ANONYMIZED' where id = ?", id.value());
+    jdbc.update(
+        "update accounts set deletion_status = 'ANONYMIZED', anonymized_at = now() where id = ?",
+        id.value());
     assertThat(resolve.execute(new ResolveActorQuery(id)))
         .isEqualTo(new ActorResolution.Rejected(Reason.ANONYMIZED));
   }

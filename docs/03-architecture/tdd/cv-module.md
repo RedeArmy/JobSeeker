@@ -167,7 +167,7 @@ Las pruebas de la migración (la de «publicadas inmutables» y el análisis de 
 
 **Idempotente y reanudable** (`03-lld.md` §8): cada paso comprueba su estado y un reintento tras una caída a mitad termina el trabajo, nunca lo repite con otro resultado. Emite `AccountAnonymized`, que invalida cualquier score en caché con datos derivados.
 
-**Lo que este documento no decide:** qué módulo es dueño del lote que recorre las cuentas vencidas y llama a Clavaris (BR-DATA-06). `domain-model.md` §8 lo deja abierto y ADR-0013 describe el lote sobre los datos de `cv`; se resuelve en el TDD del bloque «Cumplimiento y ciclo de vida de cuenta». Este módulo solo promete el contrato anterior, que ese lote invoca por cuenta.
+**Quién lo llama (resuelto el 29-nov-2026, `tdd/account-lifecycle.md`):** el lote `anonymizeexpiredaccountdeletions`, que vive en `cv` porque la dependencia entre módulos va de `cv` a `auth`. En una transacción por cuenta, marca la cuenta en `auth` y llama a este caso de uso. La llamada a Clavaris (BR-DATA-06) es de `auth` y va por la bandeja.
 
 ## 10. Orden de entrega
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Eliminación solicitada · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <h1>Eliminación solicitada</h1>
+  <p class="notice">
+    Tu cuenta quedó suspendida.
+    <span th:if="${anonymizationDay != null}" th:text="|Tus datos se anonimizarán el ${anonymizationDay}.|">Tus datos se anonimizarán el 2026-12-29.</span>
+  </p>
+  <p>Si cambias de opinión antes de esa fecha, solo vuelve a iniciar sesión y la eliminación se cancelará.</p>
+  <!-- La única ruta que la cadena deja pasar a una cuenta pendiente: cierra la sesión y revoca el token en Clavaris. -->
+  <form th:action="@{/app/logout}" method="post">
+    <button type="submit">Cerrar sesión</button>
+  </form>
+</main>
+</body>
+</html>

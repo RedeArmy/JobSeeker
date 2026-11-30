@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Aceptar los documentos · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <h1>Antes de continuar</h1>
+  <p>Para usar JobSeeker necesitas leer y aceptar estos documentos, en su versión vigente.</p>
+  <ul class="errors" th:if="${error != null}"><li th:text="${error}">error</li></ul>
+  <!-- TD-052: los textos se publican fuera, ya revisados; aquí solo se enlazan. -->
+  <ul>
+    <li th:each="d : ${documents}">
+      <a th:href="${d.url()}" target="_blank" rel="noopener noreferrer" th:text="${d.title()}">Términos</a>
+      <span class="hint" th:text="|versión ${d.version()}|">versión 2026-12-01</span>
+    </li>
+  </ul>
+  <form th:action="@{/app/legal/acceptance}" method="post">
+    <input type="hidden" name="document" th:each="d : ${documents}" th:value="${d.value()}"/>
+    <label><input type="checkbox" name="agree" value="yes"/> He leído y acepto los documentos</label>
+    <p><button type="submit">Aceptar y continuar</button></p>
+  </form>
+  <p class="hint">Si no estás de acuerdo, puedes <a th:href="@{/app/account/deletion}">eliminar tu cuenta</a>.</p>
+  <form th:action="@{/app/logout}" method="post"><button type="submit">Cerrar sesión</button></form>
+</main>
+</body>
+</html>

@@ -88,6 +88,8 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
     List<Application> applications =
         read.stream()
             .limit(cap)
+            // BR-ACCT-05: un respaldo que había postulado no se ve en el pipeline que recibe.
+            .filter(a -> !a.candidateAccountId().equals(query.recruiter()))
             .filter(a -> query.status() == null || a.status() == query.status())
             .filter(a -> query.stage() == null || a.stage() == query.stage())
             .toList();

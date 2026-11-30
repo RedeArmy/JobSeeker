@@ -2,6 +2,7 @@ package com.usac.jobseeker.job.application.usecase.getownedjobstate;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,10 +20,13 @@ public class GetOwnedJobStateService implements GetOwnedJobStateUseCase {
 
   private final JobPostingStorePort postings;
   private final UseCaseMetricsPort metrics;
+  private final PostingAccess access;
 
-  public GetOwnedJobStateService(JobPostingStorePort postings, UseCaseMetricsPort metrics) {
+  public GetOwnedJobStateService(
+      JobPostingStorePort postings, UseCaseMetricsPort metrics, PostingAccess access) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.access = Objects.requireNonNull(access, "access");
   }
 
   @Override
@@ -31,7 +35,7 @@ public class GetOwnedJobStateService implements GetOwnedJobStateUseCase {
     Optional<OwnedJobState> state =
         postings
             .findById(new JobPostingId(query.jobPostingId()))
-            .filter(posting -> posting.isOwnedBy(query.owner()))
+            .filter(posting -> access.manages(query.owner(), posting))
             .map(
                 posting ->
                     new OwnedJobState(

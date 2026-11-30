@@ -248,7 +248,9 @@ class ApiBearerChainIntegrationTest {
   void anAccountInItsGracePeriodIsRejectedWith403AndItsOwnCode() throws Exception {
     String subject = sub();
     jdbc.update(
-        "insert into accounts (id, is_candidate_enabled, deletion_status) values (?, true, 'PENDING_DELETION')",
+        "insert into accounts (id, is_candidate_enabled, deletion_status, deletion_requested_at,"
+            + " scheduled_anonymization_at) values (?, true, 'PENDING_DELETION', now(),"
+            + " now() + interval '30 days')",
         UUID.fromString(subject));
 
     mvc.perform(whoAmI(token().subject(subject).build()))
@@ -260,7 +262,8 @@ class ApiBearerChainIntegrationTest {
   void anAnonymizedAccountIsRejectedWith403() throws Exception {
     String subject = sub();
     jdbc.update(
-        "insert into accounts (id, is_candidate_enabled, deletion_status) values (?, true, 'ANONYMIZED')",
+        "insert into accounts (id, is_candidate_enabled, deletion_status, anonymized_at)"
+            + " values (?, true, 'ANONYMIZED', now())",
         UUID.fromString(subject));
 
     mvc.perform(whoAmI(token().subject(subject).build()))

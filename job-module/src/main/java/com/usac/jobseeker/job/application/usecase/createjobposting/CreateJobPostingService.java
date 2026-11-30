@@ -3,6 +3,8 @@ package com.usac.jobseeker.job.application.usecase.createjobposting;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.PostingTransferPort;
+import com.usac.jobseeker.job.application.support.SuccessionPort;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
@@ -26,13 +28,22 @@ public class CreateJobPostingService implements CreateJobPostingUseCase {
   private final JobChange change;
   private final Clock clock;
   private final Supplier<UUID> ids;
+  private final PostingTransferPort transfers;
+  private final SuccessionPort succession;
 
   public CreateJobPostingService(
-      JobPostingStorePort postings, JobChange change, Clock clock, Supplier<UUID> ids) {
+      JobPostingStorePort postings,
+      JobChange change,
+      Clock clock,
+      Supplier<UUID> ids,
+      PostingTransferPort transfers,
+      SuccessionPort succession) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.change = Objects.requireNonNull(change, "change");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.transfers = Objects.requireNonNull(transfers, "transfers");
+    this.succession = Objects.requireNonNull(succession, "succession");
   }
 
   @Override
@@ -43,6 +54,11 @@ public class CreateJobPostingService implements CreateJobPostingUseCase {
     JobPosting posting =
         JobPosting.create(new JobPostingId(ids.get()), command.owner(), details, clock.instant());
     postings.insert(posting);
+    // BR-JOB-24: es de la empresa en que el reclutador está al crearla; solo esas se traspasan.
+    succession
+        .plan(command.owner())
+        .companyId()
+        .ifPresent(company -> transfers.tagCompany(posting.id(), company));
     change.done(USE_CASE, "created");
     return new JobPostingView(posting, List.of(), true);
   }

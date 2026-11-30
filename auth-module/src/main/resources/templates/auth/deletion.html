@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Eliminar mi cuenta · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Eliminar mi cuenta</h1>
+  <!-- BR-DATA-04 a 06 y ADR-0013: lo que pasa, en el orden en que pasa. -->
+  <ol>
+    <li>Tu cuenta queda suspendida de inmediato: no puedes postular ni publicar, y los reclutadores dejan de encontrarte.</li>
+    <li>Durante el plazo de gracia tus datos siguen intactos. <strong>Si vuelves a iniciar sesión, la eliminación se cancela</strong> y todo queda como estaba.</li>
+    <li>Al vencer el plazo se anonimizan tus datos personales: nombre, contacto, CV, foto, habilidades y el resto de tu perfil. También se borra tu identidad de inicio de sesión.</li>
+    <li>Las postulaciones que enviaste se conservan sin tus datos, para que el reclutador que las recibió no pierda su historial.</li>
+  </ol>
+  <p>Se elimina la cuenta entera: si eres candidato y reclutador, se eliminan las dos capacidades.</p>
+  <form th:action="@{/app/account/deletion}" method="post">
+    <button type="submit" class="danger">Eliminar mi cuenta</button>
+  </form>
+</main>
+</body>
+</html>

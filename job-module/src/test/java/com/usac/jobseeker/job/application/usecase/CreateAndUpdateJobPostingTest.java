@@ -24,7 +24,8 @@ class CreateAndUpdateJobPostingTest {
 
   private final JobFixture f = new JobFixture();
   private final CreateJobPostingService create =
-      new CreateJobPostingService(f.store, f.change, f.clock(), UUID::randomUUID);
+      new CreateJobPostingService(
+          f.store, f.change, f.clock(), UUID::randomUUID, f.successions, f.successions);
   private final UpdateJobPostingService update = new UpdateJobPostingService(f.change, f.clock());
 
   private UpdateJobPostingCommand edit(JobPostingView view, JobDetailsInput input) {

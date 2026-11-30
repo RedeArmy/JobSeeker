@@ -47,11 +47,13 @@ public interface JobPostingStorePort {
   List<JobPosting> findAllByIdsIncludingDeleted(Collection<JobPostingId> ids);
 
   /**
-   * Una página de las vacantes de la cuenta, salvo las eliminadas, de la más nueva a la más vieja.
+   * Una página de las vacantes que la cuenta gestiona, salvo las eliminadas, de la más nueva a la
+   * más vieja: las personales y las de `activeCompany` (BR-JOB-26).
    */
-  List<JobPosting> findOwned(AccountId owner, long offset, int limit);
+  List<JobPosting> findOwned(
+      AccountId owner, Optional<java.util.UUID> activeCompany, long offset, int limit);
 
-  long countOwned(AccountId owner);
+  long countOwned(AccountId owner, Optional<java.util.UUID> activeCompany);
 
   /**
    * Una página del listado general (BR-JOB-11): solo `PUBLISHED` y `CLOSED`, las publicadas primero
@@ -60,4 +62,7 @@ public interface JobPostingStorePort {
   List<JobPosting> findVisibleToCandidates(AccountId excludedOwner, long offset, int limit);
 
   long countVisibleToCandidates(AccountId excludedOwner);
+
+  /** Las vacantes `PUBLISHED` de la cuenta, para cerrarlas cuando se anonimiza (BR-JOB-23). */
+  List<JobPosting> findPublishedOwnedBy(AccountId owner);
 }

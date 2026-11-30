@@ -7,6 +7,10 @@ import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
 import com.usac.jobseeker.cv.application.support.ProfileChange;
 import com.usac.jobseeker.cv.application.support.Stamp;
+import com.usac.jobseeker.cv.application.usecase.anonymizeexpiredaccountdeletions.AccountDeletionsPort;
+import com.usac.jobseeker.cv.application.usecase.anonymizeexpiredaccountdeletions.AnonymizeExpiredAccount;
+import com.usac.jobseeker.cv.application.usecase.anonymizeexpiredaccountdeletions.AnonymizeExpiredAccountDeletionsService;
+import com.usac.jobseeker.cv.application.usecase.anonymizeexpiredaccountdeletions.AnonymizeExpiredAccountDeletionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeProfileDataService;
 import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeProfileDataUseCase;
 import com.usac.jobseeker.cv.application.usecase.changeavailability.ChangeAvailabilityService;
@@ -66,6 +70,7 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhotoSources;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.OrphanCvReconciliationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.image.ImageIoPhotoProcessor;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAnonymizationRepository;
@@ -290,6 +295,30 @@ class CvConfiguration {
       DomainEventPublisherPort events,
       UseCaseMetricsPort metrics) {
     return new AnonymizeProfileDataService(store, events, metrics, Stamp.system());
+  }
+
+  // ---- lote de anonimización (tdd/account-lifecycle.md) ----
+
+  @Bean
+  AnonymizeExpiredAccount anonymizeExpiredAccount(
+      AccountDeletionsPort accounts, AnonymizeProfileDataUseCase anonymize) {
+    return new AnonymizeExpiredAccount(accounts, anonymize);
+  }
+
+  @Bean
+  AnonymizeExpiredAccountDeletionsUseCase anonymizeExpiredAccountDeletionsUseCase(
+      AccountDeletionsPort accounts,
+      AnonymizeExpiredAccount step,
+      UseCaseMetricsPort metrics,
+      CvFileProperties properties) {
+    return new AnonymizeExpiredAccountDeletionsService(
+        accounts, step, metrics, properties.accountAnonymizationBatchSize());
+  }
+
+  @Bean
+  AccountAnonymizationJob accountAnonymizationJob(
+      AnonymizeExpiredAccountDeletionsUseCase anonymize) {
+    return new AccountAnonymizationJob(anonymize);
   }
 
   // ---- CV (sub-paso 7 del diseño de cv, ADR-0021) ----

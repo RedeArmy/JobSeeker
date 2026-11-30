@@ -44,6 +44,7 @@ public class JobChange {
   private final DomainEventPublisherPort events;
   private final UseCaseMetricsPort metrics;
   private final Supplier<UUID> ids;
+  private final PostingAccess access;
 
   public JobChange(
       JobPostingStorePort postings,
@@ -51,13 +52,15 @@ public class JobChange {
       CapabilityPort capabilities,
       DomainEventPublisherPort events,
       UseCaseMetricsPort metrics,
-      Supplier<UUID> ids) {
+      Supplier<UUID> ids,
+      PostingAccess access) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.requirements = Objects.requireNonNull(requirements, "requirements");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.events = Objects.requireNonNull(events, "events");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.access = Objects.requireNonNull(access, "access");
   }
 
   /** Una versión negativa no existe: las guardadas empiezan en 1. */
@@ -81,7 +84,8 @@ public class JobChange {
   public JobPosting requireOwned(String useCase, AccountId account, JobPostingId id) {
     return postings
         .findById(id)
-        .filter(posting -> posting.isOwnedBy(account))
+        // BR-JOB-26: una de una empresa que ya dejó tampoco existe para quien la creó.
+        .filter(posting -> access.manages(account, posting))
         .orElseThrow(() -> failed(useCase, "not_found", new NotFoundException()));
   }
 

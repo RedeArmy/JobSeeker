@@ -61,6 +61,13 @@ jobseeker:
       issuer-uri: ${CLAVARIS_ISSUER_URI:}
       client-id: ${CLAVARIS_CLIENT_ID:}
       client-secret: ${CLAVARIS_CLIENT_SECRET:}
+      # API de administración, solo para borrar identidades al anonimizar (BR-DATA-06, ADR-0013). La raíz
+      # de Clavaris, sin `/o/{id}`: el token de la Secret Key se pide al emisor compartido. Sin estos
+      # valores la cascada queda pendiente y la bandeja reintenta; la anonimización local no espera.
+      admin:
+        base-url: ${CLAVARIS_ADMIN_BASE_URL:}
+        account-delete-key-id: ${CLAVARIS_SECRET_KEY_ACCOUNT_DELETE_ID:}
+        account-delete-key-secret: ${CLAVARIS_SECRET_KEY_ACCOUNT_DELETE_SECRET:}
     # API con Bearer (ADR-0020, superficie B). Sin audiencias configuradas solo vale el `client_id`; sin
     # orígenes CORS la API no acepta peticiones de otros orígenes.
     api:
@@ -78,6 +85,19 @@ jobseeker:
     # es operador y el canal de verificación responde como si no existiera.
     operators:
       account-ids: ${AUTH_OPERATOR_ACCOUNT_IDS:}
+    # BR-DATA-04: días durante los que un login cancela una eliminación pedida; de 1 a 365.
+    account-deletion:
+      grace-period-days: ${ACCOUNT_DELETION_GRACE_PERIOD_DAYS:30}
+    # TD-052: los documentos que toda cuenta debe aceptar, con su versión y dónde se publicaron ya
+    # revisados por un abogado. Sin versión no se exigen: los textos de `docs/06-operational/` son
+    # borradores y no se publican. Una versión nueva vuelve a pedir la aceptación.
+    legal:
+      terms:
+        version: ${LEGAL_TERMS_VERSION:}
+        url: ${LEGAL_TERMS_URL:}
+      privacy:
+        version: ${LEGAL_PRIVACY_VERSION:}
+        url: ${LEGAL_PRIVACY_URL:}
     session:
       idle-timeout: ${SESSION_IDLE_TIMEOUT_MINUTES:30}m
       absolute-timeout: ${SESSION_ABSOLUTE_TIMEOUT_HOURS:8}h

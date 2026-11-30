@@ -211,7 +211,15 @@ final class MigrationRules {
 
   private static Map<String, String> owners() {
     Map<String, String> owners = new HashMap<>();
-    put(owners, "auth", "accounts");
+    put(
+        owners,
+        "auth",
+        "accounts",
+        "legal_acceptances",
+        "companies",
+        "company_memberships",
+        "recruiter_backups",
+        "account_notices");
     put(
         owners,
         "cv",
@@ -233,6 +241,7 @@ final class MigrationRules {
         owners,
         "job",
         "job_postings",
+        "job_posting_transfers",
         "job_requirements",
         "eligibility_rules",
         "candidate_invitations",
@@ -255,6 +264,7 @@ final class MigrationRules {
         "ats",
         "applications",
         "application_status_history",
+        "recontact_invitations",
         "application_answers",
         "application_follow_up_requests",
         "application_follow_up_items");

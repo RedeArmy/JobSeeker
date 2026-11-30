@@ -2,6 +2,7 @@ package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelAccountDeletionCommand;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountCommand;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountResult;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
@@ -30,16 +31,22 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 class AccountProvisioningSuccessHandlerTest {
 
   private final List<ProvisionAccountCommand> provisioned = new ArrayList<>();
+  private final List<CancelAccountDeletionCommand> cancelled = new ArrayList<>();
+  private DeletionStatus status = DeletionStatus.ACTIVE;
+  private boolean cancels = true;
   private final ProvisionAccountUseCase provision =
       command -> {
         provisioned.add(command);
         return new ProvisionAccountResult(
-            new Actor(command.accountId(), Set.of(Capability.CANDIDATE)),
-            DeletionStatus.ACTIVE,
-            true);
+            new Actor(command.accountId(), Set.of(Capability.CANDIDATE)), status, true);
       };
   private final AccountProvisioningSuccessHandler handler =
-      new AccountProvisioningSuccessHandler(provision);
+      new AccountProvisioningSuccessHandler(
+          provision,
+          command -> {
+            cancelled.add(command);
+            return cancels;
+          });
 
   private static Authentication loginOf(String subject) {
     return new OAuth2AuthenticationToken(
@@ -57,6 +64,49 @@ class AccountProvisioningSuccessHandlerTest {
 
     assertThat(provisioned).containsExactly(new ProvisionAccountCommand(id));
     assertThat(response.getRedirectedUrl()).isEqualTo("/app/home");
+  }
+
+  @Test
+  void anActiveAccountDoesNotTouchItsDeletion() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+
+    handler.onAuthenticationSuccess(
+        request, new MockHttpServletResponse(), loginOf(UUID.randomUUID().toString()));
+
+    assertThat(cancelled).isEmpty();
+    assertThat(request.getSession().getAttribute(AccountDeletionNotice.DELETION_CANCELLED))
+        .isNull();
+  }
+
+  // BR-DATA-04: volver a iniciar sesión dentro del plazo cancela, y el inicio lo avisa.
+  @Test
+  void aLoginOfAnAccountPendingDeletionCancelsItAndLeavesTheNotice() throws Exception {
+    status = DeletionStatus.PENDING_DELETION;
+    AccountId id = new AccountId(UUID.randomUUID());
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    handler.onAuthenticationSuccess(request, response, loginOf(id.toString()));
+
+    assertThat(cancelled).containsExactly(new CancelAccountDeletionCommand(id));
+    assertThat(request.getSession().getAttribute(AccountDeletionNotice.DELETION_CANCELLED))
+        .isEqualTo(Boolean.TRUE);
+    assertThat(response.getRedirectedUrl()).isEqualTo("/app/home");
+  }
+
+  // Vencido el plazo la cancelación no aplica: no hay aviso, y la cuenta seguirá rechazada.
+  @Test
+  void anExpiredDeletionIsNotCancelledAndLeavesNoNotice() throws Exception {
+    status = DeletionStatus.PENDING_DELETION;
+    cancels = false;
+    MockHttpServletRequest request = new MockHttpServletRequest();
+
+    handler.onAuthenticationSuccess(
+        request, new MockHttpServletResponse(), loginOf(UUID.randomUUID().toString()));
+
+    assertThat(cancelled).hasSize(1);
+    assertThat(request.getSession().getAttribute(AccountDeletionNotice.DELETION_CANCELLED))
+        .isNull();
   }
 
   @Test

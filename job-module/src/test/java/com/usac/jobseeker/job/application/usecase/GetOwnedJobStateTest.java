@@ -13,7 +13,7 @@ class GetOwnedJobStateTest {
 
   private final JobFixture f = new JobFixture();
   private final GetOwnedJobStateService state =
-      new GetOwnedJobStateService(f.store, (u, o) -> f.metrics.add(u + ":" + o));
+      new GetOwnedJobStateService(f.store, (u, o) -> f.metrics.add(u + ":" + o), f.access);
 
   @Test
   void theOwnerGetsTheStatusAndTheStageAsText() {

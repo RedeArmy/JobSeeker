@@ -16,6 +16,7 @@ import org.springframework.util.unit.DataSize;
  * @param orphanPageSize objetos por página al listar el almacén
  * @param orphanScanLimit objetos que examina una pasada
  * @param orphanDeleteLimit freno: más huérfanos que esto en una pasada no borra ninguno
+ * @param accountAnonymizationBatchSize cuentas vencidas que anonimiza una pasada (BR-DATA-05)
  * @param photoMaxSize tamaño máximo de la foto subida (ADR-0021 §4)
  * @param photoMaxSide lado máximo de la foto guardada; una mayor se reduce
  * @param photoMaxPixels píxeles máximos que se aceptan decodificar
@@ -30,4 +31,5 @@ record CvFileProperties(
     @DefaultValue("500") int orphanDeleteLimit,
     @DefaultValue("2MB") DataSize photoMaxSize,
     @DefaultValue("512") int photoMaxSide,
-    @DefaultValue("40000000") long photoMaxPixels) {}
+    @DefaultValue("40000000") long photoMaxPixels,
+    @DefaultValue("100") int accountAnonymizationBatchSize) {}

@@ -237,7 +237,7 @@ class CandidateVisibilityEndpointIntegrationTest extends SharedIssuerIntegration
     UUID inGrace = recruiter();
     UUID anonymized = recruiter();
     jdbc.update(
-        "update accounts set deletion_status = 'PENDING_DELETION', deletion_requested_at = now() where id = ?",
+        "update accounts set deletion_status = 'PENDING_DELETION', deletion_requested_at = now(), scheduled_anonymization_at = now() + interval '30 days' where id = ?",
         inGrace);
     jdbc.update(
         "update accounts set deletion_status = 'ANONYMIZED', anonymized_at = now() where id = ?",

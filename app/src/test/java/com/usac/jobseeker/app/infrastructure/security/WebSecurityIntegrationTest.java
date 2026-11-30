@@ -106,7 +106,9 @@ class WebSecurityIntegrationTest {
   void anAccountPendingDeletionOrAnonymizedIsRejectedButCanStillLogOut() throws Exception {
     UUID pending = UUID.randomUUID();
     mvc.perform(get("/app/home").with(loggedInAs(pending))).andExpect(status().isOk());
-    jdbc.update("update accounts set deletion_status = 'PENDING_DELETION' where id = ?", pending);
+    jdbc.update(
+        "update accounts set deletion_status = 'PENDING_DELETION', deletion_requested_at = now(), scheduled_anonymization_at = now() + interval '30 days' where id = ?",
+        pending);
     mvc.perform(get("/app/home").with(loggedInAs(pending)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("ACCOUNT_PENDING_DELETION"));
@@ -116,7 +118,9 @@ class WebSecurityIntegrationTest {
 
     UUID anonymized = UUID.randomUUID();
     mvc.perform(get("/app/home").with(loggedInAs(anonymized))).andExpect(status().isOk());
-    jdbc.update("update accounts set deletion_status = 'ANONYMIZED' where id = ?", anonymized);
+    jdbc.update(
+        "update accounts set deletion_status = 'ANONYMIZED', anonymized_at = now() where id = ?",
+        anonymized);
     mvc.perform(get("/app/home").with(loggedInAs(anonymized)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("ACCOUNT_UNAVAILABLE"));
