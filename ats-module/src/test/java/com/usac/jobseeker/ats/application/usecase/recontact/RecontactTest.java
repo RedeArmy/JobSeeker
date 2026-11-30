@@ -1,0 +1,249 @@
+package com.usac.jobseeker.ats.application.usecase.recontact;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.ContactableCandidatesPort;
+import com.usac.jobseeker.ats.application.support.InvitationStorePort;
+import com.usac.jobseeker.ats.application.support.PastCandidates;
+import com.usac.jobseeker.ats.application.support.RecontactScopePort;
+import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateCommand;
+import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateService;
+import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
+import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
+import com.usac.jobseeker.ats.application.usecase.listpastcandidates.PastCandidate;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
+import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
+import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
+import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
+import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
+import com.usac.jobseeker.common.domain.error.InvalidStateException;
+import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/**
+ * BR-VIS-09 a 11: de los procesos anteriores solo la referencia; se invita a una vacante de la
+ * empresa actual y aceptar es postular.
+ */
+class RecontactTest {
+
+  private final AccountId recruiter = new AccountId(UUID.randomUUID());
+  private final AccountId ana = new AccountId(UUID.randomUUID());
+  private final AccountId beto = new AccountId(UUID.randomUUID());
+  private final UUID formerJob = UUID.randomUUID();
+  private final UUID newJob = UUID.randomUUID();
+  private final Set<UUID> invitable = new HashSet<>(Set.of(newJob));
+  private final List<UUID> former = new ArrayList<>(List.of(formerJob));
+  private final Map<AccountId, ContactableCandidatesPort.Candidate> open = new LinkedHashMap<>();
+  private final Map<UUID, RecontactInvitation> invitations = new HashMap<>();
+  private final Set<String> inProcess = new HashSet<>();
+  private final List<String> notices = new ArrayList<>();
+  private final List<SubmitApplicationCommand> submitted = new ArrayList<>();
+  private final List<String> metrics = new ArrayList<>();
+  private boolean isRecruiter = true;
+  private boolean isCandidate = true;
+  private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC);
+
+  private final InvitationStorePort store =
+      new InvitationStorePort() {
+        @Override
+        public List<AccountId> applicantsOf(Collection<UUID> jobs, int limit) {
+          assertThat(jobs).containsExactly(formerJob);
+          return List.of(ana, beto, recruiter);
+        }
+
+        @Override
+        public boolean alreadyInProcess(AccountId candidate, UUID job) {
+          return inProcess.contains(candidate + "/" + job);
+        }
+
+        @Override
+        public boolean insert(RecontactInvitation invitation) {
+          inProcess.add(invitation.candidate() + "/" + invitation.jobPostingId());
+          invitations.put(invitation.id(), invitation);
+          return true;
+        }
+
+        @Override
+        public Optional<RecontactInvitation> find(UUID id) {
+          return Optional.ofNullable(invitations.get(id));
+        }
+
+        @Override
+        public List<RecontactInvitation> pendingOf(AccountId candidate) {
+          return invitations.values().stream()
+              .filter(i -> i.candidate().equals(candidate))
+              .filter(i -> i.status() == RecontactInvitation.Status.PENDING)
+              .toList();
+        }
+
+        @Override
+        public boolean decide(
+            UUID id, RecontactInvitation.Status status, UUID application, Instant at) {
+          RecontactInvitation i = invitations.get(id);
+          invitations.put(
+              id,
+              new RecontactInvitation(
+                  id, i.recruiter(), i.candidate(), i.jobPostingId(), status, i.createdAt()));
+          return true;
+        }
+      };
+
+  private final RecontactScopePort scope =
+      new RecontactScopePort() {
+        @Override
+        public List<UUID> formerPostings(AccountId who) {
+          return former;
+        }
+
+        @Override
+        public boolean canInviteTo(AccountId who, UUID job) {
+          return invitable.contains(job);
+        }
+
+        @Override
+        public List<Posting> invitablePostings(AccountId who) {
+          return List.of();
+        }
+      };
+
+  private final ActorCapabilityPort capabilities =
+      new ActorCapabilityPort() {
+        @Override
+        public boolean isCandidate(AccountId account) {
+          return isCandidate;
+        }
+
+        @Override
+        public boolean isRecruiter(AccountId account) {
+          return isRecruiter;
+        }
+      };
+
+  private final PastCandidates past =
+      new PastCandidates(
+          store,
+          scope,
+          (who, accounts) -> {
+            // BR-ACCT-05: nunca uno mismo entre los que se preguntan.
+            assertThat(accounts).doesNotContain(recruiter);
+            return open;
+          });
+
+  private final InviteCandidateService invite =
+      new InviteCandidateService(
+          capabilities,
+          new InviteCandidateService.Targets(scope, past),
+          new InviteCandidateService.Writes(store, (a, type) -> notices.add(type)),
+          (u, o) -> metrics.add(u + ":" + o),
+          clock,
+          UUID::randomUUID);
+
+  private final RespondInvitationService respond =
+      new RespondInvitationService(
+          store,
+          scope,
+          command -> {
+            submitted.add(command);
+            return new SubmittedApplication(
+                UUID.randomUUID(), command.jobPostingId(), "ACTIVE", "NEW", 1, Instant.EPOCH);
+          },
+          (a, type) -> notices.add(type),
+          (u, o) -> metrics.add(u + ":" + o),
+          clock);
+
+  private void anaIsOpen() {
+    open.put(ana, new ContactableCandidatesPort.Candidate("Ana", "Backend"));
+  }
+
+  @Test
+  void onlyThoseWhoLetThemselvesBeContactedAreListedByName() {
+    open.put(beto, new ContactableCandidatesPort.Candidate("Beto", null));
+    anaIsOpen();
+    var list = new ListPastCandidatesService(capabilities, past, (u, o) -> {});
+
+    assertThat(list.execute(recruiter))
+        .extracting(PastCandidate::fullName)
+        .containsExactly("Ana", "Beto");
+    former.clear();
+    assertThat(list.execute(recruiter)).isEmpty();
+    isRecruiter = false;
+    assertThatThrownBy(() -> list.execute(recruiter))
+        .isInstanceOf(ForbiddenCapabilityException.class);
+  }
+
+  @Test
+  void anInvitationGoesOnlyToAPastContactableCandidateAndANewCompanyPosting() {
+    anaIsOpen();
+    var notPast = new InviteCandidateCommand(recruiter, beto, newJob);
+    var otherJob = new InviteCandidateCommand(recruiter, ana, formerJob);
+    var good = new InviteCandidateCommand(recruiter, ana, newJob);
+
+    assertThatThrownBy(() -> invite.execute(notPast)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> invite.execute(otherJob)).isInstanceOf(NotFoundException.class);
+    invite.execute(good);
+    assertThatThrownBy(() -> invite.execute(good)).isInstanceOf(InvalidStateException.class);
+
+    assertThat(notices).containsExactly("RECONTACT_INVITATION");
+    assertThat(new ListMyInvitationsService(capabilities, store).execute(ana).get(0).jobPostingId())
+        .isEqualTo(newJob);
+    isRecruiter = false;
+    assertThatThrownBy(() -> invite.execute(good)).isInstanceOf(ForbiddenCapabilityException.class);
+  }
+
+  // BR-VIS-10: aceptar es postular; nada más crea el proceso nuevo.
+  @Test
+  void acceptingAppliesAndOnlyTheInvitedCandidateCanAnswerOnce() {
+    anaIsOpen();
+    UUID id = invite.execute(new InviteCandidateCommand(recruiter, ana, newJob));
+    var stranger = new RespondInvitationCommand(beto, id, true);
+    var accept = new RespondInvitationCommand(ana, id, true);
+
+    assertThatThrownBy(() -> respond.execute(stranger)).isInstanceOf(NotFoundException.class);
+    assertThat(respond.execute(accept)).isPresent();
+    assertThatThrownBy(() -> respond.execute(accept)).isInstanceOf(NotFoundException.class);
+
+    assertThat(submitted)
+        .singleElement()
+        .satisfies(
+            c -> {
+              assertThat(c.candidate()).isEqualTo(ana);
+              assertThat(c.jobPostingId()).isEqualTo(newJob);
+            });
+    assertThat(notices).contains("INVITATION_ACCEPTED");
+  }
+
+  @Test
+  void decliningAppliesNothingAndAClosedPostingCannotBeAccepted() {
+    anaIsOpen();
+    UUID first = invite.execute(new InviteCandidateCommand(recruiter, ana, newJob));
+    assertThat(respond.execute(new RespondInvitationCommand(ana, first, false))).isEmpty();
+    UUID otherJob = UUID.randomUUID();
+    invitable.add(otherJob);
+    UUID second = invite.execute(new InviteCandidateCommand(recruiter, ana, otherJob));
+    invitable.remove(otherJob);
+    var accept = new RespondInvitationCommand(ana, second, true);
+
+    assertThatThrownBy(() -> respond.execute(accept)).isInstanceOf(InvalidStateException.class);
+    assertThat(submitted).isEmpty();
+    isCandidate = false;
+    var list = new ListMyInvitationsService(capabilities, store);
+    assertThatThrownBy(() -> list.execute(ana)).isInstanceOf(ForbiddenCapabilityException.class);
+  }
+}

@@ -161,6 +161,24 @@ class PipelineServicesTest {
     assertThat(result.truncated()).isFalse();
   }
 
+  // BR-ACCT-05: un respaldo que había postulado no se ve en el pipeline que recibe.
+  @Test
+  void theRecruitersOwnApplicationIsNeverInThePipeline() {
+    Application other = applied(0, 90.0);
+    store.put(
+        Application.submit(
+            new ApplicationId(UUID.randomUUID()),
+            UUID.randomUUID(),
+            recruiter,
+            job,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            T0));
+
+    assertThat(ids(byScore())).containsExactly(other.id().value());
+    assertThat(byScore().totalElements()).isOne();
+  }
+
   @Test
   void byDateNewestFirst() {
     Application first = applied(0, 90.0);
