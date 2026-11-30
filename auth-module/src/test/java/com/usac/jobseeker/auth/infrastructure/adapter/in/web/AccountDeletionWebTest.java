@@ -27,14 +27,14 @@ class AccountDeletionWebTest {
   private final Principal principal = caller::toString;
   private final List<RequestAccountDeletionCommand> requests = new ArrayList<>();
 
-  private DeletionScheduled record(RequestAccountDeletionCommand command) {
+  private DeletionScheduled schedule(RequestAccountDeletionCommand command) {
     requests.add(command);
     return new DeletionScheduled(REQUESTED, DUE);
   }
 
   @Test
   void theApiAnswers202WithThePendingStatusAndBothDates() {
-    var response = new AccountDeletionController(this::record).requestDeletion(principal);
+    var response = new AccountDeletionController(this::schedule).requestDeletion(principal);
 
     assertThat(response.getStatusCode().value()).isEqualTo(202);
     assertThat(response.getBody())
@@ -46,7 +46,7 @@ class AccountDeletionWebTest {
 
   @Test
   void theScreenExplainsThenRecordsAndShowsTheDayOfAnonymization() {
-    var screen = new AccountDeletionScreenController(this::record);
+    var screen = new AccountDeletionScreenController(this::schedule);
     var model = new ExtendedModelMap();
 
     assertThat(screen.confirm()).isEqualTo("auth/deletion");

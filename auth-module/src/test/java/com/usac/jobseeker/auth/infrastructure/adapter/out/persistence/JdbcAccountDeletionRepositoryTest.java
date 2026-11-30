@@ -126,18 +126,16 @@ class JdbcAccountDeletionRepositoryTest {
   @Test
   void theDatabaseRejectsDatesThatDoNotMatchTheStatus() {
     AccountId id = account();
+    var pendingWithoutDates =
+        jdbc.sql("update accounts set deletion_status = 'PENDING_DELETION' where id = :id")
+            .param("id", id.value());
+    var erasedWithoutAnonymizing =
+        jdbc.sql("update accounts set identity_erased_at = now() where id = :id")
+            .param("id", id.value());
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql("update accounts set deletion_status = 'PENDING_DELETION' where id = :id")
-                    .param("id", id.value())
-                    .update())
+    assertThatThrownBy(pendingWithoutDates::update)
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql("update accounts set identity_erased_at = now() where id = :id")
-                    .param("id", id.value())
-                    .update())
+    assertThatThrownBy(erasedWithoutAnonymizing::update)
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 }

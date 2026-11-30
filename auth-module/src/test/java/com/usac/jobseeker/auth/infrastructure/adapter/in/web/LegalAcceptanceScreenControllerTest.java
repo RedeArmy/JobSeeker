@@ -88,9 +88,11 @@ class LegalAcceptanceScreenControllerTest {
   void aDocumentThatCannotBeReadIsABadRequest() {
     var model = new ExtendedModelMap();
 
-    assertThatThrownBy(() -> controller.accept(principal, List.of("sin-version"), "yes", model))
+    List<String> withoutVersion = List.of("sin-version");
+    List<String> unknownKind = List.of("OTRO@v1");
+    assertThatThrownBy(() -> controller.accept(principal, withoutVersion, "yes", model))
         .isInstanceOf(ResponseStatusException.class);
-    assertThatThrownBy(() -> controller.accept(principal, List.of("OTRO@v1"), "yes", model))
+    assertThatThrownBy(() -> controller.accept(principal, unknownKind, "yes", model))
         .isInstanceOf(ResponseStatusException.class);
     assertThat(controller.accept(principal, null, "yes", model)).isEqualTo("redirect:/app/home");
   }

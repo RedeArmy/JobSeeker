@@ -89,7 +89,7 @@ class JdbcCompanyRepositoryTest {
     repository.add(ana, NoticeType.POSTINGS_RECEIVED, T0.plusSeconds(5));
 
     assertThat(repository.latest(ana, 10))
-        .extracting(n -> n.type())
+        .extracting(com.usac.jobseeker.auth.application.support.NoticeStorePort.Notice::type)
         .containsExactly(NoticeType.POSTINGS_RECEIVED, NoticeType.BACKUP_REMOVED);
     assertThat(repository.countUnread(ana)).isEqualTo(2);
     repository.markAllRead(ana, T0.plusSeconds(9));

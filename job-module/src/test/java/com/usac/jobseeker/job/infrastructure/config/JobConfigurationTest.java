@@ -40,7 +40,9 @@ class JobConfigurationTest {
 
           @Override
           public void notify(
-              com.usac.jobseeker.common.domain.model.AccountId account, String noticeType) {}
+              com.usac.jobseeker.common.domain.model.AccountId account, String noticeType) {
+            // Esta prueba solo comprueba el cableado: nadie llega a avisar.
+          }
         };
     var access = config.postingAccess(postings, succession);
     JobChange change =

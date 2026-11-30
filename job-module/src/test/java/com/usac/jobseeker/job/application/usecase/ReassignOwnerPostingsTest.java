@@ -36,7 +36,7 @@ class ReassignOwnerPostingsTest {
 
   private JobPostingView companyPosting() {
     JobPostingView posting = JobStates.published(f);
-    f.successions.companyOf.put(posting.posting().id(), company);
+    f.successions.companiesByPosting.put(posting.posting().id(), company);
     return posting;
   }
 
@@ -60,7 +60,7 @@ class ReassignOwnerPostingsTest {
 
     JobPostingView draft = f.draft();
 
-    assertThat(f.successions.companyOf).containsEntry(draft.posting().id(), company);
+    assertThat(f.successions.companiesByPosting).containsEntry(draft.posting().id(), company);
   }
 
   @Test

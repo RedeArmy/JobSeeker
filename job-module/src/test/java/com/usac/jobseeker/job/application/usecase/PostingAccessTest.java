@@ -28,7 +28,7 @@ class PostingAccessTest {
   void leavingTheCompanyTakesAwayItsPostingsButNotThePersonalOnes() {
     JobPostingView personal = JobStates.published(f);
     JobPostingView ofCompany = JobStates.published(f);
-    f.successions.companyOf.put(ofCompany.posting().id(), company);
+    f.successions.companiesByPosting.put(ofCompany.posting().id(), company);
     memberOf(company);
     assertThat(f.access.manages(f.owner, ofCompany.posting())).isTrue();
 

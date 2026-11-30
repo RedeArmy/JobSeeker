@@ -174,10 +174,10 @@ class AuthConfigurationTest {
             () -> AuthConfiguration.legalPolicyOf(missingUrl))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("PRIVACY");
-    var repository = configuration.jdbcLegalAcceptanceRepository(jdbc);
-    assertThat(configuration.checkLegalAcceptanceUseCase(repository, terms)).isNotNull();
+    var acceptances = configuration.jdbcLegalAcceptanceRepository(jdbc);
+    assertThat(configuration.checkLegalAcceptanceUseCase(acceptances, terms)).isNotNull();
     assertThat(
-            configuration.acceptLegalDocumentsUseCase(repository, terms, (useCase, outcome) -> {}))
+            configuration.acceptLegalDocumentsUseCase(acceptances, terms, (useCase, outcome) -> {}))
         .isNotNull();
     assertThat(
             configuration

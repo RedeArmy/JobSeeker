@@ -142,7 +142,7 @@ class RecontactTest {
           scope,
           (who, accounts) -> {
             // BR-ACCT-05: nunca uno mismo entre los que se preguntan.
-            assertThat(accounts).doesNotContain(recruiter);
+            assertThat(accounts).isNotEmpty().doesNotContain(recruiter);
             return open;
           });
 

@@ -233,7 +233,6 @@ public final class JobFixture {
     }
   }
 
-  /** Las capacidades de cada cuenta, configurables por la prueba. */
   /** La empresa, el respaldo y los traspasos en memoria, con las condiciones del SQL real. */
   public static final class Successions
       implements com.usac.jobseeker.job.application.support.PostingTransferPort,
@@ -243,14 +242,14 @@ public final class JobFixture {
 
     Successions(Store store) {
       this.store = store;
-      this.companyOf = store.companies;
+      this.companiesByPosting = store.companies;
     }
 
-    public final Map<JobPostingId, java.util.UUID> companyOf;
+    public final Map<JobPostingId, java.util.UUID> companiesByPosting;
 
     @Override
     public Optional<java.util.UUID> companyOf(JobPostingId posting) {
-      return Optional.ofNullable(companyOf.get(posting));
+      return Optional.ofNullable(companiesByPosting.get(posting));
     }
 
     public final Map<AccountId, Plan> plans = new HashMap<>();
@@ -261,7 +260,7 @@ public final class JobFixture {
 
     @Override
     public void tagCompany(JobPostingId posting, java.util.UUID companyId) {
-      companyOf.put(posting, companyId);
+      companiesByPosting.put(posting, companyId);
     }
 
     @Override
@@ -273,7 +272,7 @@ public final class JobFixture {
         java.time.Instant now) {
       List<JobPosting> moving =
           store.postings.values().stream()
-              .filter(p -> p.isOwnedBy(from) && companyId.equals(companyOf.get(p.id())))
+              .filter(p -> p.isOwnedBy(from) && companyId.equals(companiesByPosting.get(p.id())))
               .filter(p -> p.status().isVisibleToCandidates())
               .toList();
       for (JobPosting p : moving) {
@@ -303,15 +302,15 @@ public final class JobFixture {
     @Override
     public List<JobPosting> findPublishedOfCompany(AccountId owner, java.util.UUID companyId) {
       return store.findPublishedOwnedBy(owner).stream()
-          .filter(p -> companyId.equals(companyOf.get(p.id())))
+          .filter(p -> companyId.equals(companiesByPosting.get(p.id())))
           .toList();
     }
 
     @Override
     public List<CompanyPosting> findCompanyProcesses(int limit) {
       return store.postings.values().stream()
-          .filter(p -> companyOf.containsKey(p.id()) && p.status().isVisibleToCandidates())
-          .map(p -> new CompanyPosting(p, companyOf.get(p.id())))
+          .filter(p -> companiesByPosting.containsKey(p.id()) && p.status().isVisibleToCandidates())
+          .map(p -> new CompanyPosting(p, companiesByPosting.get(p.id())))
           .limit(limit)
           .toList();
     }
@@ -376,6 +375,7 @@ public final class JobFixture {
     }
   }
 
+  /** Las capacidades de cada cuenta, configurables por la prueba. */
   public static final class Capabilities implements CapabilityPort {
 
     public final Set<AccountId> recruiters = new HashSet<>();

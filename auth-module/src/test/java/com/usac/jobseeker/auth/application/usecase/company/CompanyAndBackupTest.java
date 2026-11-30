@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.usac.jobseeker.auth.application.support.BackupEligibility;
 import com.usac.jobseeker.auth.application.support.BackupLinks;
 import com.usac.jobseeker.auth.application.support.CompanyDeparture;
+import com.usac.jobseeker.auth.application.support.NoticeStorePort;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupCommand;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupService;
 import com.usac.jobseeker.auth.application.usecase.configurebackup.ConfigureBackupCommand;
@@ -132,9 +133,10 @@ class CompanyAndBackupTest {
     assertThatThrownBy(() -> request.execute(notRecruiter))
         .isInstanceOf(ForbiddenCapabilityException.class);
     assertThatThrownBy(() -> request.execute(again)).isInstanceOf(InvalidStateException.class);
+    String tooLong = "x".repeat(121);
     assertThatThrownBy(() -> new RequestCompanyMembershipCommand(ana, " "))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> new RequestCompanyMembershipCommand(ana, "x".repeat(121)))
+    assertThatThrownBy(() -> new RequestCompanyMembershipCommand(ana, tooLong))
         .isInstanceOf(ValidationFailedException.class);
   }
 
@@ -199,7 +201,8 @@ class CompanyAndBackupTest {
         .isInstanceOf(InvalidStateException.class);
     var notDesignated = new AcceptBackupCommand(otherCompany, ana);
     assertThatThrownBy(() -> accept.execute(notDesignated)).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> myCompany.execute(new AccountId(UUID.randomUUID())))
+    AccountId unknown = new AccountId(UUID.randomUUID());
+    assertThatThrownBy(() -> myCompany.execute(unknown))
         .isInstanceOf(ForbiddenCapabilityException.class);
   }
 
@@ -267,7 +270,7 @@ class CompanyAndBackupTest {
     var notices = new ListMyNoticesService(store, clock);
 
     assertThat(notices.execute(ana))
-        .extracting(n -> n.type())
+        .extracting(NoticeStorePort.Notice::type)
         .containsExactly(NoticeType.POSTINGS_RECEIVED);
     assertThat(notices.countUnread(ana)).isOne();
     notices.markAllRead(ana);

@@ -153,8 +153,9 @@ class AccountDeletionIntegrationTest extends SharedIssuerIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(confirm).contains("Eliminar mi cuenta", "la eliminación se cancela");
-    assertThat(confirm).doesNotContainPattern(INLINE_STYLE);
+    assertThat(confirm)
+        .contains("Eliminar mi cuenta", "la eliminación se cancela")
+        .doesNotContainPattern(INLINE_STYLE);
 
     String done =
         mvc.perform(

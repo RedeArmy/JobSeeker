@@ -41,7 +41,7 @@ class JobRecontactScopeTest {
     assertThat(scope.formerPostings(account)).containsExactly(job);
     assertThat(scope.canInviteTo(account, job)).isTrue();
     assertThat(scope.invitablePostings(account))
-        .extracting(p -> p.title())
+        .extracting(com.usac.jobseeker.ats.application.support.RecontactScopePort.Posting::title)
         .containsExactly("Nueva");
     new AuthRecontactNotices((who, type) -> sent.add(type)).notify(account, "RECONTACT_INVITATION");
     assertThat(sent).containsExactly("RECONTACT_INVITATION");

@@ -43,7 +43,7 @@ class OrphanedPostingsTest {
 
   private JobPostingView companyPosting() {
     JobPostingView posting = JobStates.published(f);
-    f.successions.companyOf.put(posting.posting().id(), company);
+    f.successions.companiesByPosting.put(posting.posting().id(), company);
     return posting;
   }
 
