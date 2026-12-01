@@ -271,4 +271,14 @@ class JobScreenControllerTest {
       assertThat(JobLabels.status(s)).isNotBlank();
     }
   }
+
+  @Test
+  void theCreationFormNeedsTheRecruiterCapabilityAndOffersTheOptions() {
+    var model = new ExtendedModelMap();
+
+    assertThat(controller.createForm(principal, model)).isEqualTo("job/new");
+
+    assertThat(queries.get(0).scope()).isEqualTo(ListJobPostingsQuery.Scope.MINE);
+    assertThat(model).containsKeys("modalities", "periods", "educationLevels", "proficiencies");
+  }
 }

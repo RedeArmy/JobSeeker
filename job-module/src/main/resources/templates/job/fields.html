@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Campos de la vacante · JobSeeker</title>
+</head>
+<body>
+<th:block th:fragment="fields(job)">
+  <label>Título <input type="text" name="title" maxlength="150" required th:value="${job?.title()}"/></label>
+  <label>Descripción <textarea name="description" rows="10" maxlength="10000" required th:text="${job?.description()}"></textarea></label>
+  <label>Modalidad
+    <select name="modality">
+      <option value="">Sin indicar</option>
+      <option th:each="m : ${modalities}" th:value="${m.key}" th:text="${m.value}" th:selected="${m.key == job?.modality()}">Remoto</option>
+    </select>
+  </label>
+  <label>País (código, p. ej. GT) <input type="text" name="country" maxlength="2" th:value="${job?.country()}"/></label>
+  <fieldset>
+    <legend>Salario (opcional; si das un monto, indica moneda y periodo)</legend>
+    <label>Mínimo <input type="number" name="salaryMin" min="0" step="0.01" th:value="${job?.salaryMin()}"/></label>
+    <label>Máximo <input type="number" name="salaryMax" min="0" step="0.01" th:value="${job?.salaryMax()}"/></label>
+    <label>Moneda (p. ej. USD) <input type="text" name="salaryCurrency" maxlength="3" th:value="${job?.salaryCurrency()}"/></label>
+    <label>Periodo
+      <select name="salaryPeriod">
+        <option value="">—</option>
+        <option th:each="p : ${periods}" th:value="${p.key}" th:text="${p.value}" th:selected="${p.key == job?.salaryPeriod()}">Mensual</option>
+      </select>
+    </label>
+  </fieldset>
+</th:block>
+</body>
+</html>

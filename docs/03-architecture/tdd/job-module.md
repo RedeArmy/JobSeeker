@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.2 (Ola 1 construida: sub-pasos 1 a 6, §10.1, y las pantallas de vacantes, §10.3) |
+| **Versión** | 1.3 (Ola 1 construida: sub-pasos 1 a 6, §10.1, y las pantallas de vacantes, §10.3 y §10.4) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
@@ -222,7 +222,7 @@ La Ola 2 empieza por `manageeligibilityrules` y `validatejobeligibility` (que ya
 
 ### 10.3 `listjobpostings` y las pantallas de vacantes (28-nov-2026, TD-050)
 
-Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no se llegaba a ellas desde el navegador (TD-050). Se construyó lo mínimo para que un candidato postule y un reclutador llegue a su pipeline sin la API; crear y editar vacantes sigue por la API (§12).
+Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no se llegaba a ellas desde el navegador (TD-050). Se construyó lo mínimo para que un candidato postule y un reclutador llegue a su pipeline sin la API; crear y editar vacantes llegó después (§10.4).
 
 - **`listjobpostings`, dos listados con su capacidad.**
   - `OPEN`: el general del candidato (BR-JOB-11). Solo `PUBLISHED` y `CLOSED`, las publicadas primero y cada grupo de la publicación más reciente a la más vieja. Excluye las vacantes propias de quien lo pide: una cuenta con las dos capacidades no puede postular a ellas (BR-ACCT-05) y ya las ve en el suyo.
@@ -237,6 +237,26 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
   - Los dos listados se enlazan desde el inicio.
 - **Postular desde el detalle.** El botón solo aparece si la vacante está publicada, recibe y no es propia; `ats` lo vuelve a comprobar al enviar, porque entre pintar y enviar puede cambiar. El formulario lleva una clave de idempotencia nueva en cada pintado, así que un doble clic devuelve la misma postulación. Lo atiende `tracker` (`POST /app/jobs/{id}/application`), que llama a `submitapplication` de `ats` igual que la API: `job` solo pinta. Cada rechazo es un mensaje en español; si falta algo para postular, la lista de lo que falta con el enlace a la pantalla donde se completa.
 
+### 10.4 Crear y gestionar vacantes en la web (30-nov-2026)
+
+**No hay casos de uso nuevos:** son adaptadores de entrada sobre los mismos de la API, así que la capacidad, la propiedad, la versión, la máquina de estados, el tope de publicación y las métricas son los mismos. Con ellas no queda ninguna acción del reclutador sobre su vacante que exija la API.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /app/jobs/new` · `POST /app/jobs` | El formulario y la creación del borrador; al crearlo lleva a su gestión |
+| `GET /app/jobs/{id}/manage` | La pantalla de gestión: datos, requisitos, estado y acciones. Solo para quien la gestiona; para cualquier otra cuenta no existe (`404`) |
+| `PUT /app/jobs/{id}/details` | Guarda los datos |
+| `POST /app/jobs/{id}/requirements` · `DELETE …/requirements/{posición}` | Añade o quita **un** requisito. El caso de uso reemplaza la lista entera: el adaptador la arma a partir de la guardada y manda la versión que se estaba viendo |
+| `POST /app/jobs/{id}/transitions` | Publicar, cerrar o reabrir (las que la máquina permite al dueño) |
+| `PUT /app/jobs/{id}/accepting` · `PUT …/stage` | Pausar o reanudar postulaciones (BR-JOB-10) y la etapa (BR-JOB-04), solo publicada |
+| `DELETE /app/jobs/{id}` | Eliminar un borrador o una archivada (BR-JOB-09); vuelve a «Mis vacantes» |
+
+- **Sin JavaScript propio** (CSP estricta): cada tipo de requisito tiene su formulario, para no enviar campos de otro tipo; eliminar pide un segundo clic dentro de un desplegable.
+- **Versión en cada formulario.** Un cambio hecho en otra pestaña responde `409` y se pide recargar: nunca se pisa.
+- Los rechazos (`422`: datos inválidos, transición o estado que no lo permite, publicación negada por BR-JOB-22) y el `409` solo reemplazan la zona de avisos, así que lo escrito no se pierde.
+- La ruta de gestión es `/manage` y no `/edit` porque no solo edita.
+- Las posiciones de los requisitos son las de la lista que se está viendo; si cambió, la versión ya no coincide y no se quita otro.
+
 ## 11. Decisiones abiertas
 
 | ID | Pregunta | Recomendación |
@@ -250,6 +270,5 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
 ## 12. No cubierto todavía
 
 - La búsqueda de vacantes (ADR-0023, texto completo y vector) y los filtros del listado.
-- Las pantallas para crear y editar vacantes, sus requisitos y sus transiciones: hoy se hace por la API.
 - La normalización de requisitos contra la taxonomía (ADR-0019), que llega con su sub-paso en `cv`.
 - Notificaciones al candidato cuando una vacante que siguió cambia de estado: ninguna regla la pide.

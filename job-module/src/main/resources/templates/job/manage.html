@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Gestionar vacante · JobSeeker</title>
+  <!-- ADR-0020: el token CSRF viaja en una <meta>; HTMX lo adjunta a cada petición (hx-headers). -->
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+  <!-- Un rechazo (422) o un cambio ajeno (409) solo reemplazan los avisos: lo escrito no se pierde. -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"responseHandling":[{"code":"204","swap":false},{"code":"422","swap":true,"error":false,"target":"#job-errors","swapOverride":"outerHTML"},{"code":"409","swap":true,"error":false,"target":"#job-errors","swapOverride":"outerHTML"},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+  <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body th:attr="hx-headers=|{&quot;${_csrf.headerName}&quot;: &quot;${_csrf.token}&quot;}|">
+<main>
+  <p><a th:href="@{/app/jobs/mine}">Mis vacantes</a></p>
+
+  <div id="job-content" th:fragment="content">
+    <div id="job-errors" th:fragment="errors" role="alert" aria-live="polite">
+      <p class="notice" th:if="${notice != null}" th:text="${notice}">Datos guardados.</p>
+      <ul class="errors" th:if="${errors != null and !errors.isEmpty()}">
+        <li th:each="message : ${errors}" th:text="${message}">error</li>
+      </ul>
+    </div>
+
+    <th:block th:if="${job != null}">
+      <h1 th:text="${job.title()}">Backend</h1>
+      <p><span class="badge" th:text="${job.status()}">Borrador</span>
+        <a th:href="@{/app/jobs/{id}(id=${job.id()})}">Ver como se publica</a></p>
+
+      <section>
+        <h2>Estado</h2>
+        <p class="hint" th:if="${job.canPublish()}">Para publicar hace falta al menos una habilidad o un nivel de formación.</p>
+        <form th:if="${job.canPublish() or job.canReopen()}"
+              th:attr="hx-post=@{/app/jobs/{id}/transitions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+          <input type="hidden" name="to" value="PUBLISHED"/>
+          <input type="hidden" name="version" th:value="${job.version()}"/>
+          <button type="submit" th:text="${job.canPublish() ? 'Publicar' : 'Reabrir'}">Publicar</button>
+        </form>
+        <form th:if="${job.canClose()}"
+              th:attr="hx-post=@{/app/jobs/{id}/transitions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+          <input type="hidden" name="to" value="CLOSED"/>
+          <input type="hidden" name="version" th:value="${job.version()}"/>
+          <button type="submit">Cerrar la vacante</button>
+        </form>
+
+        <th:block th:if="${job.published()}">
+          <p th:text="${job.accepting()} ? 'Está recibiendo postulaciones.' : 'Las postulaciones están en pausa.'">Está recibiendo postulaciones.</p>
+          <form th:attr="hx-put=@{/app/jobs/{id}/accepting(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+            <input type="hidden" name="accepting" th:value="${!job.accepting()}"/>
+            <input type="hidden" name="version" th:value="${job.version()}"/>
+            <button type="submit" th:text="${job.accepting()} ? 'Pausar postulaciones' : 'Reanudar postulaciones'">Pausar postulaciones</button>
+          </form>
+          <p th:text="${job.reviewing()} ? 'Etapa: revisando postulantes (no genera sugerencias nuevas).' : 'Etapa: contratando.'">Etapa: contratando.</p>
+          <form th:attr="hx-put=@{/app/jobs/{id}/stage(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+            <input type="hidden" name="stage" th:value="${job.reviewing()} ? 'HIRING' : 'REVIEWING'"/>
+            <input type="hidden" name="version" th:value="${job.version()}"/>
+            <button type="submit" th:text="${job.reviewing()} ? 'Volver a contratar' : 'Pasar a revisar postulantes'">Pasar a revisar postulantes</button>
+          </form>
+        </th:block>
+
+        <!-- Eliminar no se deshace: pide un segundo clic sin depender de JavaScript propio. -->
+        <details th:if="${job.canDelete()}">
+          <summary>Eliminar la vacante</summary>
+          <p>Deja de aparecer y no se puede recuperar.</p>
+          <button class="danger" type="button"
+                  th:attr="hx-delete=@{/app/jobs/{id}(id=${job.id()}, version=${job.version()})}" hx-target="#job-errors">Sí, eliminar</button>
+        </details>
+      </section>
+
+      <section>
+        <h2>Requisitos</h2>
+        <p th:if="${requirements.isEmpty()}">Todavía no tiene requisitos.</p>
+        <ul class="card-list">
+          <li class="card" th:each="r, i : ${requirements}">
+            <span th:text="${r}">Java</span>
+            <button type="button" th:if="${job.editable()}"
+                    th:attr="hx-delete=@{/app/jobs/{id}/requirements/{position}(id=${job.id()}, position=${i.index}, version=${job.version()})}"
+                    hx-target="#job-content" hx-swap="outerHTML">Quitar</button>
+          </li>
+        </ul>
+
+        <th:block th:if="${job.editable()}">
+          <details>
+            <summary>Añadir una habilidad</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/requirements(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="type" value="SKILL"/>
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Habilidad <input type="text" name="skillName" maxlength="100" required/></label>
+              <label>Nivel mínimo (1 a 4, opcional) <input type="number" name="minLevel" min="1" max="4"/></label>
+              <label><input type="checkbox" name="mandatory" value="true"/> Obligatorio</label>
+              <button type="submit">Añadir habilidad</button>
+            </form>
+          </details>
+          <details>
+            <summary>Añadir un nivel de formación</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/requirements(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="type" value="EDUCATION"/>
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Nivel
+                <select name="educationLevel">
+                  <option th:each="l : ${educationLevels}" th:value="${l.key}" th:text="${l.value}">Técnico</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="mandatory" value="true"/> Obligatorio</label>
+              <button type="submit">Añadir formación</button>
+            </form>
+          </details>
+          <details>
+            <summary>Añadir años de experiencia</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/requirements(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="type" value="EXPERIENCE_YEARS"/>
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Años como mínimo <input type="number" name="minYears" min="1" required/></label>
+              <label><input type="checkbox" name="mandatory" value="true"/> Obligatorio</label>
+              <button type="submit">Añadir experiencia</button>
+            </form>
+          </details>
+          <details>
+            <summary>Añadir un idioma</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/requirements(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="type" value="LANGUAGE"/>
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Código del idioma (p. ej. en) <input type="text" name="language" maxlength="3" required/></label>
+              <label>Nivel mínimo
+                <select name="minProficiency">
+                  <option th:each="l : ${proficiencies}" th:value="${l.key}" th:text="${l.value}">B2</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="mandatory" value="true"/> Obligatorio</label>
+              <button type="submit">Añadir idioma</button>
+            </form>
+          </details>
+        </th:block>
+      </section>
+
+      <section th:if="${job.editable()}">
+        <h2>Datos de la vacante</h2>
+        <form th:attr="hx-put=@{/app/jobs/{id}/details(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+          <input type="hidden" name="version" th:value="${job.version()}"/>
+          <th:block th:replace="~{job/fields :: fields(${job})}"></th:block>
+          <button type="submit">Guardar los datos</button>
+        </form>
+      </section>
+      <p class="notice" th:unless="${job.editable()}">Una vacante archivada ya no se edita.</p>
+    </th:block>
+  </div>
+</main>
+</body>
+</html>

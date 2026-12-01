@@ -3,6 +3,7 @@ package com.usac.jobseeker.app.infrastructure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -26,7 +27,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 /**
  * TD-050 contra la cadena web real (ADR-0020): un candidato encuentra una vacante y postula, y un
  * reclutador llega a su pipeline, **solo con el navegador**. Las vacantes se crean por la API,
- * porque crear y editar desde la web todavía no tiene pantallas (TDD de job §10.3).
+ * salvo las que prueban crear y gestionar desde la web (TDD de job §10.4).
  */
 class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
 
@@ -268,6 +269,242 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
         .contains("no está disponible para tu cuenta");
     assertThat(screen(get("/app/jobs"), account(false, true), status().isForbidden()))
         .contains("no está disponible para tu cuenta");
+  }
+
+  // ---- crear y gestionar en la web (TDD de job §10.4) ----
+
+  private static final Pattern VERSION_FIELD = Pattern.compile("name=\"version\" value=\"(\\d+)\"");
+
+  private static String versionIn(String html) {
+    Matcher m = VERSION_FIELD.matcher(html);
+    assertThat(m.find()).as("la pantalla lleva la versión").isTrue();
+    return m.group(1);
+  }
+
+  private String createdInTheWeb(UUID recruiter, String title) throws Exception {
+    String location =
+        mvc.perform(
+                post("/app/jobs")
+                    .with(as(recruiter))
+                    .with(csrf())
+                    .param("title", title)
+                    .param("description", "Primera línea\r\nSegunda")
+                    .param("modality", "REMOTE")
+                    .param("country", "")
+                    .param("salaryMin", "")
+                    .param("salaryMax", "")
+                    .param("salaryCurrency", "")
+                    .param("salaryPeriod", ""))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse()
+            .getHeader("HX-Redirect");
+    assertThat(location).matches("/app/jobs/[0-9a-f-]{36}/manage");
+    return location.substring("/app/jobs/".length(), location.lastIndexOf('/'));
+  }
+
+  private String send(MockHttpServletRequestBuilder request, UUID account, ResultMatcher expected)
+      throws Exception {
+    String html = screen(request.with(csrf()), account, expected);
+    assertSafe(html);
+    return html;
+  }
+
+  private String addSkill(UUID owner, String path, String version, ResultMatcher expected)
+      throws Exception {
+    return send(
+        post(path + "/requirements")
+            .param("type", "SKILL")
+            .param("skillName", "Java")
+            .param("minLevel", "")
+            .param("mandatory", "true")
+            .param("version", version),
+        owner,
+        expected);
+  }
+
+  /** Un borrador creado en la web con su habilidad: lo que hace falta para publicarlo. */
+  private record Draft(String id, String path, String version) {}
+
+  private Draft draftWithSkill(UUID recruiter, String title) throws Exception {
+    String job = createdInTheWeb(recruiter, title);
+    String path = "/app/jobs/" + job;
+    return new Draft(job, path, versionIn(addSkill(recruiter, path, "1", status().isOk())));
+  }
+
+  private String move(UUID owner, String path, String to, String version, ResultMatcher expected)
+      throws Exception {
+    return send(
+        post(path + "/transitions").param("to", to).param("version", version), owner, expected);
+  }
+
+  @Test
+  void aRecruiterCreatesADraftOnlyWithTheBrowser() throws Exception {
+    UUID recruiter = account(false, true);
+    assertThat(screen(get("/app/jobs/mine"), recruiter, status().isOk())).contains("/app/jobs/new");
+    String form = screen(get("/app/jobs/new"), recruiter, status().isOk());
+    assertThat(form).contains("Nueva vacante", "Crear borrador", "Híbrido");
+    assertSafe(form);
+
+    String job = createdInTheWeb(recruiter, "Creada en la web");
+    String path = "/app/jobs/" + job;
+    String page = screen(get(path + "/manage"), recruiter, status().isOk());
+
+    assertThat(page).contains("Creada en la web", "Borrador", "Publicar", "Eliminar la vacante");
+    assertSafe(page);
+    assertThat(
+            jdbc.queryForObject(
+                "select description from job_postings where id = ?::uuid", String.class, job))
+        .isEqualTo("Primera línea\nSegunda");
+    // BR-JOB-02: sin requisito estructurado no se publica.
+    assertThat(move(recruiter, path, "PUBLISHED", "1", status().isUnprocessableContent()))
+        .contains("al menos una habilidad")
+        .doesNotContain("<html");
+  }
+
+  @Test
+  void requirementsAreAddedAndRemovedOneAtATimeOverTheVersionBeingSeen() throws Exception {
+    UUID recruiter = account(false, true);
+    String path = "/app/jobs/" + createdInTheWeb(recruiter, "Con requisitos");
+
+    String withSkill = addSkill(recruiter, path, "1", status().isOk());
+    assertThat(withSkill).contains("Requisitos actualizados.", "Java · obligatorio");
+    String version = versionIn(withSkill);
+    assertThat(addSkill(recruiter, path, version, status().isUnprocessableContent()))
+        .contains("Ese requisito ya está en la lista.");
+    assertThat(addSkill(recruiter, path, "1", status().isConflict())).contains("Recarga");
+
+    String years =
+        send(
+            post(path + "/requirements")
+                .param("type", "EXPERIENCE_YEARS")
+                .param("minYears", "2")
+                .param("version", version),
+            recruiter,
+            status().isOk());
+    assertThat(years).contains("2 años de experiencia como mínimo");
+    assertThat(
+            send(
+                delete(path + "/requirements/1").param("version", versionIn(years)),
+                recruiter,
+                status().isOk()))
+        .doesNotContain("2 años de experiencia");
+  }
+
+  @Test
+  void theDataIsSavedAndAnUnreadableNumberIsExplained() throws Exception {
+    UUID recruiter = account(false, true);
+    Draft draft = draftWithSkill(recruiter, "Editable");
+
+    String saved =
+        send(
+            put(draft.path() + "/details")
+                .param("title", "Título nuevo")
+                .param("description", "Java y SQL")
+                .param("salaryMin", "1000")
+                .param("salaryCurrency", "USD")
+                .param("salaryPeriod", "MONTH")
+                .param("version", draft.version()),
+            recruiter,
+            status().isOk());
+
+    assertThat(saved).contains("Datos guardados.", "Título nuevo");
+    assertThat(
+            send(
+                put(draft.path() + "/details")
+                    .param("title", "Título nuevo")
+                    .param("description", "Java")
+                    .param("salaryMin", "mucho")
+                    .param("version", versionIn(saved)),
+                recruiter,
+                status().isUnprocessableContent()))
+        .contains("Revisa los valores");
+  }
+
+  @Test
+  void aPostingIsPublishedPausedAndClosedOnlyWithTheBrowser() throws Exception {
+    UUID recruiter = account(false, true);
+    Draft draft = draftWithSkill(recruiter, "Con ciclo de vida");
+    String path = draft.path();
+
+    String published = move(recruiter, path, "PUBLISHED", draft.version(), status().isOk());
+    assertThat(published).contains("La vacante quedó publicada.", "Cerrar la vacante");
+    // Publicada, no puede quedarse sin habilidad ni formación.
+    assertThat(
+            send(
+                delete(path + "/requirements/0").param("version", versionIn(published)),
+                recruiter,
+                status().isUnprocessableContent()))
+        .contains("al menos una habilidad");
+
+    String paused =
+        send(
+            put(path + "/accepting")
+                .param("accepting", "false")
+                .param("version", versionIn(published)),
+            recruiter,
+            status().isOk());
+    assertThat(paused).contains("en pausa", "Reanudar postulaciones");
+    String reviewing =
+        send(
+            put(path + "/stage").param("stage", "REVIEWING").param("version", versionIn(paused)),
+            recruiter,
+            status().isOk());
+    assertThat(reviewing).contains("revisando postulantes", "Volver a contratar");
+
+    String closed = move(recruiter, path, "CLOSED", versionIn(reviewing), status().isOk());
+    assertThat(closed).contains("Reabrir").doesNotContain("Pausar postulaciones");
+    assertThat(
+            send(
+                delete(path).param("version", versionIn(closed)),
+                recruiter,
+                status().isUnprocessableContent()))
+        .contains("no permite esa acción");
+    assertThat(screen(get(path), recruiter, status().isOk())).contains(path + "/manage");
+  }
+
+  @Test
+  void onlyWhoManagesThePostingReachesItsManagement() throws Exception {
+    UUID owner = account(false, true);
+    String job = createdInTheWeb(owner, "Ajena");
+    String path = "/app/jobs/" + job;
+    UUID other = account(false, true);
+
+    assertThat(screen(get(path + "/manage"), other, status().isNotFound()))
+        .contains("No encontramos esa vacante");
+    addSkill(other, path, "1", status().isNotFound());
+    send(delete(path).param("version", "1"), other, status().isNotFound());
+    assertThat(screen(get("/app/jobs/new"), account(true, false), status().isForbidden()))
+        .contains("no está disponible para tu cuenta");
+
+    // Un borrador sí se elimina, y vuelve al listado propio.
+    assertThat(
+            mvc.perform(delete(path).param("version", "1").with(as(owner)).with(csrf()))
+                .andExpect(status().isNoContent())
+                .andReturn()
+                .getResponse()
+                .getHeader("HX-Redirect"))
+        .isEqualTo("/app/jobs/mine");
+    screen(get(path + "/manage"), owner, status().isNotFound());
+  }
+
+  // BR-JOB-22: sin verificar hay un tope de publicadas (2 en estas pruebas).
+  @Test
+  void thePublishingCapIsExplainedOnTheScreen() throws Exception {
+    UUID recruiter = account(false, true);
+    published(recruiter, "Una");
+    published(recruiter, "Dos");
+    String path = "/app/jobs/" + createdInTheWeb(recruiter, "Tres");
+    String ready = addSkill(recruiter, path, "1", status().isOk());
+
+    assertThat(
+            send(
+                post(path + "/transitions")
+                    .param("to", "PUBLISHED")
+                    .param("version", versionIn(ready)),
+                recruiter,
+                status().isUnprocessableContent()))
+        .contains("sin verificar");
   }
 
   // ---- la API del listado ----

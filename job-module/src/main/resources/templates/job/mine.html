@@ -10,6 +10,7 @@
 <main>
   <p><a th:href="@{/app/home}">Inicio</a></p>
   <h1>Mis vacantes</h1>
+  <p><a th:href="@{/app/jobs/new}">Nueva vacante</a></p>
   <p th:text="|${total} vacantes|">3 vacantes</p>
   <p th:if="${jobs.isEmpty()}">Todavía no tienes vacantes.</p>
   <ul class="card-list">
@@ -17,6 +18,7 @@
       <a th:href="@{/app/jobs/{id}(id=${j.id()})}" th:text="${j.title()}">Backend</a>
       <span class="badge" th:text="${j.status()}">Publicada</span>
       <span class="badge" th:if="${j.paused()}">Postulaciones en pausa</span>
+      <p><a th:href="@{/app/jobs/{id}/manage(id=${j.id()})}">Gestionar</a></p>
       <!-- Un borrador no recibe postulaciones: su pipeline siempre estaría vacío. -->
       <p th:unless="${j.draft()}"><a th:href="@{/app/jobs/{id}/pipeline(id=${j.id()})}">Ver el pipeline</a></p>
     </li>
