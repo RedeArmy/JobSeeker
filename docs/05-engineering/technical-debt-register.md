@@ -71,11 +71,13 @@ Corte: 27-nov-2026.
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
 | TD-048 | El pipeline ordena en memoria con un tope de 1 000 postulaciones por vacante | Rendimiento | S4 | M | Leída | Abierta | Una vacante con más de 1 000 postulaciones, o el pipeline medido por encima de 1 s |
-| TD-054 | Los avisos son solo dentro de la aplicación: sin correo no se enteran hasta entrar | Producto | S3 | M | Leída | Abierta | ADR-0022 y un proveedor de correo |
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-052 | Textos legales sin revisar: la aceptación está construida pero no se exige | Cumplimiento | S2 | S | Leída | Planificada | Revisión legal de `docs/06-operational/`; antes de usuarios reales |
 | TD-057 | La Secret Key de borrado no está creada en ningún entorno real | Operación | S2 | S | Leída | Planificada | Al crear *staging* y producción (ADR-0026) |
 | TD-058 | La parte semántica de la búsqueda no está calibrada ni medida con Ollama | Rendimiento | S3 | M | Leída | Abierta | Hardware con AVX2 y el protocolo de 300 pares |
+| TD-059 | Sin rebotes ni quejas del correo: se sigue escribiendo a direcciones que fallan | Operación | S3 | M | Leída | Abierta | Con tráfico real de correo, o al subir de plan |
+| TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
+| TD-061 | Estados de postulación, solicitudes de información e invitaciones aún no salen por correo | Producto | S3 | M | Leída | Planificada | Sub-paso 4 de `tdd/notifications.md`, con `ats` y `tracker` |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -157,17 +159,6 @@ Corte: 27-nov-2026.
 - **Criterio de cierre:** El pipeline ordena y pagina en la base con cualquier número de postulaciones, probado con más de 1 000.
 - **Referencias:** `docs/03-architecture/tdd/ats-tracker-modules.md` §6 (regla 6), §10.2 y D4
 
-#### TD-054 — Los avisos son solo dentro de la aplicación
-
-**Producto** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `account_notices` se muestra en el inicio y por `GET /api/v1/me/notices`; no hay correo porque ADR-0022 no existe y no hay proveedor.
-- **Interés (qué cuesta no pagarla):** quien pierde su respaldo o recibe vacantes no se entera hasta que entra.
-- **Disparador:** ADR-0022 y un proveedor de correo.
-- **Remediación propuesta:** enviar el mismo aviso por correo, por la bandeja de salida.
-- **Criterio de cierre:** los avisos de respaldo llegan por correo, con su prueba.
-- **Referencias:** ADR-0016, `docs/03-architecture/tdd/company-backup.md`
-
 #### TD-052 — Textos legales sin revisar: la aceptación está construida pero no se exige
 
 **Cumplimiento** · **S2 Alta** · esfuerzo **S** · confianza **Leída** · **Planificada**
@@ -189,6 +180,39 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Enlazado en tres pasos de ADR-0019 con sus controles D1–D4.
 - **Criterio de cierre:** Controles D1–D4 verificados.
 - **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
+
+#### TD-061 — Estados de postulación, solicitudes de información e invitaciones aún no salen por correo
+
+**Producto** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Planificada**
+
+- **Evidencia:** solo los avisos de `auth` (`NoticeType`) pasan por `account.notice_created` y salen por correo; BR-TRACK-02, BR-FUP-04 y BR-ELIG-09 piden el aviso al candidato y no tienen canal.
+- **Interés (qué cuesta no pagarla):** el candidato no se entera de que cambió su postulación hasta que entra.
+- **Disparador:** el sub-paso 4 de `tdd/notifications.md`, al construir `ats` y `tracker` completos.
+- **Remediación propuesta:** nuevos tipos de aviso en la categoría `APPLICATIONS` (ya existe) que salgan por el mismo mecanismo.
+- **Criterio de cierre:** cada cambio de estado de una postulación, solicitud de información e invitación llega por correo, con su prueba.
+- **Referencias:** ADR-0022, `docs/03-architecture/tdd/notifications.md` §1
+
+#### TD-060 — Los correos son texto plano
+
+**Producto** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Planificada**
+
+- **Evidencia:** `NoticeEmailComposer` arma texto plano; ADR-0022 preveía una plantilla de Thymeleaf.
+- **Interés (qué cuesta no pagarla):** el correo se ve sin marca ni formato.
+- **Disparador:** la refactorización de todas las páginas, después de la Ola 3.
+- **Remediación propuesta:** plantilla HTML con la nueva interfaz, manteniendo la parte de texto.
+- **Criterio de cierre:** el correo sale con HTML y texto, probado contra Mailpit.
+- **Referencias:** ADR-0022, `docs/03-architecture/tdd/notifications.md` §6
+
+#### TD-059 — Sin rebotes ni quejas del correo
+
+**Operación** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** el envío es por SMTP: el proveedor no avisa de rebotes ni quejas. Solo se escribe a direcciones que Clavaris dice verificadas, lo que reduce pero no elimina el riesgo.
+- **Interés (qué cuesta no pagarla):** insistir en direcciones que rebotan o marcan como spam daña la reputación del dominio de envío.
+- **Disparador:** tráfico real de correo, o una advertencia del proveedor.
+- **Remediación propuesta:** recibir los avisos del proveedor (webhook de Resend) y apagar el correo de la dirección que rebota; reabre la elección SMTP o API del ADR-0022.
+- **Criterio de cierre:** una dirección que rebota deja de recibir correo, con su prueba.
+- **Referencias:** ADR-0022 (Consecuencias)
 
 #### TD-058 — La parte semántica de la búsqueda no está calibrada ni medida con Ollama
 
@@ -316,6 +340,7 @@ Corte: 27-nov-2026.
 | TD-R64 | Los procesos de una empresa sin respaldo quedaban sin gestor (TD-055) | Producto | S2 | 2026-11-29 | Rama `feat/account-deletion` | BR-JOB-27: el operador las lista y asigna a otro miembro de la misma empresa, con auditoría y aviso. Probado en `job` y de punta a punta. |
 | TD-R65 | No se podía volver a invitar desde la empresa nueva a candidatos de procesos anteriores (TD-056) | Producto | S3 | 2026-11-29 | Rama `feat/account-deletion` | Con las opciones recomendadas que aprobó el responsable (BR-VIS-09 a 11): solo referencia, perfil actual sin contacto, invitación que el candidato acepta postulando, y solo a quien está abierto a trabajar, descubrible y no excluyó al reclutador. |
 | TD-R66 | El borrado de identidad en Clavaris se daba por perdido tras 10 intentos de la bandeja (unos minutos), y la Secret Key no llegaba al contenedor | Cumplimiento | S1 | 2026-11-30 | Rama `fix/clavaris-erasure-and-delete-key` | Defecto introducido con TD-R61 y no detectado entonces: sus pruebas no llegaban a agotar los intentos. Ahora `retrypendingidentityerasures` insiste cada hora desde el estado guardado, con dos métricas y la alerta `IdentityErasureOverdue`; `docker-compose.yml` pasa las variables; en `prod` no se arranca sin la clave; y `scripts/clavaris-secret-key.sh` la crea, verifica, rota y revoca (probado contra un Clavaris real aislado). |
+| TD-R67 | Los avisos eran solo dentro de la aplicación (TD-054) | Producto | S3 | 2026-12-01 | ADR-0022 | Con el proveedor que eligió el responsable (Resend por SMTP): `account_contacts` (copia del correo, por el inicio de sesión y `account.email_changed`), `EmailSenderPort` con su adaptador SMTP, el consumidor `send-notice-email` por la bandeja, preferencias por categoría y la baja de un clic firmada (RFC 8058). Probado de punta a punta contra un Mailpit real (`NotificationsIntegrationTest`). Sigue pendiente un dominio de envío verificado, TD-059, TD-060 y TD-061 |
 
 ## 7. Deuda aceptada
 
@@ -372,6 +397,7 @@ Corte: 27-nov-2026.
 | 1.36 | 2026-11-30 | TD-R66 (reintento del borrado en Clavaris y entrega de la clave) y TD-057 (crearla en cada entorno real). |
 | 1.37 | 2026-11-30 | TD-057: requisitos para crear la clave y estado de los entornos; sigue sin poder pagarse. |
 | 1.38 | 2026-11-30 | TD-058: la parte semántica de la búsqueda (ADR-0023) está sin calibrar ni medir con Ollama. |
+| 1.39 | 2026-12-01 | TD-054 se resuelve (TD-R67) con ADR-0022. Se registran TD-059, TD-060 y TD-061. |
 
 ## 9. Plantilla de ficha
 
