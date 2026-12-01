@@ -4,7 +4,9 @@ import static com.usac.jobseeker.app.infrastructure.security.AccountDeletionNoti
 
 import com.usac.jobseeker.app.infrastructure.security.CurrentActor;
 import com.usac.jobseeker.auth.application.usecase.listmynotices.ListMyNoticesUseCase;
+import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.domain.model.Actor;
+import com.usac.jobseeker.common.domain.model.Capability;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.Map;
@@ -48,9 +50,11 @@ class HomeController {
               "Un candidato aceptó tu invitación: ya está en el pipeline de la vacante."));
 
   private final ListMyNoticesUseCase notices;
+  private final OperatorPolicyPort operators;
 
-  HomeController(ListMyNoticesUseCase notices) {
+  HomeController(ListMyNoticesUseCase notices, OperatorPolicyPort operators) {
     this.notices = notices;
+    this.operators = operators;
   }
 
   @GetMapping("/")
@@ -64,6 +68,8 @@ class HomeController {
     Actor actor = CurrentActor.from(request).orElseThrow();
     model.addAttribute("accountId", actor.id().toString());
     model.addAttribute("capabilities", actor.capabilities());
+    model.addAttribute("recruiter", actor.capabilities().contains(Capability.RECRUITER));
+    model.addAttribute("operator", operators.isOperator(actor.id()));
     // BR-DATA-04: el login acaba de cancelar una eliminación; se avisa una vez y se olvida.
     HttpSession session = request.getSession(false);
     if (session != null && session.getAttribute(DELETION_CANCELLED) != null) {

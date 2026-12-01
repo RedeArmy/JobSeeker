@@ -32,9 +32,15 @@
     <p><a th:href="@{/app/jobs}">Vacantes</a></p>
     <p><a th:href="@{/app/applications}">Mis postulaciones</a></p>
     <p><a th:href="@{/app/invitations}">Invitaciones</a></p>
-    <p><a th:href="@{/app/jobs/mine}">Mis vacantes (reclutador)</a></p>
-    <p><a th:href="@{/app/company}">Mi empresa y respaldo (reclutador)</a></p>
-    <p><a th:href="@{/app/recontact}">Invitar de nuevo (reclutador)</a></p>
+    <th:block th:if="${recruiter}">
+      <p><a th:href="@{/app/jobs/mine}">Mis vacantes (reclutador)</a></p>
+      <p><a th:href="@{/app/company}">Mi empresa y respaldo (reclutador)</a></p>
+      <p><a th:href="@{/app/recontact}">Invitar de nuevo (reclutador)</a></p>
+      <p><a th:href="@{/app/account/recruiter}">Mi verificación de reclutador</a></p>
+    </th:block>
+    <!-- BR-ACCT-09: la capacidad no se elige al registrarse; se pide después. -->
+    <p th:unless="${recruiter}"><a th:href="@{/app/account/recruiter}">¿Quieres contratar? Activa tu cuenta de reclutador</a></p>
+    <p th:if="${operator}"><a th:href="@{/app/operator/recruiters}">Verificar reclutadores (operador)</a></p>
     <p><a th:href="@{/app/account/deletion}">Eliminar mi cuenta</a></p>
     <form th:action="@{/app/logout}" method="post">
       <button type="submit">Cerrar sesión</button>

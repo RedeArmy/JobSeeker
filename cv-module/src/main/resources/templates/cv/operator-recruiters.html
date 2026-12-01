@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Verificar reclutadores · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Verificar reclutadores</h1>
+  <p>
+    <a th:href="@{/app/operator/recruiters(status='UNVERIFIED')}">Sin verificar</a> ·
+    <a th:href="@{/app/operator/recruiters(status='VERIFIED')}">Verificadas</a> ·
+    <a th:href="@{/app/operator/recruiters(status='SUSPENDED')}">Suspendidas</a>
+  </p>
+  <p class="notice" role="alert" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${rows.isEmpty()}">No hay cuentas en este estado.</p>
+  <ul class="card-list">
+    <li class="card" th:each="r : ${rows}">
+      <h2 th:text="${r.name() != null ? r.name() : 'Sin perfil profesional'}">Ana</h2>
+      <p th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora</p>
+      <p th:text="${r.company() != null ? r.company() : 'Sin empresa indicada'}">Empresa</p>
+      <p class="hint" th:text="|Desde el ${r.since()} · cuenta ${r.id()}|">Desde</p>
+      <p th:if="${r.self()}">Es tu propia cuenta: la decide otro operador.</p>
+      <form th:unless="${r.self()}" method="post" th:action="@{/app/operator/recruiters/{id}/verification(id=${r.id()})}">
+        <input type="hidden" name="status" th:value="${status}"/>
+        <button type="submit" name="decision" value="VERIFIED" th:if="${status != 'VERIFIED'}">Verificar</button>
+        <button type="submit" name="decision" value="UNVERIFIED" th:if="${status != 'UNVERIFIED'}">Dejar sin verificar</button>
+        <button type="submit" name="decision" value="SUSPENDED" class="danger" th:if="${status != 'SUSPENDED'}">Suspender</button>
+      </form>
+    </li>
+  </ul>
+  <nav class="pager">
+    <a th:if="${previous != null}" th:href="@{/app/operator/recruiters(status=${status}, page=${previous})}">Anteriores</a>
+    <a th:if="${next != null}" th:href="@{/app/operator/recruiters(status=${status}, page=${next})}">Siguientes</a>
+  </nav>
+</main>
+</body>
+</html>
