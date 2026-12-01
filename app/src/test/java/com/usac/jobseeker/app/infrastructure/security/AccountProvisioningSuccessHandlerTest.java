@@ -6,10 +6,14 @@ import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelA
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountCommand;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountResult;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactCommand;
 import com.usac.jobseeker.auth.domain.model.DeletionStatus;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.Actor;
 import com.usac.jobseeker.common.domain.model.Capability;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +26,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 
 /**
@@ -29,6 +35,9 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
  * la página pedida. Un `sub` que no es un UUID no puede venir de Clavaris y corta la sesión.
  */
 class AccountProvisioningSuccessHandlerTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
+  private static final Instant TOKEN_ISSUED = Instant.parse("2026-12-01T11:59:50Z");
 
   private final List<ProvisionAccountCommand> provisioned = new ArrayList<>();
   private final List<CancelAccountDeletionCommand> cancelled = new ArrayList<>();
@@ -40,19 +49,111 @@ class AccountProvisioningSuccessHandlerTest {
         return new ProvisionAccountResult(
             new Actor(command.accountId(), Set.of(Capability.CANDIDATE)), status, true);
       };
+  private final List<RecordAccountContactCommand> recorded = new ArrayList<>();
+  private boolean recordFails;
   private final AccountProvisioningSuccessHandler handler =
       new AccountProvisioningSuccessHandler(
           provision,
           command -> {
             cancelled.add(command);
             return cancels;
-          });
+          },
+          command -> {
+            if (recordFails) {
+              throw new IllegalStateException("base caída");
+            }
+            recorded.add(command);
+            return true;
+          },
+          Clock.fixed(NOW, ZoneOffset.UTC));
 
   private static Authentication loginOf(String subject) {
     return new OAuth2AuthenticationToken(
         new DefaultOAuth2User(AuthorityUtils.NO_AUTHORITIES, Map.of("sub", subject), "sub"),
         List.of(),
         "clavaris");
+  }
+
+  private static Authentication oidcLoginOf(
+      String subject, Map<String, Object> extraClaims, Instant issuedAt) {
+    Map<String, Object> claims = new java.util.HashMap<>(extraClaims);
+    claims.put("sub", subject);
+    OidcIdToken token =
+        new OidcIdToken(
+            "token", issuedAt, issuedAt == null ? null : issuedAt.plusSeconds(300), claims);
+    return new OAuth2AuthenticationToken(
+        new DefaultOidcUser(AuthorityUtils.NO_AUTHORITIES, token), List.of(), "clavaris");
+  }
+
+  // ADR-0022: cada login renueva la copia del correo, con el instante del token como fuente.
+  @Test
+  void aLoginRecordsTheAddressTheTokenDeclaresWithItsVerification() throws Exception {
+    AccountId id = new AccountId(UUID.randomUUID());
+
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        new MockHttpServletResponse(),
+        oidcLoginOf(
+            id.toString(),
+            Map.of("email", "ana@example.test", "email_verified", true),
+            TOKEN_ISSUED));
+
+    assertThat(recorded).hasSize(1);
+    var command = recorded.get(0);
+    assertThat(command.account()).isEqualTo(id);
+    assertThat(command.email()).isEqualTo("ana@example.test");
+    assertThat(command.verified()).isTrue();
+    assertThat(command.occurredAt()).isEqualTo(TOKEN_ISSUED);
+  }
+
+  @Test
+  void aTokenWithoutVerificationOrIssueTimeCountsAsUnverifiedAndUsesTheClock() throws Exception {
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        new MockHttpServletResponse(),
+        oidcLoginOf(UUID.randomUUID().toString(), Map.of("email", "ana@example.test"), null));
+
+    assertThat(recorded).hasSize(1);
+    assertThat(recorded.get(0).verified()).isFalse();
+    assertThat(recorded.get(0).occurredAt()).isEqualTo(NOW);
+  }
+
+  // BR-DATA-05: una cuenta anonimizada no vuelve a guardar su correo.
+  @Test
+  void anAnonymizedAccountDoesNotSaveItsAddressAgain() throws Exception {
+    status = DeletionStatus.ANONYMIZED;
+
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        new MockHttpServletResponse(),
+        oidcLoginOf(
+            UUID.randomUUID().toString(), Map.of("email", "ana@example.test"), TOKEN_ISSUED));
+
+    assertThat(recorded).isEmpty();
+  }
+
+  @Test
+  void aFailureSavingTheAddressDoesNotStopTheLogin() throws Exception {
+    recordFails = true;
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        response,
+        oidcLoginOf(
+            UUID.randomUUID().toString(), Map.of("email", "ana@example.test"), TOKEN_ISSUED));
+
+    assertThat(response.getRedirectedUrl()).isEqualTo("/app/home");
+  }
+
+  @Test
+  void aLoginWithoutOidcDataOrWithoutAnAddressRecordsNothingUseful() throws Exception {
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        new MockHttpServletResponse(),
+        loginOf(UUID.randomUUID().toString()));
+
+    assertThat(recorded).isEmpty();
   }
 
   @Test

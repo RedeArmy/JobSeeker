@@ -74,6 +74,56 @@ class ClavarisWebhookParserTest {
     assertThat(command.toString()).doesNotContain("alguien@ejemplo.com", "Ana", "7777-0000");
   }
 
+  // ADR-0022: la única carga de la que se lee algo más que identificadores es el correo nuevo.
+  @Test
+  void anEmailChangeCarriesTheNewAddressAndNotThePreviousOne() {
+    var command =
+        parse(
+                "{\"accountId\":{\"value\":\""
+                    + ACCOUNT
+                    + "\"},\"previousEmail\":\"vieja@ejemplo.com\","
+                    + "\"email\":\"nueva@ejemplo.com\",\"occurredAt\":\"2026-11-22T12:00:00Z\"}",
+                "account.email_changed",
+                EVENT)
+            .orElseThrow();
+
+    assertThat(command.newEmail()).isEqualTo("nueva@ejemplo.com");
+    assertThat(command.toString()).doesNotContain("nueva@ejemplo.com", "vieja@ejemplo.com");
+  }
+
+  @Test
+  void onlyAnEmailChangeReadsTheAddressAnyOtherTypeLeavesItOut() {
+    var command =
+        parse(
+                "{\"accountId\":\""
+                    + ACCOUNT
+                    + "\",\"email\":\"alguien@ejemplo.com\",\"occurredAt\":\"2026-11-22T12:00:00Z\"}",
+                "account.profile_updated",
+                EVENT)
+            .orElseThrow();
+
+    assertThat(command.newEmail()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        ",\"email\":\"\"",
+        ",\"email\":\"sin arroba\"",
+        ",\"email\":\"a@b\\r\\nBcc: x@y\""
+      })
+  void anEmailChangeWithoutAUsableAddressIsRejectedAsAnInvalidBody(String emailPart) {
+    String body =
+        "{\"accountId\":\""
+            + ACCOUNT
+            + "\""
+            + emailPart
+            + ",\"occurredAt\":\"2026-11-22T12:00:00Z\"}";
+
+    assertThat(parse(body, "account.email_changed", EVENT)).isEmpty();
+  }
+
   @Test
   void aBlankTraceIdBecomesNull() {
     var command =

@@ -21,6 +21,8 @@ class RateLimitRulesTest {
     "GET, /oauth2/authorization/clavaris, login",
     "GET, /login/oauth2/code/clavaris, login",
     "POST, /api/v1/webhooks/clavaris, webhook",
+    "GET, /notificaciones/baja, unsubscribe",
+    "POST, /notificaciones/baja, unsubscribe",
     "GET, /api/v1/me, read",
     "HEAD, /api/v1/me, read",
     "OPTIONS, /api/v1/me, read",

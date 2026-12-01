@@ -20,6 +20,7 @@ final class RateLimitRules {
   static final String SUGGESTIONS = "suggestions";
   static final String SEARCH = "search";
   static final String EXPORT = "export";
+  static final String UNSUBSCRIBE = "unsubscribe";
   static final String UPLOAD = "upload";
 
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
@@ -37,6 +38,10 @@ final class RateLimitRules {
     }
     if (path.startsWith("/oauth2/authorization/") || path.startsWith("/login/oauth2/code/")) {
       return Optional.of(LOGIN);
+    }
+    // La baja del correo es pública y sin sesión: se limita por IP (ADR-0022).
+    if (path.equals("/notificaciones/baja")) {
+      return Optional.of(UNSUBSCRIBE);
     }
     if (path.equals(ClavarisWebhookFilter.PATH)) {
       return Optional.of(WEBHOOK);

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Darte de baja · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <h1>Darte de baja de estos correos</h1>
+  <p>Dejarás de recibir por correo los avisos de
+    <strong th:switch="${category}">
+      <span th:case="'ACCOUNT'">cuenta (respaldo, empresa y vacantes)</span>
+      <span th:case="'INVITATIONS'">invitaciones a procesos</span>
+      <span th:case="'APPLICATIONS'">postulaciones</span>
+      <span th:case="*">este tipo</span>
+    </strong>. Seguirás viéndolos dentro de JobSeeker y puedes volver a activarlos cuando quieras.</p>
+  <form th:action="@{/notificaciones/baja}" method="post">
+    <input type="hidden" name="t" th:value="${token}"/>
+    <button type="submit">Confirmar la baja</button>
+  </form>
+</main>
+</body>
+</html>

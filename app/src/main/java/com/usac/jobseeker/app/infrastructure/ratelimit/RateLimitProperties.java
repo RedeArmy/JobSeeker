@@ -19,7 +19,8 @@ public record RateLimitProperties(
 
   /** Políticas que el selector de rutas asigna: sin una de ellas el arranque falla. */
   static final java.util.List<String> REQUIRED =
-      java.util.List.of("login", "webhook", "write", "read", "suggestions", "search", "export");
+      java.util.List.of(
+          "login", "webhook", "write", "read", "suggestions", "search", "export", "unsubscribe");
 
   /** Qué identifica a quien se limita. */
   public enum KeyKind {

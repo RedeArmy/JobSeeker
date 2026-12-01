@@ -1,5 +1,7 @@
 package com.usac.jobseeker.auth.application.usecase.handleclavariswebhook;
 
+import com.usac.jobseeker.auth.application.support.AccountContactStorePort;
+import com.usac.jobseeker.auth.domain.model.ContactEmail;
 import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
@@ -26,14 +28,17 @@ public class HandleClavarisWebhookService implements HandleClavarisWebhookUseCas
   private final ProcessedEventsPort processedEvents;
   private final IdentityStatePort identity;
   private final DomainEventPublisherPort publisher;
+  private final AccountContactStorePort contacts;
 
   public HandleClavarisWebhookService(
       ProcessedEventsPort processedEvents,
       IdentityStatePort identity,
-      DomainEventPublisherPort publisher) {
+      DomainEventPublisherPort publisher,
+      AccountContactStorePort contacts) {
     this.processedEvents = Objects.requireNonNull(processedEvents, "processedEvents");
     this.identity = Objects.requireNonNull(identity, "identity");
     this.publisher = Objects.requireNonNull(publisher, "publisher");
+    this.contacts = Objects.requireNonNull(contacts, "contacts");
   }
 
   @Override
@@ -58,6 +63,12 @@ public class HandleClavarisWebhookService implements HandleClavarisWebhookUseCas
             status ->
                 identity.applyIdentityEvent(
                     command.accountId(), status, command.occurredAt(), command.eventId()));
+    // La copia del correo también respeta el orden: solo cambia si el evento es más reciente que lo
+    // guardado. Clavaris solo emite este evento tras confirmar la dirección, así que es verificada.
+    if (event.get() == ClavarisEvent.EMAIL_CHANGED && command.newEmail() != null) {
+      contacts.saveIfNewer(
+          command.accountId(), new ContactEmail(command.newEmail()), true, command.occurredAt());
+    }
     // ...pero cerrar sesiones va siempre: es la dirección segura aunque el evento llegue viejo. Una
     // sesión cerrada de más obliga a iniciar sesión de nuevo; una abierta de menos es un acceso
     // que debía haberse cortado.

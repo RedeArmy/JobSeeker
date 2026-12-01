@@ -40,6 +40,8 @@ final class ActivityCatalog {
           ignored("/api/v1/me/notices"),
           ignored("/api/v1/me/legal"),
           ignored("/api/v1/matching"),
+          // Sin sesión: la hace quien abre el enlace del correo, no una cuenta que use el producto.
+          ignored("/notificaciones"),
           // Acciones con efecto.
           counts("/app/candidate-cv", ActivityCategory.CV),
           counts("/api/v1/me/candidate-profile/cv", ActivityCategory.CV),
@@ -61,6 +63,8 @@ final class ActivityCatalog {
           counts("/api/v1/me/company", ActivityCategory.COMPANY),
           counts("/api/v1/me/backup", ActivityCategory.COMPANY),
           counts("/app/account/recruiter", ActivityCategory.ACCOUNT),
+          counts("/app/account/notifications", ActivityCategory.ACCOUNT),
+          counts("/api/v1/me/notification-preferences", ActivityCategory.ACCOUNT),
           counts("/api/v1/me/recruiter-capability", ActivityCategory.ACCOUNT),
           counts("/app/profile", ActivityCategory.PROFILE),
           counts("/app/candidate-profile", ActivityCategory.PROFILE),

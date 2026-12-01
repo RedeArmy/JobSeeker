@@ -8,10 +8,27 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param accountDeletion el ciclo de eliminación de la cuenta (BR-DATA-04, ADR-0013)
  * @param legal los documentos que toda cuenta debe aceptar (TD-052)
+ * @param notifications los correos de aviso (ADR-0022)
  */
 @ConfigurationProperties("jobseeker.auth")
 public record AuthProperties(
-    @DefaultValue AccountDeletion accountDeletion, @DefaultValue Legal legal) {
+    @DefaultValue AccountDeletion accountDeletion,
+    @DefaultValue Legal legal,
+    @DefaultValue Notifications notifications) {
+
+  /**
+   * @param baseUrl la URL pública de JobSeeker, de la que salen los enlaces del correo; vacía, los
+   *     avisos no salen por correo
+   * @param unsubscribeKey clave con la que se firman las fichas de baja; vacía, ídem
+   * @param requireVerifiedEmail solo se escribe a direcciones que Clavaris dice verificadas
+   *     (ADR-0022, decisión 3); apagarlo es solo para desarrollo
+   * @param required si es verdadero (perfil `prod`), la aplicación no arranca sin lo anterior
+   */
+  public record Notifications(
+      String baseUrl,
+      String unsubscribeKey,
+      @DefaultValue("true") boolean requireVerifiedEmail,
+      boolean required) {}
 
   /**
    * @param gracePeriodDays días durante los que un login cancela la eliminación; 30 por defecto

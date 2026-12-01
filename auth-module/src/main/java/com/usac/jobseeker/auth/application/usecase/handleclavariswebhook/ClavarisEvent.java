@@ -24,7 +24,13 @@ public enum ClavarisEvent {
   /**
    * No cambia el estado de la identidad, pero un token robado y reutilizado exige cerrar sesiones.
    */
-  TOKEN_REUSE_DETECTED("refresh_token.reuse_detected", null, true);
+  TOKEN_REUSE_DETECTED("refresh_token.reuse_detected", null, true),
+  /**
+   * La persona confirmó otro correo. No cambia el estado ni cierra sesiones: actualiza la copia del
+   * correo de la cuenta (ADR-0022), único evento cuyo cuerpo se lee más allá de los
+   * identificadores.
+   */
+  EMAIL_CHANGED("account.email_changed", null, false);
 
   private final String wireType;
   private final IdentityStatus mirroredStatus;

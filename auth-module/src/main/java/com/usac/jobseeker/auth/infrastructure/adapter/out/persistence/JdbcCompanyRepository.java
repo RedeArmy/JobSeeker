@@ -2,9 +2,12 @@ package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.auth.application.support.CompanyStorePort;
 import com.usac.jobseeker.auth.application.support.NoticeStorePort;
+import com.usac.jobseeker.auth.domain.event.AccountNoticeCreated;
 import com.usac.jobseeker.auth.domain.model.CompanyMembership;
 import com.usac.jobseeker.auth.domain.model.NoticeType;
 import com.usac.jobseeker.auth.domain.model.RecruiterBackup;
+import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,6 +17,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -37,9 +41,11 @@ public class JdbcCompanyRepository implements CompanyStorePort, NoticeStorePort 
       "select owner_account_id, backup_account_id, company_id, status from recruiter_backups";
 
   private final JdbcClient jdbc;
+  private final DomainEventPublisherPort events;
 
-  public JdbcCompanyRepository(JdbcClient jdbc) {
+  public JdbcCompanyRepository(JdbcClient jdbc, DomainEventPublisherPort events) {
     this.jdbc = jdbc;
+    this.events = events;
   }
 
   // ---- pertenencias ----
@@ -196,15 +202,30 @@ public class JdbcCompanyRepository implements CompanyStorePort, NoticeStorePort 
 
   // ---- avisos ----
 
+  // ADR-0022: el aviso y el evento que lo lleva al correo se escriben juntos, en la transacción de
+  // quien avisa; si ésta se deshace no queda ni el aviso ni el correo pendiente. La carga lleva
+  // solo identificadores.
   @Override
   public void add(AccountId account, NoticeType type, Instant at) {
+    UUID noticeId = UUID.randomUUID();
     jdbc.sql(
             "insert into account_notices (id, account_id, notice_type, created_at)"
-                + " values (gen_random_uuid(), :account, :type, :now)")
+                + " values (:id, :account, :type, :now)")
+        .param("id", noticeId)
         .param(ACCOUNT, account.value())
         .param("type", type.name())
         .param(NOW, utc(at))
         .update();
+    events.publish(
+        new OutboxEvent(
+            UUID.randomUUID(),
+            AccountNoticeCreated.AGGREGATE_TYPE,
+            noticeId,
+            at.toEpochMilli(),
+            AccountNoticeCreated.EVENT_TYPE,
+            OutboxEvent.FIRST_EVENT_VERSION,
+            AccountNoticeCreated.payload(noticeId, account.value()),
+            MDC.get("traceId")));
   }
 
   @Override

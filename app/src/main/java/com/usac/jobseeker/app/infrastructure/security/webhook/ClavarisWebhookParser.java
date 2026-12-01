@@ -1,5 +1,6 @@
 package com.usac.jobseeker.app.infrastructure.security.webhook;
 
+import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.ClavarisEvent;
 import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleClavarisWebhookCommand;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.math.BigDecimal;
@@ -13,6 +14,10 @@ import tools.jackson.databind.json.JsonMapper;
  * Reduce un webhook ya autenticado a identificadores (ADR-0016 decisión 11): el cuerpo de
  * `account.created`/`deleted` trae correo y el de `profile_updated`, nombre y teléfono, y nada de
  * eso debe salir de este método. Solo se lee `accountId` y `occurredAt`; el resto se descarta.
+ *
+ * <p>La única excepción es `account.email_changed`, de la que se lee además el correo nuevo
+ * (`email`, no `previousEmail`) para actualizar la copia de la cuenta (ADR-0022). El comando lo
+ * lleva sin mostrarlo y el caso de uso no lo publica.
  */
 final class ClavarisWebhookParser {
 
@@ -37,7 +42,10 @@ final class ClavarisWebhookParser {
               eventType,
               new AccountId(accountId(root.path("accountId"))),
               occurredAt(root.path("occurredAt")),
-              traceId == null || traceId.isBlank() ? null : traceId));
+              traceId == null || traceId.isBlank() ? null : traceId,
+              ClavarisEvent.EMAIL_CHANGED.type().equals(eventType)
+                  ? root.path("email").asString()
+                  : null));
     } catch (RuntimeException _) {
       // JSON inválido, UUID mal formado, dato ausente, etc.: cuerpo sin la forma esperada.
       return Optional.empty();

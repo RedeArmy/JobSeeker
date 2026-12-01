@@ -108,13 +108,14 @@ class AuthConfigurationTest {
         new AuthProperties(
             new AuthProperties.AccountDeletion(30, 200),
             new AuthProperties.Legal(
-                new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)));
+                new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)),
+            new AuthProperties.Notifications(null, null, true, false));
     var metrics =
         (com.usac.jobseeker.common.application.observability.UseCaseMetricsPort)
             (useCase, outcome) -> {};
     AccountId id = new AccountId(UUID.randomUUID());
     provision.execute(new ProvisionAccountCommand(id));
-    var companies = configuration.jdbcCompanyRepository(jdbc);
+    var companies = configuration.jdbcCompanyRepository(jdbc, event -> {});
     var announce =
         configuration.deletionEvents(
             configuration.backupLinks(companies), event -> {}, entry -> {});
@@ -197,7 +198,8 @@ class AuthConfigurationTest {
                         new AuthProperties.AccountDeletion(30, 200),
                         new AuthProperties.Legal(
                             new AuthProperties.Document(null, null),
-                            new AuthProperties.Document(null, null))))
+                            new AuthProperties.Document(null, null)),
+                        new AuthProperties.Notifications(null, null, true, false)))
                 .enabled())
         .isFalse();
   }
@@ -205,7 +207,7 @@ class AuthConfigurationTest {
   // ADR-0024: las piezas de empresa y respaldo se montan sobre el mismo repositorio.
   @Test
   void theCompanyAndBackupUseCasesAreAssembled() {
-    var companies = configuration.jdbcCompanyRepository(jdbc);
+    var companies = configuration.jdbcCompanyRepository(jdbc, event -> {});
     var recruiters = configuration.jdbcRecruiterVerificationRepository(jdbc, providerOf(null));
     com.usac.jobseeker.common.application.observability.UseCaseMetricsPort metrics =
         (useCase, outcome) -> {};
