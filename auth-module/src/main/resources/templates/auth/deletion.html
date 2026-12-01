@@ -10,6 +10,8 @@
 <main>
   <p><a th:href="@{/app/home}">Inicio</a></p>
   <h1>Eliminar mi cuenta</h1>
+  <!-- Después de pedir la eliminación ya no se puede entrar a descargarlos (REQ-C-05). -->
+  <p><a th:href="@{/app/account/export}">Antes, descarga tus datos</a></p>
   <!-- BR-DATA-04 a 06 y ADR-0013: lo que pasa, en el orden en que pasa. -->
   <ol>
     <li>Tu cuenta queda suspendida de inmediato: no puedes postular ni publicar, y los reclutadores dejan de encontrarte.</li>

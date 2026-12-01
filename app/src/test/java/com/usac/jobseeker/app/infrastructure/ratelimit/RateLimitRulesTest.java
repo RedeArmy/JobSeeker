@@ -34,7 +34,10 @@ class RateLimitRulesTest {
     "GET, /app/jobs/7d1c1b5e-0000-4000-8000-000000000001/suggestions, suggestions",
     "GET, /app/jobs/7d1c1b5e-0000-4000-8000-000000000001/score, read",
     "GET, /api/v1/job/postings/search, search",
-    "GET, /app/jobs, read"
+    "GET, /app/jobs, read",
+    "GET, /api/v1/me/export, export",
+    "POST, /app/account/export, export",
+    "GET, /app/account/export, read"
   })
   void everyRouteGetsThePolicyOfItsKind(String method, String uri, String expected) {
     assertThat(policy(method, uri)).contains(expected);

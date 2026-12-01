@@ -32,6 +32,7 @@ final class ActivityCatalog {
           ignored("/app/survey"),
           ignored("/app/legal"),
           ignored("/app/account/deletion"),
+          ignored("/app/account/export"),
           ignored("/app/operator"),
           ignored("/api/v1/admin"),
           ignored("/api/v1/webhooks"),

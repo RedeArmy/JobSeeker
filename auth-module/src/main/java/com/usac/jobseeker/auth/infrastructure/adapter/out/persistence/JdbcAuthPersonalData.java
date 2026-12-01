@@ -1,0 +1,78 @@
+package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
+
+import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * Lo que `auth` guarda de una persona (REQ-C-05). La base arma el JSON de cada consulta; el SQL es
+ * constante (ADR-0032). Del respaldo solo sale su papel y su estado, no quién es la otra persona.
+ */
+public class JdbcAuthPersonalData implements PersonalDataPort {
+
+  private static final Map<String, String> QUERIES = buildQueries();
+
+  private final JdbcClient jdbc;
+
+  public JdbcAuthPersonalData(JdbcClient jdbc) {
+    this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
+  }
+
+  private static Map<String, String> buildQueries() {
+    Map<String, String> q = new LinkedHashMap<>();
+    q.put(
+        "account",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select id, is_candidate_enabled,"
+            + " is_recruiter_enabled, recruiter_verification, recruiter_requested_at,"
+            + " deletion_status, deletion_requested_at, scheduled_anonymization_at, created_at"
+            + " from accounts where id = :account) t");
+    q.put(
+        "legalAcceptances",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select document, version, accepted_at"
+            + " from legal_acceptances where account_id = :account order by accepted_at) t");
+    q.put(
+        "companyMemberships",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select m.requested_name, c.name as"
+            + " company, m.status, m.requested_at, m.decided_at, m.ended_at from"
+            + " company_memberships m left join companies c on c.id = m.company_id"
+            + " where m.account_id = :account order by m.requested_at) t");
+    q.put(
+        "backups",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select case when owner_account_id ="
+            + " :account then 'OWNER' else 'BACKUP' end as role, status, created_at, accepted_at"
+            + " from recruiter_backups where owner_account_id = :account"
+            + " or backup_account_id = :account order by created_at) t");
+    q.put(
+        "notices",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select notice_type, created_at,"
+            + " read_at from account_notices where account_id = :account order by created_at) t");
+    q.put(
+        "activity",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select day, category from"
+            + " account_activity where account_id = :account order by day, category) t");
+    q.put(
+        "surveyResponses",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select sus_answers, sus_score,"
+            + " nps_score, answered_at from survey_responses where account_id = :account"
+            + " order by answered_at) t");
+    q.put(
+        "surveyDismissals",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select dismissed_at from"
+            + " survey_dismissals where account_id = :account) t");
+    return q;
+  }
+
+  @Override
+  public Map<String, String> sections(AccountId account) {
+    Map<String, String> sections = new LinkedHashMap<>();
+    QUERIES.forEach(
+        (name, sql) ->
+            sections.put(
+                name,
+                jdbc.sql(sql).param("account", account.value()).query(String.class).single()));
+    return sections;
+  }
+}
