@@ -4,9 +4,9 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 — §7: la solicitud de la capacidad de reclutador |
 | **Fecha** | 20-nov-2026 |
-| **Documentos relacionados** | ADR-0020 (decisión), ADR-0015 (reglas ARCH), ADR-0016 (webhooks), `security-architecture.md` §2, `03-lld.md` §6, BR-ACCT-01 a 09 |
+| **Documentos relacionados** | ADR-0020 (decisión), ADR-0015 (reglas ARCH), ADR-0016 (webhooks), `security-architecture.md` §2, `03-lld.md` §6, BR-ACCT-01 a 11 |
 
 ---
 
@@ -68,9 +68,19 @@ Los casos de uso de las demás funciones (`handleclavariswebhook`, el cierre de 
 - **Seguridad:** la prueba que recorre todas las rutas mutantes de `/app/**` y exige 403 sin CSRF; sesión inactiva y rotación del ID al login (ADR-0020, pruebas obligatorias).
 - **Contra Clavaris real:** el flujo de login completo se valida en local contra `origin/master` de Clavaris, compilado en solo lectura (el CI no levanta Clavaris).
 
-## 7. No cubierto todavía
+## 7. La capacidad de reclutador (30-nov-2026, BR-ACCT-09)
 
-La solicitud de la capacidad de reclutador llega con las funciones de cuenta de la Ola 1. La eliminación de la cuenta (pedirla, cancelarla al volver a iniciar sesión y la cascada a Clavaris) y la aceptación de los documentos legales están en `tdd/account-lifecycle.md`.
+- **`enablerecruitercapability`:** la propia cuenta la pide y se concede al momento, **sin verificar** (BR-ACCT-10); con ella puede publicar con el tope de quien no está verificado (BR-JOB-22). Es una sola sentencia condicional, así que pedirla dos veces no cambia nada. Queda en la auditoría y guarda `recruiter_requested_at`. No se puede quitar (la desactivación sigue abierta, `domain-model.md` §8).
+- **`listrecruiters`:** la cola del operador por estado de verificación, de la que lleva más tiempo a la más reciente; solo identificadores y fecha. Para quien no es operador responde `404` (BR-ACCT-11).
+- **API:** `POST /api/v1/me/recruiter-capability` y `GET /api/v1/admin/recruiters?status&page&size`; decidir sigue en `PUT …/{id}/verification`.
+- **Pantallas:** `/app/account/recruiter` (activar y ver el estado) y `/app/operator/recruiters` (verificar, suspender o dejar sin verificar). La segunda vive en `cv`, que conoce el nombre, el titular y la empresa; no muestra datos de contacto. El inicio solo ofrece los enlaces de reclutador y de operador a quien corresponde.
+
+## 7.1 No cubierto todavía
+
+- La aprobación de la pertenencia a una empresa por el operador sigue solo en la API (`tdd/company-backup.md`).
+- El aviso a la cuenta cuando cambia su verificación.
+
+La eliminación de la cuenta (pedirla, cancelarla al volver a iniciar sesión y la cascada a Clavaris) y la aceptación de los documentos legales están en `tdd/account-lifecycle.md`.
 
 ## 8. Sub-paso 4.2: qué se construyó y cómo se probó
 
