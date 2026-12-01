@@ -6,6 +6,8 @@ import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.domain.model.Application;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -46,6 +48,7 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
   private final ApplicantScoresPort scores;
   private final ApplicantProfilesPort profiles;
   private final UseCaseMetricsPort metrics;
+  private final AuditPort audit;
   private final int cap;
 
   /**
@@ -57,14 +60,15 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
       ApplicationStorePort store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      UseCaseMetricsPort metrics,
+      Observers observers,
       int cap) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
     this.scores = Objects.requireNonNull(scores, "scores");
     this.profiles = Objects.requireNonNull(profiles, "profiles");
-    this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.metrics = Objects.requireNonNull(observers.metrics(), "metrics");
+    this.audit = Objects.requireNonNull(observers.audit(), "audit");
     if (cap <= 0) {
       throw new IllegalArgumentException("el tope del pipeline es positivo");
     }
@@ -73,8 +77,12 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
 
   private record Row(Application application, ApplicantScoresPort.Score score) {}
 
+  /** La métrica y la auditoría. */
+  public record Observers(UseCaseMetricsPort metrics, AuditPort audit) {}
+
   @Override
-  @Transactional(readOnly = true)
+  // Escribe: ver los nombres de quienes postularon queda registrado (REQ-P-04).
+  @Transactional
   public PipelinePage execute(ListJobApplicationsQuery query) {
     if (!capabilities.isRecruiter(query.recruiter())) {
       throw failed("forbidden", new ForbiddenCapabilityException());
@@ -114,6 +122,15 @@ public class ListJobApplicationsService implements ListJobApplicationsUseCase {
         page.isEmpty()
             ? Map.of()
             : profiles.of(page.stream().map(r -> r.application().candidateAccountId()).toList());
+    if (!people.isEmpty()) {
+      audit.append(
+          new AuditEntry(
+              query.recruiter(),
+              "APPLICANTS_LISTED",
+              "JOB_POSTING",
+              query.jobPostingId(),
+              Map.of("count", String.valueOf(people.size()))));
+    }
     metrics.count(USE_CASE, truncated ? "truncated" : "listed");
     return new PipelinePage(
         page.stream().map(r -> itemOf(r, people)).toList(),

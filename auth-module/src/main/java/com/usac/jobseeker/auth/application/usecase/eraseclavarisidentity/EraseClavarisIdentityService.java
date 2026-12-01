@@ -2,8 +2,11 @@ package com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity;
 
 import com.usac.jobseeker.auth.application.support.AccountDeletionStorePort;
 import com.usac.jobseeker.auth.domain.model.DeletionStatus;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,15 +31,19 @@ public class EraseClavarisIdentityService implements EraseClavarisIdentityUseCas
   private final UseCaseMetricsPort metrics;
   private final Clock clock;
 
+  private final AuditPort audit;
+
   public EraseClavarisIdentityService(
       AccountDeletionStorePort accounts,
       IdentityErasurePort clavaris,
       UseCaseMetricsPort metrics,
-      Clock clock) {
+      Clock clock,
+      AuditPort audit) {
     this.accounts = Objects.requireNonNull(accounts, "accounts");
     this.clavaris = Objects.requireNonNull(clavaris, "clavaris");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
@@ -56,6 +63,14 @@ public class EraseClavarisIdentityService implements EraseClavarisIdentityUseCas
     IdentityErasurePort.Outcome outcome = clavaris.erase(command.account());
     if (outcome == IdentityErasurePort.Outcome.ERASED) {
       accounts.markIdentityErased(command.account(), clock.instant());
+      // Lo hace un proceso: el actor es la propia cuenta y la acción dice qué pasó.
+      audit.append(
+          new AuditEntry(
+              command.account(),
+              "ACCOUNT_IDENTITY_ERASED",
+              "ACCOUNT",
+              command.account().value(),
+              Map.of()));
       metrics.count(USE_CASE, "erased");
       LOG.info("event=identity_erased Identidad borrada en Clavaris");
       return;

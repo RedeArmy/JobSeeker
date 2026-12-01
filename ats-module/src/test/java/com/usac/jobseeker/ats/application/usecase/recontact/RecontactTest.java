@@ -150,7 +150,7 @@ class RecontactTest {
       new InviteCandidateService(
           capabilities,
           new InviteCandidateService.Targets(scope, past),
-          new InviteCandidateService.Writes(store, (a, type) -> notices.add(type)),
+          new InviteCandidateService.Writes(store, (a, type) -> notices.add(type), entry -> {}),
           (u, o) -> metrics.add(u + ":" + o),
           clock,
           UUID::randomUUID);
@@ -166,7 +166,8 @@ class RecontactTest {
           },
           (a, type) -> notices.add(type),
           (u, o) -> metrics.add(u + ":" + o),
-          clock);
+          clock,
+          entry -> {});
 
   private void anaIsOpen() {
     open.put(ana, new ContactableCandidatesPort.Candidate("Ana", "Backend"));

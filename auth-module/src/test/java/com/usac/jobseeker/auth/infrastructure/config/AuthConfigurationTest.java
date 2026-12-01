@@ -115,7 +115,9 @@ class AuthConfigurationTest {
     AccountId id = new AccountId(UUID.randomUUID());
     provision.execute(new ProvisionAccountCommand(id));
     var companies = configuration.jdbcCompanyRepository(jdbc);
-    var announce = configuration.deletionEvents(configuration.backupLinks(companies), event -> {});
+    var announce =
+        configuration.deletionEvents(
+            configuration.backupLinks(companies), event -> {}, entry -> {});
 
     var scheduled =
         configuration
@@ -133,7 +135,9 @@ class AuthConfigurationTest {
     assertThat(scheduled.scheduledAnonymizationAt()).isAfter(scheduled.requestedAt());
     assertThat(cancelled).isTrue();
     assertThat(configuration.listExpiredAccountDeletionsUseCase(deletions)).isNotNull();
-    assertThat(configuration.completeAccountDeletionUseCase(deletions, event -> {}, metrics))
+    assertThat(
+            configuration.completeAccountDeletionUseCase(
+                deletions, event -> {}, metrics, entry -> {}))
         .isNotNull();
     var erase =
         configuration.eraseClavarisIdentityUseCase(
@@ -141,7 +145,8 @@ class AuthConfigurationTest {
             account ->
                 com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity
                     .IdentityErasurePort.Outcome.ERASED,
-            metrics);
+            metrics,
+            entry -> {});
     assertThat(configuration.accountAnonymizedConsumer(erase)).isNotNull();
     var retry =
         configuration.retryPendingIdentityErasuresUseCase(deletions, erase, properties, metrics);

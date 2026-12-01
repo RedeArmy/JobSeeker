@@ -86,7 +86,7 @@ class PipelineServicesTest {
           return found;
         },
         profiles,
-        (u, o) -> metrics.add(o),
+        new ListJobApplicationsService.Observers((u, o) -> metrics.add(o), entry -> {}),
         cap);
   }
 
@@ -100,7 +100,8 @@ class PipelineServicesTest {
           store,
           (jobId, ids) -> Map.of(),
           profiles,
-          (u, o) -> metrics.add(o));
+          (u, o) -> metrics.add(o),
+          entry -> {});
 
   private Application applied(long minutesAfter, Double score) {
     Application application =

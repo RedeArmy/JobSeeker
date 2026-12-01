@@ -391,4 +391,62 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
         .andExpect(status().isConflict())
         .andExpect(jsonPath(ERROR_CODE).value("INVALID_STATE"));
   }
+
+  // ---- REQ-P-04: lo sensible deja rastro, sin datos personales ----
+
+  private java.util.List<String> actionsOf(UUID actor) {
+    return jdbc.queryForList(
+        "select action from audit_log where actor_account_id = ? order by at, action",
+        String.class,
+        actor);
+  }
+
+  @Test
+  void seeingCandidatesMovingThemAndDeletingTheAccountAreAudited() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Auditada");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+    String base = APPLICATIONS + application;
+
+    mvc.perform(authed(get("/api/v1/ats/jobs/" + job + "/applications"), recruiter))
+        .andExpect(status().isOk());
+    mvc.perform(authed(get(base), recruiter)).andExpect(status().isOk());
+    mvc.perform(
+            move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk());
+    // Un movimiento rechazado no deja rastro: no ocurrió nada.
+    mvc.perform(move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"OFFER\",\"version\":1}"))
+        .andExpect(status().isConflict());
+    mvc.perform(
+            json(
+                post(POSTINGS + "/" + job + "/transitions"),
+                recruiter,
+                "{\"to\":\"CLOSED\",\"version\":3}"))
+        .andExpect(status().isOk());
+    mvc.perform(authed(post(base + "/withdrawal"), candidate)).andExpect(status().isOk());
+    mvc.perform(authed(post("/api/v1/me/deletion-request"), candidate))
+        .andExpect(status().is2xxSuccessful());
+
+    assertThat(actionsOf(recruiter))
+        .containsExactly(
+            "JOB_POSTING_STATUS_CHANGED",
+            "APPLICANTS_LISTED",
+            "APPLICATION_VIEWED",
+            "APPLICATION_STATUS_CHANGED",
+            // La respuesta al movimiento devuelve el detalle: es otra vista de sus datos.
+            "APPLICATION_VIEWED",
+            "JOB_POSTING_STATUS_CHANGED");
+    assertThat(actionsOf(candidate))
+        .containsExactly("APPLICATION_WITHDRAWN", "ACCOUNT_DELETION_REQUESTED");
+    // BR-DATA-01: el rastro lleva identificadores y códigos, nunca nombres ni correos.
+    assertThat(
+            jdbc.queryForList(
+                "select coalesce(details::text, '') from audit_log where actor_account_id in (?, ?)",
+                String.class,
+                recruiter,
+                candidate))
+        .isNotEmpty()
+        .allSatisfy(d -> assertThat(d).doesNotContain(NAME, EMAIL, "@"));
+  }
 }

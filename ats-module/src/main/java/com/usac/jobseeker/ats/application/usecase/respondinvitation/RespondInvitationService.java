@@ -6,10 +6,13 @@ import com.usac.jobseeker.ats.application.support.RecontactScopePort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +34,7 @@ public class RespondInvitationService implements RespondInvitationUseCase {
   private final RecontactNoticePort notices;
   private final UseCaseMetricsPort metrics;
   private final Clock clock;
+  private final AuditPort audit;
 
   public RespondInvitationService(
       InvitationStorePort store,
@@ -38,13 +42,15 @@ public class RespondInvitationService implements RespondInvitationUseCase {
       SubmitApplicationUseCase submit,
       RecontactNoticePort notices,
       UseCaseMetricsPort metrics,
-      Clock clock) {
+      Clock clock,
+      AuditPort audit) {
     this.store = Objects.requireNonNull(store, "store");
     this.scope = Objects.requireNonNull(scope, "scope");
     this.submit = Objects.requireNonNull(submit, "submit");
     this.notices = Objects.requireNonNull(notices, "notices");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
@@ -85,5 +91,12 @@ public class RespondInvitationService implements RespondInvitationUseCase {
     if (!store.decide(invitation.id(), status, application, clock.instant())) {
       throw new InvalidStateException();
     }
+    audit.append(
+        new AuditEntry(
+            invitation.candidate(),
+            "INVITATION_ANSWERED",
+            "INVITATION",
+            invitation.id(),
+            Map.of("status", status.name())));
   }
 }

@@ -202,9 +202,10 @@ class AuthConfiguration {
   CompleteAccountDeletionUseCase completeAccountDeletionUseCase(
       JdbcAccountDeletionRepository accounts,
       DomainEventPublisherPort events,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     return new CompleteAccountDeletionService(
-        accounts, events, metrics, Clock.systemUTC(), UUID::randomUUID);
+        accounts, events, metrics, Clock.systemUTC(), UUID::randomUUID, audit);
   }
 
   // La credencial de Clavaris la custodia `app`, que aporta el puerto (ADR-0013).
@@ -212,8 +213,9 @@ class AuthConfiguration {
   EraseClavarisIdentityUseCase eraseClavarisIdentityUseCase(
       JdbcAccountDeletionRepository accounts,
       IdentityErasurePort clavaris,
-      UseCaseMetricsPort metrics) {
-    return new EraseClavarisIdentityService(accounts, clavaris, metrics, Clock.systemUTC());
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new EraseClavarisIdentityService(accounts, clavaris, metrics, Clock.systemUTC(), audit);
   }
 
   @Bean
@@ -312,8 +314,9 @@ class AuthConfiguration {
   }
 
   @Bean
-  DeletionEvents deletionEvents(BackupLinks links, DomainEventPublisherPort events) {
-    return new DeletionEvents(links, events, UUID::randomUUID);
+  DeletionEvents deletionEvents(
+      BackupLinks links, DomainEventPublisherPort events, AuditPort audit) {
+    return new DeletionEvents(links, events, UUID::randomUUID, audit);
   }
 
   @Bean

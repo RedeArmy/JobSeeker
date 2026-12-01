@@ -59,7 +59,8 @@ class WithdrawAndListApplicationsTest {
           events::add,
           (u, o) -> metrics.add(o),
           UUID::randomUUID,
-          Clock.fixed(NOW, ZoneOffset.UTC));
+          Clock.fixed(NOW, ZoneOffset.UTC),
+          entry -> {});
   private final ListCandidateApplicationsService list =
       new ListCandidateApplicationsService(store, (u, o) -> metrics.add(o));
 

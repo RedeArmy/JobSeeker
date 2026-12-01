@@ -69,7 +69,7 @@ class JobConfigurationTest {
             account -> RecruiterVerification.VERIFIED,
             postings,
             new JobProperties(new JobProperties.Publishing(2, 100)));
-    assertThat(config.transitionJobPostingUseCase(change, gate)).isNotNull();
+    assertThat(config.transitionJobPostingUseCase(change, gate, entry -> {})).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();
     assertThat(config.getJobSignalsUseCase(postings, requirements, (u, o) -> {})).isNotNull();

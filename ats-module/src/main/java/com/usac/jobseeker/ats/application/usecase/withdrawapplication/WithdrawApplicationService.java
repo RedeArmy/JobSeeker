@@ -9,6 +9,8 @@ import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.ChangeInitiator;
 import com.usac.jobseeker.ats.domain.model.StatusChange;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -17,6 +19,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -41,6 +44,7 @@ public class WithdrawApplicationService implements WithdrawApplicationUseCase {
   private final UseCaseMetricsPort metrics;
   private final Supplier<UUID> ids;
   private final Clock clock;
+  private final AuditPort audit;
 
   public WithdrawApplicationService(
       ActorCapabilityPort capabilities,
@@ -48,13 +52,15 @@ public class WithdrawApplicationService implements WithdrawApplicationUseCase {
       DomainEventPublisherPort events,
       UseCaseMetricsPort metrics,
       Supplier<UUID> ids,
-      Clock clock) {
+      Clock clock,
+      AuditPort audit) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.store = Objects.requireNonNull(store, "store");
     this.events = Objects.requireNonNull(events, "events");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.ids = Objects.requireNonNull(ids, "ids");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
@@ -81,6 +87,13 @@ public class WithdrawApplicationService implements WithdrawApplicationUseCase {
     events.publish(
         ApplicationOutbox.event(
             ids.get(), withdrawn.application(), ApplicationEvents.STATUS_CHANGED));
+    audit.append(
+        new AuditEntry(
+            command.candidate(),
+            "APPLICATION_WITHDRAWN",
+            "APPLICATION",
+            command.applicationId(),
+            Map.of()));
     metrics.count(USE_CASE, "withdrawn");
     LOG.info("event=application_status_changed use_case={} Postulación retirada", USE_CASE);
     List<StatusChange> history = store.historyOf(List.of(id)).getOrDefault(id, List.of());

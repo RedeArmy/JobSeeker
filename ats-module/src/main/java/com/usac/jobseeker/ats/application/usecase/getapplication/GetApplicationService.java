@@ -8,10 +8,13 @@ import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.StatusChange;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,7 @@ public class GetApplicationService implements GetApplicationUseCase {
   private final ApplicantScoresPort scores;
   private final ApplicantProfilesPort profiles;
   private final UseCaseMetricsPort metrics;
+  private final AuditPort audit;
 
   public GetApplicationService(
       ActorCapabilityPort capabilities,
@@ -37,17 +41,20 @@ public class GetApplicationService implements GetApplicationUseCase {
       ApplicationStorePort store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
     this.scores = Objects.requireNonNull(scores, "scores");
     this.profiles = Objects.requireNonNull(profiles, "profiles");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
-  @Transactional(readOnly = true)
+  // Escribe: ver los datos de un candidato queda registrado (REQ-P-04).
+  @Transactional
   public ApplicationDetail execute(GetApplicationQuery query) {
     if (!capabilities.isRecruiter(query.recruiter())) {
       throw failed("forbidden", new ForbiddenCapabilityException());
@@ -70,6 +77,13 @@ public class GetApplicationService implements GetApplicationUseCase {
             .of(List.of(application.candidateAccountId()))
             .get(application.candidateAccountId());
     List<StatusChange> history = store.historyOf(List.of(id)).getOrDefault(id, List.of());
+    audit.append(
+        new AuditEntry(
+            query.recruiter(),
+            "APPLICATION_VIEWED",
+            "APPLICATION",
+            query.applicationId(),
+            Map.of()));
     metrics.count(USE_CASE, "found");
     return new ApplicationDetail(
         application.id().value(),
