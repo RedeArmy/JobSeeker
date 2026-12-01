@@ -50,10 +50,10 @@ redis_exige_clave() {
   ! docker compose exec -T redis redis-cli ping 2>&1 | grep -q PONG &&
     docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping' | grep -q PONG
 }
-web_redirige_al_login() {
+web_redirige_a_la_portada() {
   local cabeceras
   cabeceras="$(curl -sI http://localhost:8080/app/home)"
-  grep -qi '^HTTP/[0-9.]* 302' <<<"$cabeceras" && grep -qi '^location:.*/oauth2/authorization/clavaris' <<<"$cabeceras"
+  grep -qi '^HTTP/[0-9.]* 302' <<<"$cabeceras" && grep -qi '^location:.*/?continuar' <<<"$cabeceras"
 }
 cabeceras_de_seguridad() {
   local cabeceras
@@ -84,7 +84,7 @@ esperar "la fuente de datos de Grafana conecta con Prometheus" datasource_sano
 esperar "un correo enviado por SMTP llega a Mailpit" correo_llega
 esperar "Redis rechaza el acceso sin clave y lo acepta con ella" redis_exige_clave
 esperar "la aplicación corre sin privilegios de root" no_es_root
-esperar "la web sin sesión redirige al login de Clavaris" web_redirige_al_login
+esperar "la web sin sesión redirige a la portada" web_redirige_a_la_portada
 esperar "la web envía las cabeceras de seguridad y el identificador de traza" cabeceras_de_seguridad
 esperar "la API rechaza sin credencial (cadena cerrada)" api_cerrada_sin_credencial
 

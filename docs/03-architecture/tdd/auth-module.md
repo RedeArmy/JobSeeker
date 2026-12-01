@@ -75,6 +75,18 @@ Los casos de uso de las demás funciones (`handleclavariswebhook`, el cierre de 
 - **API:** `POST /api/v1/me/recruiter-capability` y `GET /api/v1/admin/recruiters?status&page&size`; decidir sigue en `PUT …/{id}/verification`.
 - **Pantallas:** `/app/account/recruiter` (activar y ver el estado) y `/app/operator/recruiters` (verificar, suspender o dejar sin verificar). La segunda vive en `cv`, que conoce el nombre, el titular y la empresa; no muestra datos de contacto. El inicio solo ofrece los enlaces de reclutador y de operador a quien corresponde.
 
+## 7.0 Portada y registro (1-dic-2026)
+
+`/` redirigía al inicio protegido y de ahí al ingreso de Clavaris, que no enlaza a su registro: quien no tenía cuenta no podía crearla.
+
+- **Portada pública `/`:** «Crear cuenta» e «Iniciar sesión». Con sesión abierta redirige a `/app/home`. Es también donde se acaba al cerrar sesión y al abrir sin sesión una ruta protegida (ADR-0020, enmienda 1); en ese caso se recuerda la página pedida.
+- **`/registro`:** redirige a `{issuer}/register?clientId=…`, el registro hospedado de Clavaris. JobSeeker no recoge ni ve la contraseña (ADR-0020). La ruta no es parte de OIDC: si Clavaris la cambiara, hay que cambiarla en `ClavarisProperties.registrationUrl()`. Sin Clavaris configurado no se ofrece.
+- **Cuenta local:** sigue creándose en el primer inicio de sesión (BR-ACCT-09), no al registrarse.
+- **Depende de Clavaris:** qué pide el alta y si exige verificar el correo es la política de la organización; verificar necesita su proveedor de correo.
+- **Requisito de cada entorno:** `<URL de JobSeeker>/` en `postLogoutRedirectUris` del cliente (sin ella, 400 al cerrar sesión).
+- **Validado contra Clavaris real (1-dic-2026):** sin sesión, `/app/jobs?q=java` → 302 a `/?continuar`; tras iniciar sesión desde la portada se abre `/app/jobs?q=java`. Al cerrar sesión, `POST /app/logout` → 302 a `connect/logout` con `id_token_hint` y `post_logout_redirect_uri=<JobSeeker>/` → 302 a `/` (portada); `/app/home` vuelve a pedir sesión y entrar de nuevo pide la contraseña (el SSO terminó).
+- **Límite conocido:** el enlace «iniciar sesión» de las páginas de registro de Clavaris abre su login sin una autorización en curso; se entra desde la portada.
+
 ## 7.1 No cubierto todavía
 
 - La aprobación de la pertenencia a una empresa por el operador sigue solo en la API (`tdd/company-backup.md`).

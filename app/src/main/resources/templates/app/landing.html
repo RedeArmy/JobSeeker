@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+  <main>
+    <h1>JobSeeker</h1>
+    <p class="notice" th:if="${param.continuar != null}">Inicia sesión o crea una cuenta para continuar.</p>
+    <p>Encuentra vacantes y candidatos con un porcentaje de compatibilidad explicado.</p>
+    <p class="actions">
+      <a class="button" th:if="${registrationAvailable}" th:href="@{/registro}">Crear cuenta</a>
+      <a class="button secondary" th:href="@{/oauth2/authorization/clavaris}">Iniciar sesión</a>
+    </p>
+    <p class="hint" th:if="${registrationAvailable}">Al crear tu cuenta, vuelve a esta página para iniciar sesión.</p>
+  </main>
+</body>
+</html>
