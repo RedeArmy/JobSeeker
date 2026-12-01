@@ -26,6 +26,13 @@ public final class JobPostgres {
       dataSource =
           new DriverManagerDataSource(
               POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+      // Como en `app` (ADR-0027): las extensiones se crean fuera del módulo.
+      try (var connection = dataSource.getConnection();
+          var statement = connection.createStatement()) {
+        statement.execute("create extension if not exists pg_trgm");
+      } catch (java.sql.SQLException failure) {
+        throw new IllegalStateException("no se pudo crear la extensión pg_trgm", failure);
+      }
       Flyway.configure()
           .dataSource(dataSource)
           .locations("classpath:db/migration")

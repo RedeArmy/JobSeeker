@@ -39,8 +39,8 @@ public class JobPostingListController {
           "`scope=OPEN` (por defecto) es el listado general del candidato: solo las publicadas y"
               + " las cerradas de otros reclutadores, las publicadas primero (BR-JOB-11); exige la"
               + " capacidad de candidato. `scope=MINE` son las propias en cualquier estado salvo"
-              + " eliminada, de la más nueva a la más vieja; exige la de reclutador. La búsqueda"
-              + " por texto llega con ADR-0023.",
+              + " eliminada, de la más nueva a la más vieja; exige la de reclutador. Para buscar por"
+              + " texto está `/api/v1/job/postings/search`.",
       security = @SecurityRequirement(name = ApiDocs.BEARER))
   @ApiResponse(responseCode = ApiDocs.OK, description = "Una página de vacantes resumidas.")
   @ApiResponse(

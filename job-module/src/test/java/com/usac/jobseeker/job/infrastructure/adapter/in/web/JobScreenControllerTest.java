@@ -3,11 +3,15 @@ package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.JobPostingPage;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsQuery;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsQuery;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsResult;
 import com.usac.jobseeker.job.domain.model.EducationLevel;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobDetails;
@@ -35,9 +39,13 @@ class JobScreenControllerTest {
   private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
   private static final UUID KEY = UUID.randomUUID();
 
+  private static final JobScreenController.SearchForm NOTHING =
+      new JobScreenController.SearchForm("", null, "", null, "", null, null);
+
   private final UUID caller = UUID.randomUUID();
   private final Principal principal = caller::toString;
   private final List<ListJobPostingsQuery> queries = new ArrayList<>();
+  private final List<SearchJobPostingsQuery> searches = new ArrayList<>();
   private JobStatus status = JobStatus.PUBLISHED;
   private boolean accepting = true;
   private boolean owner;
@@ -107,6 +115,12 @@ class JobScreenControllerTest {
                           "inglés",
                           LanguageProficiency.B2)),
                   owner),
+          query -> {
+            searches.add(query);
+            return new SearchJobPostingsResult(
+                new JobPostingPage(List.of(posting()), query.page(), query.size(), total, false),
+                false);
+          },
           () -> KEY);
 
   @SuppressWarnings("unchecked")
@@ -119,7 +133,7 @@ class JobScreenControllerTest {
     total = 45;
     var model = new ExtendedModelMap();
 
-    assertThat(controller.open(principal, "1", model)).isEqualTo("job/postings");
+    assertThat(controller.open(principal, "1", NOTHING, model)).isEqualTo("job/postings");
 
     assertThat(queries.get(0).scope()).isEqualTo(ListJobPostingsQuery.Scope.OPEN);
     assertThat(queries.get(0).page()).isEqualTo(1);
@@ -133,7 +147,9 @@ class JobScreenControllerTest {
               assertThat(r.publishedOn()).isEqualTo("2026-11-28");
               assertThat(r.paused()).isFalse();
             });
-    assertThat(model).containsEntry("previous", 0).containsEntry("next", 2);
+    assertThat(model)
+        .containsEntry("previousLink", "/app/jobs?page=0")
+        .containsEntry("nextLink", "/app/jobs?page=2");
   }
 
   @Test
@@ -141,13 +157,13 @@ class JobScreenControllerTest {
     total = 20;
     var model = new ExtendedModelMap();
 
-    controller.open(principal, "x", model);
+    controller.open(principal, "x", NOTHING, model);
 
     assertThat(queries.get(0).page()).isZero();
     assertThat(model.get("previous")).isNull();
     assertThat(model.get("next")).isNull();
-    controller.open(principal, "-4", new ExtendedModelMap());
-    controller.open(principal, null, new ExtendedModelMap());
+    controller.open(principal, "-4", NOTHING, new ExtendedModelMap());
+    controller.open(principal, null, NOTHING, new ExtendedModelMap());
     assertThat(queries).extracting(ListJobPostingsQuery::page).containsExactly(0, 0, 0);
   }
 
@@ -180,7 +196,7 @@ class JobScreenControllerTest {
     accepting = false;
     var model = new ExtendedModelMap();
 
-    controller.open(principal, null, model);
+    controller.open(principal, null, NOTHING, model);
 
     assertThat(rows(model))
         .singleElement()
@@ -280,5 +296,50 @@ class JobScreenControllerTest {
 
     assertThat(queries.get(0).scope()).isEqualTo(ListJobPostingsQuery.Scope.MINE);
     assertThat(model).containsKeys("modalities", "periods", "educationLevels", "proficiencies");
+  }
+
+  @Test
+  void aSearchPassesWhatWasWrittenAndItsLinksRepeatIt() {
+    total = 45;
+    var form =
+        new JobScreenController.SearchForm(
+            "java & sql", WorkModality.REMOTE, "GT", null, "USD", null, true);
+    var model = new ExtendedModelMap();
+
+    assertThat(controller.open(principal, "1", form, model)).isEqualTo("job/postings");
+
+    assertThat(queries).isEmpty();
+    assertThat(searches)
+        .singleElement()
+        .satisfies(
+            q -> {
+              assertThat(q.text()).isEqualTo("java & sql");
+              assertThat(q.onlyOpen()).isTrue();
+              assertThat(q.page()).isEqualTo(1);
+            });
+    assertThat(model).containsEntry("searching", true);
+    assertThat((String) model.get("nextLink"))
+        .startsWith("/app/jobs?q=java%20%26%20sql&modality=REMOTE&country=GT")
+        .endsWith("onlyOpen=true&page=2");
+  }
+
+  @Test
+  void aCurrencyOrPeriodWithoutAnAmountIsNotASearchAndABadFilterIsExplained() {
+    controller.open(
+        principal,
+        null,
+        new JobScreenController.SearchForm(null, null, null, null, "USD", null, null),
+        new ExtendedModelMap());
+    assertThat(searches).isEmpty();
+
+    var model = new ExtendedModelMap();
+    assertThat(
+            controller.invalidSearch(
+                new ValidationFailedException(List.of(new FieldViolation("q", "TOO_LONG"))), model))
+        .isEqualTo("job/postings");
+    assertThat(model.get("errors"))
+        .isEqualTo(
+            List.of("La búsqueda es demasiado larga o tiene caracteres que no se permiten."));
+    assertThat(controller.unreadableSearch(model)).isEqualTo("job/postings");
   }
 }

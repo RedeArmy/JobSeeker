@@ -18,6 +18,7 @@ final class RateLimitRules {
   static final String WRITE = "write";
   static final String READ = "read";
   static final String SUGGESTIONS = "suggestions";
+  static final String SEARCH = "search";
   static final String UPLOAD = "upload";
 
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
@@ -46,6 +47,10 @@ final class RateLimitRules {
     if (isSuggestions(path)) {
       return Optional.of(SUGGESTIONS);
     }
+    // Cada búsqueda con texto puede costar una llamada al modelo (ADR-0023): tiene su propio cubo.
+    if (isSearch(request, path)) {
+      return Optional.of(SEARCH);
+    }
     // Toda subida de archivo tiene su propio cubo (ADR-0021 §4): cuesta un escaneo antivirus y
     // almacenamiento. Se reconoce por el tipo de contenido, así una subida nueva queda limitada sin
     // añadir su ruta aquí.
@@ -59,6 +64,17 @@ final class RateLimitRules {
   private static boolean isSuggestions(String path) {
     return path.endsWith("/suggestions")
         && (path.startsWith("/api/v1/matching/jobs/") || path.startsWith("/app/jobs/"));
+  }
+
+  // En la web es el listado con algo que buscar; sin ello es una lectura corriente.
+  private static boolean isSearch(HttpServletRequest request, String path) {
+    if (path.equals("/api/v1/job/postings/search")) {
+      return true;
+    }
+    // Solo el GET: el POST de la misma ruta crea una vacante.
+    boolean listing = path.equals("/app/jobs") && "GET".equals(request.getMethod());
+    String text = listing ? request.getParameter("q") : null;
+    return text != null && !text.isBlank();
   }
 
   private static boolean isExempt(String path) {
