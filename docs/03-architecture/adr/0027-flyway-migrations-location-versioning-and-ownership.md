@@ -35,7 +35,7 @@ Además, tres afirmaciones del modelo de datos no se sostienen:
 
    | Contexto | Tablas |
    |---|---|
-   | `auth` | `accounts`, `legal_acceptances` (añadida el 29-nov-2026 con la aceptación de los documentos legales, TD-052; `tdd/account-lifecycle.md` §9), `companies`, `company_memberships`, `recruiter_backups`, `account_notices` (29-nov-2026, ADR-0024), `account_activity`, `survey_responses`, `survey_dismissals` (30-nov-2026, `tdd/product-measurement.md`) |
+   | `auth` | `accounts`, `legal_acceptances` (añadida el 29-nov-2026 con la aceptación de los documentos legales, TD-052; `tdd/account-lifecycle.md` §9), `companies`, `company_memberships`, `recruiter_backups`, `account_notices` (29-nov-2026, ADR-0024), `account_activity`, `survey_responses`, `survey_dismissals` (30-nov-2026, `tdd/product-measurement.md`), `account_contacts`, `notification_preferences`, `notification_deliveries` (1-dic-2026, ADR-0022) |
    | `cv` | `professional_profiles`, `experiences`, `education_entries`, `certifications`, `projects`, `candidate_profiles`, `recruiter_profiles`, `candidate_availability_exclusions`, `candidate_work_authorizations`, `candidate_skills`, `candidate_languages`, `recruiter_templates`, `branded_cv_exports` |
    | `job` | `job_posting_transfers` (29-nov-2026, BR-JOB-24), `job_postings`, `job_requirements`, `eligibility_rules`, `candidate_invitations`, `job_posting_scheduled_transitions`, `application_questions` |
    | `matching` | `compatibility_scores`, `profile_embeddings`, `job_embeddings`, `profile_embedding_accounts`, `matching_work_queue`, `profile_view_log` (los vectores y la copia de `discoverable` / `published`; `data-model.md` §4.7.1, añadidas el 23-nov-2026 al mover los vectores fuera de `cv` y `job`) |

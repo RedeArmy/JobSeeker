@@ -220,6 +220,9 @@ final class MigrationRules {
         "company_memberships",
         "recruiter_backups",
         "account_notices",
+        "account_contacts",
+        "notification_preferences",
+        "notification_deliveries",
         "account_activity",
         "survey_responses",
         "survey_dismissals");

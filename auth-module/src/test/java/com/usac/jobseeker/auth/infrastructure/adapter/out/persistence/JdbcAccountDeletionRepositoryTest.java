@@ -46,6 +46,47 @@ class JdbcAccountDeletionRepositoryTest {
         .single();
   }
 
+  // BR-DATA-05 y ADR-0022: el correo guardado y las preferencias se borran con la marca.
+  @Test
+  void anonymizingDeletesTheSavedAddressAndThePreferencesOfThatAccountOnly() {
+    AccountId id = account();
+    AccountId other = account();
+    for (AccountId who : List.of(id, other)) {
+      jdbc.sql(
+              "insert into account_contacts (account_id, email, email_verified,"
+                  + " source_occurred_at, updated_at) values (:id, 'a@b.test', true, now(), now())")
+          .param("id", who.value())
+          .update();
+      jdbc.sql(
+              "insert into notification_preferences (account_id, category, enabled, updated_at)"
+                  + " values (:id, 'ACCOUNT', false, now())")
+          .param("id", who.value())
+          .update();
+    }
+    repository.markPendingDeletion(id, T0, DUE);
+
+    assertThat(repository.markAnonymized(id, DUE)).isTrue();
+
+    assertThat(contacts(id)).isZero();
+    assertThat(preferences(id)).isZero();
+    assertThat(contacts(other)).isOne();
+    assertThat(preferences(other)).isOne();
+  }
+
+  private long contacts(AccountId id) {
+    return jdbc.sql("select count(*) from account_contacts where account_id = :id")
+        .param("id", id.value())
+        .query(Long.class)
+        .single();
+  }
+
+  private long preferences(AccountId id) {
+    return jdbc.sql("select count(*) from notification_preferences where account_id = :id")
+        .param("id", id.value())
+        .query(Long.class)
+        .single();
+  }
+
   @Test
   void requestingIsOnlyFromActiveAndNotifiesTheObserver() {
     AccountId id = account();

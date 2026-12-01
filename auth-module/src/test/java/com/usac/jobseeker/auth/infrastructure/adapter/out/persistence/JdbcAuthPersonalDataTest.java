@@ -28,6 +28,9 @@ class JdbcAuthPersonalDataTest {
             "companyMemberships",
             "backups",
             "notices",
+            "contact",
+            "notificationPreferences",
+            "notificationDeliveries",
             "activity",
             "surveyResponses",
             "surveyDismissals");

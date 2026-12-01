@@ -76,17 +76,29 @@ public class JdbcAccountDeletionRepository implements AccountDeletionStorePort {
         .list();
   }
 
+  // BR-DATA-05: el correo guardado y las preferencias son datos personales y se borran con la
+  // marca, en la misma transacción. La entrega y el aviso se conservan, sin dirección (ADR-0022).
   @Override
   public boolean markAnonymized(AccountId account, Instant now) {
-    return changed(
-        account,
-        jdbc.sql(
-                "update accounts set deletion_status = 'ANONYMIZED', anonymized_at = :now"
-                    + " where id = :id and deletion_status = 'PENDING_DELETION'"
-                    + " and scheduled_anonymization_at <= :now")
-            .param(ID, account.value())
-            .param(NOW, utc(now))
-            .update());
+    boolean marked =
+        changed(
+            account,
+            jdbc.sql(
+                    "update accounts set deletion_status = 'ANONYMIZED', anonymized_at = :now"
+                        + " where id = :id and deletion_status = 'PENDING_DELETION'"
+                        + " and scheduled_anonymization_at <= :now")
+                .param(ID, account.value())
+                .param(NOW, utc(now))
+                .update());
+    if (marked) {
+      jdbc.sql("delete from account_contacts where account_id = :id")
+          .param(ID, account.value())
+          .update();
+      jdbc.sql("delete from notification_preferences where account_id = :id")
+          .param(ID, account.value())
+          .update();
+    }
+    return marked;
   }
 
   // La misma condición que `ErasureState.identityGone()`, en SQL: sin 2xx registrado y sin que el

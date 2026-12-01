@@ -339,7 +339,11 @@ erDiagram
 
 CHECK `(is_candidate_enabled OR is_recruiter_enabled)` — toda cuenta debe tener al menos una capacidad activa; ninguna cuenta existe sin rol.
 
-**Esta tabla es un espejo local, no la fuente de identidad.** `email`, `password_hash`, sesiones y tokens ya **no** viven aquí — pertenecen exclusivamente a Clavaris (repositorio separado). JobSeeker resuelve la identidad y el email de un usuario leyendo el token/`userinfo` de Clavaris en cada request, nunca desde una copia local — evita que `accounts` quede desincronizada si el usuario cambia su email o contraseña directamente en Clavaris. Si JobSeeker necesita mostrar el email en una vista, lo pide a Clavaris (`/oauth2/userinfo` o el claim del id_token), no lo persiste aquí.
+**Esta tabla es un espejo local, no la fuente de identidad.** `email`, `password_hash`, sesiones y tokens ya **no** viven aquí — pertenecen exclusivamente a Clavaris (repositorio separado). La identidad y las capacidades se resuelven con el token de Clavaris en cada petición.
+
+**Copia del correo (`account_contacts`, contexto `auth`, ADR-0022, 1-dic-2026).** Enmienda a lo anterior, decidida por el responsable para poder escribir a la persona aunque Clavaris no responda: `account_id` (PK y FK → `accounts.id`), `email`, `email_verified`, `source_occurred_at` y `updated_at`. **Clavaris sigue siendo la fuente**; la copia se escribe en cada inicio de sesión (reclamaciones `email` y `email_verified` del `id_token`) y con el webhook `account.email_changed`, y gana la fuente más reciente. Un `CHECK` impide espacios y saltos de línea (inyección de cabeceras). Se borra al anonimizar la cuenta (BR-DATA-05) y sale en la exportación de datos. `accounts` sigue sin correo.
+
+**Preferencias y entregas de correo (contexto `auth`, ADR-0022).** `notification_preferences` (`account_id`, `category` ∈ `ACCOUNT`, `INVITATIONS`, `APPLICATIONS`, `enabled`; solo lo que la persona cambió) y `notification_deliveries` (`notice_id` → `account_notices.id`, `channel` = `EMAIL`, `status` ∈ `PENDING`, `SENT`, `SKIPPED`, `reason`, `attempts`; sin dirección ni cuerpo). Detalle en `tdd/notifications.md`.
 
 **`legal_acceptances` (contexto `auth`, TD-052).** Qué versión de los términos (`TERMS`) y de la política de privacidad (`PRIVACY`) aceptó cada cuenta y cuándo: `account_id` (FK → `accounts.id`), `document`, `version`, `accepted_at`, con clave primaria por las tres primeras. Solo se insertan filas, sin datos personales, y se conservan tras anonimizar la cuenta porque son la evidencia de la base del tratamiento.
 

@@ -1,19 +1,43 @@
 package com.usac.jobseeker.auth.domain.model;
 
-/** Los avisos dentro de la aplicación (BR-ACCT-16); el texto en español lo pone la pantalla. */
+import static com.usac.jobseeker.auth.domain.model.NotificationCategory.ACCOUNT;
+import static com.usac.jobseeker.auth.domain.model.NotificationCategory.INVITATIONS;
+
+/**
+ * Los avisos dentro de la aplicación (BR-ACCT-16); el texto en español lo pone quien los muestra.
+ * Cada uno dice en qué categoría de correo cae y si es obligatorio (ADR-0022, decisión 7): un aviso
+ * obligatorio cambia lo que la persona puede hacer, así que su correo no se puede apagar.
+ */
 public enum NoticeType {
-  MEMBERSHIP_APPROVED,
-  MEMBERSHIP_REJECTED,
-  REMOVED_FROM_COMPANY,
-  BACKUP_REQUESTED,
-  BACKUP_ACCEPTED,
+  MEMBERSHIP_APPROVED(ACCOUNT, true),
+  MEMBERSHIP_REJECTED(ACCOUNT, true),
+  REMOVED_FROM_COMPANY(ACCOUNT, true),
+  BACKUP_REQUESTED(ACCOUNT, false),
+  BACKUP_ACCEPTED(ACCOUNT, false),
   /** El respaldo salió de la empresa o va a eliminar su cuenta: hay que configurar otro. */
-  BACKUP_REMOVED,
-  POSTINGS_RECEIVED,
-  POSTINGS_RETURNED,
+  BACKUP_REMOVED(ACCOUNT, false),
+  POSTINGS_RECEIVED(ACCOUNT, false),
+  POSTINGS_RETURNED(ACCOUNT, false),
   /** No había respaldo válido: las vacantes publicadas se cerraron. */
-  POSTINGS_CLOSED,
+  POSTINGS_CLOSED(ACCOUNT, true),
   /** Un reclutador invita al candidato a un proceso nuevo (BR-VIS-10). */
-  RECONTACT_INVITATION,
-  INVITATION_ACCEPTED
+  RECONTACT_INVITATION(INVITATIONS, false),
+  INVITATION_ACCEPTED(INVITATIONS, false);
+
+  private final NotificationCategory emailCategory;
+  private final boolean alwaysSent;
+
+  NoticeType(NotificationCategory category, boolean mandatory) {
+    this.emailCategory = category;
+    this.alwaysSent = mandatory;
+  }
+
+  public NotificationCategory category() {
+    return emailCategory;
+  }
+
+  /** Si el correo de este aviso no se puede apagar. */
+  public boolean mandatory() {
+    return alwaysSent;
+  }
 }
