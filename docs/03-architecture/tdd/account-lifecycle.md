@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.2. El borrado en Clavaris se reintenta hasta que conste, con métrica y alerta, y la Secret Key de cada entorno se crea, verifica y rota con un script (§10) |
+| **Versión** | 1.3. Descarga de los datos propios (§12). Antes, 1.2: El borrado en Clavaris se reintenta hasta que conste, con métrica y alerta, y la Secret Key de cada entorno se crea, verifica y rota con un script (§10) |
 | **Fecha** | 29-nov-2026 |
 | **Documentos relacionados** | ADR-0013 (decisión), ADR-0016 (bandeja de salida), ADR-0020 (cadenas de seguridad), BR-DATA-02 a 06, `domain-model.md` §4.2, `security-architecture.md` §10, `tdd/auth-module.md`, `tdd/cv-module.md` §9, `architecture-review-2026-11/06-spike-contrato-clavaris.md` (G1, addenda 5 y 12), TD-020 |
 
@@ -152,3 +152,12 @@ Antes de confiar en una clave nueva en un entorno que no sea producción, `Clava
 ## 11. Fuera de este documento
 
 - **El perfil de reclutador**, que no existe todavía (Ola 3): su anonimización llega con él.
+
+## 12. Descargar los datos propios (REQ-C-05, NFR-PRIV-02, 1-dic-2026)
+
+- **`exportmydata` (`auth`):** junta lo que cada módulo guarda de la persona y lo entrega al momento. Cada módulo implementa `PersonalDataPort` con **sus propias tablas**; `app` aporta las acciones auditadas. La exportación queda auditada.
+- **Formato:** un ZIP con `datos.json` (una sección por clase de dato) y `archivos/` con los CV y la foto. Si el almacén no responde, el archivo se anota en `filesNotAvailable` y el resto se entrega. No se guarda copia en el servidor. El PDF que menciona REQ-C-05 se cubre con los propios archivos; no se genera un resumen en PDF.
+- **Solo lo propio:** ningún dato de otra persona (ni su identificador, salvo la lista de exclusión que la propia persona armó), **sin el motivo interno de rechazo** (BR-TRACK-03), y solo los puntajes que la persona vio o de las vacantes a las que postuló (BR-VIS-01). De las sugerencias, cuántas veces apareció por mes, sin decir a quién.
+- **Fuera a propósito:** vectores, colas, claves de idempotencia, bandeja de salida y correspondencias internas. Una prueba exige que **cada tabla de la base** esté exportada o excluida con su motivo.
+- **Superficies:** `/app/account/export` (la descarga es un `POST` con CSRF) y `GET /api/v1/me/export`, con límite de tasa propio (`export`, 5 por hora).
+- **Límite:** una cuenta con la eliminación pedida ya no puede entrar; la pantalla de eliminación avisa de descargar antes.

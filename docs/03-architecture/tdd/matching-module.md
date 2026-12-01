@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión — depende de ADR-0017 y ADR-0019, **aprobados con condiciones el 23-nov-2026**; sus controles de aceptación (C1 a C5 y D1 a D4) entran en el orden de entrega |
-| **Versión** | 1.1 — §13: las pantallas del puntaje y de los sugeridos |
+| **Versión** | 1.2 — §14: el arnés de evaluación en CI |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0017 (diseño del motor), ADR-0018 (embeddings), ADR-0019 (taxonomía), ADR-0016 (bandeja de salida), ADR-0003, `03-lld.md` §2, `02-hld-system-design.md` §4 y §5, `tdd/cv-module.md` §7, BR-MATCH-01 a 10, BR-VIS-01 a 08, BR-ELIG-06, BR-CAND-07, NFR-PERF-01, 04 y 07, NFR-AVAIL-02 |
 
@@ -261,3 +261,30 @@ Thymeleaf y HTMX (ADR-0005) sobre la cadena web (ADR-0020). **No hay casos de us
 
 - Mientras `calibrated` sea falso se dice que es **preliminar** y que no es una probabilidad (ADR-0030).
 - Se muestran la afinidad semántica calibrada con su peso `α` (ADR-0017), la completitud y, por dimensión, estado, puntaje, peso y explicación. Solo una dimensión comparada tiene número. El coseno bruto no aparece.
+
+## 14. Arnés de evaluación en CI (1-dic-2026)
+
+NFR-EVAL-01, NFR-FAIR-01 y ADR-0017 (decisión 12 y controles C2 y C5).
+
+### 14.1 En cada PR, sin modelo (dentro de `mvn verify`)
+
+| Comprobación | Qué detecta |
+|---|---|
+| Orden de la capa estructurada sobre el conjunto dorado | Una regresión de más de 2 puntos de NDCG@10 o P@3 respecto a `evaluation/baseline.json` |
+| Contrafactual de nombre y contacto | Que cambiar nombre, correo o teléfono altere el texto canónico o el puntaje. Si el texto es idéntico, ningún modelo puede distinguirlo |
+| La lógica de la evaluación con un modelo falso | Que el arnés nocturno se estropee sin que nadie lo note |
+| Las herramientas de `scripts/eval` (job `Evaluation harness tests`) | Errores en calibración, ranking y cobertura |
+
+### 14.2 De noche y a mano, con el modelo real (workflow `matching-eval`)
+
+Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del puntaje completo, deja un CSV para `matching_eval.py` y **falla si cambiar solo el género de las palabras** («Soy una ingeniera dedicada» frente a «Soy un ingeniero dedicado») mueve el puntaje **más de 1 punto de media**.
+
+**C5 queda fijado:** umbral de la prueba contrafactual, diferencia media absoluta ≤ 1 punto (NFR-FAIR-01).
+
+### 14.3 Qué no es
+
+- El conjunto dorado es **sintético** (6 vacantes, 15 perfiles, notas puestas a mano): detecta regresiones, **no mide la precisión** ni sirve para calibrar. La cifra de la tesis exige los 300 pares reales etiquetados por dos personas (TD-037).
+- La meta P@10 ≥ 0.85 no se puede evaluar aquí: con 15 perfiles por vacante y de 1 a 2 relevantes, el máximo de P@10 es 0.2. Por eso se vigila P@3.
+- La prueba de nombres usa nombres de la lista de redacción; uno que no esté en ella no se redacta (TD-027).
+- No se prueba la institución porque no forma parte de las señales del perfil.
+- La significancia estadística (α = 0.01) de NFR-FAIR-01 se evaluará con los datos reales.
