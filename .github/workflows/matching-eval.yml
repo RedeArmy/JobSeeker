@@ -31,7 +31,7 @@ jobs:
       - name: Start Ollama and pull the model
         run: |
           docker run -d --name ollama -p 127.0.0.1:11434:11434 "$OLLAMA_IMAGE"
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             docker exec ollama ollama list >/dev/null 2>&1 && break
             sleep 2
           done

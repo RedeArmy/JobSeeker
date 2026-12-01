@@ -271,6 +271,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 String.class));
     assertThat(tables)
         .as("tablas sin decidir")
+        // Sin tablas, `allSatisfy` pasaría sin comprobar nada.
+        .isNotEmpty()
         .allSatisfy(
             t -> assertThat(exported.containsKey(t) || excluded.containsKey(t)).as(t).isTrue());
 

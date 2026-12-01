@@ -70,7 +70,7 @@ class JdbcCvPersonalDataTest {
     assertThat(sections.get("professionalProfile")).contains("Ana");
     assertThat(sections.get("candidateProfile")).contains("ana@example.test");
     assertThat(sections.get("cvFiles")).contains("mi cv.pdf").doesNotContain("object_key", "cv/");
-    assertThat(sections.get("experiences")).isEqualTo("[]");
+    assertThat(sections).containsEntry("experiences", "[]");
     assertThat(files).extracting(f -> f.name()).containsExactly("cv/1-mi cv.pdf", "photo.png");
     assertThat(files.get(0).content().get()).isPresent();
 
