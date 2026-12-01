@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Cuenta de reclutador · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Cuenta de reclutador</h1>
+
+  <th:block th:if="${verification == null}">
+    <p>Con la capacidad de reclutador puedes publicar vacantes y gestionar sus postulaciones. Tu perfil de candidato sigue igual: una cuenta puede tener las dos.</p>
+    <p class="hint">Empieza sin verificar: podrás publicar un número limitado de vacantes y no verás candidatos sugeridos hasta que el equipo de la plataforma te verifique.</p>
+    <form th:action="@{/app/account/recruiter}" method="post">
+      <button type="submit">Activar mi cuenta de reclutador</button>
+    </form>
+  </th:block>
+
+  <th:block th:if="${verification != null}">
+    <p th:if="${verification == 'UNVERIFIED'}"><span class="badge">Sin verificar</span> Puedes publicar un número limitado de vacantes. Los candidatos sugeridos se activan cuando el equipo de la plataforma te verifique.</p>
+    <p th:if="${verification == 'VERIFIED'}"><span class="badge">Verificada</span> Puedes publicar y ver candidatos sugeridos.</p>
+    <p class="notice" th:if="${verification == 'SUSPENDED'}">Tu cuenta de reclutador está suspendida: no puedes publicar ni ver candidatos sugeridos.</p>
+    <ul th:if="${verification != 'SUSPENDED'}">
+      <li><a th:href="@{/app/jobs/new}">Crear una vacante</a></li>
+      <li><a th:href="@{/app/profile}">Completar mi perfil profesional</a>: ayuda a verificarte</li>
+      <li><a th:href="@{/app/company}">Indicar mi empresa</a></li>
+    </ul>
+  </th:block>
+</main>
+</body>
+</html>

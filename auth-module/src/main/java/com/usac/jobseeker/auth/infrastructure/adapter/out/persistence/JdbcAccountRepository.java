@@ -1,5 +1,6 @@
 package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
 
+import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.RecruiterCapabilityStorePort;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.MyAccountPort;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.AccountProvisioningPort;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ActorLookupPort;
@@ -9,6 +10,8 @@ import com.usac.jobseeker.auth.domain.model.IdentityStatus;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.Capability;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -19,7 +22,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * casos de uso.
  */
 public class JdbcAccountRepository
-    implements AccountProvisioningPort, ActorLookupPort, MyAccountPort {
+    implements AccountProvisioningPort,
+        ActorLookupPort,
+        MyAccountPort,
+        RecruiterCapabilityStorePort {
 
   private final JdbcClient jdbc;
   private final AccountChangeObserver observer;
@@ -50,6 +56,24 @@ public class JdbcAccountRepository
       observer.accountChanged(id);
     }
     return created;
+  }
+
+  // BR-ACCT-09: una sola sentencia condicional; dos peticiones a la vez no la conceden dos veces.
+  @Override
+  public boolean enableRecruiter(AccountId id, Instant now) {
+    boolean enabled =
+        jdbc.sql(
+                    "update accounts set is_recruiter_enabled = true, recruiter_requested_at = :now"
+                        + " where id = :id and not is_recruiter_enabled and deletion_status = 'ACTIVE'"
+                        + " and identity_status <> 'DELETED'")
+                .param("id", id.value())
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .update()
+            == 1;
+    if (enabled) {
+      observer.accountChanged(id);
+    }
+    return enabled;
   }
 
   @Override

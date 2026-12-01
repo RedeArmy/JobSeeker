@@ -2,9 +2,12 @@ package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.auth.application.usecase.changerecruiterverification.RecruiterVerificationStorePort;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.RecruiterVerificationReadPort;
+import com.usac.jobseeker.auth.application.usecase.listrecruiters.RecruiterDirectoryPort;
+import com.usac.jobseeker.auth.application.usecase.listrecruiters.RecruiterSummary;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -15,7 +18,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * resto de escrituras.
  */
 public class JdbcRecruiterVerificationRepository
-    implements RecruiterVerificationReadPort, RecruiterVerificationStorePort {
+    implements RecruiterVerificationReadPort,
+        RecruiterVerificationStorePort,
+        RecruiterDirectoryPort {
 
   private static final String ID = "id";
 
@@ -44,6 +49,26 @@ public class JdbcRecruiterVerificationRepository
   @Override
   public Optional<RecruiterVerification> findOfRecruiter(AccountId accountId) {
     return read(accountId, SELECT_ANY);
+  }
+
+  // BR-ACCT-11: solo cuentas que pueden actuar; la que lleva más tiempo esperando, primero.
+  @Override
+  public List<RecruiterSummary> findByVerification(
+      RecruiterVerification verification, long offset, int limit) {
+    return jdbc.sql(
+            "select id, coalesce(recruiter_requested_at, created_at) as since from accounts"
+                + " where is_recruiter_enabled and recruiter_verification = :verification"
+                + " and deletion_status = 'ACTIVE' and identity_status <> 'DELETED'"
+                + " order by since, id limit :limit offset :offset")
+        .param("verification", verification.name())
+        .param("limit", limit)
+        .param("offset", offset)
+        .query(
+            (rows, n) ->
+                new RecruiterSummary(
+                    new AccountId(rows.getObject("id", java.util.UUID.class)),
+                    rows.getObject("since", java.time.OffsetDateTime.class).toInstant()))
+        .list();
   }
 
   private Optional<RecruiterVerification> read(AccountId accountId, String sql) {
