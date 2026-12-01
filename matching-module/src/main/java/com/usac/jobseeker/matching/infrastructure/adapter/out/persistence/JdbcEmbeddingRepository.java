@@ -46,6 +46,7 @@ public class JdbcEmbeddingRepository
 
   private static final String REVIEWING = "REVIEWING";
   private static final String FLAG = "flag";
+  private static final String MODEL_PARAM = "model";
   // Tope de `hnsw.ef_search` en pgvector.
   private static final int MAX_EF_SEARCH = 1000;
 
@@ -294,7 +295,7 @@ public class JdbcEmbeddingRepository
                 + " order by embedding <=> cast(:query as vector) limit :limit) n"
                 + " where 1 - n.distance >= :floor order by n.distance, n.job_posting_id")
         .param("query", toLiteral(query))
-        .param("model", model)
+        .param(MODEL_PARAM, model)
         .param("limit", limit)
         .param("floor", minSimilarity)
         .query((rows, n) -> rows.getObject("job_posting_id", UUID.class))
@@ -340,7 +341,7 @@ public class JdbcEmbeddingRepository
                 + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
                 + " where a.anonymized_at is null order by n.distance")
         .param("query", toLiteral(query))
-        .param("model", model)
+        .param(MODEL_PARAM, model)
         .param("limit", limit)
         .query(
             (rows, n) ->
@@ -445,12 +446,18 @@ public class JdbcEmbeddingRepository
 
   private static java.util.Map<String, Object> embeddingParams(EntityEmbedding embedding) {
     return java.util.Map.of(
-        "vector", toLiteral(embedding.vector()),
-        "model", embedding.model(),
-        "dim", embedding.vector().dimensions(),
-        "hash", embedding.contentHash(),
-        "truncated", embedding.truncated(),
-        "computedAt", OffsetDateTime.ofInstant(embedding.computedAt(), ZoneOffset.UTC));
+        "vector",
+        toLiteral(embedding.vector()),
+        MODEL_PARAM,
+        embedding.model(),
+        "dim",
+        embedding.vector().dimensions(),
+        "hash",
+        embedding.contentHash(),
+        "truncated",
+        embedding.truncated(),
+        "computedAt",
+        OffsetDateTime.ofInstant(embedding.computedAt(), ZoneOffset.UTC));
   }
 
   private static Optional<EmbeddingMeta> metaOf(ResultSet rows) throws SQLException {

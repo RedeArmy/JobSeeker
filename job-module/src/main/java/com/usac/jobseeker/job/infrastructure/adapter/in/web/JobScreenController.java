@@ -49,6 +49,9 @@ public class JobScreenController {
 
   private static final String ID = "id";
   private static final String PAGE = "page";
+  private static final String JOBS = "jobs";
+  private static final String TOTAL = "total";
+  private static final String SEARCHING = "searching";
   private static final int PAGE_SIZE = 20;
   // Un límite que mantiene el desplazamiento muy por debajo de lo que desborda un `int`.
   private static final int MAX_PAGE = 10_000;
@@ -203,9 +206,9 @@ public class JobScreenController {
   private static String rejectedSearch(Model model, List<String> errors) {
     searchForm(model);
     model.addAttribute("errors", errors);
-    model.addAttribute("jobs", List.of());
-    model.addAttribute("total", 0L);
-    model.addAttribute("searching", true);
+    model.addAttribute(JOBS, List.of());
+    model.addAttribute(TOTAL, 0L);
+    model.addAttribute(SEARCHING, true);
     return "job/postings";
   }
 
@@ -224,9 +227,9 @@ public class JobScreenController {
                 page,
                 PAGE_SIZE));
     long total = result.page().totalElements();
-    model.addAttribute("jobs", result.page().content().stream().map(Row::of).toList());
-    model.addAttribute("total", total);
-    model.addAttribute("searching", true);
+    model.addAttribute(JOBS, result.page().content().stream().map(Row::of).toList());
+    model.addAttribute(TOTAL, total);
+    model.addAttribute(SEARCHING, true);
     model.addAttribute("previousLink", page > 0 ? form.link(page - 1) : null);
     model.addAttribute(
         "nextLink", (long) (page + 1) * PAGE_SIZE < total ? form.link(page + 1) : null);
@@ -237,8 +240,8 @@ public class JobScreenController {
     int page = pageNumber(raw);
     JobPostingPage result =
         list.execute(new ListJobPostingsQuery(caller(principal), scope, page, PAGE_SIZE));
-    model.addAttribute("jobs", result.content().stream().map(Row::of).toList());
-    model.addAttribute("total", result.totalElements());
+    model.addAttribute(JOBS, result.content().stream().map(Row::of).toList());
+    model.addAttribute(TOTAL, result.totalElements());
     model.addAttribute(PAGE, page);
     model.addAttribute("previous", page > 0 ? page - 1 : null);
     model.addAttribute(

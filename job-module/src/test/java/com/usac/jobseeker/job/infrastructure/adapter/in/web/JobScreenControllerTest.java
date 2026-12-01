@@ -337,8 +337,9 @@ class JobScreenControllerTest {
             controller.invalidSearch(
                 new ValidationFailedException(List.of(new FieldViolation("q", "TOO_LONG"))), model))
         .isEqualTo("job/postings");
-    assertThat(model.get("errors"))
-        .isEqualTo(
+    assertThat(model)
+        .containsEntry(
+            "errors",
             List.of("La búsqueda es demasiado larga o tiene caracteres que no se permiten."));
     assertThat(controller.unreadableSearch(model)).isEqualTo("job/postings");
   }
