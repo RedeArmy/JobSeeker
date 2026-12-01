@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,7 +36,12 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * contexto completo con Postgres y Redis reales. La identidad se simula con `oidcLogin()`; el flujo
  * real contra Clavaris se valida aparte, en local.
  */
-@SpringBootTest
+@SpringBootTest(
+    properties = {
+      "jobseeker.auth.clavaris.issuer-uri=http://clavaris.test/o/org",
+      "jobseeker.auth.clavaris.client-id=client-de-prueba",
+      "jobseeker.auth.clavaris.client-secret=secreto"
+    })
 @AutoConfigureMockMvc
 @Import(InfrastructureTestConfiguration.class)
 class WebSecurityIntegrationTest {
@@ -52,20 +58,41 @@ class WebSecurityIntegrationTest {
   }
 
   @Test
-  void anAnonymousNavigationToAProtectedPageGoesToTheClavarisLogin() throws Exception {
-    mvc.perform(get("/app/home"))
+  void anAnonymousNavigationToAProtectedPageGoesToTheFrontPage() throws Exception {
+    mvc.perform(get("/app/jobs?q=java"))
+        .andExpect(status().isFound())
+        .andExpect(header().string("Location", "/?continuar"));
+    mvc.perform(get("/?continuar"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("para continuar")));
+  }
+
+  @Test
+  void anAnonymousVisitorGetsAPublicPageToRegisterOrSignIn() throws Exception {
+    mvc.perform(get("/"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("href=\"/registro\"")))
+        .andExpect(content().string(containsString("href=\"/oauth2/authorization/clavaris\"")));
+    mvc.perform(get("/registro"))
         .andExpect(status().isFound())
         .andExpect(
             header()
                 .string(
-                    "Location", org.hamcrest.Matchers.endsWith("/oauth2/authorization/clavaris")));
+                    "Location", "http://clavaris.test/o/org/register?clientId=client-de-prueba"));
+  }
+
+  @Test
+  void theFrontPageSendsASignedInUserToTheirHome() throws Exception {
+    mvc.perform(get("/").with(loggedInAs(UUID.randomUUID())))
+        .andExpect(status().isFound())
+        .andExpect(header().string("Location", "/app/home"));
   }
 
   @Test
   void anAnonymousHtmxRequestGetsA401WithAnHxRedirectInsteadOfALoginPage() throws Exception {
     mvc.perform(get("/app/home").header("HX-Request", "true"))
         .andExpect(status().isUnauthorized())
-        .andExpect(header().string("HX-Redirect", "/oauth2/authorization/clavaris"))
+        .andExpect(header().string("HX-Redirect", "/?continuar"))
         .andExpect(jsonPath("$.error.code").value("AUTHENTICATION_REQUIRED"))
         .andExpect(jsonPath("$.error.traceId").isNotEmpty());
   }

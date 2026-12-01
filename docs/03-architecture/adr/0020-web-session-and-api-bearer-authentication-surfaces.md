@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | ✅ Aprobado — 18-nov-2026, por el responsable del proyecto, tras la validación completa descrita al final de este documento |
-| **Versión** | 1.1 — ajustado el 18-nov-2026 tras la validación completa |
+| **Versión** | 1.2 — enmienda 1 del 1-dic-2026: portada pública para quien no tiene sesión (ver §«Enmienda 1») |
 | **Fecha** | Noviembre 2026 |
 | **Documento relacionado** | ADR-0005 (Thymeleaf + HTMX), ADR-0008, ADR-0010, ADR-0011, ADR-0014, `security-architecture.md` §2, `api-contract-overview.md` §3 y §7, Clavaris ADR-0003 |
 
@@ -36,7 +36,7 @@ Definir **tres cadenas de seguridad independientes** (tres `SecurityFilterChain`
 | Logout | Revocar el refresh token en Clavaris (`/oauth2/revoke`, que ahora termina su sesión; TD-SEC-100) + RP-initiated logout hacia el `end_session_endpoint` + invalidación de la sesión local. Clavaris **no** ofrece *back-channel logout* (verificado) |
 | Cabeceras | CSP estricta sin `unsafe-inline` (HTMX configurado sin `eval` y sin estilos inline), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`, `Permissions-Policy` |
 | Rate limiting | ADR-0011, clave `accountId` (o IP antes de autenticar) |
-| Respuesta a no autenticado | Redirección a login (navegación) o `HX-Redirect`/401 para peticiones HTMX |
+| Respuesta a no autenticado | Redirección a la portada (navegación) o `HX-Redirect`/401 hacia ella para peticiones HTMX (enmienda 1) |
 
 ### Superficie B — API JSON: `/api/v1/**`
 
@@ -150,3 +150,14 @@ Un filtro renueva el access token de la sesión al menos cada 10 min (configurab
 - **Decidido por el responsable el 19-nov-2026:** margen de 2 h cuando Clavaris no responde (reglas 2 y 12). Ya no bloquea implementar el filtro.
 - **No verificado:** sesiones web de JobSeeker con Redis caído (el ADR ya acepta que se cierran), la CSP estricta con HTMX real y el tope de `Secure`/`__Host-` en el navegador, que se probarán en el *walking skeleton*.
 
+## Enmienda 1 (1-dic-2026): portada pública y regreso a ella
+
+El ADR enviaba a quien no tiene sesión directo al login de Clavaris. Ese login no enlaza al registro: una persona nueva no podía crear su cuenta.
+
+1. **Sin sesión se va a la portada `/?continuar`**, que ofrece «Crear cuenta» e «Iniciar sesión». HTMX recibe 401 con `HX-Redirect` a la misma dirección.
+2. **La página pedida se recuerda** y se abre tras iniciar sesión. Solo `GET` bajo `/app/` que no sea de HTMX: ni un envío ni un fragmento suelto.
+3. **Al cerrar sesión se pide a Clavaris volver a `/`** (`post_logout_redirect_uri`). Debe estar registrada en el cliente de cada entorno; sin registrar, Clavaris responde 400 (la sesión local ya está cerrada y el refresh token revocado).
+
+**Coste aceptado:** quien tenía la sesión de JobSeeker caducada pero la de Clavaris viva ya no entra solo: pulsa «Iniciar sesión» una vez.
+
+**Alternativa no elegida:** añadir el enlace de registro en el login de Clavaris. Es otro repositorio y no daría una portada propia; sigue siendo útil para quien llega a ese login por otra vía.

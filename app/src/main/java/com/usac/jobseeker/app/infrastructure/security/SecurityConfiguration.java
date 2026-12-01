@@ -50,10 +50,11 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
@@ -82,8 +83,7 @@ class SecurityConfiguration {
     "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
   };
 
-  private static final String LOGIN_PATH =
-      "/oauth2/authorization/" + LazyClavarisClientRegistrationRepository.REGISTRATION_ID;
+  private static final String SIGN_IN_REQUIRED_PATH = "/?continuar";
 
   @Bean
   Clock clock() {
@@ -215,9 +215,12 @@ class SecurityConfiguration {
         OAuth2AuthorizationRequestCustomizers.withPkce());
 
     // Cierre: primero se revoca el refresh token (necesita la sesión viva) y luego se redirige al
-    // fin de sesión de Clavaris; sin ese endpoint, o con Clavaris sin resolver, vuelve a `/`.
+    // fin de sesión de Clavaris, pidiéndole volver a la portada; sin ese endpoint, o con Clavaris
+    // sin resolver, va a `/` directamente. La dirección de vuelta debe estar registrada en el
+    // cliente de Clavaris: si no, responde 400.
     OidcClientInitiatedLogoutSuccessHandler logoutSuccess =
         new OidcClientInitiatedLogoutSuccessHandler(clients);
+    logoutSuccess.setPostLogoutRedirectUri("{baseUrl}/");
     logoutSuccess.setDefaultTargetUrl("/");
 
     http.authorizeHttpRequests(
@@ -231,7 +234,8 @@ class SecurityConfiguration {
                   .permitAll()
                   .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error")
                   .permitAll()
-                  .requestMatchers("/")
+                  // La portada y el salto al registro son para quien aún no tiene sesión.
+                  .requestMatchers("/", "/registro")
                   .permitAll()
                   .requestMatchers("/app/**")
                   .authenticated()
@@ -256,6 +260,7 @@ class SecurityConfiguration {
                     .logoutSuccessHandler(logoutSuccess))
         .csrf(Customizer.withDefaults())
         .headers(WebHeaders::apply)
+        .requestCache(c -> c.requestCache(pagesToReturnTo()))
         .exceptionHandling(
             e -> e.authenticationEntryPoint(webEntryPoint()).accessDeniedHandler(accessDenied()))
         .addFilterBefore(
@@ -285,14 +290,32 @@ class SecurityConfiguration {
   }
 
   /**
-   * Navegación: redirige al login. HTMX: 401 con `HX-Redirect`, para no incrustar el login en un
+   * Solo se vuelve, tras iniciar sesión, a una página que se pueda abrir: nunca a un envío ni a un
+   * fragmento de HTMX, que se mostraría suelto.
+   */
+  static RequestCache pagesToReturnTo() {
+    HttpSessionRequestCache cache = new HttpSessionRequestCache();
+    // Quien llega sin sesión no tiene dónde guardarla: hay que permitir crearla (acotada por el
+    // límite por IP, ADR-0011), o la página pedida se pierde.
+    cache.setCreateSessionAllowed(true);
+    cache.setRequestMatcher(
+        request ->
+            "GET".equals(request.getMethod())
+                && !isHtmx(request)
+                && request.getRequestURI().startsWith(request.getContextPath() + "/app/"));
+    return cache;
+  }
+
+  /**
+   * Sin sesión se va a la portada y no al login de Clavaris, que no ofrece crear una cuenta
+   * (ADR-0020, enmienda 1). HTMX: 401 con `HX-Redirect`, para no incrustar la portada en un
    * fragmento.
    */
   private static AuthenticationEntryPoint webEntryPoint() {
-    LoginUrlAuthenticationEntryPoint redirect = new LoginUrlAuthenticationEntryPoint(LOGIN_PATH);
     return (request, response, exception) -> {
+      String landing = request.getContextPath() + SIGN_IN_REQUIRED_PATH;
       if (isHtmx(request)) {
-        response.setHeader("HX-Redirect", LOGIN_PATH);
+        response.setHeader("HX-Redirect", landing);
         ErrorEnvelope.write(
             request,
             response,
@@ -300,7 +323,7 @@ class SecurityConfiguration {
             "AUTHENTICATION_REQUIRED",
             "Inicia sesión para continuar.");
       } else {
-        redirect.commence(request, response, exception);
+        response.sendRedirect(landing);
       }
     };
   }

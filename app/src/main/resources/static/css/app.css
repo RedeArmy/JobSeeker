@@ -32,3 +32,7 @@ main.wide { max-width: 72rem; }
 @media (max-width: 48rem) { .board { grid-template-columns: 1fr; } }
 .description { white-space: pre-line; }
 .pager a { margin-right: 1rem; }
+/* Portada: las dos acciones de quien aún no tiene sesión. */
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+.button { display: inline-block; padding: 0.6rem 1.2rem; border: 1px solid #1f4fbf; border-radius: 4px; background: #1f4fbf; color: #fff; text-decoration: none; }
+.button.secondary { background: #fff; color: #1f4fbf; }

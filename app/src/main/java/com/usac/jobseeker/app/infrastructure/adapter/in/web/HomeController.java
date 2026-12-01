@@ -2,6 +2,7 @@ package com.usac.jobseeker.app.infrastructure.adapter.in.web;
 
 import static com.usac.jobseeker.app.infrastructure.security.AccountDeletionNotice.DELETION_CANCELLED;
 
+import com.usac.jobseeker.app.infrastructure.security.ClavarisProperties;
 import com.usac.jobseeker.app.infrastructure.security.CurrentActor;
 import com.usac.jobseeker.auth.application.usecase.getsurveystate.GetSurveyStateQuery;
 import com.usac.jobseeker.auth.application.usecase.getsurveystate.GetSurveyStateUseCase;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 
 /**
- * Página protegida inicial: confirma quién ha iniciado sesión y con qué capacidades (BR-ACCT-01).
+ * Portada pública, desde donde se crea la cuenta o se inicia sesión, e inicio protegido, que
+ * confirma quién ha entrado y con qué capacidades (BR-ACCT-01).
  */
 @Controller
 class HomeController {
@@ -56,17 +58,33 @@ class HomeController {
   private final OperatorPolicyPort operators;
 
   private final GetSurveyStateUseCase survey;
+  private final ClavarisProperties clavaris;
 
   HomeController(
-      ListMyNoticesUseCase notices, OperatorPolicyPort operators, GetSurveyStateUseCase survey) {
+      ListMyNoticesUseCase notices,
+      OperatorPolicyPort operators,
+      GetSurveyStateUseCase survey,
+      ClavarisProperties clavaris) {
     this.notices = notices;
     this.operators = operators;
     this.survey = survey;
+    this.clavaris = clavaris;
   }
 
   @GetMapping("/")
-  String root() {
-    return "redirect:/app/home";
+  String root(HttpServletRequest request, Model model) {
+    if (request.getUserPrincipal() != null) {
+      return "redirect:/app/home";
+    }
+    // Sin Clavaris configurado no se ofrece un registro que no lleva a ninguna parte.
+    model.addAttribute("registrationAvailable", clavaris.registrationUrl().isPresent());
+    return "app/landing";
+  }
+
+  // Las identidades las crea Clavaris, no JobSeeker (ADR-0020): aquí solo se envía a su registro.
+  @GetMapping("/registro")
+  String register() {
+    return "redirect:" + clavaris.registrationUrl().orElse("/");
   }
 
   @GetMapping("/app/home")

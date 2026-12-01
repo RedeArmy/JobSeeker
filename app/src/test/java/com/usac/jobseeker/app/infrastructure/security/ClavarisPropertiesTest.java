@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -39,5 +40,16 @@ class ClavarisPropertiesTest {
   void itIsConfiguredOnlyWhenIssuerIdAndSecretAreAllPresent(
       String issuer, String id, String secret, boolean expected) {
     assertThat(with(issuer, id, secret).configured()).isEqualTo(expected);
+  }
+
+  @Test
+  void theRegistrationPageHangsFromTheIssuerAndNamesTheClient() {
+    assertThat(with("https://id.example/o/org/", "cliente", "secreto").registrationUrl())
+        .contains("https://id.example/o/org/register?clientId=cliente");
+  }
+
+  @Test
+  void withoutClavarisConfiguredThereIsNoRegistrationPage() {
+    assertThat(with("", "cliente", "secreto").registrationUrl()).isEmpty();
   }
 }
