@@ -20,6 +20,8 @@ import com.usac.jobseeker.auth.application.usecase.completeaccountdeletion.Compl
 import com.usac.jobseeker.auth.application.usecase.completeaccountdeletion.CompleteAccountDeletionUseCase;
 import com.usac.jobseeker.auth.application.usecase.configurebackup.ConfigureBackupService;
 import com.usac.jobseeker.auth.application.usecase.configurebackup.ConfigureBackupUseCase;
+import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.EnableRecruiterCapabilityService;
+import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.EnableRecruiterCapabilityUseCase;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityService;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityUseCase;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.IdentityErasurePort;
@@ -41,6 +43,8 @@ import com.usac.jobseeker.auth.application.usecase.listmynotices.ListMyNoticesSe
 import com.usac.jobseeker.auth.application.usecase.listmynotices.ListMyNoticesUseCase;
 import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPendingMembershipsService;
 import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPendingMembershipsUseCase;
+import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersService;
+import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersUseCase;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountService;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
@@ -396,5 +400,23 @@ class AuthConfiguration {
       AuditPort audit,
       UseCaseMetricsPort metrics) {
     return new ReviewRecruiterService(operators, change, audit, metrics);
+  }
+
+  @Bean
+  EnableRecruiterCapabilityUseCase enableRecruiterCapabilityUseCase(
+      JdbcAccountRepository accounts,
+      JdbcRecruiterVerificationRepository verifications,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new EnableRecruiterCapabilityService(
+        accounts, verifications, audit, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  ListRecruitersUseCase listRecruitersUseCase(
+      OperatorPolicyPort operators,
+      JdbcRecruiterVerificationRepository directory,
+      UseCaseMetricsPort metrics) {
+    return new ListRecruitersService(operators, directory, metrics);
   }
 }
