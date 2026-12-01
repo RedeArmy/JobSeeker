@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Descargar mis datos · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Descargar mis datos</h1>
+  <p>Recibirás un archivo ZIP con:</p>
+  <ul>
+    <li><code>datos.json</code>: tu cuenta, perfil, postulaciones, vacantes, invitaciones, puntajes que viste, actividad y encuestas.</li>
+    <li>Los CV y la foto que subiste.</li>
+  </ul>
+  <p class="hint">No incluye datos de otras personas ni las notas internas de quienes te evaluaron. Los datos de inicio de sesión (correo y contraseña) los guarda el servicio de identidad, no esta plataforma.</p>
+  <form method="post" th:action="@{/app/account/export}">
+    <button type="submit">Descargar</button>
+  </form>
+</main>
+</body>
+</html>

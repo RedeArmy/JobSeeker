@@ -25,6 +25,9 @@ import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.Ena
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityService;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityUseCase;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.IdentityErasurePort;
+import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataService;
+import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataUseCase;
+import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountService;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyService;
@@ -71,6 +74,7 @@ import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetr
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcLegalAcceptanceRepository;
@@ -421,5 +425,17 @@ class AuthConfiguration {
       JdbcRecruiterVerificationRepository directory,
       UseCaseMetricsPort metrics) {
     return new ListRecruitersService(operators, directory, metrics);
+  }
+
+  // REQ-C-05: cada módulo aporta lo suyo; aquí solo se juntan.
+  @Bean
+  JdbcAuthPersonalData authPersonalData(JdbcClient jdbc) {
+    return new JdbcAuthPersonalData(jdbc);
+  }
+
+  @Bean
+  ExportMyDataUseCase exportMyDataUseCase(
+      List<PersonalDataPort> sources, AuditPort audit, UseCaseMetricsPort metrics) {
+    return new ExportMyDataService(sources, audit, metrics, Clock.systemUTC());
   }
 }

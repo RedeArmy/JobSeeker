@@ -24,12 +24,13 @@ class RateLimitPropertiesTest {
     policies.put("read", policy(KeyKind.ACCOUNT));
     policies.put("suggestions", policy(KeyKind.ACCOUNT));
     policies.put("search", policy(KeyKind.ACCOUNT));
+    policies.put("export", policy(KeyKind.ACCOUNT));
     return policies;
   }
 
   @Test
   void aCompleteSetOfPoliciesIsAccepted() {
-    assertThat(new RateLimitProperties(true, all()).policies()).hasSize(6);
+    assertThat(new RateLimitProperties(true, all()).policies()).hasSize(7);
   }
 
   @Test

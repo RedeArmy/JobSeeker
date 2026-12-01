@@ -63,6 +63,7 @@ import com.usac.jobseeker.matching.infrastructure.adapter.out.metrics.EmbeddingQ
 import com.usac.jobseeker.matching.infrastructure.adapter.out.metrics.ScoringCalibrationMetrics;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcEmbeddingRepository;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcEmbeddingWorkQueue;
+import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcMatchingPersonalData;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcProfileViewLog;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcScoreStore;
 import java.net.URI;
@@ -407,5 +408,10 @@ class MatchingConfiguration {
   GetApplicantScoresUseCase getApplicantScoresUseCase(
       JdbcScoreStore store, UseCaseMetricsPort metrics) {
     return new GetApplicantScoresService(store, metrics);
+  }
+
+  @Bean
+  JdbcMatchingPersonalData matchingPersonalData(JdbcClient jdbc) {
+    return new JdbcMatchingPersonalData(jdbc);
   }
 }

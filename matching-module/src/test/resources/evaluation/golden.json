@@ -1,0 +1,920 @@
+{
+ "nota": "CONJUNTO SINTÉTICO escrito a mano. Sirve para detectar regresiones del orden; NO mide la precisión del sistema ni sirve para calibrar (ADR-0017, controles C2 y C5).",
+ "today": "2026-12-01",
+ "vacancies": [
+  {
+   "id": "v1",
+   "title": "Desarrollador backend Java",
+   "description": "Construir servicios con Java y Spring Boot sobre PostgreSQL.",
+   "modality": "REMOTE",
+   "country": "GT",
+   "salaryMin": 1800,
+   "salaryMax": 2500,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Java",
+     "minLevel": 3
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Spring Boot",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "SQL",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 3
+    },
+    {
+     "type": "EDUCATION",
+     "mandatory": false,
+     "educationLevel": "BACHELOR"
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "title": "Desarrollador frontend",
+   "description": "Interfaces web accesibles con JavaScript, React y CSS.",
+   "modality": "HYBRID",
+   "country": "GT",
+   "salaryMin": 1500,
+   "salaryMax": 2200,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "JavaScript",
+     "minLevel": 3
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "React",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "CSS",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 2
+    }
+   ]
+  },
+  {
+   "id": "v3",
+   "title": "Analista de datos",
+   "description": "Reportes y tableros para decisiones de negocio.",
+   "modality": "REMOTE",
+   "country": "GT",
+   "salaryMin": 1200,
+   "salaryMax": 1800,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "SQL",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Excel",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "Power BI",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "Python",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 1
+    },
+    {
+     "type": "EDUCATION",
+     "mandatory": false,
+     "educationLevel": "BACHELOR"
+    }
+   ]
+  },
+  {
+   "id": "v4",
+   "title": "Ingeniero de pruebas automatizadas",
+   "description": "Automatizar pruebas de regresión de aplicaciones web.",
+   "modality": "REMOTE",
+   "country": "GT",
+   "salaryMin": null,
+   "salaryMax": null,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Selenium",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Java",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "Pruebas de software",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 2
+    }
+   ]
+  },
+  {
+   "id": "v5",
+   "title": "Ingeniero DevOps",
+   "description": "Operar contenedores y despliegues en la nube.",
+   "modality": "REMOTE",
+   "country": "GT",
+   "salaryMin": 2800,
+   "salaryMax": 3800,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Docker",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Kubernetes",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Linux",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "AWS",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 4
+    },
+    {
+     "type": "LANGUAGE",
+     "mandatory": false,
+     "language": "en",
+     "minProficiency": "B2"
+    }
+   ]
+  },
+  {
+   "id": "v6",
+   "title": "Contador general",
+   "description": "Cierres contables y estados financieros bajo NIIF.",
+   "modality": "ONSITE",
+   "country": "GT",
+   "salaryMin": 900,
+   "salaryMax": 1400,
+   "requirements": [
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "Contabilidad",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": true,
+     "skillName": "NIIF",
+     "minLevel": null
+    },
+    {
+     "type": "SKILL",
+     "mandatory": false,
+     "skillName": "Excel",
+     "minLevel": null
+    },
+    {
+     "type": "EXPERIENCE_YEARS",
+     "mandatory": false,
+     "minYears": 3
+    },
+    {
+     "type": "EDUCATION",
+     "mandatory": false,
+     "educationLevel": "BACHELOR"
+    }
+   ]
+  }
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "headline": "Desarrollador backend sénior",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 2300,
+   "skills": [
+    {
+     "name": "Java",
+     "level": 4
+    },
+    {
+     "name": "Spring Boot",
+     "level": 4
+    },
+    {
+     "name": "SQL",
+     "level": 3
+    },
+    {
+     "name": "Docker",
+     "level": 2
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Desarrollador backend",
+     "start": "2019-01-01",
+     "end": null,
+     "description": "APIs REST con Java y Spring Boot"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2018-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    },
+    {
+     "language": "en",
+     "proficiency": "B2"
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "headline": "Desarrollador Java junior",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 1100,
+   "skills": [
+    {
+     "name": "Java",
+     "level": 2
+    },
+    {
+     "name": "SQL",
+     "level": 2
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Practicante de desarrollo",
+     "start": "2025-06-01",
+     "end": null,
+     "description": "Mantenimiento de servicios Java"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "TECHNICAL",
+     "completed": "2025-05-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "headline": "Desarrolladora frontend",
+   "country": "GT",
+   "modality": "HYBRID",
+   "salaryMin": 2000,
+   "skills": [
+    {
+     "name": "JavaScript",
+     "level": 4
+    },
+    {
+     "name": "React",
+     "level": 4
+    },
+    {
+     "name": "CSS",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Desarrolladora web",
+     "start": "2022-02-01",
+     "end": null,
+     "description": "Aplicaciones React accesibles"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2021-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "headline": "Diseñador web",
+   "country": "GT",
+   "modality": "HYBRID",
+   "salaryMin": 1400,
+   "skills": [
+    {
+     "name": "CSS",
+     "level": 4
+    },
+    {
+     "name": "JavaScript",
+     "level": 2
+    },
+    {
+     "name": "Figma",
+     "level": 4
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Diseñador web",
+     "start": "2023-01-01",
+     "end": null,
+     "description": "Maquetación de sitios"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Diseño gráfico",
+     "level": "TECHNICAL",
+     "completed": "2022-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "headline": "Analista de datos",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 1600,
+   "skills": [
+    {
+     "name": "SQL",
+     "level": 4
+    },
+    {
+     "name": "Excel",
+     "level": 4
+    },
+    {
+     "name": "Power BI",
+     "level": 3
+    },
+    {
+     "name": "Python",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Analista de datos",
+     "start": "2022-03-01",
+     "end": null,
+     "description": "Tableros de ventas en Power BI"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Estadística",
+     "level": "BACHELOR",
+     "completed": "2021-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "headline": "Estudiante de estadística",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 900,
+   "skills": [
+    {
+     "name": "Excel",
+     "level": 3
+    },
+    {
+     "name": "SQL",
+     "level": 2
+    }
+   ],
+   "experiences": [],
+   "education": [
+    {
+     "degree": "Estadística",
+     "level": "SECONDARY",
+     "completed": "2022-10-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "headline": "Analista de calidad de software",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": null,
+   "skills": [
+    {
+     "name": "Selenium",
+     "level": 4
+    },
+    {
+     "name": "Java",
+     "level": 3
+    },
+    {
+     "name": "Pruebas de software",
+     "level": 4
+    }
+   ],
+   "experiences": [
+    {
+     "title": "QA automation",
+     "start": "2021-05-01",
+     "end": null,
+     "description": "Pruebas automatizadas con Selenium"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2020-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "headline": "Probador manual",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": null,
+   "skills": [
+    {
+     "name": "Pruebas de software",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Tester",
+     "start": "2024-01-01",
+     "end": null,
+     "description": "Pruebas manuales de regresión"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "TECHNICAL",
+     "completed": "2023-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "headline": "Ingeniero DevOps",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 3500,
+   "skills": [
+    {
+     "name": "Docker",
+     "level": 4
+    },
+    {
+     "name": "Kubernetes",
+     "level": 4
+    },
+    {
+     "name": "Linux",
+     "level": 4
+    },
+    {
+     "name": "AWS",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "DevOps",
+     "start": "2018-04-01",
+     "end": null,
+     "description": "Despliegues continuos en AWS"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2017-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    },
+    {
+     "language": "en",
+     "proficiency": "C1"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "headline": "Administrador de sistemas",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 2000,
+   "skills": [
+    {
+     "name": "Linux",
+     "level": 4
+    },
+    {
+     "name": "Docker",
+     "level": 2
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Administrador de servidores",
+     "start": "2020-01-01",
+     "end": null,
+     "description": "Servidores Linux"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2019-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    },
+    {
+     "language": "en",
+     "proficiency": "A2"
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "headline": "Contadora pública y auditora",
+   "country": "GT",
+   "modality": "ONSITE",
+   "salaryMin": 1200,
+   "skills": [
+    {
+     "name": "Contabilidad",
+     "level": 4
+    },
+    {
+     "name": "NIIF",
+     "level": 4
+    },
+    {
+     "name": "Excel",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Contadora general",
+     "start": "2019-02-01",
+     "end": null,
+     "description": "Cierres mensuales y estados financieros"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Contaduría Pública",
+     "level": "BACHELOR",
+     "completed": "2018-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "headline": "Auxiliar contable",
+   "country": "GT",
+   "modality": "ONSITE",
+   "salaryMin": 800,
+   "skills": [
+    {
+     "name": "Contabilidad",
+     "level": 2
+    },
+    {
+     "name": "Excel",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Auxiliar contable",
+     "start": "2024-03-01",
+     "end": null,
+     "description": "Conciliaciones bancarias"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Perito Contador",
+     "level": "SECONDARY",
+     "completed": "2023-10-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "headline": "Desarrollador full stack",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 2000,
+   "skills": [
+    {
+     "name": "Java",
+     "level": 3
+    },
+    {
+     "name": "Spring Boot",
+     "level": 2
+    },
+    {
+     "name": "JavaScript",
+     "level": 3
+    },
+    {
+     "name": "React",
+     "level": 3
+    },
+    {
+     "name": "SQL",
+     "level": 3
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Desarrollador full stack",
+     "start": "2022-01-01",
+     "end": null,
+     "description": "Servicios Java e interfaces React"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2021-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "headline": "Ejecutivo de ventas",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 1000,
+   "skills": [
+    {
+     "name": "Ventas",
+     "level": 4
+    },
+    {
+     "name": "Atención al cliente",
+     "level": 4
+    },
+    {
+     "name": "Excel",
+     "level": 2
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Ejecutivo comercial",
+     "start": "2020-01-01",
+     "end": null,
+     "description": "Cartera de clientes"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Mercadotecnia",
+     "level": "BACHELOR",
+     "completed": "2019-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "headline": "Ingeniero de datos",
+   "country": "GT",
+   "modality": "REMOTE",
+   "salaryMin": 2600,
+   "skills": [
+    {
+     "name": "Python",
+     "level": 4
+    },
+    {
+     "name": "SQL",
+     "level": 4
+    },
+    {
+     "name": "AWS",
+     "level": 3
+    },
+    {
+     "name": "Docker",
+     "level": 2
+    }
+   ],
+   "experiences": [
+    {
+     "title": "Ingeniero de datos",
+     "start": "2021-01-01",
+     "end": null,
+     "description": "Canalizaciones de datos en la nube"
+    }
+   ],
+   "education": [
+    {
+     "degree": "Ingeniería en Sistemas",
+     "level": "BACHELOR",
+     "completed": "2020-11-30"
+    }
+   ],
+   "languages": [
+    {
+     "language": "es",
+     "proficiency": "NATIVE"
+    },
+    {
+     "language": "en",
+     "proficiency": "B2"
+    }
+   ]
+  }
+ ],
+ "grades": {
+  "v1": {
+   "c01": 3,
+   "c13": 2,
+   "c02": 1,
+   "c07": 1,
+   "c15": 1
+  },
+  "v2": {
+   "c03": 3,
+   "c13": 2,
+   "c04": 1
+  },
+  "v3": {
+   "c05": 3,
+   "c15": 2,
+   "c06": 1,
+   "c01": 1
+  },
+  "v4": {
+   "c07": 3,
+   "c08": 1,
+   "c13": 1,
+   "c02": 1
+  },
+  "v5": {
+   "c09": 3,
+   "c10": 2,
+   "c15": 1,
+   "c01": 1
+  },
+  "v6": {
+   "c11": 3,
+   "c12": 1
+  }
+ }
+}

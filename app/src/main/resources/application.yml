@@ -142,6 +142,8 @@ jobseeker:
       suggestions: {capacity: 10, refill-tokens: 10, refill-period: 1m, key: ACCOUNT}
       # Búsqueda de vacantes con texto: cada una puede costar una llamada al modelo (ADR-0023).
       search: {capacity: 30, refill-tokens: 30, refill-period: 1m, key: ACCOUNT}
+      # Exportar los datos propios: lee toda la cuenta y sus archivos.
+      export: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT}
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
       upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT}
 

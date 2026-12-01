@@ -65,9 +65,10 @@ Ver sección 8 (tus derechos) para solicitar esto.
 
 - **Acceso**: puedes ver toda la información de tu perfil directamente en la plataforma.
 - **Rectificación**: puedes editar tu perfil en cualquier momento.
+- **Portabilidad**: puedes descargar en cualquier momento un archivo con tus datos (en formato JSON) y los CV y la foto que subiste. No incluye datos de otras personas ni las notas internas de quienes te evaluaron.
 - **Eliminación**: puedes solicitar la eliminación de tu cuenta (sección 5).
 - **Oposición al descubrimiento**: puedes desactivar la visibilidad de tu perfil ante sugerencias de reclutadores en cualquier momento, sin afectar tu capacidad de postular ni la visibilidad de tus postulaciones ya hechas.
-- [Completar con el mecanismo de contacto real para ejercer estos derechos, y con cualquier derecho adicional que exija la legislación aplicable — portabilidad de datos, por ejemplo, no está resuelta todavía a nivel de producto].
+- [Completar con el mecanismo de contacto real para ejercer estos derechos, y con cualquier derecho adicional que exija la legislación aplicable].
 
 ## 7. Seguridad
 

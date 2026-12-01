@@ -19,6 +19,7 @@ final class RateLimitRules {
   static final String READ = "read";
   static final String SUGGESTIONS = "suggestions";
   static final String SEARCH = "search";
+  static final String EXPORT = "export";
   static final String UPLOAD = "upload";
 
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
@@ -47,6 +48,10 @@ final class RateLimitRules {
     if (isSuggestions(path)) {
       return Optional.of(SUGGESTIONS);
     }
+    // Exportar los datos lee toda la cuenta y sus archivos (REQ-C-05).
+    if (isExport(request, path)) {
+      return Optional.of(EXPORT);
+    }
     // Cada búsqueda con texto puede costar una llamada al modelo (ADR-0023): tiene su propio cubo.
     if (isSearch(request, path)) {
       return Optional.of(SEARCH);
@@ -64,6 +69,11 @@ final class RateLimitRules {
   private static boolean isSuggestions(String path) {
     return path.endsWith("/suggestions")
         && (path.startsWith("/api/v1/matching/jobs/") || path.startsWith("/app/jobs/"));
+  }
+
+  private static boolean isExport(HttpServletRequest request, String path) {
+    return path.equals("/api/v1/me/export")
+        || (path.equals("/app/account/export") && "POST".equals(request.getMethod()));
   }
 
   // En la web es el listado con algo que buscar; sin ello es una lectura corriente.
