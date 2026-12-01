@@ -219,7 +219,10 @@ final class MigrationRules {
         "companies",
         "company_memberships",
         "recruiter_backups",
-        "account_notices");
+        "account_notices",
+        "account_activity",
+        "survey_responses",
+        "survey_dismissals");
     put(
         owners,
         "cv",

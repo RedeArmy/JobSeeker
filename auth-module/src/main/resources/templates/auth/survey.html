@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tu opinión · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Tu opinión</h1>
+  <p class="notice" th:if="${state == 'ANSWERED'}">Gracias: ya contestaste la encuesta. La volveremos a ofrecer más adelante.</p>
+  <p class="notice" th:if="${state == 'TOO_NEW'}">Todavía es pronto: te la ofreceremos cuando hayas usado la plataforma un tiempo.</p>
+
+  <th:block th:if="${state == 'DUE' or state == 'DISMISSED'}">
+    <p class="hint">Son once preguntas. Se guardan sin tu nombre y sin texto libre, y sirven para medir si la plataforma es útil y fácil de usar.</p>
+    <p class="errors" role="alert" th:if="${error != null}" th:text="${error}">error</p>
+    <form method="post" th:action="@{/app/survey}">
+      <p>Marca de 1 (nada de acuerdo) a 5 (totalmente de acuerdo).</p>
+      <fieldset th:each="q : ${questions}">
+        <legend th:text="${q.text()}">Afirmación</legend>
+        <label th:each="v : ${#numbers.sequence(1, 5)}">
+          <input type="radio" required th:name="${q.name()}" th:value="${v}" th:checked="${q.answer() == v}"/>
+          <span th:text="${v}">1</span>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>¿Qué tan probable es que recomiendes esta plataforma a un colega? (0 nada, 10 con seguridad)</legend>
+        <label th:each="v : ${#numbers.sequence(0, 10)}">
+          <input type="radio" required name="nps" th:value="${v}" th:checked="${nps == v}"/>
+          <span th:text="${v}">0</span>
+        </label>
+      </fieldset>
+      <button type="submit">Enviar</button>
+    </form>
+  </th:block>
+</main>
+</body>
+</html>
