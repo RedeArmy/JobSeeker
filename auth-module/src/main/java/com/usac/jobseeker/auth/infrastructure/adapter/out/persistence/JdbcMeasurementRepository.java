@@ -28,7 +28,7 @@ public class JdbcMeasurementRepository
   }
 
   @Override
-  public void record(AccountId account, LocalDate day, ActivityCategory category) {
+  public void save(AccountId account, LocalDate day, ActivityCategory category) {
     jdbc.sql(
             "insert into account_activity (account_id, day, category)"
                 + " values (:account, :day, :category) on conflict do nothing")

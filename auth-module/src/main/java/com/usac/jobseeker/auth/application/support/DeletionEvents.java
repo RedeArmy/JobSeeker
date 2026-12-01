@@ -39,16 +39,16 @@ public class DeletionEvents {
   public void requested(AccountId account, Instant now) {
     links.retireAsBackup(account, now);
     publish(account, AccountDeletionStateChanged.REQUESTED, now);
-    record(account, "ACCOUNT_DELETION_REQUESTED");
+    writeAudit(account, "ACCOUNT_DELETION_REQUESTED");
   }
 
   public void cancelled(AccountId account, Instant now) {
     publish(account, AccountDeletionStateChanged.CANCELLED, now);
-    record(account, "ACCOUNT_DELETION_CANCELLED");
+    writeAudit(account, "ACCOUNT_DELETION_CANCELLED");
   }
 
   // REQ-P-04: la pide o la cancela la propia cuenta.
-  private void record(AccountId account, String action) {
+  private void writeAudit(AccountId account, String action) {
     audit.append(new AuditEntry(account, action, "ACCOUNT", account.value(), Map.of()));
   }
 

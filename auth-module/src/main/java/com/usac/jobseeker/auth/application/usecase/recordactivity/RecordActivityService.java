@@ -23,7 +23,7 @@ public class RecordActivityService implements RecordActivityUseCase {
   @Override
   @Transactional
   public void execute(RecordActivityCommand command) {
-    activity.record(
+    activity.save(
         command.account(), LocalDate.now(clock.withZone(ZoneOffset.UTC)), command.category());
   }
 }

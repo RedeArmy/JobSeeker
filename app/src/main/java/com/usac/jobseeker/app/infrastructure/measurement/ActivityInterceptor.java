@@ -27,10 +27,10 @@ class ActivityInterceptor implements HandlerInterceptor {
   private static final Set<String> MUTATING = Set.of("POST", "PUT", "PATCH", "DELETE");
   private static final int FIRST_ERROR = 400;
 
-  private final RecordActivityUseCase record;
+  private final RecordActivityUseCase activity;
 
-  ActivityInterceptor(RecordActivityUseCase record) {
-    this.record = Objects.requireNonNull(record, "record");
+  ActivityInterceptor(RecordActivityUseCase activity) {
+    this.activity = Objects.requireNonNull(activity, "activity");
   }
 
   @Override
@@ -53,7 +53,7 @@ class ActivityInterceptor implements HandlerInterceptor {
 
   private void save(Principal principal, ActivityCategory category) {
     try {
-      record.execute(
+      activity.execute(
           new RecordActivityCommand(new AccountId(UUID.fromString(principal.getName())), category));
     } catch (DataAccessException unavailable) {
       LOG.warn("event=activity_not_recorded No se pudo anotar la actividad", unavailable);

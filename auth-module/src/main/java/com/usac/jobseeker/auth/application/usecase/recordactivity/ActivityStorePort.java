@@ -7,5 +7,5 @@ import java.time.LocalDate;
 public interface ActivityStorePort {
 
   /** Repetir la misma fila no cambia nada. */
-  void record(AccountId account, LocalDate day, ActivityCategory category);
+  void save(AccountId account, LocalDate day, ActivityCategory category);
 }

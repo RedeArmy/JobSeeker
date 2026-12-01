@@ -79,14 +79,14 @@ public final class RecruiterMoves {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
+  /** Lo que queda de cada movimiento: el evento y la auditoría. */
+  public record Records(DomainEventPublisherPort events, AuditPort audit) {}
+
   /**
    * Aplica el movimiento y devuelve la postulación nueva, ya guardada con su historial y su evento.
    *
    * @param jobAllows si el estado de la vacante permite este movimiento
    */
-  /** Lo que queda de cada movimiento: el evento y la auditoría. */
-  public record Records(DomainEventPublisherPort events, AuditPort audit) {}
-
   public Application move(
       String useCase,
       AccountId recruiter,

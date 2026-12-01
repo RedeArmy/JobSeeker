@@ -47,7 +47,7 @@ class JdbcMeasurementRepositoryTest {
 
   private boolean activeOnDay(int offset) {
     AccountId id = account(REGISTERED);
-    repository.record(id, REGISTERED.plusDays(offset), ActivityCategory.CV);
+    repository.save(id, REGISTERED.plusDays(offset), ActivityCategory.CV);
     return of(id, REGISTERED).active();
   }
 
@@ -64,8 +64,8 @@ class JdbcMeasurementRepositoryTest {
   void theCohortLeavesOutWhoRegisteredAfterTheCutAndTheSameRowIsKeptOnce() {
     AccountId late = account(REGISTERED.plusDays(1));
     AccountId early = account(REGISTERED);
-    repository.record(early, REGISTERED, ActivityCategory.PROFILE);
-    repository.record(early, REGISTERED, ActivityCategory.PROFILE);
+    repository.save(early, REGISTERED, ActivityCategory.PROFILE);
+    repository.save(early, REGISTERED, ActivityCategory.PROFILE);
 
     assertThat(of(late, REGISTERED)).isNull();
     assertThat(of(early, REGISTERED).candidate()).isTrue();

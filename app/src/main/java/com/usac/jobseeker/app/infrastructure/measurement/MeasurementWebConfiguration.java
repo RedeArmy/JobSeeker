@@ -9,16 +9,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 class MeasurementWebConfiguration implements WebMvcConfigurer {
 
-  private final RecordActivityUseCase record;
+  private final RecordActivityUseCase activity;
 
-  MeasurementWebConfiguration(RecordActivityUseCase record) {
-    this.record = record;
+  MeasurementWebConfiguration(RecordActivityUseCase activity) {
+    this.activity = activity;
   }
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     registry
-        .addInterceptor(new ActivityInterceptor(record))
+        .addInterceptor(new ActivityInterceptor(activity))
         .addPathPatterns("/app/**", "/api/v1/**");
   }
 }
