@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.37 — TD-057: requisitos y estado de los entornos |
+| **Versión** | 1.38 — TD-058: búsqueda semántica sin calibrar |
 | **Fecha** | 27 de noviembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -56,7 +56,7 @@ Corte: 27-nov-2026.
 | S4 Baja | 3 |
 | **Total** | **13** |
 
-- **Abiertas:** 8 · **Planificadas:** 6 · **Resueltas:** 66 · **Aceptadas:** 7.
+- **Abiertas:** 9 · **Planificadas:** 6 · **Resueltas:** 66 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -75,6 +75,7 @@ Corte: 27-nov-2026.
 | TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-052 | Textos legales sin revisar: la aceptación está construida pero no se exige | Cumplimiento | S2 | S | Leída | Planificada | Revisión legal de `docs/06-operational/`; antes de usuarios reales |
 | TD-057 | La Secret Key de borrado no está creada en ningún entorno real | Operación | S2 | S | Leída | Planificada | Al crear *staging* y producción (ADR-0026) |
+| TD-058 | La parte semántica de la búsqueda no está calibrada ni medida con Ollama | Rendimiento | S3 | M | Leída | Abierta | Hardware con AVX2 y el protocolo de 300 pares |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -188,6 +189,17 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Enlazado en tres pasos de ADR-0019 con sus controles D1–D4.
 - **Criterio de cierre:** Controles D1–D4 verificados.
 - **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
+
+#### TD-058 — La parte semántica de la búsqueda no está calibrada ni medida con Ollama
+
+**Rendimiento** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** ADR-0023 usa una similitud mínima de 0.45, un umbral de trigramas de 0.45 y un límite de 800 ms elegidos sin datos; la instrucción de consulta del modelo no se ha comparado. Las pruebas usan un Ollama falso.
+- **Interés (qué cuesta no pagarla):** una similitud mínima mal puesta añade vacantes que no tienen que ver o no añade ninguna; y si el modelo no llega en 800 ms, la búsqueda nunca es híbrida.
+- **Disparador:** hardware con AVX2 (TD-029) y los pares etiquetados (TD-037).
+- **Remediación propuesta:** medir la latencia de un vector de consulta y ajustar los umbrales con consultas etiquetadas.
+- **Criterio de cierre:** medición archivada y valores justificados.
+- **Referencias:** ADR-0023, ADR-0018
 
 #### TD-057 — La Secret Key de borrado no está creada en ningún entorno real
 
@@ -359,6 +371,7 @@ Corte: 27-nov-2026.
 | 1.35 | 2026-11-29 | TD-055 y TD-056 se resuelven (TD-R64 y TD-R65). |
 | 1.36 | 2026-11-30 | TD-R66 (reintento del borrado en Clavaris y entrega de la clave) y TD-057 (crearla en cada entorno real). |
 | 1.37 | 2026-11-30 | TD-057: requisitos para crear la clave y estado de los entornos; sigue sin poder pagarse. |
+| 1.38 | 2026-11-30 | TD-058: la parte semántica de la búsqueda (ADR-0023) está sin calibrar ni medir con Ollama. |
 
 ## 9. Plantilla de ficha
 

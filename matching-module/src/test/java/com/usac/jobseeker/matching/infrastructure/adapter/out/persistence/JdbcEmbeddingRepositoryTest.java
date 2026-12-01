@@ -533,4 +533,27 @@ class JdbcEmbeddingRepositoryTest {
     assertThat(JdbcEmbeddingRepository.fromLiteral(JdbcEmbeddingRepository.toLiteral(original)))
         .isEqualTo(original);
   }
+
+  // ADR-0023: los vecinos de una búsqueda son vacantes publicadas del mismo modelo y con la
+  // similitud mínima. La base es compartida: se usa un modelo propio de esta prueba.
+  @Test
+  void theNeighboursOfAQueryArePublishedPostingsOfTheModelAboveTheFloorFromTheNearest() {
+    String model = "modelo-de-busqueda-" + UUID.randomUUID();
+    JobPostingId near = job();
+    JobPostingId farther = job();
+    JobPostingId unrelated = job();
+    JobPostingId unpublished = job();
+    repository.saveJobEmbedding(near, true, embedding(vector(1f), model));
+    repository.saveJobEmbedding(farther, true, embedding(vector(1f, 1f), model));
+    repository.saveJobEmbedding(unrelated, true, embedding(vector(0f, 0f, 1f), model));
+    repository.saveJobEmbedding(unpublished, false, embedding(vector(1f), model));
+
+    assertThat(repository.nearestPublished(vector(1f), model, 10, 0.5))
+        .containsExactly(near.value(), farther.value());
+    assertThat(repository.nearestPublished(vector(1f), model, 1, 0.5))
+        .containsExactly(near.value());
+    assertThat(repository.nearestPublished(vector(1f), model, 10, 0.9))
+        .containsExactly(near.value());
+    assertThat(repository.nearestPublished(vector(1f), "otro-modelo", 10, 0)).isEmpty();
+  }
 }

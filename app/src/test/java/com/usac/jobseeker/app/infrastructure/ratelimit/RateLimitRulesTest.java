@@ -32,7 +32,9 @@ class RateLimitRulesTest {
     "POST, /app/logout, write",
     "GET, /api/v1/matching/jobs/7d1c1b5e-0000-4000-8000-000000000001/suggestions, suggestions",
     "GET, /app/jobs/7d1c1b5e-0000-4000-8000-000000000001/suggestions, suggestions",
-    "GET, /app/jobs/7d1c1b5e-0000-4000-8000-000000000001/score, read"
+    "GET, /app/jobs/7d1c1b5e-0000-4000-8000-000000000001/score, read",
+    "GET, /api/v1/job/postings/search, search",
+    "GET, /app/jobs, read"
   })
   void everyRouteGetsThePolicyOfItsKind(String method, String uri, String expected) {
     assertThat(policy(method, uri)).contains(expected);
@@ -50,6 +52,22 @@ class RateLimitRulesTest {
       })
   void operationalAndStaticRoutesAreNotLimited(String uri) {
     assertThat(policy("GET", uri)).isEmpty();
+  }
+
+  // ADR-0023: solo buscar con texto puede llamar al modelo.
+  @Test
+  void theWebListingUsesTheSearchPolicyOnlyWhenThereIsSomethingToSearch() {
+    var searching = new MockHttpServletRequest("GET", "/app/jobs");
+    searching.setParameter("q", "java");
+    var blank = new MockHttpServletRequest("GET", "/app/jobs");
+    blank.setParameter("q", " ");
+
+    var creating = new MockHttpServletRequest("POST", "/app/jobs");
+    creating.setParameter("q", "java");
+
+    assertThat(RateLimitRules.policyFor(creating)).contains("write");
+    assertThat(RateLimitRules.policyFor(searching)).contains("search");
+    assertThat(RateLimitRules.policyFor(blank)).contains("read");
   }
 
   // ADR-0021 §4: toda subida tiene su cubo, reconocida por el tipo de contenido y no por la ruta.

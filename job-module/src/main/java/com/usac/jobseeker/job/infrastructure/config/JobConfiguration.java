@@ -35,6 +35,9 @@ import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJo
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSemanticRankingPort;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsService;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsService;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsUseCase;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageService;
@@ -46,8 +49,12 @@ import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPost
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -168,6 +175,29 @@ class JobConfiguration {
       UseCaseMetricsPort metrics,
       SuccessionPort succession) {
     return new ListJobPostingsService(postings, capabilities, metrics, succession);
+  }
+
+  // ADR-0023: el umbral de trigramas es un valor inicial sin calibrar (TD-058).
+  @Bean
+  JdbcJobSearchRepository jobSearchRepository(
+      JdbcClient jdbc, @Value("${jobseeker.job.search.typo-threshold:0.45}") double threshold) {
+    return new JdbcJobSearchRepository(jdbc, threshold);
+  }
+
+  // La parte semántica la aporta `matching`; sin él, la búsqueda es solo por texto.
+  @Bean
+  SearchJobPostingsUseCase searchJobPostingsUseCase(
+      JdbcJobSearchRepository search,
+      JdbcJobPostingRepository postings,
+      CapabilityPort capabilities,
+      ObjectProvider<JobSemanticRankingPort> semantic,
+      UseCaseMetricsPort metrics) {
+    return new SearchJobPostingsService(
+        search,
+        postings,
+        capabilities,
+        semantic.getIfAvailable(() -> text -> Optional.empty()),
+        metrics);
   }
 
   @Bean

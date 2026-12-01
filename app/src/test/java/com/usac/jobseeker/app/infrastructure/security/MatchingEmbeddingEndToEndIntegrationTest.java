@@ -1683,4 +1683,55 @@ class MatchingEmbeddingEndToEndIntegrationTest {
                 status().isTooManyRequests()))
         .contains("Alcanzaste el máximo");
   }
+
+  // ---- la búsqueda (ADR-0023): la API y la pantalla, con el vector de la consulta ----
+
+  @Test
+  void theSearchIsHybridWhenTheModelAnswersAndTheQueryIsRedacted() throws Exception {
+    Pair pair = candidateAndPublishedJob();
+    int before = OLLAMA_CALLS.get();
+
+    // Ninguna palabra coincide: solo la cercanía de significado puede traerla.
+    mvc.perform(
+            authed(get("/api/v1/job/postings/search"), pair.candidate())
+                .param("q", "zzzqueryuno escribir a busca@example.test"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.semantic").value(true))
+        .andExpect(jsonPath("$.content[?(@.id == '" + pair.jobId() + "')]").isNotEmpty());
+
+    assertThat(OLLAMA_CALLS.get()).isEqualTo(before + 1);
+    assertThat(OLLAMA_BODIES.get(OLLAMA_BODIES.size() - 1))
+        .contains("Query: zzzqueryuno", "\"truncate\":false")
+        .doesNotContain("busca@example.test");
+    assertThat(screen("/app/jobs?q=zzzqueryuno", pair.candidate(), false, status().isOk()))
+        .contains("Backend", "value=\"zzzqueryuno\"", "Ver todas");
+  }
+
+  // La búsqueda nunca depende del modelo: caído, responde por texto.
+  @Test
+  void theSearchStillWorksByTextWhenTheModelIsDown() throws Exception {
+    Pair pair = candidateAndPublishedJob();
+    ollamaStatus = 503;
+
+    mvc.perform(authed(get("/api/v1/job/postings/search"), pair.candidate()).param("q", "backend"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.semantic").value(false))
+        .andExpect(jsonPath("$.content[?(@.id == '" + pair.jobId() + "')]").isNotEmpty());
+
+    assertThat(screen("/app/jobs?q=nadacoincidexyz", pair.candidate(), false, status().isOk()))
+        .contains("Ninguna vacante coincide");
+    assertThat(
+            screen(
+                "/app/jobs?q=backend&country=ZZ",
+                pair.candidate(),
+                false,
+                status().isUnprocessableContent()))
+        .contains("código de país");
+    mvc.perform(
+            authed(get("/api/v1/job/postings/search"), pair.candidate()).param("salaryMin", "5"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    mvc.perform(authed(get("/api/v1/job/postings/search"), recruiter()).param("q", "backend"))
+        .andExpect(status().isForbidden());
+  }
 }

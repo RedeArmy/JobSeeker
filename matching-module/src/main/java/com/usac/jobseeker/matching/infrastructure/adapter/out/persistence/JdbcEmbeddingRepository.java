@@ -6,6 +6,7 @@ import com.usac.jobseeker.matching.application.usecase.calculatecompatibilitysco
 import com.usac.jobseeker.matching.application.usecase.embedentity.EmbeddingStorePort;
 import com.usac.jobseeker.matching.application.usecase.embedentity.JobEmbeddingState;
 import com.usac.jobseeker.matching.application.usecase.embedentity.ProfileEmbeddingState;
+import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.NearestJobsPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CandidateRetrievalPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.NearestProfile;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
@@ -31,7 +32,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * admite sin necesidad de un tipo propio del driver.
  */
 public class JdbcEmbeddingRepository
-    implements EmbeddingStorePort,
+    implements NearestJobsPort,
+        EmbeddingStorePort,
         CandidateRetrievalPort,
         PairSimilarityPort,
         ProfileDirectoryPort {
@@ -44,6 +46,7 @@ public class JdbcEmbeddingRepository
 
   private static final String REVIEWING = "REVIEWING";
   private static final String FLAG = "flag";
+  private static final String MODEL_PARAM = "model";
   // Tope de `hnsw.ef_search` en pgvector.
   private static final int MAX_EF_SEARCH = 1000;
 
@@ -279,6 +282,26 @@ public class JdbcEmbeddingRepository
 
   // ---- recuperación (etapa 1 de los sugeridos) ----
 
+  // ADR-0023: la similitud mínima se aplica FUERA de la consulta ordenada por distancia, para que
+  // el planificador siga usando el índice.
+  @Override
+  public List<UUID> nearestPublished(
+      EmbeddingVector query, String model, int limit, double minSimilarity) {
+    return jdbc.sql(
+            "select n.job_posting_id from ("
+                + " select job_posting_id, embedding <=> cast(:query as vector) as distance"
+                + " from job_embeddings where published and embedding is not null"
+                + " and embedding_model = :model"
+                + " order by embedding <=> cast(:query as vector) limit :limit) n"
+                + " where 1 - n.distance >= :floor order by n.distance, n.job_posting_id")
+        .param("query", toLiteral(query))
+        .param(MODEL_PARAM, model)
+        .param("limit", limit)
+        .param("floor", minSimilarity)
+        .query((rows, n) -> rows.getObject("job_posting_id", UUID.class))
+        .list();
+  }
+
   // `<=>` es la distancia coseno de pgvector; la similitud es `1 - distancia`. La condición
   // coincide
   // con la del índice parcial para que pueda usarse; el filtro por modelo NO está en el índice y es
@@ -318,7 +341,7 @@ public class JdbcEmbeddingRepository
                 + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
                 + " where a.anonymized_at is null order by n.distance")
         .param("query", toLiteral(query))
-        .param("model", model)
+        .param(MODEL_PARAM, model)
         .param("limit", limit)
         .query(
             (rows, n) ->
@@ -423,12 +446,18 @@ public class JdbcEmbeddingRepository
 
   private static java.util.Map<String, Object> embeddingParams(EntityEmbedding embedding) {
     return java.util.Map.of(
-        "vector", toLiteral(embedding.vector()),
-        "model", embedding.model(),
-        "dim", embedding.vector().dimensions(),
-        "hash", embedding.contentHash(),
-        "truncated", embedding.truncated(),
-        "computedAt", OffsetDateTime.ofInstant(embedding.computedAt(), ZoneOffset.UTC));
+        "vector",
+        toLiteral(embedding.vector()),
+        MODEL_PARAM,
+        embedding.model(),
+        "dim",
+        embedding.vector().dimensions(),
+        "hash",
+        embedding.contentHash(),
+        "truncated",
+        embedding.truncated(),
+        "computedAt",
+        OffsetDateTime.ofInstant(embedding.computedAt(), ZoneOffset.UTC));
   }
 
   private static Optional<EmbeddingMeta> metaOf(ResultSet rows) throws SQLException {

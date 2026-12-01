@@ -231,7 +231,7 @@ Se construyeron los sub-pasos 2, 4, 5 y 7 del orden de entrega (ver `12-lectura-
 
 - La pantalla del «qué pasaría si» (REQ-C-01), que sigue solo en la API, y el puntaje en el listado de vacantes.
 - Cuota diaria, verificación del reclutador y datos de contacto enmascarados (ADR-0025).
-- Búsqueda de vacantes (ADR-0023): comparte el modelo de embeddings pero es otro caso de uso, de `job`.
+- La búsqueda de vacantes es de `job` (ADR-0023); `matching` solo aporta `rankjobsbyquery`, los vecinos del vector de la consulta.
 - La notificación al candidato cuando un reclutador lo ve en sugeridos: ninguna regla la pide.
 
 ## 13. Pantallas del puntaje y de los sugeridos (30-nov-2026)

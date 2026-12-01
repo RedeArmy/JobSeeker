@@ -13,6 +13,7 @@ final class JobMessages {
 
   private static final String NEEDED_TO_PUBLISH = "REQUIRED_TO_PUBLISH";
   private static final String REPEATED = "DUPLICATE";
+  private static final String SEARCH_TEXT = "q";
 
   private static final Map<String, String> FIELDS =
       Map.of(
@@ -66,6 +67,9 @@ final class JobMessages {
       return REPEATED.equals(v.code())
           ? "Ese requisito ya está en la lista."
           : "El requisito " + RULES.getOrDefault(v.code(), "no es válido.");
+    }
+    if (SEARCH_TEXT.equals(v.field())) {
+      return "La búsqueda es demasiado larga o tiene caracteres que no se permiten.";
     }
     return FIELDS.getOrDefault(v.field(), "El dato")
         + " "

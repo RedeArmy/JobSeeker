@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.3 (Ola 1 construida: sub-pasos 1 a 6, §10.1, y las pantallas de vacantes, §10.3 y §10.4) |
+| **Versión** | 1.4 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
@@ -257,6 +257,16 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
 - La ruta de gestión es `/manage` y no `/edit` porque no solo edita.
 - Las posiciones de los requisitos son las de la lista que se está viendo; si cambió, la versión ya no coincide y no se quita otro.
 
+### 10.5 Búsqueda de vacantes (30-nov-2026, ADR-0023)
+
+- **`searchjobpostings`:** exige la capacidad de candidato y busca en el mismo universo que el listado general (BR-JOB-11, BR-ACCT-05). Valida texto (hasta 200 caracteres), país, salario (con moneda y periodo, BR-MATCH-10) y página. **No tiene transacción propia:** el vector de la consulta es una llamada HTTP.
+- **`JobSemanticRankingPort`:** los vecinos por significado; lo implementa `matching` (`rankjobsbyquery`). Sin respuesta, la búsqueda es por texto y `semantic` es falso.
+- **Una sentencia SQL:** visibilidad y filtros, coincidencias por texto o trigramas, vecinos, fusión RRF y paginación con el total.
+- **API:** `GET /api/v1/job/postings/search`.
+- **Pantalla:** el formulario está en `/app/jobs` y es un `GET`, así que el resultado se puede enlazar y recargar. Sin texto ni filtros es el listado de siempre. La moneda y el periodo sin un importe no filtran.
+- **Límite de tasa:** política `search` para la API y para `/app/jobs` con texto.
+- **Configuración:** `jobseeker.job.search.typo-threshold` y `jobseeker.matching.search.*`, con los valores iniciales de ADR-0023.
+
 ## 11. Decisiones abiertas
 
 | ID | Pregunta | Recomendación |
@@ -269,6 +279,5 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
 
 ## 12. No cubierto todavía
 
-- La búsqueda de vacantes (ADR-0023, texto completo y vector) y los filtros del listado.
 - La normalización de requisitos contra la taxonomía (ADR-0019), que llega con su sub-paso en `cv`.
 - Notificaciones al candidato cuando una vacante que siguió cambia de estado: ninguna regla la pide.

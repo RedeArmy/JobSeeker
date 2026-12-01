@@ -10,9 +10,39 @@
 <main>
   <p><a th:href="@{/app/home}">Inicio</a></p>
   <h1>Vacantes</h1>
+  <!-- ADR-0023: la búsqueda es un GET, así que se puede enlazar y recargar. -->
+  <form method="get" th:action="@{/app/jobs}">
+    <label>Buscar <input type="search" name="q" maxlength="200" th:value="${form?.q()}"/></label>
+    <details>
+      <summary>Filtros</summary>
+      <label>Modalidad
+        <select name="modality">
+          <option value="">Cualquiera</option>
+          <option th:each="m : ${modalities}" th:value="${m.key}" th:text="${m.value}" th:selected="${m.key == form?.modality()?.name()}">Remoto</option>
+        </select>
+      </label>
+      <label>País (código, p. ej. GT) <input type="text" name="country" maxlength="2" th:value="${form?.country()}"/></label>
+      <label>Salario mínimo <input type="number" name="salaryMin" min="0" step="0.01" th:value="${form?.salaryMin()}"/></label>
+      <label>Moneda (p. ej. USD) <input type="text" name="salaryCurrency" maxlength="3" th:value="${form?.salaryCurrency()}"/></label>
+      <label>Periodo
+        <select name="salaryPeriod">
+          <option value="">—</option>
+          <option th:each="p : ${periods}" th:value="${p.key}" th:text="${p.value}" th:selected="${p.key == form?.salaryPeriod()?.name()}">Mensual</option>
+        </select>
+      </label>
+      <label><input type="checkbox" name="onlyOpen" value="true" th:checked="${form?.onlyOpen() == true}"/> Solo las que siguen abiertas</label>
+    </details>
+    <button type="submit">Buscar</button>
+    <a th:if="${searching}" th:href="@{/app/jobs}">Ver todas</a>
+  </form>
+  <ul class="errors" role="alert" th:if="${errors != null}">
+    <li th:each="message : ${errors}" th:text="${message}">error</li>
+  </ul>
+
   <!-- BR-JOB-11: solo publicadas y cerradas; las cerradas van al final y marcadas. -->
   <p th:text="|${total} vacantes|">12 vacantes</p>
-  <p th:if="${jobs.isEmpty()}">No hay vacantes publicadas por ahora.</p>
+  <p th:if="${jobs.isEmpty() and !searching}">No hay vacantes publicadas por ahora.</p>
+  <p th:if="${jobs.isEmpty() and searching and errors == null}">Ninguna vacante coincide. Prueba con otras palabras o quita filtros.</p>
   <ul class="card-list">
     <li class="card" th:each="j : ${jobs}">
       <a th:href="@{/app/jobs/{id}(id=${j.id()})}" th:text="${j.title()}">Backend</a>
@@ -27,8 +57,8 @@
     </li>
   </ul>
   <nav class="pager">
-    <a th:if="${previous != null}" th:href="@{/app/jobs(page=${previous})}">Anteriores</a>
-    <a th:if="${next != null}" th:href="@{/app/jobs(page=${next})}">Siguientes</a>
+    <a th:if="${previousLink != null}" th:href="${previousLink}">Anteriores</a>
+    <a th:if="${nextLink != null}" th:href="${nextLink}">Siguientes</a>
   </nav>
 </main>
 </body>
