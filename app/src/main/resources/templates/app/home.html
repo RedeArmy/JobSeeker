@@ -17,6 +17,11 @@
     <h1>JobSeeker</h1>
     <p class="notice" th:if="${deletionCancelled}">Cancelamos la eliminación de tu cuenta: todo sigue como estaba.</p>
     <p>Sesión iniciada.</p>
+    <!-- REQ-P-07: se puede contestar o descartar; no bloquea nada. -->
+    <div class="notice" th:if="${surveyDue}">
+      <p><a th:href="@{/app/survey}">¿Nos das tu opinión?</a> Son once preguntas.</p>
+      <form th:action="@{/app/survey/dismiss}" method="post"><button type="submit">Ahora no</button></form>
+    </div>
     <section th:if="${notices != null and !notices.isEmpty()}">
       <ul class="notice"><li th:each="n : ${notices}" th:text="${n}">aviso</li></ul>
       <form th:action="@{/app/notices/read}" method="post"><button type="submit">Marcar como leídos</button></form>
@@ -41,6 +46,8 @@
     <!-- BR-ACCT-09: la capacidad no se elige al registrarse; se pide después. -->
     <p th:unless="${recruiter}"><a th:href="@{/app/account/recruiter}">¿Quieres contratar? Activa tu cuenta de reclutador</a></p>
     <p th:if="${operator}"><a th:href="@{/app/operator/recruiters}">Verificar reclutadores (operador)</a></p>
+    <p th:if="${operator}"><a th:href="@{/app/operator/metrics}">Métricas del producto (operador)</a></p>
+    <p><a th:href="@{/app/survey}">Tu opinión</a></p>
     <p><a th:href="@{/app/account/deletion}">Eliminar mi cuenta</a></p>
     <form th:action="@{/app/logout}" method="post">
       <button type="submit">Cerrar sesión</button>
