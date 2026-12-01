@@ -231,6 +231,14 @@ services:
       # Con valor por defecto: una variable vacía anularía el de la aplicación.
       ACCOUNT_DELETION_GRACE_PERIOD_DAYS: ${ACCOUNT_DELETION_GRACE_PERIOD_DAYS:-30}
       AUTH_OPERATOR_ACCOUNT_IDS: ${AUTH_OPERATOR_ACCOUNT_IDS:-}
+      # Correo de los avisos (ADR-0022): Mailpit del propio compose, sin credenciales. La clave de baja
+      # sin valor desactiva el correo en lugar de firmar con una clave vacía.
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM: ${MAIL_FROM:-no-reply@jobseeker.local}
+      NOTIFICATIONS_BASE_URL: ${NOTIFICATIONS_BASE_URL:-http://localhost:8080}
+      NOTIFICATIONS_UNSUBSCRIBE_KEY: ${NOTIFICATIONS_UNSUBSCRIBE_KEY:-}
+      NOTIFICATIONS_REQUIRE_VERIFIED_EMAIL: ${NOTIFICATIONS_REQUIRE_VERIFIED_EMAIL:-true}
       LEGAL_TERMS_VERSION: ${LEGAL_TERMS_VERSION:-}
       LEGAL_TERMS_URL: ${LEGAL_TERMS_URL:-}
       LEGAL_PRIVACY_VERSION: ${LEGAL_PRIVACY_VERSION:-}

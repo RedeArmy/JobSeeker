@@ -13,7 +13,12 @@ spring:
     password: ${SUPABASE_DB_PASSWORD}
 
 jobseeker:
+  # ADR-0022: en producción no se arranca sin proveedor de correo.
+  mail:
+    required: true
   auth:
+    notifications:
+      required: true
     clavaris:
       admin:
         # BR-DATA-06: en producción no se arranca sin poder borrar identidades.

@@ -58,6 +58,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- ADR-0022: envío SMTP (Mailpit en desarrollo, Resend en producción). Versión de la BOM de Spring Boot. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- ADR-0010: OpenAPI generado del código (code-first), un solo documento para todo el desplegable. -->
         <dependency>
             <groupId>org.springdoc</groupId>
