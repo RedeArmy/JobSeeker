@@ -47,6 +47,7 @@ import com.usac.jobseeker.job.application.usecase.transitionjobposting.Transitio
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
@@ -262,5 +263,10 @@ class JobConfiguration {
       JdbcJobRequirementsRepository requirements,
       UseCaseMetricsPort metrics) {
     return new GetJobSignalsService(postings, requirements, metrics);
+  }
+
+  @Bean
+  JdbcJobPersonalData jobPersonalData(JdbcClient jdbc) {
+    return new JdbcJobPersonalData(jdbc);
   }
 }

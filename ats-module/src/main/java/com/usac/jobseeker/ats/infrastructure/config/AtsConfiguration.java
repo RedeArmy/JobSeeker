@@ -40,6 +40,7 @@ import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplic
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationService;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
@@ -238,5 +239,10 @@ class AtsConfiguration {
       AuditPort audit) {
     return new RespondInvitationService(
         store, scope, submit, notices, metrics, Clock.systemUTC(), audit);
+  }
+
+  @Bean
+  JdbcAtsPersonalData atsPersonalData(JdbcClient jdbc) {
+    return new JdbcAtsPersonalData(jdbc);
   }
 }

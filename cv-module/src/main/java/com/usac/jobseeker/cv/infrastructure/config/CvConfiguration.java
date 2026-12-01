@@ -80,6 +80,7 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidat
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
@@ -473,5 +474,10 @@ class CvConfiguration {
   GetMyProfilePhotoUseCase getMyProfilePhotoUseCase(
       JdbcProfilePhotoRepository photos, ObjectStoragePort storage, UseCaseMetricsPort metrics) {
     return new GetMyProfilePhotoService(photos, storage, metrics);
+  }
+
+  @Bean
+  JdbcCvPersonalData cvPersonalData(JdbcClient jdbc, ObjectStoragePort storage) {
+    return new JdbcCvPersonalData(jdbc, storage);
   }
 }
