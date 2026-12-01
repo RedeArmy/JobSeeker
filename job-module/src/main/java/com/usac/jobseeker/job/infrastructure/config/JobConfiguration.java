@@ -219,8 +219,9 @@ class JobConfiguration {
   }
 
   @Bean
-  TransitionJobPostingUseCase transitionJobPostingUseCase(JobChange change, PublishingGate gate) {
-    return new TransitionJobPostingService(change, gate, Clock.systemUTC());
+  TransitionJobPostingUseCase transitionJobPostingUseCase(
+      JobChange change, PublishingGate gate, AuditPort audit) {
+    return new TransitionJobPostingService(change, gate, Clock.systemUTC(), audit);
   }
 
   @Bean

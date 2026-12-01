@@ -6,11 +6,14 @@ import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.GoneException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import java.net.URI;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,22 +31,26 @@ public class GetApplicationCvService implements GetApplicationCvUseCase {
   private final ApplicationStorePort store;
   private final ApplicationCvPort cvs;
   private final UseCaseMetricsPort metrics;
+  private final AuditPort audit;
 
   public GetApplicationCvService(
       ActorCapabilityPort capabilities,
       OwnedJobPort jobs,
       ApplicationStorePort store,
       ApplicationCvPort cvs,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
     this.cvs = Objects.requireNonNull(cvs, "cvs");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
-  @Transactional(readOnly = true)
+  // Escribe: entregar el CV de un candidato queda registrado (REQ-P-04).
+  @Transactional
   public URI execute(GetApplicationCvQuery query) {
     if (!capabilities.isRecruiter(query.recruiter())) {
       throw failed("forbidden", new ForbiddenCapabilityException());
@@ -57,6 +64,13 @@ public class GetApplicationCvService implements GetApplicationCvUseCase {
             .orElseThrow(() -> failed("not_found", new NotFoundException()));
     return switch (cvs.presign(application.candidateProfileId(), application.cvFileId())) {
       case ApplicationCvPort.Signed(URI url) -> {
+        audit.append(
+            new AuditEntry(
+                query.recruiter(),
+                "APPLICANT_CV_ACCESSED",
+                "APPLICATION",
+                query.applicationId(),
+                Map.of()));
         metrics.count(USE_CASE, "issued");
         yield url;
       }

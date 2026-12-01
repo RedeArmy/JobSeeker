@@ -3,6 +3,8 @@ package com.usac.jobseeker.ats.application.support;
 import com.usac.jobseeker.ats.domain.event.ApplicationEvents;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -14,6 +16,7 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -45,6 +48,7 @@ public final class RecruiterMoves {
   private final OwnedJobPort jobs;
   private final ApplicationStorePort store;
   private final DomainEventPublisherPort events;
+  private final AuditPort audit;
   private final UseCaseMetricsPort metrics;
   private final Supplier<UUID> ids;
   private final Clock clock;
@@ -61,18 +65,22 @@ public final class RecruiterMoves {
       ActorCapabilityPort capabilities,
       OwnedJobPort jobs,
       ApplicationStorePort store,
-      DomainEventPublisherPort events,
+      Records records,
       UseCaseMetricsPort metrics,
       Supplier<UUID> ids,
       Clock clock) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
-    this.events = Objects.requireNonNull(events, "events");
+    this.events = Objects.requireNonNull(records.events(), "events");
+    this.audit = Objects.requireNonNull(records.audit(), "audit");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.ids = Objects.requireNonNull(ids, "ids");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
+
+  /** Lo que queda de cada movimiento: el evento y la auditoría. */
+  public record Records(DomainEventPublisherPort events, AuditPort audit) {}
 
   /**
    * Aplica el movimiento y devuelve la postulación nueva, ya guardada con su historial y su evento.
@@ -120,6 +128,16 @@ public final class RecruiterMoves {
     events.publish(
         ApplicationOutbox.event(
             ids.get(), transition.application(), ApplicationEvents.STATUS_CHANGED));
+    // REQ-P-04: quién movió qué, en la misma transacción que el cambio.
+    audit.append(
+        new AuditEntry(
+            recruiter,
+            "APPLICATION_STATUS_CHANGED",
+            "APPLICATION",
+            applicationId,
+            Map.of(
+                "status", transition.application().status().name(),
+                "stage", transition.application().stage().name())));
     LOG.info("event=application_status_changed use_case={} Postulación modificada", useCase);
     return transition.application();
   }

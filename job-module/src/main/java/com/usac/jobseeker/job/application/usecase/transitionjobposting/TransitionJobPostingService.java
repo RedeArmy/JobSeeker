@@ -1,5 +1,7 @@
 package com.usac.jobseeker.job.application.usecase.transitionjobposting;
 
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.PublishingGate;
@@ -11,6 +13,7 @@ import com.usac.jobseeker.job.domain.model.JobRequirements;
 import com.usac.jobseeker.job.domain.model.JobStatus;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,10 +31,14 @@ public class TransitionJobPostingService implements TransitionJobPostingUseCase 
   private final PublishingGate gate;
   private final Clock clock;
 
-  public TransitionJobPostingService(JobChange change, PublishingGate gate, Clock clock) {
+  private final AuditPort audit;
+
+  public TransitionJobPostingService(
+      JobChange change, PublishingGate gate, Clock clock, AuditPort audit) {
     this.change = Objects.requireNonNull(change, "change");
     this.gate = Objects.requireNonNull(gate, "gate");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.audit = Objects.requireNonNull(audit, "audit");
   }
 
   @Override
@@ -65,6 +72,14 @@ public class TransitionJobPostingService implements TransitionJobPostingUseCase 
     change.save(USE_CASE, moved, command.expectedVersion());
     // Publicar es la puerta del score (§5, regla 6): `matching` solo se entera por estos eventos.
     change.publish(moved, eventFor(current.status(), moved.status()));
+    // REQ-P-04: quién cambió el estado de la vacante, en la misma transacción.
+    audit.append(
+        new AuditEntry(
+            command.owner(),
+            "JOB_POSTING_STATUS_CHANGED",
+            "JOB_POSTING",
+            command.id().value(),
+            Map.of("from", current.status().name(), "to", moved.status().name())));
     change.done(USE_CASE, moved.status().name().toLowerCase(java.util.Locale.ROOT));
     return new JobPostingView(moved, requirements, true);
   }

@@ -4,11 +4,14 @@ import static com.usac.jobseeker.common.application.outbox.OutboxEvent.FIRST_EVE
 
 import com.usac.jobseeker.auth.application.support.AccountDeletionStorePort;
 import com.usac.jobseeker.auth.domain.event.AccountAnonymized;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -30,16 +33,20 @@ public class CompleteAccountDeletionService implements CompleteAccountDeletionUs
   private final Clock clock;
   private final Supplier<UUID> ids;
 
+  private final AuditPort audit;
+
   public CompleteAccountDeletionService(
       AccountDeletionStorePort accounts,
       DomainEventPublisherPort events,
       UseCaseMetricsPort metrics,
       Clock clock,
-      Supplier<UUID> ids) {
+      Supplier<UUID> ids,
+      AuditPort audit) {
     this.accounts = Objects.requireNonNull(accounts, "accounts");
     this.events = Objects.requireNonNull(events, "events");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.audit = Objects.requireNonNull(audit, "audit");
     this.ids = Objects.requireNonNull(ids, "ids");
   }
 
@@ -62,6 +69,14 @@ public class CompleteAccountDeletionService implements CompleteAccountDeletionUs
             FIRST_EVENT_VERSION,
             AccountAnonymized.payload(command.account()),
             MDC.get("traceId")));
+    // Lo hace un proceso: el actor es la propia cuenta y la acción dice qué pasó.
+    audit.append(
+        new AuditEntry(
+            command.account(),
+            "ACCOUNT_ANONYMIZED",
+            "ACCOUNT",
+            command.account().value(),
+            Map.of()));
     metrics.count(USE_CASE, "anonymized");
     return true;
   }

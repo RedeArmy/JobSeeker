@@ -84,7 +84,7 @@ class RecruiterMovesTest {
                   ? Optional.of(jobStatus)
                   : Optional.empty(),
           store,
-          events::add,
+          new RecruiterMoves.Records(events::add, entry -> {}),
           (u, o) -> metrics.add(o),
           UUID::randomUUID,
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -117,7 +117,8 @@ class RecruiterMovesTest {
             presigned.add(file);
             return download;
           },
-          (u, o) -> metrics.add(o));
+          (u, o) -> metrics.add(o),
+          entry -> {});
 
   private Application applied() {
     return store.put(

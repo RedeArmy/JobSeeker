@@ -26,6 +26,8 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 | Perfil profesional | Nombre, titular profesional, biografía, foto, experiencia laboral, formación académica, certificaciones, proyectos | Los cargas directamente o los extraemos del CV que subes |
 | Datos de postulación (candidatos) | CV cargado, habilidades, país de residencia, autorización de trabajo, modalidad e idioma preferidos, disposición a reubicarte, expectativa salarial, respuestas a preguntas de postulación | Los declaras en tu perfil o al postular a una vacante específica |
 | Datos de reclutador | Empresa/agencia que representas, áreas de especialización, vacantes publicadas | Los proporcionas al usar la capacidad de reclutador |
+| Uso del producto | Qué días hiciste alguna acción y de qué tipo (por ejemplo «CV» o «postulación»), sin el contenido; y, si la contestas, tu encuesta de usabilidad y recomendación, sin tu nombre ni texto libre | Se generan al usar la plataforma o al contestar la encuesta, que es voluntaria |
+| Registro de actividad sensible | Quién cambió el estado de una vacante o una postulación, vio los datos de un candidato, invitó, o pidió eliminar su cuenta; solo identificadores | Generados automáticamente |
 | Datos técnicos | Dirección IP, identificador de sesión, registros de acceso (sin contenido de tu CV ni contraseña — BR-DATA-01) | Generados automáticamente al usar la plataforma |
 
 ## 3. Para qué usamos tus datos
@@ -34,6 +36,8 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 - Permitirte postular, dar seguimiento a tus postulaciones, y a los reclutadores gestionar su proceso de selección.
 - Sugerirte proactivamente a reclutadores compatibles, si tu perfil está marcado como descubrible (lo controlas tú, y puedes desactivarlo en cualquier momento).
 - Generar tu CV en PDF, o el CV de marca que un reclutador arma a partir de tus datos para reenviarte a un cliente.
+- Medir si el producto es útil y fácil de usar (adopción, usabilidad y recomendación), en cifras agregadas, también para el trabajo de tesis que lo origina.
+- Responder por quién accedió a tus datos y qué hizo con ellos.
 - Seguridad de la cuenta: detectar accesos indebidos, aplicar límites de uso razonables (rate limiting), prevenir fraude.
 - Nunca usamos tus datos para entrenar modelos de terceros ni los vendemos.
 
@@ -47,6 +51,8 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 ## 5. Cuánto tiempo conservamos tus datos
 
 Mientras tu cuenta esté activa, con una excepción: el registro de qué perfiles de candidato mostró la plataforma a cada reclutador (solo identificadores, sin tus datos de contacto) se conserva **90 días** y después se borra. Sirve para limitar cuántos perfiles puede ver un reclutador y para investigar un uso abusivo.
+
+El registro de actividad sensible se conserva **24 meses**. Tus respuestas de encuesta pierden el vínculo contigo si eliminas tu cuenta; los días y tipos de actividad se conservan sin datos que te identifiquen.
 
 Si solicitas la eliminación de tu cuenta:
 

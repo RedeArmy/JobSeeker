@@ -1,0 +1,85 @@
+package com.usac.jobseeker.app.infrastructure.measurement;
+
+import com.usac.jobseeker.auth.domain.model.ActivityCategory;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Qué categoría de actividad es cada ruta que cambia algo (tdd/product-measurement.md §3). Se
+ * compara el **patrón** de la ruta, nunca la URL con sus identificadores. Una prueba recorre todas
+ * las rutas mutantes y exige que estén aquí, con categoría o excluidas a propósito: una ruta nueva
+ * no puede quedar sin decidir.
+ */
+final class ActivityCatalog {
+
+  /** Prefijo de un patrón y su categoría; sin categoría, no cuenta. */
+  private record Rule(String prefix, Optional<ActivityCategory> category) {}
+
+  private static Rule counts(String prefix, ActivityCategory category) {
+    return new Rule(prefix, Optional.of(category));
+  }
+
+  private static Rule ignored(String prefix) {
+    return new Rule(prefix, Optional.empty());
+  }
+
+  // Gana la primera que coincide: lo más específico va antes.
+  private static final List<Rule> RULES =
+      List.of(
+          // No son usar el producto, o las hace un operador o un sistema.
+          ignored("/app/logout"),
+          ignored("/app/notices"),
+          ignored("/app/survey"),
+          ignored("/app/legal"),
+          ignored("/app/account/deletion"),
+          ignored("/app/operator"),
+          ignored("/api/v1/admin"),
+          ignored("/api/v1/webhooks"),
+          ignored("/api/v1/me/deletion-request"),
+          ignored("/api/v1/me/notices"),
+          ignored("/api/v1/me/legal"),
+          ignored("/api/v1/matching"),
+          // Acciones con efecto.
+          counts("/app/candidate-cv", ActivityCategory.CV),
+          counts("/api/v1/me/candidate-profile/cv", ActivityCategory.CV),
+          counts("/app/jobs/{id}/application", ActivityCategory.APPLICATION),
+          counts("/app/applications", ActivityCategory.APPLICATION),
+          counts("/api/v1/tracker/invitations", ActivityCategory.INVITATION),
+          counts("/api/v1/tracker", ActivityCategory.APPLICATION),
+          // Postular y retirar son del candidato aunque vivan en `ats`.
+          counts("/api/v1/ats/jobs/{id}/applications", ActivityCategory.APPLICATION),
+          counts("/api/v1/ats/applications/{id}/withdrawal", ActivityCategory.APPLICATION),
+          counts("/api/v1/ats/invitations", ActivityCategory.INVITATION),
+          counts("/app/jobs", ActivityCategory.POSTING),
+          counts("/api/v1/job", ActivityCategory.POSTING),
+          counts("/app/pipeline", ActivityCategory.PIPELINE),
+          counts("/api/v1/ats", ActivityCategory.PIPELINE),
+          counts("/app/invitations", ActivityCategory.INVITATION),
+          counts("/app/recontact", ActivityCategory.INVITATION),
+          counts("/app/company", ActivityCategory.COMPANY),
+          counts("/api/v1/me/company", ActivityCategory.COMPANY),
+          counts("/api/v1/me/backup", ActivityCategory.COMPANY),
+          counts("/app/account/recruiter", ActivityCategory.ACCOUNT),
+          counts("/api/v1/me/recruiter-capability", ActivityCategory.ACCOUNT),
+          counts("/app/profile", ActivityCategory.PROFILE),
+          counts("/app/candidate-profile", ActivityCategory.PROFILE),
+          counts("/app/candidate-visibility", ActivityCategory.PROFILE),
+          counts("/api/v1/me/professional-profile", ActivityCategory.PROFILE),
+          counts("/api/v1/me/candidate-profile", ActivityCategory.PROFILE));
+
+  private ActivityCatalog() {}
+
+  /** Vacío si la ruta no está en el catálogo o está excluida. */
+  static Optional<ActivityCategory> categoryOf(String pattern) {
+    return rule(pattern).flatMap(Rule::category);
+  }
+
+  /** Si alguien decidió sobre esta ruta, contarla o no. */
+  static boolean knows(String pattern) {
+    return rule(pattern).isPresent();
+  }
+
+  private static Optional<Rule> rule(String pattern) {
+    return RULES.stream().filter(r -> pattern.startsWith(r.prefix())).findFirst();
+  }
+}

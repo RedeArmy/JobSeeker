@@ -6,11 +6,14 @@ import com.usac.jobseeker.ats.application.support.PastCandidates;
 import com.usac.jobseeker.ats.application.support.RecontactNoticePort;
 import com.usac.jobseeker.ats.application.support.RecontactScopePort;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
+import com.usac.jobseeker.common.application.audit.AuditEntry;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -74,6 +77,15 @@ public class InviteCandidateService implements InviteCandidateUseCase {
       throw new InvalidStateException();
     }
     writes.notices().notify(command.candidate(), "RECONTACT_INVITATION");
+    writes
+        .audit()
+        .append(
+            new AuditEntry(
+                command.recruiter(),
+                "CANDIDATE_INVITED",
+                "ACCOUNT",
+                command.candidate().value(),
+                Map.of("posting", command.jobPostingId().toString())));
     metrics.count(USE_CASE, "invited");
     return invitation.id();
   }
@@ -82,5 +94,5 @@ public class InviteCandidateService implements InviteCandidateUseCase {
   public record Targets(RecontactScopePort scope, PastCandidates past) {}
 
   /** Lo que la invitación escribe. */
-  public record Writes(InvitationStorePort store, RecontactNoticePort notices) {}
+  public record Writes(InvitationStorePort store, RecontactNoticePort notices, AuditPort audit) {}
 }

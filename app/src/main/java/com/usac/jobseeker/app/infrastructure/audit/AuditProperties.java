@@ -5,9 +5,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Retención de `audit_log` (TD-010). 24 meses, como las fotos del puntaje: lo que se audita hoy son
- * las decisiones de los operadores sobre reclutadores (ADR-0029), y una suspensión debe poder
- * justificarse mientras se pueda reclamar. Nunca menos de un año.
+ * Retención de `audit_log` (TD-010). 24 meses, como las fotos del puntaje: se auditan las
+ * decisiones de los operadores, los cambios de estado, las invitaciones, el acceso a datos de
+ * candidatos y la eliminación de cuentas (REQ-P-04), y deben poder justificarse mientras se pueda
+ * reclamar. Nunca menos de un año.
  *
  * @param retention cuánto se conserva cada acción auditada
  * @param purgeBatchSize filas por tanda de borrado

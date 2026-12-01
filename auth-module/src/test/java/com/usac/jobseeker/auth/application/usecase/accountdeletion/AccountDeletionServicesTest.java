@@ -74,7 +74,10 @@ class AccountDeletionServicesTest {
   private final List<OutboxEvent> deletionEvents = new ArrayList<>();
   private final DeletionEvents announce =
       new DeletionEvents(
-          new BackupLinks(companies, companies), deletionEvents::add, UUID::randomUUID);
+          new BackupLinks(companies, companies),
+          deletionEvents::add,
+          UUID::randomUUID,
+          entry -> {});
 
   private final RequestAccountDeletionService request =
       new RequestAccountDeletionService(
@@ -89,7 +92,12 @@ class AccountDeletionServicesTest {
       new ListExpiredAccountDeletionsService(store, clock);
   private final CompleteAccountDeletionService complete =
       new CompleteAccountDeletionService(
-          store, events::add, (u, o) -> metrics.add(u + ":" + o), clock, UUID::randomUUID);
+          store,
+          events::add,
+          (u, o) -> metrics.add(u + ":" + o),
+          clock,
+          UUID::randomUUID,
+          entry -> {});
   private final EraseClavarisIdentityService erase =
       new EraseClavarisIdentityService(
           store,
@@ -98,7 +106,8 @@ class AccountDeletionServicesTest {
             return clavarisAnswers;
           },
           (u, o) -> metrics.add(u + ":" + o),
-          clock);
+          clock,
+          entry -> {});
 
   private AccountId account() {
     AccountId id = new AccountId(UUID.randomUUID());

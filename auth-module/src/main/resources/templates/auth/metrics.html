@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Métricas del producto · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main class="wide">
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Métricas del producto</h1>
+  <p class="hint">Cada cifra va con su intervalo del 95 %. No declares cumplida una meta si el intervalo la cruza.</p>
+  <section th:each="s : ${sections}">
+    <h2 th:text="${s.title()}">Todas las cuentas</h2>
+    <table class="breakdown">
+      <thead><tr><th>Métrica</th><th>Meta</th><th>Resultado</th><th>Intervalo</th><th>Casos</th></tr></thead>
+      <tbody>
+      <tr th:each="r : ${s.rows()}">
+        <td th:text="${r.metric()}">Adopción</td>
+        <td th:text="${r.target()}">60 %</td>
+        <td th:text="${r.value()}">Sin datos</td>
+        <td th:text="${r.interval()}">—</td>
+        <td th:text="${r.n()}">0</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>

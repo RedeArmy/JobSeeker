@@ -41,6 +41,7 @@ import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawAp
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
@@ -89,9 +90,10 @@ class AtsConfiguration {
       ActorCapabilityPort capabilities,
       JdbcApplicationRepository store,
       DomainEventPublisherPort events,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     return new WithdrawApplicationService(
-        capabilities, store, events, metrics, UUID::randomUUID, Clock.systemUTC());
+        capabilities, store, events, metrics, UUID::randomUUID, Clock.systemUTC(), audit);
   }
 
   // Interna para `tracker`, que no tiene tablas (ADR-0027).
@@ -111,9 +113,16 @@ class AtsConfiguration {
       JdbcApplicationRepository store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     return new ListJobApplicationsService(
-        capabilities, jobs, store, scores, profiles, metrics, PIPELINE_CAP);
+        capabilities,
+        jobs,
+        store,
+        scores,
+        profiles,
+        new ListJobApplicationsService.Observers(metrics, audit),
+        PIPELINE_CAP);
   }
 
   @Bean
@@ -123,8 +132,9 @@ class AtsConfiguration {
       JdbcApplicationRepository store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      UseCaseMetricsPort metrics) {
-    return new GetApplicationService(capabilities, jobs, store, scores, profiles, metrics);
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new GetApplicationService(capabilities, jobs, store, scores, profiles, metrics, audit);
   }
 
   // El flujo común de los movimientos del reclutador: autorización, versión, historial y evento.
@@ -134,9 +144,16 @@ class AtsConfiguration {
       OwnedJobPort jobs,
       JdbcApplicationRepository store,
       DomainEventPublisherPort events,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     return new RecruiterMoves(
-        capabilities, jobs, store, events, metrics, UUID::randomUUID, Clock.systemUTC());
+        capabilities,
+        jobs,
+        store,
+        new RecruiterMoves.Records(events, audit),
+        metrics,
+        UUID::randomUUID,
+        Clock.systemUTC());
   }
 
   @Bean
@@ -161,8 +178,9 @@ class AtsConfiguration {
       OwnedJobPort jobs,
       JdbcApplicationRepository store,
       ApplicationCvPort cvs,
-      UseCaseMetricsPort metrics) {
-    return new GetApplicationCvService(capabilities, jobs, store, cvs, metrics);
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new GetApplicationCvService(capabilities, jobs, store, cvs, metrics, audit);
   }
 
   // ---- volver a invitar desde la empresa nueva (BR-VIS-09 a 11, TD-056) ----
@@ -193,11 +211,12 @@ class AtsConfiguration {
       PastCandidates past,
       JdbcInvitationRepository store,
       RecontactNoticePort notices,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
     return new InviteCandidateService(
         capabilities,
         new InviteCandidateService.Targets(scope, past),
-        new InviteCandidateService.Writes(store, notices),
+        new InviteCandidateService.Writes(store, notices, audit),
         metrics,
         Clock.systemUTC(),
         UUID::randomUUID);
@@ -215,7 +234,9 @@ class AtsConfiguration {
       RecontactScopePort scope,
       SubmitApplicationUseCase submit,
       RecontactNoticePort notices,
-      UseCaseMetricsPort metrics) {
-    return new RespondInvitationService(store, scope, submit, notices, metrics, Clock.systemUTC());
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new RespondInvitationService(
+        store, scope, submit, notices, metrics, Clock.systemUTC(), audit);
   }
 }

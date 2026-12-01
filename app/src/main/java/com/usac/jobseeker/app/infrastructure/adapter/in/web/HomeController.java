@@ -3,6 +3,9 @@ package com.usac.jobseeker.app.infrastructure.adapter.in.web;
 import static com.usac.jobseeker.app.infrastructure.security.AccountDeletionNotice.DELETION_CANCELLED;
 
 import com.usac.jobseeker.app.infrastructure.security.CurrentActor;
+import com.usac.jobseeker.auth.application.usecase.getsurveystate.GetSurveyStateQuery;
+import com.usac.jobseeker.auth.application.usecase.getsurveystate.GetSurveyStateUseCase;
+import com.usac.jobseeker.auth.application.usecase.getsurveystate.SurveyState;
 import com.usac.jobseeker.auth.application.usecase.listmynotices.ListMyNoticesUseCase;
 import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.domain.model.Actor;
@@ -52,9 +55,13 @@ class HomeController {
   private final ListMyNoticesUseCase notices;
   private final OperatorPolicyPort operators;
 
-  HomeController(ListMyNoticesUseCase notices, OperatorPolicyPort operators) {
+  private final GetSurveyStateUseCase survey;
+
+  HomeController(
+      ListMyNoticesUseCase notices, OperatorPolicyPort operators, GetSurveyStateUseCase survey) {
     this.notices = notices;
     this.operators = operators;
+    this.survey = survey;
   }
 
   @GetMapping("/")
@@ -69,7 +76,12 @@ class HomeController {
     model.addAttribute("accountId", actor.id().toString());
     model.addAttribute("capabilities", actor.capabilities());
     model.addAttribute("recruiter", actor.capabilities().contains(Capability.RECRUITER));
-    model.addAttribute("operator", operators.isOperator(actor.id()));
+    boolean operator = operators.isOperator(actor.id());
+    model.addAttribute("operator", operator);
+    // REQ-P-07: la invitación solo cuando toca; a los operadores no se les pregunta.
+    model.addAttribute(
+        "surveyDue",
+        !operator && survey.execute(new GetSurveyStateQuery(actor.id())) == SurveyState.DUE);
     // BR-DATA-04: el login acaba de cancelar una eliminación; se avisa una vez y se olvida.
     HttpSession session = request.getSession(false);
     if (session != null && session.getAttribute(DELETION_CANCELLED) != null) {
