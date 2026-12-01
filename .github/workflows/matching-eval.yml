@@ -1,0 +1,50 @@
+# Arnés de evaluación del matching con el modelo real (NFR-EVAL-01 y NFR-FAIR-01, ADR-0017). Va de
+# noche y a mano, no en cada PR: baja el modelo (≈ 640 MB) y calcula vectores en CPU. La parte que no
+# necesita modelo (regresión del orden y contrafactual de nombre y contacto) corre en cada PR dentro
+# de `mvn verify`.
+name: matching-eval
+
+on:
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-model:
+    name: Golden dataset with the real model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # La misma imagen y el mismo modelo que el stack local (ADR-0018).
+      OLLAMA_IMAGE: ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+      EVAL_MODEL: qwen3-embedding:0.6b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+      - name: Start Ollama and pull the model
+        run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 "$OLLAMA_IMAGE"
+          for i in $(seq 1 60); do
+            docker exec ollama ollama list >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec ollama ollama pull "$EVAL_MODEL"
+      - name: Evaluate the golden dataset
+        run: >-
+          mvn -B -ntp verify -pl matching-module -am -Djacoco.skip=true
+          -Dsurefire.failIfNoSpecifiedTests=false -Dtest=RealModelEvaluationTest
+          -Deval.ollama.url=http://127.0.0.1:11434 -Deval.model="$EVAL_MODEL"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: matching-evaluation
+          path: matching-module/target/evaluation/
+          if-no-files-found: warn

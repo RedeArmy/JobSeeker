@@ -72,3 +72,7 @@ Ambos leen el mismo CSV de pares etiquetados que `calibrate` (`vacancy_id`, `can
 
 Con datos sintéticos solo demuestran que las guardas se comportan; los parámetros que se publiquen salen de pares reales etiquetados por dos personas (κ ≥ 0,6).
 
+## En CI
+
+- En cada PR, `repo-checks` corre estas pruebas de Python, y `mvn verify` la parte del arnés que no necesita modelo (conjunto dorado y contrafactual, en `matching-module/src/test/java/.../evaluation`).
+- El workflow `matching-eval` (de noche y a mano) usa el modelo real y deja `pairs.csv`, que se puede pasar a `calibrate`. Ver `docs/03-architecture/tdd/matching-module.md` §14.

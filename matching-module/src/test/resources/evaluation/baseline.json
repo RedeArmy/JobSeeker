@@ -1,0 +1,4 @@
+{
+  "nota": "Línea base del orden sobre golden.json. Se cambia a propósito, con el motivo en el commit.",
+  "structured": {"ndcg10": 0.9898, "precision3": 0.5556}
+}
