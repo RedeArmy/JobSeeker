@@ -323,8 +323,23 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
         expected);
   }
 
+  /** Un borrador creado en la web con su habilidad: lo que hace falta para publicarlo. */
+  private record Draft(String id, String path, String version) {}
+
+  private Draft draftWithSkill(UUID recruiter, String title) throws Exception {
+    String job = createdInTheWeb(recruiter, title);
+    String path = "/app/jobs/" + job;
+    return new Draft(job, path, versionIn(addSkill(recruiter, path, "1", status().isOk())));
+  }
+
+  private String move(UUID owner, String path, String to, String version, ResultMatcher expected)
+      throws Exception {
+    return send(
+        post(path + "/transitions").param("to", to).param("version", version), owner, expected);
+  }
+
   @Test
-  void aRecruiterCreatesEditsPublishesAndClosesAPostingOnlyWithTheBrowser() throws Exception {
+  void aRecruiterCreatesADraftOnlyWithTheBrowser() throws Exception {
     UUID recruiter = account(false, true);
     assertThat(screen(get("/app/jobs/mine"), recruiter, status().isOk())).contains("/app/jobs/new");
     String form = screen(get("/app/jobs/new"), recruiter, status().isOk());
@@ -334,21 +349,23 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
     String job = createdInTheWeb(recruiter, "Creada en la web");
     String path = "/app/jobs/" + job;
     String page = screen(get(path + "/manage"), recruiter, status().isOk());
+
     assertThat(page).contains("Creada en la web", "Borrador", "Publicar", "Eliminar la vacante");
     assertSafe(page);
     assertThat(
             jdbc.queryForObject(
                 "select description from job_postings where id = ?::uuid", String.class, job))
         .isEqualTo("Primera línea\nSegunda");
-
     // BR-JOB-02: sin requisito estructurado no se publica.
-    assertThat(
-            send(
-                post(path + "/transitions").param("to", "PUBLISHED").param("version", "1"),
-                recruiter,
-                status().isUnprocessableContent()))
+    assertThat(move(recruiter, path, "PUBLISHED", "1", status().isUnprocessableContent()))
         .contains("al menos una habilidad")
         .doesNotContain("<html");
+  }
+
+  @Test
+  void requirementsAreAddedAndRemovedOneAtATimeOverTheVersionBeingSeen() throws Exception {
+    UUID recruiter = account(false, true);
+    String path = "/app/jobs/" + createdInTheWeb(recruiter, "Con requisitos");
 
     String withSkill = addSkill(recruiter, path, "1", status().isOk());
     assertThat(withSkill).contains("Requisitos actualizados.", "Java · obligatorio");
@@ -366,28 +383,35 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
             recruiter,
             status().isOk());
     assertThat(years).contains("2 años de experiencia como mínimo");
-    String removed =
-        send(
-            delete(path + "/requirements/1").param("version", versionIn(years)),
-            recruiter,
-            status().isOk());
-    assertThat(removed).doesNotContain("2 años de experiencia");
+    assertThat(
+            send(
+                delete(path + "/requirements/1").param("version", versionIn(years)),
+                recruiter,
+                status().isOk()))
+        .doesNotContain("2 años de experiencia");
+  }
+
+  @Test
+  void theDataIsSavedAndAnUnreadableNumberIsExplained() throws Exception {
+    UUID recruiter = account(false, true);
+    Draft draft = draftWithSkill(recruiter, "Editable");
 
     String saved =
         send(
-            put(path + "/details")
+            put(draft.path() + "/details")
                 .param("title", "Título nuevo")
                 .param("description", "Java y SQL")
                 .param("salaryMin", "1000")
                 .param("salaryCurrency", "USD")
                 .param("salaryPeriod", "MONTH")
-                .param("version", versionIn(removed)),
+                .param("version", draft.version()),
             recruiter,
             status().isOk());
+
     assertThat(saved).contains("Datos guardados.", "Título nuevo");
     assertThat(
             send(
-                put(path + "/details")
+                put(draft.path() + "/details")
                     .param("title", "Título nuevo")
                     .param("description", "Java")
                     .param("salaryMin", "mucho")
@@ -395,12 +419,15 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
                 recruiter,
                 status().isUnprocessableContent()))
         .contains("Revisa los valores");
+  }
 
-    String published =
-        send(
-            post(path + "/transitions").param("to", "PUBLISHED").param("version", versionIn(saved)),
-            recruiter,
-            status().isOk());
+  @Test
+  void aPostingIsPublishedPausedAndClosedOnlyWithTheBrowser() throws Exception {
+    UUID recruiter = account(false, true);
+    Draft draft = draftWithSkill(recruiter, "Con ciclo de vida");
+    String path = draft.path();
+
+    String published = move(recruiter, path, "PUBLISHED", draft.version(), status().isOk());
     assertThat(published).contains("La vacante quedó publicada.", "Cerrar la vacante");
     // Publicada, no puede quedarse sin habilidad ni formación.
     assertThat(
@@ -424,13 +451,8 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
             recruiter,
             status().isOk());
     assertThat(reviewing).contains("revisando postulantes", "Volver a contratar");
-    String closed =
-        send(
-            post(path + "/transitions")
-                .param("to", "CLOSED")
-                .param("version", versionIn(reviewing)),
-            recruiter,
-            status().isOk());
+
+    String closed = move(recruiter, path, "CLOSED", versionIn(reviewing), status().isOk());
     assertThat(closed).contains("Reabrir").doesNotContain("Pausar postulaciones");
     assertThat(
             send(

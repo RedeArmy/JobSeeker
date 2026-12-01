@@ -69,7 +69,6 @@ class JobManagementScreenControllerTest {
           },
           command -> view(),
           query -> view(),
-          query -> null,
           command -> {
             replaced.add(command);
             return view();
@@ -124,11 +123,12 @@ class JobManagementScreenControllerTest {
 
   @Test
   void anOldVersionOrAMissingPositionIsRejectedWithoutTouchingTheList() {
-    assertThatThrownBy(
-            () -> controller.addRequirement(principal, id, years(9), new ExtendedModelMap()))
+    var model = new ExtendedModelMap();
+    var outdated = years(9);
+
+    assertThatThrownBy(() -> controller.addRequirement(principal, id, outdated, model))
         .isInstanceOf(StaleStateException.class);
-    assertThatThrownBy(
-            () -> controller.removeRequirement(principal, id, 5, 1L, new ExtendedModelMap()))
+    assertThatThrownBy(() -> controller.removeRequirement(principal, id, 5, 1L, model))
         .isInstanceOf(StaleStateException.class);
     assertThat(replaced).isEmpty();
   }
@@ -136,10 +136,11 @@ class JobManagementScreenControllerTest {
   @Test
   void whoDoesNotManageThePostingDoesNotSeeTheScreen() {
     owned = false;
+    var model = new ExtendedModelMap();
 
-    assertThatThrownBy(() -> controller.manage(principal, id, new ExtendedModelMap()))
+    assertThatThrownBy(() -> controller.manage(principal, id, model))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> controller.manage(principal, "x", new ExtendedModelMap()))
+    assertThatThrownBy(() -> controller.manage(principal, "x", model))
         .isInstanceOf(NotFoundException.class);
   }
 

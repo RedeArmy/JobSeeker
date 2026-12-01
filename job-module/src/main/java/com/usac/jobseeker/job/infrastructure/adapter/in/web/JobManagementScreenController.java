@@ -18,8 +18,6 @@ import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPost
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
-import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsQuery;
-import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsCommand;
@@ -76,7 +74,6 @@ public class JobManagementScreenController {
   private static final String BASE = "/app/jobs";
   private static final String ONE = BASE + "/{id}";
   private static final String ID = "id";
-  private static final String NEW_VIEW = "job/new";
   private static final String PAGE_VIEW = "job/manage";
   private static final String CONTENT_FRAGMENT = "job/manage :: content";
   private static final String ERRORS = "job/manage :: errors";
@@ -87,7 +84,6 @@ public class JobManagementScreenController {
   private final CreateJobPostingUseCase create;
   private final UpdateJobPostingUseCase update;
   private final GetJobPostingUseCase get;
-  private final ListJobPostingsUseCase list;
   private final ManageJobRequirementsUseCase requirements;
   private final TransitionJobPostingUseCase transitions;
   private final SetAcceptingApplicationsUseCase accepting;
@@ -97,7 +93,6 @@ public class JobManagementScreenController {
       CreateJobPostingUseCase create,
       UpdateJobPostingUseCase update,
       GetJobPostingUseCase get,
-      ListJobPostingsUseCase list,
       ManageJobRequirementsUseCase requirements,
       TransitionJobPostingUseCase transitions,
       SetAcceptingApplicationsUseCase accepting,
@@ -105,7 +100,6 @@ public class JobManagementScreenController {
     this.create = create;
     this.update = update;
     this.get = get;
-    this.list = list;
     this.requirements = requirements;
     this.transitions = transitions;
     this.accepting = accepting;
@@ -155,16 +149,6 @@ public class JobManagementScreenController {
           language,
           minProficiency);
     }
-  }
-
-  // La ruta literal gana a `/app/jobs/{id}`: Spring prefiere el patrón más específico.
-  @GetMapping(BASE + "/new")
-  String createForm(Principal principal, Model model) {
-    // Quien no puede publicar no llega a escribir en vano: el listado propio exige la capacidad.
-    list.execute(
-        new ListJobPostingsQuery(caller(principal), ListJobPostingsQuery.Scope.MINE, 0, 1));
-    options(model);
-    return NEW_VIEW;
   }
 
   @PostMapping(BASE)
@@ -412,7 +396,8 @@ public class JobManagementScreenController {
         "requirements", view.requirements().stream().map(JobLabels::requirement).toList());
   }
 
-  private static void options(Model model) {
+  /** Las opciones de los desplegables, comunes al alta y a la gestión. */
+  static void options(Model model) {
     model.addAttribute("modalities", labelled(WorkModality.values(), JobLabels::modality));
     model.addAttribute(
         "periods",

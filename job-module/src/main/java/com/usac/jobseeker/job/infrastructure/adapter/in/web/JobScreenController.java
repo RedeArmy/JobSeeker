@@ -73,6 +73,16 @@ public class JobScreenController {
     return "job/mine";
   }
 
+  // La ruta literal gana a `/app/jobs/{id}`. Quien no puede publicar no llega a escribir en vano:
+  // el listado propio exige la capacidad.
+  @GetMapping("/app/jobs/new")
+  String createForm(Principal principal, Model model) {
+    list.execute(
+        new ListJobPostingsQuery(caller(principal), ListJobPostingsQuery.Scope.MINE, 0, 1));
+    JobManagementScreenController.options(model);
+    return "job/new";
+  }
+
   @GetMapping("/app/jobs/{id}")
   String posting(Principal principal, @PathVariable(ID) String id, Model model) {
     JobPostingView view = get.execute(new GetJobPostingQuery(caller(principal), postingId(id)));
