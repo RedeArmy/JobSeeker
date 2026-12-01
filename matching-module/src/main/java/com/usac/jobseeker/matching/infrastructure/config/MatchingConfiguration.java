@@ -35,6 +35,9 @@ import com.usac.jobseeker.matching.application.usecase.migratealgorithmversion.M
 import com.usac.jobseeker.matching.application.usecase.purgeexpiredprofileviews.ProfileViewRetentionPolicy;
 import com.usac.jobseeker.matching.application.usecase.purgeexpiredprofileviews.PurgeExpiredProfileViewsService;
 import com.usac.jobseeker.matching.application.usecase.purgeexpiredprofileviews.PurgeExpiredProfileViewsUseCase;
+import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.QuerySearchPolicy;
+import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.RankJobsByQueryService;
+import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.RankJobsByQueryUseCase;
 import com.usac.jobseeker.matching.application.usecase.recomputescoresforentity.RecomputeScoresForEntityService;
 import com.usac.jobseeker.matching.application.usecase.recomputescoresforentity.RecomputeScoresForEntityUseCase;
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileService;
@@ -79,7 +82,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * cola acumula hasta que vuelva (NFR-AVAIL-02).
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MatchingProperties.class)
+@EnableConfigurationProperties({MatchingProperties.class, QuerySearchProperties.class})
 class MatchingConfiguration {
 
   @Bean
@@ -114,6 +117,36 @@ class MatchingConfiguration {
         e.numContext(),
         e.keepAlive(),
         e.timeout());
+  }
+
+  // ADR-0023: un cliente aparte, con límite de tiempo corto. No es un bean: el del cálculo de los
+  // vectores guardados sigue siendo el único `EmbeddingClientPort` del contexto.
+  @Bean
+  RankJobsByQueryUseCase rankJobsByQueryUseCase(
+      MatchingProperties properties,
+      QuerySearchProperties search,
+      JdbcEmbeddingRepository jobs,
+      UseCaseMetricsPort metrics) {
+    MatchingProperties.Embedding e = properties.embedding();
+    return new RankJobsByQueryService(
+        new OllamaEmbeddingClient(
+            HttpClient.newBuilder().connectTimeout(search.timeout()).build(),
+            URI.create("http://" + e.host() + ":" + e.port()),
+            e.model(),
+            e.dimensions(),
+            e.numContext(),
+            e.keepAlive(),
+            search.timeout()),
+        jobs,
+        new QuerySearchPolicy(
+            search.neighbours(),
+            search.minSimilarity(),
+            search.maxConcurrent(),
+            search.cooldown(),
+            search.cacheSize(),
+            search.instruction()),
+        metrics,
+        Clock.systemUTC());
   }
 
   @Bean
