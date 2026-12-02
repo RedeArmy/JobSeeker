@@ -247,10 +247,12 @@ class HandleClavarisWebhookServiceTest {
             UUID.randomUUID(), "account.email_changed", account, T0, null, "secreto@example.test");
 
     assertThat(command.toString()).doesNotContain("secreto").contains("account.email_changed");
+    UUID eventId = UUID.randomUUID();
+
     assertThatThrownBy(
             () ->
                 new HandleClavarisWebhookCommand(
-                    UUID.randomUUID(), "account.email_changed", account, T0, null, "sin arroba"))
+                    eventId, "account.email_changed", account, T0, null, "sin arroba"))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

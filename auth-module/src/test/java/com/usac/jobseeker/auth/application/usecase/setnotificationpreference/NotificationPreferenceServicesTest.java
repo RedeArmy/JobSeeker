@@ -71,8 +71,9 @@ class NotificationPreferenceServicesTest {
 
   @Test
   void anUnknownCategoryIsAValidationErrorThatNamesTheFieldNotTheValue() {
-    assertThatThrownBy(
-            () -> set.execute(new SetNotificationPreferenceCommand(account, "secreto", true)))
+    var unknown = new SetNotificationPreferenceCommand(account, "secreto", true);
+
+    assertThatThrownBy(() -> set.execute(unknown))
         .isInstanceOf(ValidationFailedException.class)
         .hasMessageContaining("category")
         .hasMessageNotContaining("secreto");

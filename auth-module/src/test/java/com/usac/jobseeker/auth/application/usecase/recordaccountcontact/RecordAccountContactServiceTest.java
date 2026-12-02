@@ -23,13 +23,13 @@ class RecordAccountContactServiceTest {
       new RecordAccountContactService(contacts, metrics);
   private final AccountId account = new AccountId(UUID.randomUUID());
 
-  private boolean record(String email, boolean verified, Instant at) {
+  private boolean recordLogin(String email, boolean verified, Instant at) {
     return service.execute(new RecordAccountContactCommand(account, email, verified, at));
   }
 
   @Test
   void theFirstLoginSavesTheAddressWithItsVerification() {
-    assertThat(record("  ana@example.test ", true, T0)).isTrue();
+    assertThat(recordLogin("  ana@example.test ", true, T0)).isTrue();
 
     var saved = contacts.find(account).orElseThrow();
     assertThat(saved.email().value()).isEqualTo("ana@example.test");
@@ -40,11 +40,11 @@ class RecordAccountContactServiceTest {
 
   @Test
   void aLaterLoginReplacesItAndAnOlderOrRepeatedOneDoesNot() {
-    record("ana@example.test", false, T0);
+    recordLogin("ana@example.test", false, T0);
 
-    assertThat(record("nueva@example.test", true, T0.plusSeconds(60))).isTrue();
-    assertThat(record("vieja@example.test", false, T0.plusSeconds(30))).isFalse();
-    assertThat(record("igual@example.test", false, T0.plusSeconds(60))).isFalse();
+    assertThat(recordLogin("nueva@example.test", true, T0.plusSeconds(60))).isTrue();
+    assertThat(recordLogin("vieja@example.test", false, T0.plusSeconds(30))).isFalse();
+    assertThat(recordLogin("igual@example.test", false, T0.plusSeconds(60))).isFalse();
 
     assertThat(contacts.find(account).orElseThrow().email().value())
         .isEqualTo("nueva@example.test");
@@ -53,10 +53,10 @@ class RecordAccountContactServiceTest {
 
   @Test
   void noAddressOrAMalformedOneIsIgnoredWithoutFailingTheLogin() {
-    assertThat(record(null, true, T0)).isFalse();
-    assertThat(record("  ", true, T0)).isFalse();
-    assertThat(record("sin arroba", true, T0)).isFalse();
-    assertThat(record("a@b\r\nBcc: x@y", true, T0)).isFalse();
+    assertThat(recordLogin(null, true, T0)).isFalse();
+    assertThat(recordLogin("  ", true, T0)).isFalse();
+    assertThat(recordLogin("sin arroba", true, T0)).isFalse();
+    assertThat(recordLogin("a@b\r\nBcc: x@y", true, T0)).isFalse();
 
     assertThat(contacts.find(account)).isEmpty();
     assertThat(counted).containsExactly("no_email", "no_email", "invalid", "invalid");

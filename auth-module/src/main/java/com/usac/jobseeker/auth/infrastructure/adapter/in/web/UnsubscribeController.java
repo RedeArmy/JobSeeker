@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class UnsubscribeController {
 
-  static final String PATH = "/notificaciones/baja";
+  public static final String PATH = "/notificaciones/baja";
 
   private final UnsubscribeFromNotificationsUseCase unsubscribe;
 

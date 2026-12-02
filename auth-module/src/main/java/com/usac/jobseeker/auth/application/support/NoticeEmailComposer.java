@@ -14,17 +14,22 @@ import java.util.Objects;
  */
 public class NoticeEmailComposer {
 
-  private static final String UNSUBSCRIBE_PATH = "/notificaciones/baja?t=";
-  private static final String PREFERENCES_PATH = "/app/account/notifications";
-
   private final String baseUrl;
+  private final String unsubscribePath;
+  private final String preferencesPath;
   private final UnsubscribeTokenPort tokens;
 
   /**
    * @param baseUrl la URL pública de JobSeeker; vacía = no se pueden armar enlaces
+   * @param unsubscribePath la ruta pública de la baja de un clic; la pone quien la sirve, para que
+   *     el enlace del correo no pueda separarse de la ruta real
+   * @param preferencesPath la ruta de la pantalla de preferencias, por la misma razón
    */
-  public NoticeEmailComposer(String baseUrl, UnsubscribeTokenPort tokens) {
+  public NoticeEmailComposer(
+      String baseUrl, String unsubscribePath, String preferencesPath, UnsubscribeTokenPort tokens) {
     this.baseUrl = baseUrl == null ? "" : withoutTrailingSlashes(baseUrl.strip());
+    this.unsubscribePath = Objects.requireNonNull(unsubscribePath, "unsubscribePath");
+    this.preferencesPath = Objects.requireNonNull(preferencesPath, "preferencesPath");
     this.tokens = Objects.requireNonNull(tokens, "tokens");
   }
 
@@ -46,14 +51,15 @@ public class NoticeEmailComposer {
       body.append(
           "Te enviamos este aviso siempre porque cambia lo que puedes hacer en tu cuenta.\n");
     } else {
-      String unsubscribe = baseUrl + UNSUBSCRIBE_PATH + tokens.issue(account, type.category());
+      String unsubscribe =
+          baseUrl + unsubscribePath + "?t=" + tokens.issue(account, type.category());
       body.append("Si no quieres recibir este tipo de correos, date de baja aquí: ")
           .append(unsubscribe)
           .append('\n');
       headers.put("List-Unsubscribe", "<" + unsubscribe + ">");
       headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
     }
-    body.append("Gestiona tus avisos en ").append(baseUrl).append(PREFERENCES_PATH).append('\n');
+    body.append("Gestiona tus avisos en ").append(baseUrl).append(preferencesPath).append('\n');
     return new EmailMessage(to, "JobSeeker: " + text.subject(), body.toString(), headers);
   }
 

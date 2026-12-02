@@ -79,7 +79,7 @@ class SendNoticeEmailServiceTest {
         contacts,
         preferences,
         sender,
-        new NoticeEmailComposer(baseUrl, tokens),
+        new NoticeEmailComposer(baseUrl, "/baja", "/preferencias", tokens),
         (useCase, outcome) -> counted.add(outcome),
         new SendNoticeEmailService.Settings(Clock.fixed(NOW, ZoneOffset.UTC), requireVerified));
   }
@@ -199,7 +199,7 @@ class SendNoticeEmailServiceTest {
                     contacts,
                     preferences,
                     sender,
-                    new NoticeEmailComposer(baseUrl, tokens),
+                    new NoticeEmailComposer(baseUrl, "/baja", "/preferencias", tokens),
                     (u, o) -> {},
                     new SendNoticeEmailService.Settings(Clock.systemUTC(), true)))
         .hasMessageContaining("deliveries");

@@ -68,14 +68,13 @@ class JdbcAccountContactRepositoryTest {
   void theDatabaseRejectsAnAddressWithSpacesOrLineBreaks() {
     AccountId id = account();
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into account_contacts (account_id, email, email_verified,"
-                            + " source_occurred_at, updated_at) values (:id, :email, true, now(), now())")
-                    .param("id", id.value())
-                    .param("email", "a@b.test\r\nBcc: x@y.test")
-                    .update())
-        .isInstanceOf(DataIntegrityViolationException.class);
+    var insert =
+        jdbc.sql(
+                "insert into account_contacts (account_id, email, email_verified,"
+                    + " source_occurred_at, updated_at) values (:id, :email, true, now(), now())")
+            .param("id", id.value())
+            .param("email", "a@b.test\r\nBcc: x@y.test");
+
+    assertThatThrownBy(insert::update).isInstanceOf(DataIntegrityViolationException.class);
   }
 }

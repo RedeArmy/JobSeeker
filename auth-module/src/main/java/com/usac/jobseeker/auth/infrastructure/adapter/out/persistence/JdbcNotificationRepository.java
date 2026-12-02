@@ -24,8 +24,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class JdbcNotificationRepository
     implements NotificationDeliveryStorePort, NotificationPreferencesStorePort {
 
-  private static final String EMAIL = "EMAIL";
   private static final String NOTICE = "notice";
+  private static final String CATEGORY = "category";
   private static final String ACCOUNT = "account";
   private static final String NOW = "now";
 
@@ -101,7 +101,7 @@ public class JdbcNotificationRepository
             "select coalesce((select enabled from notification_preferences"
                 + " where account_id = :account and category = :category), true)")
         .param(ACCOUNT, account.value())
-        .param("category", category.name())
+        .param(CATEGORY, category.name())
         .query(Boolean.class)
         .single();
   }
@@ -114,7 +114,7 @@ public class JdbcNotificationRepository
         .query(
             (rows, n) ->
                 result.put(
-                    NotificationCategory.valueOf(rows.getString("category")),
+                    NotificationCategory.valueOf(rows.getString(CATEGORY)),
                     rows.getBoolean("enabled")))
         .list();
     return result;
@@ -129,7 +129,7 @@ public class JdbcNotificationRepository
                 + " on conflict (account_id, category) do update set enabled = excluded.enabled,"
                 + " updated_at = excluded.updated_at")
         .param(ACCOUNT, account.value())
-        .param("category", category.name())
+        .param(CATEGORY, category.name())
         .param("enabled", enabled)
         .param(NOW, utc(now))
         .update();

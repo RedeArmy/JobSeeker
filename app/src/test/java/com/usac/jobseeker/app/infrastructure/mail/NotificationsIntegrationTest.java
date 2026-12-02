@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Los avisos por correo de punta a punta (ADR-0022, `tdd/notifications.md`): un aviso se crea, la
@@ -126,6 +127,23 @@ class NotificationsIntegrationTest {
         .body();
   }
 
+  // La ficha usa letras, dígitos, punto, guion y guion bajo: se lee hasta el primer otro carácter.
+  private static boolean isTokenCharacter(char c) {
+    return Character.isLetterOrDigit(c) || c == '.' || c == '-' || c == '_';
+  }
+
+  // El primer mensaje del listado de Mailpit; se lee el JSON, no se busca con una expresión
+  // regular.
+  private static String firstMessageId(String listing) {
+    return JsonMapper.builder()
+        .build()
+        .readTree(listing)
+        .path("messages")
+        .path(0)
+        .path("ID")
+        .asString();
+  }
+
   private static String inboxOf(String address) throws Exception {
     return mailpit(
         "/api/v1/search?query=" + URLEncoder.encode("to:" + address, StandardCharsets.UTF_8));
@@ -147,7 +165,7 @@ class NotificationsIntegrationTest {
     assertThat(deliveryOf(ana)).isEqualTo("SENT:");
     String inbox = inboxOf(address);
     assertThat(inbox).contains(address).contains("JobSeeker: un colega te pide ser su respaldo");
-    String id = inbox.replaceAll("(?s).*?\"ID\":\"([^\"]+)\".*", "$1");
+    String id = firstMessageId(inbox);
     assertThat(mailpit("/api/v1/message/" + id))
         .contains("Un colega te pide ser su reclutador de respaldo.")
         .contains(BASE_URL + "/app/home");
@@ -174,9 +192,15 @@ class NotificationsIntegrationTest {
 
   private String unsubscribeTokenOf(String address) throws Exception {
     String inbox = inboxOf(address);
-    String id = inbox.replaceAll("(?s).*?\"ID\":\"([^\"]+)\".*", "$1");
+    String id = firstMessageId(inbox);
     String body = mailpit("/api/v1/message/" + id);
-    return body.replaceAll("(?s).*notificaciones/baja\\?t=([A-Za-z0-9_.\\-]+).*", "$1");
+    String marker = "notificaciones/baja?t=";
+    int start = body.indexOf(marker) + marker.length();
+    int end = start;
+    while (end < body.length() && isTokenCharacter(body.charAt(end))) {
+      end++;
+    }
+    return body.substring(start, end);
   }
 
   @Test

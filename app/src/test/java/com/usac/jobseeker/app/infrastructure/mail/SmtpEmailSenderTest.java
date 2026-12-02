@@ -22,6 +22,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * El adaptador SMTP contra un Mailpit real (ADR-0022): el mismo servidor que usa el desarrollo
@@ -65,6 +66,18 @@ class SmtpEmailSenderTest {
         clock);
   }
 
+  // El primer mensaje del listado de Mailpit; se lee el JSON, no se busca con una expresión
+  // regular.
+  private static String firstMessageId(String listing) {
+    return JsonMapper.builder()
+        .build()
+        .readTree(listing)
+        .path("messages")
+        .path(0)
+        .path("ID")
+        .asString();
+  }
+
   private static String received(String path) throws Exception {
     return HttpClient.newHttpClient()
         .send(
@@ -91,7 +104,7 @@ class SmtpEmailSenderTest {
 
     String list = received("/api/v1/search?query=" + "to:" + to);
     assertThat(list).contains(to).contains("JobSeeker: tienes una invitación");
-    String id = list.replaceAll("(?s).*?\"ID\":\"([^\"]+)\".*", "$1");
+    String id = firstMessageId(list);
     assertThat(received("/api/v1/message/" + id)).contains("Revísala en «Invitaciones».");
     assertThat(received("/api/v1/message/" + id + "/headers"))
         .contains("List-Unsubscribe")
@@ -105,9 +118,9 @@ class SmtpEmailSenderTest {
         new SmtpEmailSender(
             sender("127.0.0.1", 1), "no-reply@jobseeker.test", 0, Clock.systemUTC());
 
-    assertThatThrownBy(
-            () ->
-                sender.send(new EmailMessage("secreto@example.test", "Asunto", "Cuerpo", Map.of())))
+    var message = new EmailMessage("secreto@example.test", "Asunto", "Cuerpo", Map.of());
+
+    assertThatThrownBy(() -> sender.send(message))
         .isInstanceOf(EmailDeliveryException.class)
         .hasMessageNotContaining("secreto")
         .hasCauseInstanceOf(org.springframework.mail.MailException.class);

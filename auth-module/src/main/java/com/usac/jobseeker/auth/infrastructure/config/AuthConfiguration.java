@@ -84,6 +84,8 @@ import com.usac.jobseeker.auth.domain.model.LegalDocument;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.AccountAnonymizedConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.SendNoticeEmailConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.web.NotificationPreferencesScreenController;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.web.UnsubscribeController;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountContactRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
@@ -182,7 +184,11 @@ class AuthConfiguration {
           "NOTIFICATIONS_BASE_URL es obligatoria con jobseeker.auth.notifications.required");
     }
     // Sin clave real no hay baja posible: no se arman enlaces.
-    return new NoticeEmailComposer(hasKey && hasUrl ? notifications.baseUrl() : "", tokens);
+    return new NoticeEmailComposer(
+        hasKey && hasUrl ? notifications.baseUrl() : "",
+        UnsubscribeController.PATH,
+        NotificationPreferencesScreenController.PATH,
+        tokens);
   }
 
   // El proveedor de correo lo aporta `app` (ADR-0022); sin él, `NONE` y los avisos se omiten.

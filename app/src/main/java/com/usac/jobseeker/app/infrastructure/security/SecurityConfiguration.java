@@ -264,9 +264,10 @@ class SecurityConfiguration {
                     .addLogoutHandler(new RevokingLogoutHandler(livenessStore, refreshTokens))
                     .logoutSuccessHandler(logoutSuccess))
         // La baja del correo no lleva token CSRF: la hace un cliente de correo sin sesión (RFC
-        // 8058) y
-        // la ficha firmada del enlace es la autorización (ADR-0022, decisión 6).
-        .csrf(csrf -> csrf.ignoringRequestMatchers("/notificaciones/baja"))
+        // 8058)
+        // y la ficha firmada del enlace es la autorización (ADR-0022, decisión 6). Solo se exime
+        // esa ruta, que no usa la sesión y solo permite la baja de quien trae su propia ficha.
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/notificaciones/baja")) // NOSONAR (S4502)
         .headers(WebHeaders::apply)
         .requestCache(c -> c.requestCache(pagesToReturnTo()))
         .exceptionHandling(

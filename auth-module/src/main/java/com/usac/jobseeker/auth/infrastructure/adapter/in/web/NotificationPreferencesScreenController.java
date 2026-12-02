@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class NotificationPreferencesScreenController {
 
-  private static final String PATH = "/app/account/notifications";
+  public static final String PATH = "/app/account/notifications";
 
   private final GetNotificationPreferencesUseCase get;
   private final SetNotificationPreferenceUseCase set;

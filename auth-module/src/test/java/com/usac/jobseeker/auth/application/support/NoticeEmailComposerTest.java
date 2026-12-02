@@ -27,7 +27,11 @@ class NoticeEmailComposerTest {
         }
       };
   private final NoticeEmailComposer composer =
-      new NoticeEmailComposer("https://jobseeker.example///", tokens);
+      new NoticeEmailComposer(
+          "https://jobseeker.example///",
+          "/notificaciones/baja",
+          "/app/account/notifications",
+          tokens);
 
   private EmailMessage compose(NoticeType type) {
     return composer.compose("ana@example.test", account, type);
@@ -74,7 +78,7 @@ class NoticeEmailComposerTest {
   @Test
   void withoutAPublicUrlItIsNotReady() {
     assertThat(composer.ready()).isTrue();
-    assertThat(new NoticeEmailComposer("  ", tokens).ready()).isFalse();
-    assertThat(new NoticeEmailComposer(null, tokens).ready()).isFalse();
+    assertThat(new NoticeEmailComposer("  ", "/b", "/p", tokens).ready()).isFalse();
+    assertThat(new NoticeEmailComposer(null, "/b", "/p", tokens).ready()).isFalse();
   }
 }
