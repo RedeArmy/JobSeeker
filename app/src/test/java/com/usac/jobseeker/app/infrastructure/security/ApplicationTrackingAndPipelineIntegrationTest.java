@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeProfileDataCommand;
 import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeProfileDataUseCase;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -314,11 +316,10 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
   }
 
   // La bandeja la vacía el sondeador real de este contexto: se espera a que atienda los eventos.
-  private void awaitHandled(String application, long events) throws InterruptedException {
-    for (int i = 0; i < 150 && handledStatusChanges(application) < events; i++) {
-      Thread.sleep(100);
-    }
-    assertThat(handledStatusChanges(application)).isEqualTo(events);
+  private void awaitHandled(String application, long events) {
+    await()
+        .atMost(Duration.ofSeconds(15))
+        .untilAsserted(() -> assertThat(handledStatusChanges(application)).isEqualTo(events));
   }
 
   private void pilotFor(UUID candidate) throws Exception {
