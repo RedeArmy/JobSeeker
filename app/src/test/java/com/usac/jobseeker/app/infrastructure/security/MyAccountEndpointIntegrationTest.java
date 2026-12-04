@@ -7,23 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,53 +25,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * tokens firmados de verdad, Postgres y Redis reales. Comprueba lo que todo endpoint debe tener:
  * autenticación, autorización por cuenta, límite de tasa, métrica de negocio y log estructurado.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
-@Import(InfrastructureTestConfiguration.class)
-class MyAccountEndpointIntegrationTest {
+class MyAccountEndpointIntegrationTest extends RateLimitedIntegrationTest {
 
   private static final String URL = "/api/v1/me";
-  private static final int READ_CAPACITY = 3;
-
-  private static final StubIssuer ISSUER = startIssuer();
-  private static final TestTokens KEYS = TestTokens.withKey("kid-me");
-
-  private static StubIssuer startIssuer() {
-    try {
-      return new StubIssuer();
-    } catch (java.io.IOException failure) {
-      throw new IllegalStateException(failure);
-    }
-  }
-
-  @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.clavaris.issuer-uri", ISSUER::issuerUri);
-    registry.add("jobseeker.auth.clavaris.client-id", () -> TestTokens.CLIENT_ID);
-    registry.add("jobseeker.auth.clavaris.client-secret", () -> "secreto-de-prueba");
-    // El límite de tasa se enciende aquí y con una ráfaga corta para poder agotarla.
-    registry.add("jobseeker.ratelimit.enabled", () -> "true");
-    registry.add(
-        "jobseeker.ratelimit.policies.read.capacity", () -> Integer.toString(READ_CAPACITY));
-    registry.add(
-        "jobseeker.ratelimit.policies.read.refill-tokens", () -> Integer.toString(READ_CAPACITY));
-  }
-
-  @AfterAll
-  static void stop() {
-    ISSUER.close();
-  }
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MeterRegistry meters;
-
-  @BeforeEach
-  void publishTheKeys() {
-    ISSUER.jwks = KEYS.jwks();
-    ISSUER.jwksStatus = 200;
-  }
 
   private String tokenOf(UUID account) {
     return KEYS.token(ISSUER.issuerUri(), Instant.now()).subject(account.toString()).build();

@@ -5,70 +5,30 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
-import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestComponent;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * La API con la configuración que el MVP deja vacía: un origen CORS permitido y audiencias propias
  * (un cliente móvil). Comprueba que abrir la API es explícito y que no se abre nada más.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({InfrastructureTestConfiguration.class, ApiConfiguredIntegrationTest.TestEndpoints.class})
-class ApiConfiguredIntegrationTest {
+class ApiConfiguredIntegrationTest extends ApiChainIntegrationTest {
 
-  private static final String ALLOWED_ORIGIN = "https://app.ejemplo.test";
-  private static final StubIssuer ISSUER = startIssuer();
-  private static final TestTokens KEYS = TestTokens.withKey("kid-configurada");
-
-  private static StubIssuer startIssuer() {
-    try {
-      return new StubIssuer();
-    } catch (java.io.IOException failure) {
-      throw new IllegalStateException(failure);
-    }
-  }
-
+  // Propias de esta prueba y por eso un contexto aparte (TD-017): con audiencias configuradas el
+  // `client_id` ya no vale, y la cadena por defecto lo necesita.
   @DynamicPropertySource
-  static void configure(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.clavaris.issuer-uri", ISSUER::issuerUri);
-    registry.add("jobseeker.auth.clavaris.client-id", () -> TestTokens.CLIENT_ID);
-    registry.add("jobseeker.auth.clavaris.client-secret", () -> "secreto-de-prueba");
-    registry.add("jobseeker.auth.api.allowed-origins", () -> ALLOWED_ORIGIN);
+  static void audiences(DynamicPropertyRegistry registry) {
     registry.add("jobseeker.auth.api.allowed-audiences", () -> "app-movil, app-web");
   }
 
-  @AfterAll
-  static void stop() {
-    ISSUER.close();
-  }
-
   @Autowired private MockMvc mvc;
-
-  @BeforeEach
-  void publishTheKeys() {
-    ISSUER.jwks = KEYS.jwks();
-  }
 
   private MockHttpServletRequestBuilder whoAmI(String audience) {
     String token =
@@ -156,22 +116,5 @@ class ApiConfiguredIntegrationTest {
                 .header("Access-Control-Request-Method", "GET")
                 .header("Access-Control-Request-Headers", "x-cabecera-rara"))
         .andExpect(status().isForbidden());
-  }
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class TestEndpoints {
-    @Bean
-    PingController pingController() {
-      return new PingController();
-    }
-  }
-
-  @RestController
-  @TestComponent
-  static class PingController {
-    @GetMapping("/api/v1/test/ping")
-    Map<String, Object> ping(HttpServletRequest request) {
-      return Map.of("ok", CurrentActor.from(request).isPresent());
-    }
   }
 }

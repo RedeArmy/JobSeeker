@@ -8,81 +8,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
-import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestComponent;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * La cadena de la API completa (ADR-0020, superficie B): los filtros reales de Spring Security,
  * tokens firmados con RSA de verdad, un emisor que sirve el JWKS y la base de datos real. Dos rutas
  * de prueba hacen visible a quién ve la aplicación; no existen en el código de producción.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({InfrastructureTestConfiguration.class, ApiBearerChainIntegrationTest.TestEndpoints.class})
-class ApiBearerChainIntegrationTest {
+class ApiBearerChainIntegrationTest extends ApiChainIntegrationTest {
 
-  private static final StubIssuer ISSUER = startIssuer();
-  private static final TestTokens KEYS = TestTokens.withKey("kid-integracion");
   private static final TestTokens UNPUBLISHED = TestTokens.withKey("kid-no-publicada");
-
-  private static StubIssuer startIssuer() {
-    try {
-      return new StubIssuer();
-    } catch (java.io.IOException failure) {
-      throw new IllegalStateException(failure);
-    }
-  }
-
-  @DynamicPropertySource
-  static void clavaris(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.clavaris.issuer-uri", ISSUER::issuerUri);
-    registry.add("jobseeker.auth.clavaris.client-id", () -> TestTokens.CLIENT_ID);
-    registry.add("jobseeker.auth.clavaris.client-secret", () -> "secreto-de-prueba");
-    registry.add("jobseeker.auth.clavaris.read-timeout", () -> "1s");
-  }
-
-  @AfterAll
-  static void stop() {
-    ISSUER.close();
-  }
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
-
-  @BeforeEach
-  void publishTheKeys() {
-    ISSUER.jwks = KEYS.jwks();
-    ISSUER.jwksStatus = 200;
-  }
 
   private TestTokens.Builder token() {
     return KEYS.token(ISSUER.issuerUri(), Instant.now());
@@ -339,7 +291,7 @@ class ApiBearerChainIntegrationTest {
   }
 
   @Test
-  void aPreflightFromAnyOriginIsRejectedWhileNoOriginIsConfigured() throws Exception {
+  void aPreflightFromAnOriginNotConfiguredIsRejected() throws Exception {
     MvcResult result =
         mvc.perform(
                 options("/api/v1/test/whoami")
@@ -390,32 +342,4 @@ class ApiBearerChainIntegrationTest {
   }
 
   // ---- rutas de prueba: no existen en producción ----
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class TestEndpoints {
-    @Bean
-    ProbeController probeController() {
-      return new ProbeController();
-    }
-  }
-
-  @RestController
-  @TestComponent
-  static class ProbeController {
-
-    @GetMapping("/api/v1/test/whoami")
-    Map<String, Object> whoAmI(HttpServletRequest request) {
-      var actor = CurrentActor.from(request).orElseThrow();
-      return Map.of(
-          "id",
-          actor.id().toString(),
-          "capabilities",
-          actor.capabilities().stream().map(Enum::name).sorted().toList());
-    }
-
-    @PostMapping("/api/v1/test/echo")
-    Map<String, Object> echo(HttpServletRequest request) {
-      return Map.of("ok", CurrentActor.from(request).isPresent());
-    }
-  }
 }

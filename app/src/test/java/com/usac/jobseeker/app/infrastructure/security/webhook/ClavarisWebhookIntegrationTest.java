@@ -6,12 +6,10 @@ import static org.mockito.Mockito.reset;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
 import com.usac.jobseeker.app.infrastructure.outbox.OutboxPoller;
-import com.usac.jobseeker.app.infrastructure.outbox.WithoutOutboxScheduler;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import com.usac.jobseeker.app.infrastructure.security.liveness.LivenessStore;
 import com.usac.jobseeker.app.infrastructure.security.liveness.VaultingAuthorizedClientRepository;
-import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,16 +24,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -46,23 +38,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * entrega auténtica cierra las sesiones, que una repetida no se aplica dos veces y que ninguna
  * forma de entrega falsa o dañada tiene efecto alguno.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(InfrastructureTestConfiguration.class)
 // El sondeo se dispara a mano para que cada prueba controle cuándo ocurre.
-@WithoutOutboxScheduler
-class ClavarisWebhookIntegrationTest {
+class ClavarisWebhookIntegrationTest extends ManualOutboxIntegrationTest {
 
   private static final String URL = "/api/v1/webhooks/clavaris";
-  private static final String SECRET = "whsec-de-prueba-vigente";
-  private static final String PREVIOUS = "whsec-de-prueba-anterior";
-
-  @DynamicPropertySource
-  static void webhook(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.webhook.secret", () -> SECRET);
-    registry.add("jobseeker.auth.webhook.previous-secret", () -> PREVIOUS);
-    registry.add("jobseeker.auth.webhook.max-body-bytes", () -> "2048");
-  }
+  private static final String SECRET = WEBHOOK_SECRET;
+  private static final String PREVIOUS = WEBHOOK_PREVIOUS_SECRET;
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
@@ -70,7 +51,6 @@ class ClavarisWebhookIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private RedisIndexedSessionRepository sessions;
   @Autowired private LivenessStore liveness;
-  @MockitoSpyBean private DomainEventPublisherPort publisher;
 
   private UUID account;
 

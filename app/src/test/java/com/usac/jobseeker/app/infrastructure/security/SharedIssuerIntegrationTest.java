@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * Base de las pruebas que solo necesitan un Clavaris falso (TD-017). Spring reutiliza un contexto
@@ -19,20 +20,22 @@ import org.springframework.test.context.DynamicPropertySource;
  *
  * <p>Una subclase que declare propiedades propias vuelve a tener su contexto: lo que se añada aquí
  * debe ser inocuo para todas (por eso los operadores y los topes de publicación, que solo notan las
- * pruebas que los usan).
+ * pruebas que los usan). Las configuraciones que de verdad cambian el comportamiento tienen su
+ * propia base, una por grupo: {@link ApiChainIntegrationTest}, {@link RateLimitedIntegrationTest} y
+ * {@link ManualOutboxIntegrationTest}. Es pública para que la extiendan pruebas de otros paquetes.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(InfrastructureTestConfiguration.class)
-abstract class SharedIssuerIntegrationTest {
+public abstract class SharedIssuerIntegrationTest {
 
   /** Un solo emisor por JVM: se cierra con ella, porque lo usan contextos que viven en caché. */
-  static final StubIssuer ISSUER = startIssuer();
+  protected static final StubIssuer ISSUER = startIssuer();
 
-  static final TestTokens KEYS = TestTokens.withKey("kid-shared");
+  protected static final TestTokens KEYS = TestTokens.withKey("kid-shared");
 
   /** La cuenta operadora de la plataforma en estas pruebas (`jobseeker.auth.operators`). */
-  static final UUID OPERATOR = UUID.fromString("0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e");
+  protected static final UUID OPERATOR = UUID.fromString("0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e");
 
   private static StubIssuer startIssuer() {
     try {
@@ -43,6 +46,15 @@ abstract class SharedIssuerIntegrationTest {
       throw new IllegalStateException(failure);
     }
   }
+
+  /**
+   * La resolución real del actor, espiada para contar cuántas veces se consulta por petición
+   * (TD-004). El espía delega en el *bean* real y es inocuo para las demás; declararlo aquí evita
+   * que la prueba que lo usa arranque su propio contexto (TD-017).
+   */
+  @MockitoSpyBean(name = "resolveActorUseCase")
+  protected com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase
+      realResolution;
 
   @DynamicPropertySource
   static void sharedIssuerProperties(DynamicPropertyRegistry registry) {

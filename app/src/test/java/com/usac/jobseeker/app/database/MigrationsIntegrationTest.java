@@ -3,8 +3,7 @@ package com.usac.jobseeker.app.database;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
-import com.usac.jobseeker.app.infrastructure.outbox.WithoutOutboxScheduler;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,9 +14,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -26,12 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * esquema resultante y su comportamiento (ADR-0027, decisión 10). Es la validación más fiel del
  * SQL: lo ejecuta el mismo motor que producción.
  */
-@SpringBootTest
-@Import(InfrastructureTestConfiguration.class)
 // El sondeador real reclamaría y procesaría las filas PENDING que estas pruebas insertan para
 // comprobar el reclamo concurrente, y la prueba fallaría solo cuando la máquina va lenta.
-@WithoutOutboxScheduler
-class MigrationsIntegrationTest {
+class MigrationsIntegrationTest extends ManualOutboxIntegrationTest {
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ApplicationContext context;

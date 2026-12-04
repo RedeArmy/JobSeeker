@@ -2,22 +2,17 @@ package com.usac.jobseeker.app.infrastructure.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
 /**
  * Lo que se exige a todo consumidor registrado, comprobado sobre los beans reales: así quien añada
  * uno nuevo (los de `matching`, por ejemplo) no puede olvidar lo que la deduplicación necesita.
  */
-@SpringBootTest
-@Import(InfrastructureTestConfiguration.class)
-@WithoutOutboxScheduler
-class OutboxConsumersContractIntegrationTest {
+class OutboxConsumersContractIntegrationTest extends ManualOutboxIntegrationTest {
 
   @Autowired private List<OutboxEventConsumer> consumers;
 

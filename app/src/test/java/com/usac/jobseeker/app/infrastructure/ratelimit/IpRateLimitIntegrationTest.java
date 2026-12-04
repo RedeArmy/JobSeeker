@@ -4,19 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
+import com.usac.jobseeker.app.infrastructure.security.RateLimitedIntegrationTest;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -25,24 +20,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * tienen cuenta que identificar. Cierran la deuda que dejó el sub-paso 4.5: el receptor no tenía
  * límite alguno.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(InfrastructureTestConfiguration.class)
-class IpRateLimitIntegrationTest {
+class IpRateLimitIntegrationTest extends RateLimitedIntegrationTest {
 
-  private static final String SECRET = "whsec-limite";
-  private static final int BURST = 3;
-
-  @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.ratelimit.enabled", () -> "true");
-    registry.add("jobseeker.ratelimit.policies.webhook.capacity", () -> Integer.toString(BURST));
-    registry.add(
-        "jobseeker.ratelimit.policies.webhook.refill-tokens", () -> Integer.toString(BURST));
-    registry.add("jobseeker.ratelimit.policies.login.capacity", () -> "2");
-    registry.add("jobseeker.ratelimit.policies.login.refill-tokens", () -> "2");
-    registry.add("jobseeker.auth.webhook.secret", () -> SECRET);
-  }
+  private static final String SECRET = WEBHOOK_SECRET;
+  private static final int BURST = WEBHOOK_BURST;
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
