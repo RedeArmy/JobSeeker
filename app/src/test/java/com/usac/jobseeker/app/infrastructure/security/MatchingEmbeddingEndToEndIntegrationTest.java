@@ -7,23 +7,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -34,86 +27,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * llega texto redactado, que un perfil oculto o anonimizado deja de ser recuperable y que un Ollama
  * caído no pierde el trabajo.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
-@Import(InfrastructureTestConfiguration.class)
-@com.usac.jobseeker.app.infrastructure.outbox.WithoutOutboxScheduler
-class MatchingEmbeddingEndToEndIntegrationTest {
+class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTest {
 
   private static final String PROFILE = "/api/v1/me/professional-profile";
   private static final String CANDIDATE = "/api/v1/me/candidate-profile";
-
-  private static final StubIssuer ISSUER = startIssuer();
-  private static final java.util.concurrent.atomic.AtomicInteger OLLAMA_CALLS =
-      new java.util.concurrent.atomic.AtomicInteger();
-  private static final java.util.List<String> OLLAMA_BODIES =
-      new java.util.concurrent.CopyOnWriteArrayList<>();
-  private static volatile int ollamaStatus = 200;
-  private static final com.sun.net.httpserver.HttpServer OLLAMA = startOllama();
-  private static final TestTokens KEYS = TestTokens.withKey("kid-matching");
-
-  private static com.sun.net.httpserver.HttpServer startOllama() {
-    try {
-      var server =
-          com.sun.net.httpserver.HttpServer.create(
-              new java.net.InetSocketAddress("localhost", 0), 0);
-      server.createContext(
-          "/api/embed",
-          exchange -> {
-            OLLAMA_BODIES.add(
-                new String(
-                    exchange.getRequestBody().readAllBytes(),
-                    java.nio.charset.StandardCharsets.UTF_8));
-            OLLAMA_CALLS.incrementAndGet();
-            String vector =
-                "[" + String.join(",", java.util.Collections.nCopies(1024, "0.001")) + "]";
-            byte[] answer =
-                ("{\"embeddings\":[" + vector + "]}")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(ollamaStatus, ollamaStatus == 200 ? answer.length : -1);
-            if (ollamaStatus == 200) {
-              exchange.getResponseBody().write(answer);
-            }
-            exchange.close();
-          });
-      server.start();
-      return server;
-    } catch (java.io.IOException failure) {
-      throw new IllegalStateException(failure);
-    }
-  }
-
-  private static StubIssuer startIssuer() {
-    try {
-      return new StubIssuer();
-    } catch (java.io.IOException failure) {
-      throw new IllegalStateException(failure);
-    }
-  }
-
-  @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.clavaris.issuer-uri", ISSUER::issuerUri);
-    registry.add("jobseeker.auth.clavaris.client-id", () -> TestTokens.CLIENT_ID);
-    registry.add("jobseeker.auth.clavaris.client-secret", () -> "secreto-de-prueba");
-    registry.add("jobseeker.matching.embedding.host", () -> "localhost");
-    registry.add("jobseeker.matching.embedding.port", () -> OLLAMA.getAddress().getPort());
-    registry.add("jobseeker.matching.queue.window", () -> "0s");
-    // Las pruebas entregan eventos y procesan la cola a mano (deliverEvents, runWorker). Si los
-    // trabajadores programados siguieran activos, podrían reservar un evento antes que la llamada
-    // manual, que lo saltaría (SKIP LOCKED), y la prueba seguiría sin él: fallaba de forma
-    // intermitente. Con una hora de intervalo solo corren al arrancar, cuando aún no hay datos.
-    registry.add("jobseeker.outbox.poll-interval", () -> "1h");
-    registry.add("jobseeker.matching.queue.poll-interval", () -> "1h");
-    registry.add("jobseeker.matching.scoring.maintenance-interval", () -> "1h");
-  }
-
-  @AfterAll
-  static void stop() {
-    ISSUER.close();
-    OLLAMA.stop(0);
-  }
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;

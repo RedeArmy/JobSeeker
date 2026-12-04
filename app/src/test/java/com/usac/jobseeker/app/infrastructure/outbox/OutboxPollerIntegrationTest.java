@@ -2,7 +2,7 @@ package com.usac.jobseeker.app.infrastructure.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -21,8 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,10 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * La bandeja de salida contra Postgres real (ADR-0016): entrega al menos una vez, reintentos con
  * retroceso, FAILED al agotar intentos, `SKIP LOCKED` entre sondeadores y purga por retención.
  */
-@SpringBootTest
-@Import(InfrastructureTestConfiguration.class)
-@WithoutOutboxScheduler
-class OutboxPollerIntegrationTest {
+class OutboxPollerIntegrationTest extends ManualOutboxIntegrationTest {
 
   private static final String TYPE = "prueba.evento";
   @Autowired private OutboxConfiguration.OutboxScheduler scheduler;

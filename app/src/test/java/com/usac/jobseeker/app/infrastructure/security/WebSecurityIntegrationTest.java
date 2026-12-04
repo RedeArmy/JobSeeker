@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,9 +19,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
@@ -34,17 +30,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * La cadena web (ADR-0020, superficie A) y las dos cadenas que aún nacen cerradas, sobre el
  * contexto completo con Postgres y Redis reales. La identidad se simula con `oidcLogin()`; el flujo
- * real contra Clavaris se valida aparte, en local.
+ * real contra Clavaris se valida aparte, en local. Comparte el emisor falso y su contexto con las
+ * demás pruebas que no necesitan otra configuración (TD-017).
  */
-@SpringBootTest(
-    properties = {
-      "jobseeker.auth.clavaris.issuer-uri=http://clavaris.test/o/org",
-      "jobseeker.auth.clavaris.client-id=client-de-prueba",
-      "jobseeker.auth.clavaris.client-secret=secreto"
-    })
-@AutoConfigureMockMvc
-@Import(InfrastructureTestConfiguration.class)
-class WebSecurityIntegrationTest {
+class WebSecurityIntegrationTest extends SharedIssuerIntegrationTest {
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
@@ -78,7 +67,7 @@ class WebSecurityIntegrationTest {
         .andExpect(
             header()
                 .string(
-                    "Location", "http://clavaris.test/o/org/register?clientId=client-de-prueba"));
+                    "Location", ISSUER.issuerUri() + "/register?clientId=" + TestTokens.CLIENT_ID));
   }
 
   @Test

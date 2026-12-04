@@ -9,9 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
 import com.usac.jobseeker.app.infrastructure.outbox.OutboxPoller;
-import com.usac.jobseeker.app.infrastructure.outbox.WithoutOutboxScheduler;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.net.URI;
@@ -21,21 +20,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -43,38 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
  * bandeja lo entrega, el correo llega a un Mailpit real, y la baja de un clic y las preferencias lo
  * detienen. Con la aplicación completa, Postgres y Redis reales.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(InfrastructureTestConfiguration.class)
 // El sondeo se dispara a mano para que cada prueba controle cuándo ocurre.
-@WithoutOutboxScheduler
-class NotificationsIntegrationTest {
-
-  private static final String BASE_URL = "https://jobseeker.example";
-  private static final GenericContainer<?> MAILPIT =
-      new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.34.0"))
-          .withExposedPorts(1025, 8025)
-          .waitingFor(Wait.forHttp("/readyz").forPort(8025));
-
-  @BeforeAll
-  static void start() {
-    MAILPIT.start();
-  }
-
-  @AfterAll
-  static void stop() {
-    MAILPIT.stop();
-  }
-
-  @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.mail.host", MAILPIT::getHost);
-    registry.add("jobseeker.mail.port", () -> MAILPIT.getMappedPort(1025));
-    registry.add("jobseeker.mail.from", () -> "no-reply@jobseeker.test");
-    registry.add("jobseeker.auth.notifications.base-url", () -> BASE_URL);
-    registry.add("jobseeker.auth.notifications.unsubscribe-key", () -> "clave-de-prueba-larga");
-    registry.add("jobseeker.auth.notifications.require-verified-email", () -> "true");
-  }
+class NotificationsIntegrationTest extends ManualOutboxIntegrationTest {
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;

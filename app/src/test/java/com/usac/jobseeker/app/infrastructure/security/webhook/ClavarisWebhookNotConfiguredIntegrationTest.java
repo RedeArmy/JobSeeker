@@ -12,21 +12,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Sin secreto el receptor está cerrado: ni siquiera una firma bien formada pasa. */
+/**
+ * Sin secreto el receptor está cerrado: ni siquiera una firma bien formada pasa. El secreto vacío
+ * viene de las propiedades de prueba, así que comparte el contexto común (TD-017).
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(InfrastructureTestConfiguration.class)
 class ClavarisWebhookNotConfiguredIntegrationTest {
-
-  @DynamicPropertySource
-  static void noSecret(DynamicPropertyRegistry registry) {
-    registry.add("jobseeker.auth.webhook.secret", () -> "");
-    registry.add("jobseeker.auth.webhook.previous-secret", () -> "");
-  }
 
   @Autowired private MockMvc mvc;
 

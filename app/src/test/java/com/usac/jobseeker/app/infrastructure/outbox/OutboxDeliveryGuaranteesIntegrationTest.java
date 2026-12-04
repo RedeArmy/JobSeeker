@@ -2,7 +2,7 @@ package com.usac.jobseeker.app.infrastructure.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.usac.jobseeker.app.InfrastructureTestConfiguration;
+import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTest;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -24,8 +24,6 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,10 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       versión va primero y un reintento en espera no bloquea a los siguientes.
  * </ul>
  */
-@SpringBootTest
-@Import(InfrastructureTestConfiguration.class)
-@WithoutOutboxScheduler
-class OutboxDeliveryGuaranteesIntegrationTest {
+class OutboxDeliveryGuaranteesIntegrationTest extends ManualOutboxIntegrationTest {
 
   private static final String TYPE = "prueba.garantia";
 

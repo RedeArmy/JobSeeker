@@ -30,11 +30,6 @@ class ActorResolutionPerRequestIntegrationTest extends SharedIssuerIntegrationTe
   private static final String CANDIDATE = "/api/v1/me/candidate-profile";
   private static final String BASE = "{\"contactEmail\":\"ana@example.test\",\"version\":%d}";
 
-  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-      name = "resolveActorUseCase")
-  private com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase
-      realResolution;
-
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MeterRegistry meters;
