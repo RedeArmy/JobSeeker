@@ -1,9 +1,12 @@
 package com.usac.jobseeker.matching.evaluation;
 
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.EmbeddableText;
 import com.usac.jobseeker.matching.domain.model.EmbeddingVector;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.service.CanonicalJobComposer;
 import com.usac.jobseeker.matching.domain.service.CanonicalProfileComposer;
+import com.usac.jobseeker.matching.domain.service.ExperienceTexts;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,12 +24,17 @@ final class ModelEvaluation {
   /** Cuánto cambia el puntaje al cambiar solo el género, en puntos. */
   record Gender(double meanAbsolute, double worst, int pairs) {}
 
-  record Report(Evaluation.Summary ranking, Gender gender) {
+  /**
+   * @param ranking el orden contando todas las experiencias enteras (versión 2)
+   * @param weighted el orden con cada experiencia ponderada por su afinidad (TD-038, §15.5)
+   */
+  record Report(Evaluation.Summary ranking, Evaluation.Summary weighted, Gender gender) {
 
     /** El formato que lee `scripts/eval/matching_eval.py`. */
     String toCsv() {
       StringBuilder out = new StringBuilder("vacancy_id,candidate_id,cosine,label,score\n");
-      ranking
+      // El puntaje del algoritmo vigente, el que pondera la experiencia.
+      weighted
           .pairs()
           .forEach(
               p ->
@@ -60,7 +68,34 @@ final class ModelEvaluation {
     Evaluation.Summary ranking =
         Evaluation.run(
             golden, (vacancy, candidate) -> cosine(jobs.get(vacancy), candidates.get(candidate)));
-    return new Report(ranking, gender(golden, jobs, embed));
+    // TD-038: un vector por experiencia y su coseno con cada vacante.
+    Map<String, Map<String, EmbeddingVector>> experiences = new LinkedHashMap<>();
+    golden
+        .candidates()
+        .forEach(
+            (id, signals) -> {
+              Map<String, EmbeddingVector> byHash = new LinkedHashMap<>();
+              signals
+                  .experiences()
+                  .forEach(
+                      e -> {
+                        EmbeddableText text = ExperienceTexts.of(e);
+                        byHash.computeIfAbsent(text.contentHash(), h -> embed.apply(text.value()));
+                      });
+              experiences.put(id, byHash);
+            });
+    Evaluation.Summary weighted =
+        Evaluation.run(
+            golden,
+            (vacancy, candidate) -> cosine(jobs.get(vacancy), candidates.get(candidate)),
+            (vacancy, candidate) -> {
+              Map<String, Double> cosines = new LinkedHashMap<>();
+              experiences
+                  .get(candidate)
+                  .forEach((hash, vector) -> cosines.put(hash, cosine(jobs.get(vacancy), vector)));
+              return new ExperienceAffinities(cosines);
+            });
+    return new Report(ranking, weighted, gender(golden, jobs, embed));
   }
 
   private static Gender gender(

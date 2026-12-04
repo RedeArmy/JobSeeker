@@ -25,6 +25,8 @@ class ModelEvaluationTest {
 
     assertThat(report.ranking().pairs()).hasSize(90);
     assertThat(report.ranking().ndcg10()).isBetween(0.0, 1.0);
+    assertThat(report.weighted().pairs()).hasSize(90);
+    assertThat(report.weighted().ndcg10()).isBetween(0.0, 1.0);
     assertThat(report.gender().pairs()).isEqualTo(90);
     // Un modelo que distingue las palabras sí se mueve: la medida lo ve.
     assertThat(report.gender().worst()).isGreaterThan(0);
@@ -39,6 +41,8 @@ class ModelEvaluationTest {
     var report = ModelEvaluation.run(GoldenSet.load(), text -> EmbeddingVector.of(1f, 0f));
 
     assertThat(report.gender().meanAbsolute()).isZero();
+    // Coseno 1 con todo: cada experiencia cuenta entera y la ponderación no cambia nada (TD-038).
+    assertThat(report.weighted().ndcg10()).isEqualTo(report.ranking().ndcg10());
     assertThat(ModelEvaluation.cosine(EmbeddingVector.of(1f, 0f), EmbeddingVector.of(0f, 1f)))
         .isCloseTo(0, within(1e-9));
   }
