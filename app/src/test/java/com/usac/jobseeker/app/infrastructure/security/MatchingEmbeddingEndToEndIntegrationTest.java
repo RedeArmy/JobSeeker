@@ -1637,8 +1637,12 @@ class MatchingEmbeddingEndToEndIntegrationTest {
             SECRET_PHONE,
             "Empresa Confidencial",
             "Mi biografia privada",
-            world.profileId().toString(),
             world.candidate().toString());
+    // BR-VIS-12 y BR-MATCH-11: el identificador opaco del perfil, el mismo que da la API, solo va
+    // en los formularios de contacto y valoración; nunca la cuenta, el nombre ni el contacto.
+    assertThat(page)
+        .contains("name=\"candidateProfileId\" value=\"" + world.profileId() + "\"")
+        .contains("/suggestions/" + world.profileId() + "/feedback");
     assertThat(viewLogRows()).isOne();
   }
 

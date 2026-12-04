@@ -13,6 +13,7 @@
   <p class="notice" th:if="${state == 'PAUSED'}">La vacante está en revisión de postulantes: no genera sugerencias nuevas.</p>
   <p class="notice" th:if="${state == 'PENDING_EMBEDDING'}">La vacante todavía se está procesando. Vuelve en unos minutos.</p>
   <p th:if="${state == 'OK' and candidates.isEmpty()}">Todavía no hay candidatos que sugerir para esta vacante.</p>
+  <p class="notice" th:if="${contactMessage != null}" th:text="${contactMessage}">Solicitud enviada</p>
   <p class="hint" th:text="|Perfiles nuevos que puedes ver en las próximas 24 horas: ${remaining}.|">Cuota</p>
   <!-- ADR-0030: sin calibración, es preliminar y no una probabilidad. -->
   <p class="hint" th:if="${preliminary and !candidates.isEmpty()}">El puntaje es preliminar: sirve para ordenar, no es una probabilidad de éxito.</p>
@@ -32,6 +33,31 @@
         <summary>Ver el desglose</summary>
         <div th:replace="~{matching/breakdown :: breakdown(${c.score()})}"></div>
       </details>
+      <!-- BR-MATCH-11: la valoración no cambia el puntaje; ayuda a elegir qué pares etiquetar. -->
+      <form th:action="@{/app/jobs/{id}/suggestions/{p}/feedback(id=${jobId},p=${c.profileId()})}" method="post">
+        <label>¿Te sirvió este puntaje?
+          <select name="verdict">
+            <option value="USEFUL">Sí, fue útil</option>
+            <option value="NOT_USEFUL">No fue útil</option>
+          </select>
+        </label>
+        <select name="reason">
+          <option value="">Motivo (obligatorio si no fue útil)</option>
+          <option value="SKILLS">Habilidades</option>
+          <option value="EXPERIENCE">Experiencia</option>
+          <option value="EDUCATION">Formación</option>
+          <option value="LOCATION_MODALITY">Ubicación o modalidad</option>
+          <option value="SALARY">Salario</option>
+          <option value="LANGUAGES">Idiomas</option>
+          <option value="OTHER">Otro</option>
+        </select>
+        <button type="submit">Valorar</button>
+      </form>
+      <!-- BR-VIS-12: el contacto se pide; el candidato decide si postula. -->
+      <form th:action="@{/app/jobs/{id}/contact-requests(id=${jobId})}" method="post">
+        <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+        <button type="submit">Solicitar contacto</button>
+      </form>
     </li>
   </ul>
 </main>

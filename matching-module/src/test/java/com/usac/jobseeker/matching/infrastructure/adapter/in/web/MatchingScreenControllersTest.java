@@ -8,6 +8,7 @@ import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreResult;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackCommand;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsResult;
 import com.usac.jobseeker.matching.domain.model.AlgorithmVersion;
 import com.usac.jobseeker.matching.domain.model.Availability;
@@ -36,6 +37,7 @@ class MatchingScreenControllersTest {
   private final Principal principal = caller::toString;
 
   private RuntimeException failure;
+  private final List<RecordMatchFeedbackCommand> rated = new ArrayList<>();
   private ExplainScoreResult answer =
       new ExplainScoreResult(ExplainScoreResult.Status.OK, score(false), true);
 
@@ -46,7 +48,8 @@ class MatchingScreenControllersTest {
               throw failure;
             }
             return answer;
-          });
+          },
+          command -> rated.add(command));
 
   private static CompatibilityScore score(boolean calibrated) {
     var compared =
@@ -64,7 +67,8 @@ class MatchingScreenControllersTest {
   void theScoreIsShownWithItsBreakdownAndMarkedPreliminary() {
     var model = new ExtendedModelMap();
 
-    assertThat(screen.score(principal, job, HTMX, model)).isEqualTo("matching/score :: panel");
+    assertThat(screen.score(principal, job, HTMX, null, model))
+        .isEqualTo("matching/score :: panel");
 
     assertThat(model).containsEntry("state", "OK").containsEntry("updating", true);
     var view = (ScoreView) model.get("score");
@@ -85,7 +89,7 @@ class MatchingScreenControllersTest {
     answer = new ExplainScoreResult(ExplainScoreResult.Status.PENDING_EMBEDDING, null, true);
     var model = new ExtendedModelMap();
 
-    assertThat(screen.score(principal, job, null, model)).isEqualTo("matching/score");
+    assertThat(screen.score(principal, job, null, null, model)).isEqualTo("matching/score");
 
     assertThat(model).containsEntry("state", "PENDING_EMBEDDING").doesNotContainKey("score");
   }
@@ -95,7 +99,8 @@ class MatchingScreenControllersTest {
     failure = new InvalidStateException();
     var model = new ExtendedModelMap();
 
-    assertThat(screen.score(principal, job, HTMX, model)).isEqualTo("matching/score :: panel");
+    assertThat(screen.score(principal, job, HTMX, null, model))
+        .isEqualTo("matching/score :: panel");
 
     assertThat(model).containsEntry("state", "NO_PROFILE");
   }
@@ -106,13 +111,14 @@ class MatchingScreenControllersTest {
         List.of(new ForbiddenCapabilityException(), new NotFoundException())) {
       failure = denied;
       var model = new ExtendedModelMap();
-      assertThat(screen.score(principal, job, HTMX, model)).isEqualTo("matching/score :: panel");
+      assertThat(screen.score(principal, job, HTMX, null, model))
+          .isEqualTo("matching/score :: panel");
       // Sin estado, la plantilla pinta el hueco vacío.
       assertThat(model).doesNotContainKeys("state", "score");
-      assertThatThrownBy(() -> screen.score(principal, job, null, new ExtendedModelMap()))
+      assertThatThrownBy(() -> screen.score(principal, job, null, null, new ExtendedModelMap()))
           .isSameAs(denied);
     }
-    assertThatThrownBy(() -> screen.score(principal, "x", null, new ExtendedModelMap()))
+    assertThatThrownBy(() -> screen.score(principal, "x", null, null, new ExtendedModelMap()))
         .isInstanceOf(NotFoundException.class);
     assertThat(screen.notFound()).isEqualTo("matching/not-found");
     assertThat(screen.forbidden()).isEqualTo("matching/forbidden");
@@ -121,7 +127,8 @@ class MatchingScreenControllersTest {
   @Test
   void aRefusalSaysWhyAndOnlyTheQuotaAsksToRetryLater() {
     var controller =
-        new SuggestionsScreenController(query -> null, SuggestionsControllerTest.properties());
+        new SuggestionsScreenController(
+            query -> null, command -> rated.add(command), SuggestionsControllerTest.properties());
     var statuses = new ArrayList<Object>();
     var response =
         (HttpServletResponse)
@@ -144,12 +151,12 @@ class MatchingScreenControllersTest {
     assertThat(controller.notPublished()).isEqualTo("matching/not-published");
     assertThat(controller.notFound()).isEqualTo("matching/not-found");
     assertThat(controller.forbidden()).isEqualTo("matching/forbidden");
-    assertThatThrownBy(() -> controller.suggestions(principal, "x", new ExtendedModelMap()))
+    assertThatThrownBy(() -> controller.suggestions(principal, "x", null, new ExtendedModelMap()))
         .isInstanceOf(NotFoundException.class);
   }
 
   @Test
-  void theSuggestionsAreRankedMaskedCardsWithoutAnyIdentifier() {
+  void theSuggestionsAreRankedMaskedCardsWithOnlyTheOpaqueProfileId() {
     var profile = new CandidateProfileId(UUID.randomUUID());
     var controller =
         new SuggestionsScreenController(
@@ -162,12 +169,15 @@ class MatchingScreenControllersTest {
                     7,
                     score(false).version(),
                     false),
+            command -> rated.add(command),
             SuggestionsControllerTest.properties());
     var model = new ExtendedModelMap();
 
-    assertThat(controller.suggestions(principal, job, model)).isEqualTo("matching/suggestions");
+    assertThat(controller.suggestions(principal, job, "sent", model))
+        .isEqualTo("matching/suggestions");
 
     assertThat(model).containsEntry("remaining", 7).containsEntry("preliminary", true);
+    assertThat((String) model.get("contactMessage")).startsWith("Solicitud enviada");
     @SuppressWarnings("unchecked")
     var cards = (List<SuggestionsScreenController.Card>) model.get("candidates");
     assertThat(cards)
@@ -179,7 +189,9 @@ class MatchingScreenControllersTest {
               assertThat(c.education()).isEqualTo("Licenciatura o grado");
               assertThat(c.availability()).isEqualTo("Abierto a oportunidades");
               assertThat(c.score().overall()).isEqualTo("78 %");
-              assertThat(c.toString()).doesNotContain(profile.toString());
+              // BR-VIS-12: solo el identificador opaco del perfil, el mismo que da la API, para
+              // poder pedir contacto; nunca la cuenta ni el nombre.
+              assertThat(c.profileId()).isEqualTo(profile.toString());
             });
   }
 
@@ -192,5 +204,60 @@ class MatchingScreenControllersTest {
     assertThat(MatchingLabels.education("MASTERS")).isEqualTo("Maestría");
     assertThat(MatchingLabels.status(DataStatus.NOT_DECLARED, false))
         .isEqualTo("El candidato no lo declaró");
+  }
+
+  // ---- BR-MATCH-11: valorar el puntaje desde las pantallas ----
+
+  @Test
+  void theCandidateRatesTheirScoreAndComesBackToItWithTheResult() {
+    assertThat(screen.rate(principal, job, "NOT_USEFUL", "SKILLS"))
+        .isEqualTo("redirect:/app/jobs/" + job + "/score?feedback=saved");
+
+    assertThat(rated)
+        .singleElement()
+        .satisfies(
+            c -> {
+              assertThat(c.asRecruiter()).isFalse();
+              assertThat(c.candidateProfileId()).isNull();
+              assertThat(c.verdict()).isEqualTo("NOT_USEFUL");
+              assertThat(c.reason()).isEqualTo("SKILLS");
+            });
+    var model = new ExtendedModelMap();
+    screen.score(principal, job, null, "saved", model);
+    assertThat((String) model.get("feedbackMessage")).startsWith("Gracias");
+  }
+
+  @Test
+  void anIncompleteRatingIsToldInsteadOfFailing() {
+    var failing =
+        new ScoreScreenController(
+            query -> answer,
+            command -> {
+              throw new com.usac.jobseeker.common.domain.error.ValidationFailedException(
+                  List.of(
+                      new com.usac.jobseeker.common.domain.error.FieldViolation(
+                          "reason", "REQUIRED")));
+            });
+
+    assertThat(failing.rate(principal, job, "NOT_USEFUL", null))
+        .isEqualTo("redirect:/app/jobs/" + job + "/score?feedback=incomplete");
+  }
+
+  @Test
+  void theRecruiterRatesASuggestionByItsOpaqueIdAndGoesBackToTheList() {
+    var controller =
+        new SuggestionsScreenController(
+            query -> null, command -> rated.add(command), SuggestionsControllerTest.properties());
+    String profile = UUID.randomUUID().toString();
+
+    assertThat(controller.rate(principal, job, profile, "USEFUL", ""))
+        .isEqualTo("redirect:/app/jobs/" + job + "/suggestions?contact=rated");
+    assertThat(rated)
+        .singleElement()
+        .satisfies(
+            c -> {
+              assertThat(c.asRecruiter()).isTrue();
+              assertThat(c.candidateProfileId()).hasToString(profile);
+            });
   }
 }

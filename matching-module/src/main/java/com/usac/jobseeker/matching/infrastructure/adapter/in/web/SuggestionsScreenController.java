@@ -4,7 +4,10 @@ import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
+import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackCommand;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobQuery;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestedCandidate;
@@ -23,6 +26,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
@@ -35,17 +40,34 @@ public class SuggestionsScreenController {
 
   private static final int PAGE_SIZE = 20;
 
+  // El resultado de «Solicitar contacto» (BR-VIS-12), que sirve `ats` y vuelve aquí.
+  private static final java.util.Map<String, String> CONTACT_MESSAGES =
+      java.util.Map.of(
+          "sent", "Solicitud enviada. Si el candidato acepta, postula y lo verás en el pipeline.",
+          "already", "Ese candidato ya tiene una invitación o ya postuló a esta vacante.",
+          "gone", "Ese candidato ya no está disponible para contactar.",
+          "rated", "Gracias: guardamos tu valoración del puntaje.",
+          "unrated", "Para decir que no fue útil, elige qué dimensión falla.");
+
   private final SuggestCandidatesForJobUseCase suggestCandidates;
+  private final RecordMatchFeedbackUseCase feedback;
   private final int pageSize;
 
   public SuggestionsScreenController(
-      SuggestCandidatesForJobUseCase suggestCandidates, MatchingProperties properties) {
+      SuggestCandidatesForJobUseCase suggestCandidates,
+      RecordMatchFeedbackUseCase feedback,
+      MatchingProperties properties) {
     this.suggestCandidates = suggestCandidates;
+    this.feedback = feedback;
     this.pageSize = Math.min(PAGE_SIZE, properties.suggestions().maxPageSize());
   }
 
   @GetMapping("/app/jobs/{id}/suggestions")
-  String suggestions(Principal principal, @PathVariable("id") String id, Model model) {
+  String suggestions(
+      Principal principal,
+      @PathVariable("id") String id,
+      @RequestParam(name = "contact", required = false) String contact,
+      Model model) {
     JobPostingId job = jobId(id);
     // `sub` ya es un UUID: lo comprobó el inicio de sesión.
     AccountId recruiter = new AccountId(UUID.fromString(principal.getName()));
@@ -53,6 +75,7 @@ public class SuggestionsScreenController {
         suggestCandidates.execute(new SuggestCandidatesForJobQuery(recruiter, job, pageSize));
     List<SuggestedCandidate> found = result.candidates();
     model.addAttribute("jobId", job.value());
+    model.addAttribute("contactMessage", contact == null ? null : CONTACT_MESSAGES.get(contact));
     model.addAttribute("state", result.status().name());
     model.addAttribute("remaining", result.remainingQuota());
     model.addAttribute("preliminary", !result.calibrated());
@@ -60,6 +83,31 @@ public class SuggestionsScreenController {
         "candidates",
         IntStream.range(0, found.size()).mapToObj(i -> Card.of(i + 1, found.get(i))).toList());
     return "matching/suggestions";
+  }
+
+  // BR-MATCH-11: la valoración de un sugerido vuelve a la lista. Ver la lista otra vez no gasta
+  // cuota: los perfiles ya vistos no cuentan de nuevo.
+  @PostMapping("/app/jobs/{id}/suggestions/{profileId}/feedback")
+  String rate(
+      Principal principal,
+      @PathVariable("id") String id,
+      @PathVariable("profileId") String profileId,
+      @RequestParam(name = "verdict", required = false) String verdict,
+      @RequestParam(name = "reason", required = false) String reason) {
+    JobPostingId job = jobId(id);
+    try {
+      feedback.execute(
+          new RecordMatchFeedbackCommand(
+              new AccountId(UUID.fromString(principal.getName())),
+              true,
+              job.value(),
+              jobId(profileId).value(),
+              verdict,
+              reason));
+      return "redirect:/app/jobs/" + job.value() + "/suggestions?contact=rated";
+    } catch (ValidationFailedException _) {
+      return "redirect:/app/jobs/" + job.value() + "/suggestions?contact=unrated";
+    }
   }
 
   @ExceptionHandler(SuggestionsDeniedException.class)
@@ -101,6 +149,7 @@ public class SuggestionsScreenController {
    * identificadores.
    */
   record Card(
+      String profileId,
       int rank,
       String headline,
       String country,
@@ -113,6 +162,7 @@ public class SuggestionsScreenController {
     static Card of(int rank, SuggestedCandidate suggested) {
       var card = suggested.card();
       return new Card(
+          suggested.profile().value().toString(),
           rank,
           card.headline() == null ? "Perfil sin titular" : card.headline(),
           card.country(),

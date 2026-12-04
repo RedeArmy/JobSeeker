@@ -14,6 +14,7 @@ import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeP
 import com.usac.jobseeker.cv.application.usecase.anonymizeprofiledata.AnonymizeProfileDataUseCase;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -374,6 +375,168 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     awaitHandled(application, 1);
 
     assertThat(updateNotices(candidate)).isZero();
+  }
+
+  // ---- BR-VIS-12 y 13: la solicitud de contacto a un sugerido (REQ-C-07) ----
+
+  // Lo que `matching` habría guardado al mostrarle el perfil como sugerido: el registro de lo
+  // visto, la copia de `discoverable` y la relación cuenta-perfil.
+  private UUID shownAsSuggested(UUID recruiter, String job, UUID candidate) {
+    UUID profile =
+        jdbc.queryForObject(
+            "select id from candidate_profiles where account_id = ?", UUID.class, candidate);
+    jdbc.update(
+        "insert into profile_embeddings (candidate_profile_id, discoverable) values (?, true)"
+            + " on conflict (candidate_profile_id) do update set discoverable = true",
+        profile);
+    jdbc.update(
+        "insert into profile_embedding_accounts (account_id, candidate_profile_id) values (?, ?)"
+            + " on conflict (account_id) do nothing",
+        candidate,
+        profile);
+    jdbc.update(
+        "insert into profile_view_log (id, viewer_account_id, candidate_profile_id,"
+            + " job_posting_id, context) values (?, ?, ?, ?::uuid, 'SUGGESTION')",
+        UUID.randomUUID(),
+        recruiter,
+        profile,
+        job);
+    return profile;
+  }
+
+  @Test
+  void aVerifiedRecruiterRequestsContactAndTheCandidateAcceptsByApplying() throws Exception {
+    UUID recruiter = account(false, true);
+    jdbc.update("update accounts set recruiter_verification = 'VERIFIED' where id = ?", recruiter);
+    String job = published(recruiter, "Contacto");
+    UUID candidate = candidate();
+    UUID profile = shownAsSuggested(recruiter, job, candidate);
+    String requests = "/api/v1/ats/jobs/" + job + "/contact-requests";
+    String body = "{\"candidateProfileId\":\"" + profile + "\"}";
+
+    mvc.perform(json(post(requests), recruiter, body)).andExpect(status().isCreated());
+    mvc.perform(json(post(requests), recruiter, body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("INVALID_STATE"));
+
+    String invitations =
+        mvc.perform(authed(get("/api/v1/tracker/invitations"), candidate))
+            .andExpect(jsonPath("$[0].origin").value("SUGGESTION"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String invitation = JsonPath.read(invitations, "$[0].invitationId");
+    mvc.perform(
+            authed(post("/api/v1/tracker/invitations/" + invitation + "/acceptance"), candidate))
+        .andExpect(status().isCreated());
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from applications where candidate_account_id = ?"
+                    + " and job_posting_id = ?::uuid",
+                Integer.class,
+                candidate,
+                job))
+        .isOne();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from account_notices where account_id = ?"
+                    + " and notice_type = 'CONTACT_REQUEST'",
+                Integer.class,
+                candidate))
+        .isOne();
+  }
+
+  @Test
+  void contactNeedsAVerifiedRecruiterAndAProfileThatWasShownToThem() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Sin verificar");
+    UUID candidate = candidate();
+    UUID profile = shownAsSuggested(account(false, true), job, candidate);
+    String requests = "/api/v1/ats/jobs/" + job + "/contact-requests";
+    String body = "{\"candidateProfileId\":\"" + profile + "\"}";
+
+    mvc.perform(json(post(requests), recruiter, body)).andExpect(status().isForbidden());
+    jdbc.update("update accounts set recruiter_verification = 'VERIFIED' where id = ?", recruiter);
+    // Se le mostró a otro reclutador, no a este: no se confirma que exista.
+    mvc.perform(json(post(requests), recruiter, body)).andExpect(status().isNotFound());
+    mvc.perform(json(post(requests), recruiter, "{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.details[0].field").value("candidateProfileId"));
+  }
+
+  // ---- BR-MATCH-11: valorar un puntaje (REQ-R-13) ----
+
+  private void storedScore(UUID profile, String job, double overall) {
+    jdbc.update(
+        "insert into compatibility_scores_current (candidate_profile_id, job_posting_id, overall,"
+            + " completeness, calibrated, algorithm_version, breakdown, reason)"
+            + " values (?, ?::uuid, ?, 1, false, '1|modelo|aaaaaaaa|bbbbbbbb', '{}'::jsonb, 'SUGGESTED')"
+            + " on conflict (candidate_profile_id, job_posting_id) do update set overall ="
+            + " excluded.overall",
+        profile,
+        job,
+        overall);
+  }
+
+  @Test
+  void bothSidesRateTheScoreAndTheOperatorSeesTheirDisagreementFirst() throws Exception {
+    UUID recruiter = account(false, true);
+    jdbc.update("update accounts set recruiter_verification = 'VERIFIED' where id = ?", recruiter);
+    String job = published(recruiter, "Valoración");
+    UUID candidate = candidate();
+    UUID profile = shownAsSuggested(recruiter, job, candidate);
+    storedScore(profile, job, 82);
+
+    mvc.perform(
+            json(
+                put("/api/v1/matching/jobs/" + job + "/suggestions/" + profile + "/feedback"),
+                recruiter,
+                "{\"verdict\":\"NOT_USEFUL\",\"reason\":\"EXPERIENCE\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(
+            json(
+                put("/api/v1/matching/jobs/" + job + "/score/feedback"),
+                candidate,
+                "{\"verdict\":\"USEFUL\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(
+            json(
+                put("/api/v1/matching/jobs/" + job + "/score/feedback"),
+                candidate,
+                "{\"verdict\":\"NOT_USEFUL\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.details[0].field").value("reason"));
+
+    String listed =
+        mvc.perform(authed(get("/api/v1/admin/matching/feedback?limit=500"), OPERATOR))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    List<String> ofThisPair =
+        JsonPath.read(listed, "$[?(@.candidateProfileId == '" + profile + "')].disagreement");
+    assertThat(ofThisPair).containsOnly("SIDES_DISAGREE").hasSize(2);
+    assertThat(listed).doesNotContain(candidate.toString(), recruiter.toString());
+    mvc.perform(authed(get("/api/v1/admin/matching/feedback"), recruiter))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aRecruiterCannotRateAProfileThatWasNotShownToThem() throws Exception {
+    UUID recruiter = account(false, true);
+    jdbc.update("update accounts set recruiter_verification = 'VERIFIED' where id = ?", recruiter);
+    String job = published(recruiter, "No mostrado");
+    UUID candidate = candidate();
+    UUID profile = shownAsSuggested(account(false, true), job, candidate);
+    storedScore(profile, job, 50);
+
+    mvc.perform(
+            json(
+                put("/api/v1/matching/jobs/" + job + "/suggestions/" + profile + "/feedback"),
+                recruiter,
+                "{\"verdict\":\"USEFUL\"}"))
+        .andExpect(status().isNotFound());
   }
 
   @Test

@@ -26,7 +26,8 @@ class JdbcMatchingPersonalDataTest {
             "compatibilityScores",
             "compatibilityScoreHistory",
             "shownInSuggestions",
-            "suggestionsISaw");
+            "suggestionsISaw",
+            "matchFeedbackGiven");
     assertThat(sections.values()).allMatch("[]"::equals);
     assertThat(data.files(new AccountId(UUID.randomUUID()))).isEmpty();
   }

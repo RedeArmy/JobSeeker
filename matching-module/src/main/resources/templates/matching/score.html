@@ -22,6 +22,27 @@
       <p class="hint" th:if="${score.preliminary()}">Puntaje preliminar: sirve para orientarte, no es una probabilidad de éxito.</p>
       <p class="notice" th:if="${updating}">Hay un cambio reciente en proceso: este puntaje se va a actualizar.</p>
       <div th:replace="~{matching/breakdown :: breakdown(${score})}"></div>
+      <p class="notice" th:if="${feedbackMessage != null}" th:text="${feedbackMessage}">Gracias</p>
+      <!-- BR-MATCH-11: tu opinión no cambia el puntaje; ayuda a revisar cómo se calcula. -->
+      <form th:action="@{/app/jobs/{id}/score/feedback(id=${jobId})}" method="post">
+        <label>¿Te parece acertado este puntaje?
+          <select name="verdict">
+            <option value="USEFUL">Sí</option>
+            <option value="NOT_USEFUL">No</option>
+          </select>
+        </label>
+        <select name="reason">
+          <option value="">Motivo (obligatorio si no fue útil)</option>
+          <option value="SKILLS">Habilidades</option>
+          <option value="EXPERIENCE">Experiencia</option>
+          <option value="EDUCATION">Formación</option>
+          <option value="LOCATION_MODALITY">Ubicación o modalidad</option>
+          <option value="SALARY">Salario</option>
+          <option value="LANGUAGES">Idiomas</option>
+          <option value="OTHER">Otro</option>
+        </select>
+        <button type="submit">Enviar</button>
+      </form>
     </th:block>
   </section>
 </main>
