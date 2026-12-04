@@ -4,8 +4,8 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.38 — TD-058: búsqueda semántica sin calibrar |
-| **Fecha** | 27 de noviembre de 2026 |
+| **Versión** | 1.43 — TD-017: 11 contextos de Spring en la suite |
+| **Fecha** | 4 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
 | **Documentos relacionados** | `docs/05-engineering/definition-of-done.md`, `docs/05-engineering/test-strategy.md`, `docs/05-engineering/coding-standards.md`, `docs/01-product/roadmap-and-release-plan.md` |
@@ -46,17 +46,17 @@ Este registro **no** reemplaza a los ADR (que fijan decisiones) ni a las notas d
 
 ## 4. Tablero
 
-Corte: 3-dic-2026.
+Corte: 4-dic-2026.
 
 | Severidad | Abiertas o planificadas |
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 5 |
-| S3 Media | 9 |
+| S3 Media | 8 |
 | S4 Baja | 4 |
-| **Total** | **18** |
+| **Total** | **17** |
 
-- **Abiertas:** 10 · **Planificadas:** 8 · **Resueltas:** 68 · **Aceptadas:** 7.
+- **Abiertas:** 9 · **Planificadas:** 8 · **Resueltas:** 69 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -66,7 +66,6 @@ Corte: 3-dic-2026.
 |---|---|---|---|---|---|---|---|
 | TD-005 | Dimensionamiento de producción sin definir | Operación | S2 | S | Hipótesis | Abierta | Antes del primer despliegue (ADR-0026) |
 | TD-016 | Documentación y entrega sin cerrar | Documentación | S2 | L | Medida | Abierta | Antes del primer despliegue |
-| TD-017 | Suite de pruebas con demasiados contextos (25 → 18; objetivo ≤ 12) | Pruebas | S3 | M | Medida | Abierta | Cumplido (`verify` de CI > 5 min); siguiente paso al sumar `ats` |
 | TD-022 | Calibración y cobertura de ESCO sin datos reales; arnés fuera de CI | Pruebas | S3 | L | Medida | Abierta | Antes de fijar el modelo de embeddings (ADR-0018) |
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
@@ -107,16 +106,6 @@ Corte: 3-dic-2026.
 - **Criterio de cierre:** Los cinco ADR escritos y el 0026 aprobado; CD ejecutando contra staging.
 - **Referencias:** `docs/03-architecture/adr/0026-deployment-topology-and-disaster-recovery.md`
 
-#### TD-017 — Suite de pruebas con demasiados contextos
-
-**Pruebas** · **S3 Media** · esfuerzo **M** · confianza **Medida** · **Abierta**
-
-- **Evidencia (27-nov-2026):** De 25 contextos de Spring a 18, medido contando los arranques en una construcción completa. Las siete pruebas que solo necesitaban un Clavaris falso comparten ahora uno (`SharedIssuerIntegrationTest`, con emisor, claves y propiedades únicos por JVM), salvo la que usa un `@MockitoSpyBean`. Las tres sin MockMvc y las dos del proveedor caído se unieron a sus grupos. Los 18 restantes tienen configuración realmente distinta: límites de tasa con capacidades propias (4), *webhook* con y sin secreto (2), almacén S3 (1), Ollama falso (1), cadena Bearer y orígenes CORS (2), Redis caído (1), OpenAPI activado (1), sondeador desactivado (2), espía (1), proxy de confianza con servidor real (1) y los dos grupos comunes. El tiempo local no es comparable: la VM se congeló cerca de dos minutos durante la medición.
-- **Interés (qué cuesta no pagarla):** Cada contexto cuesta unos 10 s de arranque y memoria; cada módulo nuevo suma los suyos.
-- **Disparador:** Cumplido (`verify` en CI de 5 min 3 s en el PR #54, más `job`).
-- **Remediación propuesta:** El siguiente paso es agrupar los límites de tasa en un contexto con todas las políticas a la vez, cada prueba con sus propias cuentas e IP, y las dos variantes de la cadena Bearer. Después, medir en CI si paralelizar las pruebas puras de los módulos compensa.
-- **Criterio de cierre:** Número de contextos medido (objetivo ≤ 12, revisado desde ≤ 5: los que quedan son configuraciones realmente distintas, ver la evidencia) y tiempo de `verify` en CI registrado.
-- **Referencias:** `docs/05-engineering/test-strategy.md` §5.1
 #### TD-022 — Calibración y cobertura de ESCO sin datos reales; arnés fuera de CI
 
 **Pruebas** · **S3 Media** · esfuerzo **L** · confianza **Medida** · **Abierta**
@@ -354,6 +343,7 @@ Corte: 3-dic-2026.
 | TD-R66 | El borrado de identidad en Clavaris se daba por perdido tras 10 intentos de la bandeja (unos minutos), y la Secret Key no llegaba al contenedor | Cumplimiento | S1 | 2026-11-30 | Rama `fix/clavaris-erasure-and-delete-key` | Defecto introducido con TD-R61 y no detectado entonces: sus pruebas no llegaban a agotar los intentos. Ahora `retrypendingidentityerasures` insiste cada hora desde el estado guardado, con dos métricas y la alerta `IdentityErasureOverdue`; `docker-compose.yml` pasa las variables; en `prod` no se arranca sin la clave; y `scripts/clavaris-secret-key.sh` la crea, verifica, rota y revoca (probado contra un Clavaris real aislado). |
 | TD-R67 | Los avisos eran solo dentro de la aplicación (TD-054) | Producto | S3 | 2026-12-01 | ADR-0022 | Con el proveedor que eligió el responsable (Resend por SMTP): `account_contacts` (copia del correo, por el inicio de sesión y `account.email_changed`), `EmailSenderPort` con su adaptador SMTP, el consumidor `send-notice-email` por la bandeja, preferencias por categoría y la baja de un clic firmada (RFC 8058). Probado de punta a punta contra un Mailpit real (`NotificationsIntegrationTest`). Sigue pendiente un dominio de envío verificado, TD-059, TD-060 y TD-061 |
 | TD-R68 | Los sugeridos no usaban el índice HNSW con 10 000 perfiles y la búsqueda semántica podía perder resultados (TD-062) | Rendimiento | S3 | 2026-12-03 | Rama `feat/load-tests` | Hallado por la primera prueba de carga: la estimación de costo de pgvector no es monótona en `ef_search` (con 10 000 perfiles, 150–201 y 1 000 recorrían la tabla). `nearestDiscoverable` y `nearestPublished` toman siempre el índice con `enable_sort = off` local a la transacción (se restaura tras la consulta) y abren una transacción propia si el llamador no la tiene; la búsqueda gana además el escaneo iterativo y `ef_search` no menor que lo pedido, sin los cuales por el índice devolvía 40 de 100 vacantes. Pruebas con `EXPLAIN` de la consulta real para `ef_search` de 1 a 1 000, control negativo y página completa. Recall@200 con 10 000 perfiles: 0,969 (antes exacto por el recorrido); a 100 personas, sugeridos p95 3,73 → 1,61 s y búsqueda 2,26 → 1,01 s (`load-testing.md` §4.2). |
+| TD-R69 | Suite de pruebas con demasiados contextos de Spring (TD-017) | Pruebas | S3 | 2026-12-04 | Rama `test/reduce-spring-contexts` | De 21 contextos a 11, contados por los arranques en un `mvn verify` completo (3 083 pruebas, todas en verde). Tres bases nuevas sobre `SharedIssuerIntegrationTest`, cada una con la unión de configuraciones inocuas para su grupo: `RateLimitedIntegrationTest` (todas las políticas acotadas a la vez; cada prueba usa sus propias cuentas e IP), `ManualOutboxIntegrationTest` (sin planificador de la bandeja, con Mailpit, un Ollama falso y el receptor de webhooks configurado; une bandeja, migraciones, avisos, embeddings, eventos de `cv` y webhook) y `ApiChainIntegrationTest` (rutas de prueba y origen CORS). El espía de la resolución del actor pasa a la base común; la seguridad web y las preferencias usan el emisor compartido; el secreto vacío del webhook pasa a las propiedades de prueba. Quedan aparte solo configuraciones incompatibles: audiencias propias (dejan de aceptar el `client_id`), Redis caído, proveedor caído, proxy de confianza con servidor real, OpenAPI activado y almacén S3. Módulo `app` en local 7:31 → 6:33 (VM con saltos de reloj, no comparable al minuto); `verify` completo en CI de `main` antes del cambio: 4:42 a 5:47 en las tres últimas ejecuciones. La paralelización de pruebas puras queda sin medir: con 11 contextos el arranque ya no domina. |
 
 ## 7. Deuda aceptada
 
@@ -414,6 +404,7 @@ Corte: 3-dic-2026.
 | 1.40 | 2026-12-03 | TD-061 se acota: los cambios de estado de una postulación ya salen por correo, detrás de la primera bandera de funcionalidad (ADR-0033). |
 | 1.41 | 2026-12-03 | TD-037 gana una fuente para elegir pares: las valoraciones de puntajes (BR-MATCH-11). Sin deuda nueva: la solicitud de contacto (BR-VIS-12) y la valoración quedan completas. |
 | 1.42 | 2026-12-03 | Primera prueba de carga (`load-testing.md`): TD-062 (los sugeridos no usaban el índice HNSW con 10 000 perfiles) se registra y se resuelve en el mismo cambio (TD-R68); entra TD-063 (NFR-SCAL-01 sin verificar fuera de la VM de desarrollo). Se recuenta el tablero. |
+| 1.43 | 2026-12-04 | Se paga TD-017 (TD-R69): de 21 contextos de Spring a 11 con tres bases de prueba por grupo de configuración. Quedan 17 abiertas o planificadas (5 S2, 8 S3, 4 S4), 69 resueltas y 7 aceptadas. |
 
 ## 9. Plantilla de ficha
 
