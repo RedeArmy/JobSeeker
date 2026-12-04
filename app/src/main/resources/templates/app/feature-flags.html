@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Banderas de funcionalidad · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main class="wide">
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Banderas de funcionalidad</h1>
+  <p class="hint">Apagada: nadie la ve. Piloto: solo las cuentas de su lista. Encendida: todos. Cada cambio queda auditado y otras instancias lo ven en pocos segundos.</p>
+  <section th:each="f : ${flags}">
+    <h2 th:text="${f.name}">nombre</h2>
+    <p th:text="${f.description}">descripción</p>
+    <form th:action="@{/app/operator/feature-flags/{name}/state(name=${f.name})}" method="post">
+      <label>Estado
+        <select name="state">
+          <option value="OFF" th:selected="${f.state.name() == 'OFF'}">Apagada</option>
+          <option value="PILOT" th:selected="${f.state.name() == 'PILOT'}">Piloto</option>
+          <option value="ON" th:selected="${f.state.name() == 'ON'}">Encendida</option>
+        </select>
+      </label>
+      <button type="submit">Guardar estado</button>
+    </form>
+    <h3>Cuentas del piloto</h3>
+    <ul>
+      <li th:each="a : ${f.pilotAccounts}">
+        <span th:text="${a}">cuenta</span>
+        <form th:action="@{/app/operator/feature-flags/{name}/accounts/{a}/delete(name=${f.name},a=${a})}" method="post">
+          <button type="submit">Quitar</button>
+        </form>
+      </li>
+    </ul>
+    <form th:action="@{/app/operator/feature-flags/{name}/accounts(name=${f.name})}" method="post">
+      <label>Identificador de la cuenta <input name="accountId" required/></label>
+      <button type="submit">Añadir al piloto</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

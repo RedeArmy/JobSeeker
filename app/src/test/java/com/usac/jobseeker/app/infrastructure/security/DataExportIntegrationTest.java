@@ -254,7 +254,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("compatibility_scores_current", List.of("compatibilityScores")),
             Map.entry("compatibility_score_snapshots", List.of("compatibilityScoreHistory")),
             Map.entry("profile_view_log", List.of("shownInSuggestions", "suggestionsISaw")),
-            Map.entry("audit_log", List.of("auditedActions")));
+            Map.entry("audit_log", List.of("auditedActions")),
+            Map.entry("feature_flag_accounts", List.of("featurePilots")));
     Map<String, String> excluded =
         Map.of(
             "outbox_events", "mensajería interna, solo identificadores",
@@ -264,7 +265,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             "profile_embeddings", "números derivados del texto que ya se exporta",
             "job_embeddings", "números derivados de la vacante",
             "profile_embedding_accounts", "correspondencia interna entre identificadores",
-            "flyway_schema_history", "historial del esquema");
+            "flyway_schema_history", "historial del esquema",
+            "feature_flags", "configuración de la plataforma, sin datos de nadie");
 
     Set<String> tables =
         new TreeSet<>(
