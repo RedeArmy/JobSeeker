@@ -46,6 +46,7 @@ flowchart TD
 | Playwright | Automatización de flujos E2E contra Thymeleaf + HTMX renderizado |
 | JaCoCo | Medición de cobertura por módulo en cada `mvn verify`; SonarCloud la exige sobre el código nuevo (puerta de calidad del CI) |
 | ArchUnit | Reglas de arquitectura ARCH-01 a ARCH-14 (ADR-0015) en cada build, con una prueba negativa por regla |
+| k6 (`grafana/k6:1.3.0` en Docker) | Pruebas de carga de los requisitos de rendimiento y escala (§7, `load-testing.md`). No corre con `mvn verify` ni en el CI |
 | PIT (perfil `mutation`) | Pruebas de mutación: mide si las pruebas detectan errores y no solo si pasan por el código (§5.3). No corre con `mvn verify` por lento |
 
 ## 5. Qué se prueba por capa (regla de la arquitectura hexagonal)
@@ -94,7 +95,7 @@ Toda prueba que valide una regla de negocio (BR-XXX) referencia su ID en el nomb
 
 ## 7. Pruebas de rendimiento
 
-Los escenarios de NFR-PERF-01 a 03 (score en ≤ 2s con cache, pipeline en ≤ 3s, PDF en ≤ 4s) requieren pruebas de carga/rendimiento fuera de la pirámide funcional estándar. **Pendiente de definición**: herramienta (p. ej. Gatling, k6) y frecuencia de ejecución (por release vs. continua).
+Los requisitos de rendimiento y escala que dependen del volumen y la concurrencia (NFR-PERF-01, 02 y 04; NFR-SCAL-01 y 02) se miden con **k6** fuera de la pirámide funcional, antes de cada versión que llegue a personas reales y tras un cambio que toque una consulta de los caminos medidos; no corren en el CI, porque los ejecutores compartidos no dan cifras comparables. La decisión, el procedimiento y los resultados con su máquina están en [`load-testing.md`](load-testing.md).
 
 ## 8. Consideraciones de prueba para funcionalidad con estado y procesos programados
 
@@ -137,6 +138,5 @@ La prueba de humo tiene su propia prueba negativa: con la aplicación parada deb
 ## 11. Preguntas abiertas
 
 - ¿Las pruebas de integración de `infrastructure/adapter/out/ai/` corren contra una instancia real de Ollama en CI, o se valida el contrato con un stub/mock de la API HTTP de Ollama para no depender de un modelo local pesado en el pipeline? Aplica igual al adaptador de sugerencia de vínculo de `job-module` (BR-APPQ-04).
-- ¿Qué herramienta de pruebas de carga se adopta para validar los NFR de rendimiento (sección 7)?
 - ¿JaCoCo es la herramienta definitiva de medición de cobertura, o se evaluó alguna alternativa?
 - ¿Los procesos programados (sección 8) se prueban de extremo a extremo en el nivel E2E (Playwright, avanzando el reloj del sistema en un ambiente de prueba), o queda fuera del alcance de E2E por ser lógica de backend sin interacción de usuario?

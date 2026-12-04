@@ -1,0 +1,4 @@
+# Las salidas de cada ejecución no se versionan; el resultado que cuenta se copia al documento
+# docs/05-engineering/load-testing.md con su fecha y su máquina.
+*
+!.gitignore
