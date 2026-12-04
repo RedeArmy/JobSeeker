@@ -77,7 +77,7 @@ Corte: 27-nov-2026.
 | TD-058 | La parte semántica de la búsqueda no está calibrada ni medida con Ollama | Rendimiento | S3 | M | Leída | Abierta | Hardware con AVX2 y el protocolo de 300 pares |
 | TD-059 | Sin rebotes ni quejas del correo: se sigue escribiendo a direcciones que fallan | Operación | S3 | M | Leída | Abierta | Con tráfico real de correo, o al subir de plan |
 | TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
-| TD-061 | Estados de postulación, solicitudes de información e invitaciones aún no salen por correo | Producto | S3 | M | Leída | Planificada | Sub-paso 4 de `tdd/notifications.md`, con `ats` y `tracker` |
+| TD-061 | Las solicitudes de información y la invitación directa aún no salen por correo; los cambios de estado no se agrupan | Producto | S3 | M | Leída | Planificada | Solicitudes de información (BR-FUP) e invitación directa (BR-ELIG-09), en la Ola 2 |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -181,16 +181,16 @@ Corte: 27-nov-2026.
 - **Criterio de cierre:** Controles D1–D4 verificados.
 - **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
 
-#### TD-061 — Estados de postulación, solicitudes de información e invitaciones aún no salen por correo
+#### TD-061 — Las solicitudes de información y la invitación directa aún no salen por correo
 
 **Producto** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Planificada**
 
-- **Evidencia:** solo los avisos de `auth` (`NoticeType`) pasan por `account.notice_created` y salen por correo; BR-TRACK-02, BR-FUP-04 y BR-ELIG-09 piden el aviso al candidato y no tienen canal.
-- **Interés (qué cuesta no pagarla):** el candidato no se entera de que cambió su postulación hasta que entra.
-- **Disparador:** el sub-paso 4 de `tdd/notifications.md`, al construir `ats` y `tracker` completos.
-- **Remediación propuesta:** nuevos tipos de aviso en la categoría `APPLICATIONS` (ya existe) que salgan por el mismo mecanismo.
-- **Criterio de cierre:** cada cambio de estado de una postulación, solicitud de información e invitación llega por correo, con su prueba.
-- **Referencias:** ADR-0022, `docs/03-architecture/tdd/notifications.md` §1
+- **Evidencia:** los cambios de estado de una postulación ya avisan y salen por correo (`notifyapplicationupdate`, `tdd/notifications.md` §12, detrás de la bandera `application-update-notices`). Faltan las solicitudes de información (BR-FUP-04) y la invitación directa de elegibilidad (BR-ELIG-09), que aún no existen. Cada movimiento del reclutador produce un correo: no se agrupan.
+- **Interés (qué cuesta no pagarla):** cuando existan, el candidato no se enteraría de ellas hasta entrar; y un reclutador que mueve una postulación varias veces seguidas manda varios correos.
+- **Disparador:** las solicitudes de información y la invitación directa, en la Ola 2; o quejas por correos repetidos.
+- **Remediación propuesta:** sus tipos de aviso en las categorías `APPLICATIONS` e `INVITATIONS`, por el mismo mecanismo; un resumen si los correos repetidos molestan.
+- **Criterio de cierre:** cada solicitud de información e invitación directa llega por correo, con su prueba.
+- **Referencias:** ADR-0022, `docs/03-architecture/tdd/notifications.md` §12
 
 #### TD-060 — Los correos son texto plano
 
@@ -398,6 +398,7 @@ Corte: 27-nov-2026.
 | 1.37 | 2026-11-30 | TD-057: requisitos para crear la clave y estado de los entornos; sigue sin poder pagarse. |
 | 1.38 | 2026-11-30 | TD-058: la parte semántica de la búsqueda (ADR-0023) está sin calibrar ni medir con Ollama. |
 | 1.39 | 2026-12-01 | TD-054 se resuelve (TD-R67) con ADR-0022. Se registran TD-059, TD-060 y TD-061. |
+| 1.40 | 2026-12-03 | TD-061 se acota: los cambios de estado de una postulación ya salen por correo, detrás de la primera bandera de funcionalidad (ADR-0033). |
 
 ## 9. Plantilla de ficha
 

@@ -29,6 +29,8 @@ import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvita
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesUseCase;
+import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateService;
+import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateUseCase;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
@@ -39,15 +41,19 @@ import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplic
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationService;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
+import com.usac.jobseeker.ats.infrastructure.adapter.in.event.ApplicationUpdateNoticeConsumer;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
+import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import java.time.Clock;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -239,6 +245,29 @@ class AtsConfiguration {
       AuditPort audit) {
     return new RespondInvitationService(
         store, scope, submit, notices, metrics, Clock.systemUTC(), audit);
+  }
+
+  // ADR-0022, sub-paso 4: los avisos de cambios de estado, detrás de su bandera (ADR-0033). Sin
+  // `app`, que aporta las banderas y el registro de eventos, la bandera está apagada.
+  @Bean
+  NotifyApplicationUpdateUseCase notifyApplicationUpdateUseCase(
+      ProcessedEventsPort processedEvents,
+      JdbcApplicationRepository applications,
+      ObjectProvider<FeatureFlagsPort> flags,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics) {
+    return new NotifyApplicationUpdateService(
+        processedEvents,
+        applications,
+        flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+        notices,
+        metrics);
+  }
+
+  @Bean
+  ApplicationUpdateNoticeConsumer applicationUpdateNoticeConsumer(
+      NotifyApplicationUpdateUseCase notify) {
+    return new ApplicationUpdateNoticeConsumer(notify);
   }
 
   @Bean

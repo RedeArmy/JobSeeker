@@ -1,6 +1,7 @@
 package com.usac.jobseeker.auth.domain.model;
 
 import static com.usac.jobseeker.auth.domain.model.NotificationCategory.ACCOUNT;
+import static com.usac.jobseeker.auth.domain.model.NotificationCategory.APPLICATIONS;
 import static com.usac.jobseeker.auth.domain.model.NotificationCategory.INVITATIONS;
 
 /**
@@ -22,7 +23,9 @@ public enum NoticeType {
   POSTINGS_CLOSED(ACCOUNT, true),
   /** Un reclutador invita al candidato a un proceso nuevo (BR-VIS-10). */
   RECONTACT_INVITATION(INVITATIONS, false),
-  INVITATION_ACCEPTED(INVITATIONS, false);
+  INVITATION_ACCEPTED(INVITATIONS, false),
+  /** Cambió una postulación del candidato (BR-TRACK-02); el detalle está en su tracker. */
+  APPLICATION_UPDATED(APPLICATIONS, false);
 
   private final NotificationCategory emailCategory;
   private final boolean alwaysSent;

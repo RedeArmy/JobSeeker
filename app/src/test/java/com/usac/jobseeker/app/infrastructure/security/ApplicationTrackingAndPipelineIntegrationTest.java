@@ -294,6 +294,87 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     return json(path.startsWith("PUT ") ? put(path.substring(4)) : post(path), recruiter, body);
   }
 
+  // ---- ADR-0022 sub-paso 4: los cambios llegan al candidato como aviso (tdd/notifications.md §12)
+  // ----
+
+  private long updateNotices(UUID candidate) {
+    return jdbc.queryForObject(
+        "select count(*) from account_notices where account_id = ?"
+            + " and notice_type = 'APPLICATION_UPDATED'",
+        Long.class,
+        candidate);
+  }
+
+  private long handledStatusChanges(String application) {
+    return jdbc.queryForObject(
+        "select count(*) from processed_events p join outbox_events o on o.id = p.event_id"
+            + " where p.consumer = 'ats-application-update-notice' and o.aggregate_id = ?::uuid",
+        Long.class,
+        application);
+  }
+
+  // La bandeja la vacía el sondeador real de este contexto: se espera a que atienda los eventos.
+  private void awaitHandled(String application, long events) throws InterruptedException {
+    for (int i = 0; i < 150 && handledStatusChanges(application) < events; i++) {
+      Thread.sleep(100);
+    }
+    assertThat(handledStatusChanges(application)).isEqualTo(events);
+  }
+
+  private void pilotFor(UUID candidate) throws Exception {
+    String operator =
+        "Bearer "
+            + KEYS.token(ISSUER.issuerUri(), Instant.now()).subject(OPERATOR.toString()).build();
+    String flag = "/api/v1/admin/feature-flags/application-update-notices";
+    mvc.perform(
+            put(flag)
+                .header("Authorization", operator)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\"PILOT\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(put(flag + "/accounts/" + candidate).header("Authorization", operator))
+        .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void eachRecruiterMoveNotifiesThePilotCandidateButNotTheirOwnWithdrawal() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Notificaciones");
+    UUID candidate = candidate();
+    pilotFor(candidate);
+    String application = apply(candidate, job);
+    String base = APPLICATIONS + application;
+
+    mvc.perform(
+            move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk());
+    awaitHandled(application, 1);
+    assertThat(updateNotices(candidate)).isOne();
+
+    mvc.perform(authed(post(APPLICATIONS + application + "/withdrawal"), candidate))
+        .andExpect(status().isOk());
+    awaitHandled(application, 2);
+    assertThat(updateNotices(candidate)).as("su propio retiro no se le avisa").isOne();
+  }
+
+  @Test
+  void aCandidateOutsideThePilotGetsNoNotice() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Sin piloto");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+
+    mvc.perform(
+            move(
+                recruiter,
+                "PUT " + APPLICATIONS + application + "/stage",
+                "{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk());
+    awaitHandled(application, 1);
+
+    assertThat(updateNotices(candidate)).isZero();
+  }
+
   @Test
   void theRecruiterMovesRejectsAndReopensAndTheCandidateSeesItWithoutTheReason() throws Exception {
     UUID recruiter = account(false, true);

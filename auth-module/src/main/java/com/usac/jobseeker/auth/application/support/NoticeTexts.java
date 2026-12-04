@@ -75,6 +75,11 @@ public final class NoticeTexts {
         new Text(
             "un candidato aceptó tu invitación",
             "Un candidato aceptó tu invitación: ya está en el pipeline de la vacante."));
+    texts.put(
+        NoticeType.APPLICATION_UPDATED,
+        new Text(
+            "hay novedades en una de tus postulaciones",
+            "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."));
     return texts;
   }
 }
