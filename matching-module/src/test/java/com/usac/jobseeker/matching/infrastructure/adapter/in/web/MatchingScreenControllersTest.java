@@ -49,7 +49,7 @@ class MatchingScreenControllersTest {
             }
             return answer;
           },
-          command -> rated.add(command));
+          rated::add);
 
   private static CompatibilityScore score(boolean calibrated) {
     var compared =
@@ -128,7 +128,7 @@ class MatchingScreenControllersTest {
   void aRefusalSaysWhyAndOnlyTheQuotaAsksToRetryLater() {
     var controller =
         new SuggestionsScreenController(
-            query -> null, command -> rated.add(command), SuggestionsControllerTest.properties());
+            query -> null, rated::add, SuggestionsControllerTest.properties());
     var statuses = new ArrayList<Object>();
     var response =
         (HttpServletResponse)
@@ -169,7 +169,7 @@ class MatchingScreenControllersTest {
                     7,
                     score(false).version(),
                     false),
-            command -> rated.add(command),
+            rated::add,
             SuggestionsControllerTest.properties());
     var model = new ExtendedModelMap();
 
@@ -247,7 +247,7 @@ class MatchingScreenControllersTest {
   void theRecruiterRatesASuggestionByItsOpaqueIdAndGoesBackToTheList() {
     var controller =
         new SuggestionsScreenController(
-            query -> null, command -> rated.add(command), SuggestionsControllerTest.properties());
+            query -> null, rated::add, SuggestionsControllerTest.properties());
     String profile = UUID.randomUUID().toString();
 
     assertThat(controller.rate(principal, job, profile, "USEFUL", ""))

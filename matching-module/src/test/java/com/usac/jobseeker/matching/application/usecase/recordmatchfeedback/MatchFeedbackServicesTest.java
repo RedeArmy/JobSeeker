@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +63,7 @@ class MatchFeedbackServicesTest {
           return Optional.empty();
         }
       };
-  private final RecordMatchFeedbackService record =
+  private final RecordMatchFeedbackService recordFeedback =
       new RecordMatchFeedbackService(
           store,
           scores,
@@ -86,13 +87,13 @@ class MatchFeedbackServicesTest {
   }
 
   private void asRecruiter(String verdict, String reason) {
-    record.execute(
+    recordFeedback.execute(
         new RecordMatchFeedbackCommand(
             recruiter, true, job.value(), profile.value(), verdict, reason));
   }
 
   private void asCandidate(String verdict, String reason) {
-    record.execute(
+    recordFeedback.execute(
         new RecordMatchFeedbackCommand(candidate, false, job.value(), null, verdict, reason));
   }
 
@@ -214,7 +215,7 @@ class MatchFeedbackServicesTest {
   }
 
   private static final class FakeFeedback implements MatchFeedbackStorePort {
-    final Map<MatchFeedback.Role, MatchFeedback> rows = new HashMap<>();
+    final Map<MatchFeedback.Role, MatchFeedback> rows = new EnumMap<>(MatchFeedback.Role.class);
     final List<MatchFeedback> extra = new ArrayList<>();
     final Map<AccountId, CandidateProfileId> profiles = new HashMap<>();
 

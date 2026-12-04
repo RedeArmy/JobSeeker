@@ -40,11 +40,12 @@ public class MatchFeedbackController {
   private static final String RATE_LIMITED =
       "Se superó el límite de peticiones; reintentar tras `Retry-After`.";
 
-  private final RecordMatchFeedbackUseCase record;
+  private final RecordMatchFeedbackUseCase recordFeedback;
   private final ListMatchFeedbackUseCase list;
 
-  public MatchFeedbackController(RecordMatchFeedbackUseCase record, ListMatchFeedbackUseCase list) {
-    this.record = record;
+  public MatchFeedbackController(
+      RecordMatchFeedbackUseCase recordFeedback, ListMatchFeedbackUseCase list) {
+    this.recordFeedback = recordFeedback;
     this.list = list;
   }
 
@@ -93,7 +94,7 @@ public class MatchFeedbackController {
       @PathVariable UUID jobId,
       @PathVariable UUID candidateProfileId,
       @RequestBody Body body) {
-    record.execute(
+    recordFeedback.execute(
         new RecordMatchFeedbackCommand(
             caller(principal), true, jobId, candidateProfileId, body.verdict(), body.reason()));
   }
@@ -122,7 +123,7 @@ public class MatchFeedbackController {
       description = RATE_LIMITED,
       content = @Content(schema = @Schema(ref = ENVELOPE)))
   public void rateMyScore(Principal principal, @PathVariable UUID jobId, @RequestBody Body body) {
-    record.execute(
+    recordFeedback.execute(
         new RecordMatchFeedbackCommand(
             caller(principal), false, jobId, null, body.verdict(), body.reason()));
   }
