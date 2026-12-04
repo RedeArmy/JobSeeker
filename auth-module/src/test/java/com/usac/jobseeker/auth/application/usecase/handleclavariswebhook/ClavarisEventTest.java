@@ -41,6 +41,10 @@ class ClavarisEventTest {
   @Test
   void everyEventThatTakesAccessAwayClosesSessionsAndNoneThatRestoresItDoes() {
     for (ClavarisEvent event : ClavarisEvent.values()) {
+      if (event == ClavarisEvent.EMAIL_CHANGED) {
+        // No quita ni da acceso: solo actualiza el correo (ADR-0022).
+        continue;
+      }
       boolean takesAccessAway =
           event.identityStatus().map(status -> status != IdentityStatus.ACTIVE).orElse(true);
 
@@ -63,12 +67,19 @@ class ClavarisEventTest {
     assertThat(ClavarisEvent.UNBANNED.closesSessions()).isFalse();
   }
 
+  // ADR-0022: no cambia el estado de la identidad ni cierra sesiones; solo actualiza el correo.
+  @Test
+  void anEmailChangeOnlyUpdatesTheCopyOfTheAddress() {
+    assertThat(ClavarisEvent.from("account.email_changed")).contains(ClavarisEvent.EMAIL_CHANGED);
+    assertThat(ClavarisEvent.EMAIL_CHANGED.identityStatus()).isEmpty();
+    assertThat(ClavarisEvent.EMAIL_CHANGED.closesSessions()).isFalse();
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
         "account.created",
         "account.profile_updated",
-        "account.email_changed",
         "account.new_device_detected",
         "account.password_changed",
         "account.session_revoked",

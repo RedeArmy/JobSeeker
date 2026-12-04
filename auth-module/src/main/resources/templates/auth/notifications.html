@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Avisos por correo · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Avisos por correo</h1>
+  <p>Lo que apagues aquí sigue apareciendo dentro de JobSeeker. Los avisos que cambian lo que puedes hacer en tu cuenta (tu pertenencia a una empresa o el cierre de tus vacantes) se envían siempre.</p>
+  <form th:action="@{/app/account/notifications}" method="post">
+    <label th:each="p : ${preferences}">
+      <input type="checkbox" name="on" th:value="${p.category}" th:checked="${p.enabled}"/>
+      <span th:switch="${p.category}">
+        <span th:case="'ACCOUNT'">Cuenta: respaldo, empresa y vacantes</span>
+        <span th:case="'INVITATIONS'">Invitaciones a procesos</span>
+        <span th:case="'APPLICATIONS'">Postulaciones: estados y solicitudes de información</span>
+        <span th:case="*" th:text="${p.category}">categoría</span>
+      </span>
+    </label>
+    <button type="submit">Guardar</button>
+  </form>
+</main>
+</body>
+</html>

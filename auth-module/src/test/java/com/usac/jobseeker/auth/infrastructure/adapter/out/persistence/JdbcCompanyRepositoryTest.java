@@ -2,11 +2,15 @@ package com.usac.jobseeker.auth.infrastructure.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.usac.jobseeker.auth.domain.event.AccountNoticeCreated;
 import com.usac.jobseeker.auth.domain.model.CompanyMembership;
 import com.usac.jobseeker.auth.domain.model.NoticeType;
 import com.usac.jobseeker.auth.infrastructure.AuthPostgres;
+import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,7 +21,8 @@ class JdbcCompanyRepositoryTest {
   private static final Instant T0 = Instant.parse("2026-11-29T10:00:00Z");
 
   private final JdbcClient jdbc = JdbcClient.create(AuthPostgres.dataSource());
-  private final JdbcCompanyRepository repository = new JdbcCompanyRepository(jdbc);
+  private final List<OutboxEvent> published = new ArrayList<>();
+  private final JdbcCompanyRepository repository = new JdbcCompanyRepository(jdbc, published::add);
 
   private AccountId account() {
     UUID id = UUID.randomUUID();
@@ -31,6 +36,29 @@ class JdbcCompanyRepositoryTest {
     AccountId id = account();
     assertThat(repository.requestMembership(id, name, T0)).isTrue();
     return repository.approve(id, T0).orElseThrow();
+  }
+
+  // ADR-0022: el aviso y el evento que lo lleva al correo nacen juntos y sin datos personales.
+  @Test
+  void addingANoticePublishesAnEventForItWithOnlyIdentifiers() {
+    AccountId ana = account();
+
+    repository.add(ana, NoticeType.BACKUP_REQUESTED, T0);
+
+    assertThat(published).hasSize(1);
+    OutboxEvent event = published.get(0);
+    assertThat(event.eventType()).isEqualTo(AccountNoticeCreated.EVENT_TYPE);
+    assertThat(event.aggregateType()).isEqualTo(AccountNoticeCreated.AGGREGATE_TYPE);
+    assertThat(event.aggregateVersion()).isEqualTo(T0.toEpochMilli());
+    assertThat(event.payload())
+        .contains(event.aggregateId().toString(), ana.toString())
+        .doesNotContain("BACKUP_REQUESTED");
+    assertThat(
+            jdbc.sql("select notice_type from account_notices where id = :id")
+                .param("id", event.aggregateId())
+                .query(String.class)
+                .single())
+        .isEqualTo("BACKUP_REQUESTED");
   }
 
   @Test

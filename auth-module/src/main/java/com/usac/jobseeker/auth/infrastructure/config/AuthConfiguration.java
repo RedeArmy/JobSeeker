@@ -6,6 +6,8 @@ import com.usac.jobseeker.auth.application.support.BackupLinks;
 import com.usac.jobseeker.auth.application.support.CompanyDeparture;
 import com.usac.jobseeker.auth.application.support.DeletionEvents;
 import com.usac.jobseeker.auth.application.support.LegalPolicy;
+import com.usac.jobseeker.auth.application.support.NoticeEmailComposer;
+import com.usac.jobseeker.auth.application.support.UnsubscribeTokenPort;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupService;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupUseCase;
 import com.usac.jobseeker.auth.application.usecase.acceptlegaldocuments.AcceptLegalDocumentsService;
@@ -32,6 +34,8 @@ import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountServ
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyService;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyUseCase;
+import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesService;
+import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationUseCase;
 import com.usac.jobseeker.auth.application.usecase.getsuccessionplan.GetSuccessionPlanService;
@@ -52,6 +56,8 @@ import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountSe
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactService;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactUseCase;
 import com.usac.jobseeker.auth.application.usecase.removebackup.RemoveBackupService;
 import com.usac.jobseeker.auth.application.usecase.removebackup.RemoveBackupUseCase;
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionService;
@@ -68,20 +74,33 @@ import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.Revie
 import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.ReviewCompanyMembershipUseCase;
 import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruiterService;
 import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruiterUseCase;
+import com.usac.jobseeker.auth.application.usecase.sendnoticeemail.SendNoticeEmailService;
+import com.usac.jobseeker.auth.application.usecase.sendnoticeemail.SendNoticeEmailUseCase;
+import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceService;
+import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceUseCase;
+import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsService;
+import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsUseCase;
 import com.usac.jobseeker.auth.domain.model.LegalDocument;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.AccountAnonymizedConsumer;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.event.SendNoticeEmailConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.web.NotificationPreferencesScreenController;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.web.UnsubscribeController;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountContactRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcLegalAcceptanceRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcNotificationRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcRecruiterVerificationRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.token.HmacUnsubscribeTokens;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
+import com.usac.jobseeker.common.application.mail.EmailSenderPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
@@ -126,8 +145,108 @@ class AuthConfiguration {
   HandleClavarisWebhookUseCase handleClavarisWebhookUseCase(
       ProcessedEventsPort processedEvents,
       JdbcIdentityStateRepository identity,
-      DomainEventPublisherPort publisher) {
-    return new HandleClavarisWebhookService(processedEvents, identity, publisher);
+      DomainEventPublisherPort publisher,
+      JdbcAccountContactRepository contacts) {
+    return new HandleClavarisWebhookService(processedEvents, identity, publisher, contacts);
+  }
+
+  // ---- correo de los avisos (ADR-0022, tdd/notifications.md) ----
+
+  @Bean
+  JdbcNotificationRepository jdbcNotificationRepository(JdbcClient jdbc) {
+    return new JdbcNotificationRepository(jdbc);
+  }
+
+  // Sin clave la ficha no se puede firmar: se arma con una clave imposible de adivinar y el correo
+  // queda desactivado (`NoticeEmailComposer.ready`), en vez de firmar con una clave vacía. Con
+  // `required` (perfil `prod`) la aplicación no arranca sin ella.
+  @Bean
+  UnsubscribeTokenPort unsubscribeTokenPort(AuthProperties properties) {
+    AuthProperties.Notifications notifications = properties.notifications();
+    boolean hasKey =
+        notifications.unsubscribeKey() != null && !notifications.unsubscribeKey().isBlank();
+    if (notifications.required() && !hasKey) {
+      throw new IllegalStateException(
+          "NOTIFICATIONS_UNSUBSCRIBE_KEY es obligatoria con jobseeker.auth.notifications.required");
+    }
+    return new HmacUnsubscribeTokens(
+        hasKey ? notifications.unsubscribeKey() : UUID.randomUUID() + UUID.randomUUID().toString());
+  }
+
+  @Bean
+  NoticeEmailComposer noticeEmailComposer(AuthProperties properties, UnsubscribeTokenPort tokens) {
+    AuthProperties.Notifications notifications = properties.notifications();
+    boolean hasKey =
+        notifications.unsubscribeKey() != null && !notifications.unsubscribeKey().isBlank();
+    boolean hasUrl = notifications.baseUrl() != null && !notifications.baseUrl().isBlank();
+    if (notifications.required() && !hasUrl) {
+      throw new IllegalStateException(
+          "NOTIFICATIONS_BASE_URL es obligatoria con jobseeker.auth.notifications.required");
+    }
+    // Sin clave real no hay baja posible: no se arman enlaces.
+    return new NoticeEmailComposer(
+        hasKey && hasUrl ? notifications.baseUrl() : "",
+        UnsubscribeController.PATH,
+        NotificationPreferencesScreenController.PATH,
+        tokens);
+  }
+
+  // El proveedor de correo lo aporta `app` (ADR-0022); sin él, `NONE` y los avisos se omiten.
+  @Bean
+  SendNoticeEmailUseCase sendNoticeEmailUseCase(
+      JdbcNotificationRepository notifications,
+      JdbcAccountContactRepository contacts,
+      ObjectProvider<EmailSenderPort> sender,
+      NoticeEmailComposer composer,
+      UseCaseMetricsPort metrics,
+      AuthProperties properties) {
+    return new SendNoticeEmailService(
+        notifications,
+        contacts,
+        notifications,
+        sender.getIfAvailable(() -> EmailSenderPort.NONE),
+        composer,
+        metrics,
+        new SendNoticeEmailService.Settings(
+            Clock.systemUTC(), properties.notifications().requireVerifiedEmail()));
+  }
+
+  @Bean
+  GetNotificationPreferencesUseCase getNotificationPreferencesUseCase(
+      JdbcNotificationRepository notifications, UseCaseMetricsPort metrics) {
+    return new GetNotificationPreferencesService(notifications, metrics);
+  }
+
+  @Bean
+  SetNotificationPreferenceUseCase setNotificationPreferenceUseCase(
+      JdbcNotificationRepository notifications, UseCaseMetricsPort metrics) {
+    return new SetNotificationPreferenceService(notifications, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  UnsubscribeFromNotificationsUseCase unsubscribeFromNotificationsUseCase(
+      UnsubscribeTokenPort tokens,
+      JdbcNotificationRepository notifications,
+      UseCaseMetricsPort metrics) {
+    return new UnsubscribeFromNotificationsService(
+        tokens, notifications, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  SendNoticeEmailConsumer sendNoticeEmailConsumer(SendNoticeEmailUseCase sendEmail) {
+    return new SendNoticeEmailConsumer(sendEmail);
+  }
+
+  // Copia del correo de la cuenta (ADR-0022): la escribe el login y `account.email_changed`.
+  @Bean
+  JdbcAccountContactRepository jdbcAccountContactRepository(JdbcClient jdbc) {
+    return new JdbcAccountContactRepository(jdbc);
+  }
+
+  @Bean
+  RecordAccountContactUseCase recordAccountContactUseCase(
+      JdbcAccountContactRepository contacts, UseCaseMetricsPort metrics) {
+    return new RecordAccountContactService(contacts, metrics);
   }
 
   @Bean
@@ -296,8 +415,8 @@ class AuthConfiguration {
   // ---- empresa y reclutador de respaldo (ADR-0024, tdd/company-backup.md) ----
 
   @Bean
-  JdbcCompanyRepository jdbcCompanyRepository(JdbcClient jdbc) {
-    return new JdbcCompanyRepository(jdbc);
+  JdbcCompanyRepository jdbcCompanyRepository(JdbcClient jdbc, DomainEventPublisherPort events) {
+    return new JdbcCompanyRepository(jdbc, events);
   }
 
   @Bean

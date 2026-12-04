@@ -369,6 +369,61 @@ class ClavarisWebhookIntegrationTest {
     assertThat(outboxRows()).isOne();
   }
 
+  // ---- ADR-0022: la copia del correo ----
+
+  private MvcResult sendEmailChanged(String email, Instant occurredAt) throws Exception {
+    String json =
+        "{\"accountId\":{\"value\":\"%s\"},\"previousEmail\":\"vieja@example.test\",\"email\":\"%s\",\"occurredAt\":\"%s\"}"
+            .formatted(account, email, occurredAt);
+    String signature =
+        WebhookSigner.header(Instant.now(), json.getBytes(StandardCharsets.UTF_8), List.of(SECRET));
+    return mvc.perform(delivery("account.email_changed", UUID.randomUUID(), json, signature))
+        .andReturn();
+  }
+
+  private String savedEmail() {
+    return jdbc.queryForObject(
+        "select email from account_contacts where account_id = ?", String.class, account);
+  }
+
+  @Test
+  void aConfirmedEmailChangeUpdatesTheCopyAndLeavesNoAddressInTheOutboxOrTheLogs()
+      throws Exception {
+    assertThat(sendEmailChanged("nueva@example.test", Instant.now()).getResponse().getStatus())
+        .isEqualTo(204);
+
+    assertThat(savedEmail()).isEqualTo("nueva@example.test");
+    assertThat(
+            jdbc.queryForObject(
+                "select email_verified from account_contacts where account_id = ?",
+                Boolean.class,
+                account))
+        .isTrue();
+    // El cambio de correo no cierra sesiones ni publica nada: la dirección no pasa por la bandeja.
+    assertThat(outboxRows()).isZero();
+    assertThat(identityStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void anOlderEmailChangeArrivingLateDoesNotBringBackTheOldAddress() throws Exception {
+    sendEmailChanged("nueva@example.test", Instant.now());
+
+    sendEmailChanged("vieja@example.test", Instant.now().minusSeconds(3600));
+
+    assertThat(savedEmail()).isEqualTo("nueva@example.test");
+  }
+
+  @Test
+  void anEmailChangeWithoutAUsableAddressIsRejectedAndSavesNothing() throws Exception {
+    assertThat(sendEmailChanged("sin arroba", Instant.now()).getResponse().getStatus())
+        .isEqualTo(400);
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from account_contacts where account_id = ?", Long.class, account))
+        .isZero();
+  }
+
   // ---- lo que no tiene efecto ----
 
   @Test

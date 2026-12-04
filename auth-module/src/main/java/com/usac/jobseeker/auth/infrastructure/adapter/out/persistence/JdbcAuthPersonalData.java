@@ -50,6 +50,20 @@ public class JdbcAuthPersonalData implements PersonalDataPort {
         "select coalesce(json_agg(t), '[]'::json)::text from (select notice_type, created_at,"
             + " read_at from account_notices where account_id = :account order by created_at) t");
     q.put(
+        "contact",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select email, email_verified,"
+            + " updated_at from account_contacts where account_id = :account) t");
+    q.put(
+        "notificationPreferences",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select category, enabled,"
+            + " updated_at from notification_preferences where account_id = :account"
+            + " order by category) t");
+    q.put(
+        "notificationDeliveries",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select d.channel, d.status,"
+            + " d.reason, d.created_at from notification_deliveries d join account_notices n"
+            + " on n.id = d.notice_id where n.account_id = :account order by d.created_at) t");
+    q.put(
         "activity",
         "select coalesce(json_agg(t), '[]'::json)::text from (select day, category from"
             + " account_activity where account_id = :account order by day, category) t");

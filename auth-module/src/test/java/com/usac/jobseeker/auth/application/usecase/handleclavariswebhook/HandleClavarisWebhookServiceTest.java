@@ -3,6 +3,7 @@ package com.usac.jobseeker.auth.application.usecase.handleclavariswebhook;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.InMemoryAccountContacts;
 import com.usac.jobseeker.auth.domain.model.IdentityState;
 import com.usac.jobseeker.auth.domain.model.IdentityStatus;
 import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
@@ -26,6 +27,7 @@ class HandleClavarisWebhookServiceTest {
   private final Set<String> processed = new HashSet<>();
   private final List<OutboxEvent> published = new ArrayList<>();
   private final InMemoryIdentityState identity = new InMemoryIdentityState();
+  private final InMemoryAccountContacts contacts = new InMemoryAccountContacts();
   private final AccountId account = new AccountId(UUID.randomUUID());
   private boolean publisherFails;
   private HandleClavarisWebhookService service;
@@ -40,7 +42,7 @@ class HandleClavarisWebhookServiceTest {
           }
           published.add(event);
         };
-    service = new HandleClavarisWebhookService(events, identity, publisher);
+    service = new HandleClavarisWebhookService(events, identity, publisher, contacts);
     identity.create(account);
   }
 
@@ -209,16 +211,63 @@ class HandleClavarisWebhookServiceTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
+  private HandleClavarisWebhookResult changeEmail(String email, Instant at) {
+    return service.execute(
+        new HandleClavarisWebhookCommand(
+            UUID.randomUUID(), "account.email_changed", account, at, "trace-1", email));
+  }
+
+  @Test
+  void aConfirmedEmailChangeUpdatesTheCopyAsVerifiedWithoutTouchingTheOutbox() {
+    assertThat(changeEmail("nueva@example.test", T0))
+        .isEqualTo(HandleClavarisWebhookResult.APPLIED);
+
+    var saved = contacts.find(account).orElseThrow();
+    assertThat(saved.email().value()).isEqualTo("nueva@example.test");
+    assertThat(saved.verified()).isTrue();
+    // ADR-0022: la dirección se aplica aquí y no sale en la bandeja; el cambio no cierra sesiones.
+    assertThat(published).isEmpty();
+    assertThat(state().status()).isEqualTo(IdentityStatus.ACTIVE);
+  }
+
+  @Test
+  void anOlderEmailChangeDoesNotBringBackAnOldAddress() {
+    changeEmail("nueva@example.test", T0.plusSeconds(60));
+
+    changeEmail("vieja@example.test", T0);
+
+    assertThat(contacts.find(account).orElseThrow().email().value())
+        .isEqualTo("nueva@example.test");
+  }
+
+  @Test
+  void theCommandNeverShowsTheNewAddressAndRejectsAMalformedOne() {
+    var command =
+        new HandleClavarisWebhookCommand(
+            UUID.randomUUID(), "account.email_changed", account, T0, null, "secreto@example.test");
+
+    assertThat(command.toString()).doesNotContain("secreto").contains("account.email_changed");
+    UUID eventId = UUID.randomUUID();
+
+    assertThatThrownBy(
+            () ->
+                new HandleClavarisWebhookCommand(
+                    eventId, "account.email_changed", account, T0, null, "sin arroba"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   @Test
   void collaboratorsAreRequired() {
     ProcessedEventsPort events = (consumer, id) -> true;
     DomainEventPublisherPort publisher = event -> {};
-    assertThatThrownBy(() -> new HandleClavarisWebhookService(null, identity, publisher))
+    assertThatThrownBy(() -> new HandleClavarisWebhookService(null, identity, publisher, contacts))
         .hasMessageContaining("processedEvents");
-    assertThatThrownBy(() -> new HandleClavarisWebhookService(events, null, publisher))
+    assertThatThrownBy(() -> new HandleClavarisWebhookService(events, null, publisher, contacts))
         .hasMessageContaining("identity");
-    assertThatThrownBy(() -> new HandleClavarisWebhookService(events, identity, null))
+    assertThatThrownBy(() -> new HandleClavarisWebhookService(events, identity, null, contacts))
         .hasMessageContaining("publisher");
+    assertThatThrownBy(() -> new HandleClavarisWebhookService(events, identity, publisher, null))
+        .hasMessageContaining("contacts");
   }
 
   @Test

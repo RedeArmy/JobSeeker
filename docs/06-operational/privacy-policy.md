@@ -23,6 +23,7 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 | Categoría | Datos concretos | De dónde vienen |
 |---|---|---|
 | Identidad y acceso | Email, contraseña (nunca almacenada en texto plano — hash Argon2id), identidades sociales vinculadas (Google/GitHub si las usas) | Los proporcionas al registrarte, gestionados por Clavaris |
+| Contacto para avisos | La dirección de correo de tu cuenta (una copia de la que tiene Clavaris, que se actualiza al iniciar sesión o cambiarla), si Clavaris la tiene verificada, tus preferencias de aviso y qué avisos se te enviaron por correo, sin su contenido | Clavaris nos la comunica al iniciar sesión o al confirmar un cambio |
 | Perfil profesional | Nombre, titular profesional, biografía, foto, experiencia laboral, formación académica, certificaciones, proyectos | Los cargas directamente o los extraemos del CV que subes |
 | Datos de postulación (candidatos) | CV cargado, habilidades, país de residencia, autorización de trabajo, modalidad e idioma preferidos, disposición a reubicarte, expectativa salarial, respuestas a preguntas de postulación | Los declaras en tu perfil o al postular a una vacante específica |
 | Datos de reclutador | Empresa/agencia que representas, áreas de especialización, vacantes publicadas | Los proporcionas al usar la capacidad de reclutador |
@@ -45,6 +46,7 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 
 - **Reclutadores**, solo cuando postulas a su vacante, o si tu perfil es descubrible y eres sugerido como candidato compatible — nunca con reclutadores de vacantes en las que no participas.
 - **Clavaris** (proveedor de identidad), como encargado del tratamiento exclusivamente para gestionar tu autenticación.
+- **Resend** (envío de correo transaccional), como encargado del tratamiento exclusivamente para entregarte los avisos de la plataforma, que pueden implicar transferir tu dirección de correo y el texto del aviso a su infraestructura. No enviamos publicidad.
 - **Proveedores de infraestructura**: Supabase (base de datos en producción), y el proveedor de cómputo donde corra Ollama, si aplica — ambos como encargados del tratamiento, nunca como terceros con acceso independiente a tus datos.
 - No vendemos ni cedemos tus datos a terceros con fines publicitarios.
 
@@ -57,7 +59,7 @@ El registro de actividad sensible se conserva **24 meses**. Tus respuestas de en
 Si solicitas la eliminación de tu cuenta:
 
 1. Entra en un periodo de gracia de 30 días (configurable), durante el cual puedes cancelar la solicitud volviendo a iniciar sesión.
-2. Vencido ese plazo, anonimizamos tu información personal identificable (nombre, contacto, CV, foto, y en tu perfil de candidato también tus habilidades, idiomas, autorizaciones de trabajo, expectativa salarial y disponibilidad) — no la borramos de forma que rompa el historial de procesos de selección en los que ya participaste, porque el reclutador que evaluó tu postulación tiene derecho a conservar su propio historial de decisión. Tu identidad de acceso (email, contraseña, cuentas sociales vinculadas) se elimina por completo del proveedor de identidad.
+2. Vencido ese plazo, anonimizamos tu información personal identificable (nombre, contacto, CV, foto, y en tu perfil de candidato también tus habilidades, idiomas, autorizaciones de trabajo, expectativa salarial y disponibilidad) — no la borramos de forma que rompa el historial de procesos de selección en los que ya participaste, porque el reclutador que evaluó tu postulación tiene derecho a conservar su propio historial de decisión. La copia de tu correo que guardamos para los avisos y tus preferencias de aviso se borran en ese momento. Tu identidad de acceso (email, contraseña, cuentas sociales vinculadas) se elimina por completo del proveedor de identidad.
 
 Ver sección 8 (tus derechos) para solicitar esto.
 

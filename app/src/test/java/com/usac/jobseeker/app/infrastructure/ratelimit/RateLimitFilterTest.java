@@ -48,7 +48,8 @@ class RateLimitFilterTest {
             "read", new Policy(120, 120, MINUTE, KeyKind.ACCOUNT),
             "suggestions", new Policy(10, 10, MINUTE, KeyKind.ACCOUNT),
             "search", new Policy(10, 10, MINUTE, KeyKind.ACCOUNT),
-            "export", new Policy(10, 10, MINUTE, KeyKind.ACCOUNT));
+            "export", new Policy(10, 10, MINUTE, KeyKind.ACCOUNT),
+            "unsubscribe", new Policy(10, 10, MINUTE, KeyKind.IP));
     return new RateLimitFilter(stage, new RateLimitProperties(enabled, policies), limiter);
   }
 

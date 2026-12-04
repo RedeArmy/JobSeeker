@@ -5,15 +5,20 @@ import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelA
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountCommand;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountResult;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactCommand;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactUseCase;
 import com.usac.jobseeker.auth.domain.model.DeletionStatus;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 
 /**
@@ -29,11 +34,18 @@ final class AccountProvisioningSuccessHandler
 
   private final ProvisionAccountUseCase provisionAccount;
   private final CancelAccountDeletionUseCase cancelDeletion;
+  private final RecordAccountContactUseCase contacts;
+  private final Clock clock;
 
   AccountProvisioningSuccessHandler(
-      ProvisionAccountUseCase provisionAccount, CancelAccountDeletionUseCase cancelDeletion) {
+      ProvisionAccountUseCase provisionAccount,
+      CancelAccountDeletionUseCase cancelDeletion,
+      RecordAccountContactUseCase recordContact,
+      Clock clock) {
     this.provisionAccount = provisionAccount;
     this.cancelDeletion = cancelDeletion;
+    this.contacts = recordContact;
+    this.clock = clock;
     setDefaultTargetUrl("/app/home");
   }
 
@@ -61,6 +73,28 @@ final class AccountProvisioningSuccessHandler
         && cancelDeletion.execute(new CancelAccountDeletionCommand(accountId))) {
       request.getSession().setAttribute(AccountDeletionNotice.DELETION_CANCELLED, Boolean.TRUE);
     }
+    recordContact(result, accountId, authentication);
     super.onAuthenticationSuccess(request, response, authentication);
+  }
+
+  // ADR-0022: la copia del correo se renueva en cada login. Una cuenta anonimizada no vuelve a
+  // guardarlo (BR-DATA-05), y un fallo aquí no debe impedir entrar: el aviso por correo se
+  // degrada, la sesión no.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private void recordContact(
+      ProvisionAccountResult result, AccountId accountId, Authentication authentication) {
+    if (result.deletionStatus() == DeletionStatus.ANONYMIZED
+        || !(authentication.getPrincipal() instanceof OidcUser user)) {
+      return;
+    }
+    Instant issued = user.getIdToken().getIssuedAt();
+    Instant at = issued != null ? issued : clock.instant();
+    try {
+      contacts.execute(
+          new RecordAccountContactCommand(
+              accountId, user.getEmail(), Boolean.TRUE.equals(user.getEmailVerified()), at));
+    } catch (RuntimeException e) {
+      LOG.warn("event=account_contact_failed accountId={} reason={}", accountId, e.getClass());
+    }
   }
 }

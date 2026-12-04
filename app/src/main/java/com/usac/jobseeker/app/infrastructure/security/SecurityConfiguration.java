@@ -15,6 +15,7 @@ import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelA
 import com.usac.jobseeker.auth.application.usecase.checklegalacceptance.CheckLegalAcceptanceUseCase;
 import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleClavarisWebhookUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
+import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,7 +31,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -196,6 +196,7 @@ class SecurityConfiguration {
       ClientRegistrationRepository clients,
       ProvisionAccountUseCase provisionAccount,
       CancelAccountDeletionUseCase cancelDeletion,
+      RecordAccountContactUseCase recordContact,
       CheckLegalAcceptanceUseCase legal,
       ResolveActorUseCase resolveActor,
       SessionProperties session,
@@ -237,6 +238,9 @@ class SecurityConfiguration {
                   // La portada y el salto al registro son para quien aún no tiene sesión.
                   .requestMatchers("/", "/registro")
                   .permitAll()
+                  // La baja de un clic del correo (ADR-0022): la ficha firmada es la autorización.
+                  .requestMatchers("/notificaciones/baja")
+                  .permitAll()
                   .requestMatchers("/app/**")
                   .authenticated()
                   // Lo no declarado se rechaza: una ruta nueva exige decidir su acceso.
@@ -251,14 +255,19 @@ class SecurityConfiguration {
                     // El refresh token va cifrado a Redis, no en claro en la sesión (regla 3).
                     .authorizedClientRepository(authorizedClients)
                     .successHandler(
-                        new AccountProvisioningSuccessHandler(provisionAccount, cancelDeletion)))
+                        new AccountProvisioningSuccessHandler(
+                            provisionAccount, cancelDeletion, recordContact, clock)))
         .logout(
             logout ->
                 logout
                     .logoutUrl("/app/logout")
                     .addLogoutHandler(new RevokingLogoutHandler(livenessStore, refreshTokens))
                     .logoutSuccessHandler(logoutSuccess))
-        .csrf(Customizer.withDefaults())
+        // La baja del correo no lleva token CSRF: la hace un cliente de correo sin sesión (RFC
+        // 8058)
+        // y la ficha firmada del enlace es la autorización (ADR-0022, decisión 6). Solo se exime
+        // esa ruta, que no usa la sesión y solo permite la baja de quien trae su propia ficha.
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/notificaciones/baja")) // NOSONAR (S4502)
         .headers(WebHeaders::apply)
         .requestCache(c -> c.requestCache(pagesToReturnTo()))
         .exceptionHandling(
