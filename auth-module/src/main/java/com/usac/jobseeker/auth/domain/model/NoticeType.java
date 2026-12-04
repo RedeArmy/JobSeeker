@@ -24,6 +24,8 @@ public enum NoticeType {
   /** Un reclutador invita al candidato a un proceso nuevo (BR-VIS-10). */
   RECONTACT_INVITATION(INVITATIONS, false),
   INVITATION_ACCEPTED(INVITATIONS, false),
+  /** Un reclutador pide contacto a un candidato que se le mostró como sugerido (BR-VIS-12). */
+  CONTACT_REQUEST(INVITATIONS, false),
   /** Cambió una postulación del candidato (BR-TRACK-02); el detalle está en su tracker. */
   APPLICATION_UPDATED(APPLICATIONS, false);
 

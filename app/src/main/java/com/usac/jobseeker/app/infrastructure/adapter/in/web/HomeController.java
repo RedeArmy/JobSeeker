@@ -54,6 +54,9 @@ class HomeController {
               "INVITATION_ACCEPTED",
               "Un candidato aceptó tu invitación: ya está en el pipeline de la vacante."),
           Map.entry(
+              "CONTACT_REQUEST",
+              "Un reclutador te invita a postular a una de sus vacantes. Revísala en «Invitaciones»."),
+          Map.entry(
               "APPLICATION_UPDATED",
               "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."));
 

@@ -3,10 +3,13 @@ package com.usac.jobseeker.matching.infrastructure.adapter.in.web;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreQuery;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreResult;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreUseCase;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackCommand;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackUseCase;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import java.security.Principal;
 import java.util.UUID;
@@ -16,7 +19,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
@@ -31,10 +36,36 @@ public class ScoreScreenController {
   private static final String PANEL = "matching/score :: panel";
   private static final String STATE = "state";
 
-  private final ExplainScoreUseCase explainScore;
+  private static final java.util.Map<String, String> FEEDBACK_MESSAGES =
+      java.util.Map.of(
+          "saved", "Gracias: guardamos tu valoración del puntaje.",
+          "incomplete", "Para decir que no fue útil, elige qué dimensión falla.");
 
-  public ScoreScreenController(ExplainScoreUseCase explainScore) {
+  private final ExplainScoreUseCase explainScore;
+  private final RecordMatchFeedbackUseCase feedback;
+
+  public ScoreScreenController(
+      ExplainScoreUseCase explainScore, RecordMatchFeedbackUseCase feedback) {
     this.explainScore = explainScore;
+    this.feedback = feedback;
+  }
+
+  // BR-MATCH-11: el candidato valora su propio puntaje y vuelve a verlo con el resultado.
+  @PostMapping("/app/jobs/{id}/score/feedback")
+  String rate(
+      Principal principal,
+      @PathVariable("id") String id,
+      @RequestParam(name = "verdict", required = false) String verdict,
+      @RequestParam(name = "reason", required = false) String reason) {
+    JobPostingId job = jobId(id);
+    try {
+      feedback.execute(
+          new RecordMatchFeedbackCommand(
+              caller(principal), false, job.value(), null, verdict, reason));
+      return "redirect:/app/jobs/" + job.value() + "/score?feedback=saved";
+    } catch (ValidationFailedException _) {
+      return "redirect:/app/jobs/" + job.value() + "/score?feedback=incomplete";
+    }
   }
 
   @GetMapping("/app/jobs/{id}/score")
@@ -42,9 +73,11 @@ public class ScoreScreenController {
       Principal principal,
       @PathVariable("id") String id,
       @RequestHeader(name = "HX-Request", required = false) String htmx,
+      @RequestParam(name = "feedback", required = false) String rated,
       Model model) {
     boolean fragment = htmx != null;
     model.addAttribute("jobId", id);
+    model.addAttribute("feedbackMessage", FEEDBACK_MESSAGES.get(rated == null ? "" : rated));
     try {
       fill(model, principal, id);
     } catch (ForbiddenCapabilityException | NotFoundException e) {

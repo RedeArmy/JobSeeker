@@ -21,7 +21,8 @@ public class JdbcInvitationRepository implements InvitationStorePort {
   private static final String CANDIDATE = "candidate";
   private static final String JOB = "job";
   private static final String SELECT =
-      "select id, recruiter_account_id, candidate_account_id, job_posting_id, status, created_at"
+      "select id, recruiter_account_id, candidate_account_id, job_posting_id, status, created_at,"
+          + " origin"
           + " from recontact_invitations";
 
   private final JdbcClient jdbc;
@@ -60,14 +61,15 @@ public class JdbcInvitationRepository implements InvitationStorePort {
   public boolean insert(RecontactInvitation invitation) {
     return jdbc.sql(
                 "insert into recontact_invitations (id, recruiter_account_id,"
-                    + " candidate_account_id, job_posting_id, status, created_at) values (:id,"
-                    + " :recruiter, :candidate, :job, 'PENDING', :at)"
+                    + " candidate_account_id, job_posting_id, status, created_at, origin) values"
+                    + " (:id, :recruiter, :candidate, :job, 'PENDING', :at, :origin)"
                     + " on conflict (candidate_account_id, job_posting_id) do nothing")
             .param(ID, invitation.id())
             .param("recruiter", invitation.recruiter().value())
             .param(CANDIDATE, invitation.candidate().value())
             .param(JOB, invitation.jobPostingId())
             .param("at", utc(invitation.createdAt()))
+            .param("origin", invitation.origin().name())
             .update()
         == 1;
   }
@@ -113,7 +115,8 @@ public class JdbcInvitationRepository implements InvitationStorePort {
         new AccountId(rows.getObject("candidate_account_id", UUID.class)),
         rows.getObject("job_posting_id", UUID.class),
         RecontactInvitation.Status.valueOf(rows.getString("status")),
-        rows.getObject("created_at", OffsetDateTime.class).toInstant());
+        rows.getObject("created_at", OffsetDateTime.class).toInstant(),
+        RecontactInvitation.Origin.valueOf(rows.getString("origin")));
   }
 
   private static OffsetDateTime utc(Instant instant) {

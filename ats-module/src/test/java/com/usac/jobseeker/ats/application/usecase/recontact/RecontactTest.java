@@ -13,6 +13,8 @@ import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidat
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.PastCandidate;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactCommand;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
@@ -49,6 +51,10 @@ class RecontactTest {
   private final UUID formerJob = UUID.randomUUID();
   private final UUID newJob = UUID.randomUUID();
   private final Set<UUID> invitable = new HashSet<>(Set.of(newJob));
+  // BR-VIS-12: una vacante propia y abierta, sin exigir empresa.
+  private final UUID ownJob = UUID.randomUUID();
+  private final Set<UUID> contactable = new HashSet<>(Set.of(ownJob));
+  private final UUID anaProfile = UUID.randomUUID();
   private final List<UUID> former = new ArrayList<>(List.of(formerJob));
   private final Map<AccountId, ContactableCandidatesPort.Candidate> open = new LinkedHashMap<>();
   private final Map<UUID, RecontactInvitation> invitations = new HashMap<>();
@@ -100,7 +106,13 @@ class RecontactTest {
           invitations.put(
               id,
               new RecontactInvitation(
-                  id, i.recruiter(), i.candidate(), i.jobPostingId(), status, i.createdAt()));
+                  id,
+                  i.recruiter(),
+                  i.candidate(),
+                  i.jobPostingId(),
+                  status,
+                  i.createdAt(),
+                  i.origin()));
           return true;
         }
       };
@@ -115,6 +127,11 @@ class RecontactTest {
         @Override
         public boolean canInviteTo(AccountId who, UUID job) {
           return invitable.contains(job);
+        }
+
+        @Override
+        public boolean canContactFor(AccountId who, UUID job) {
+          return contactable.contains(job);
         }
 
         @Override
@@ -168,6 +185,23 @@ class RecontactTest {
           (u, o) -> metrics.add(u + ":" + o),
           clock,
           entry -> {});
+
+  // Lo que `matching` resolvería: solo el perfil de Ana se le mostró a este reclutador.
+  private final RequestCandidateContactService contact =
+      new RequestCandidateContactService(
+          capabilities,
+          (who, job, profile) -> {
+            if (!profile.equals(anaProfile)) {
+              throw new NotFoundException();
+            }
+            return ana;
+          },
+          scope,
+          new RequestCandidateContactService.Writes(
+              store, (a, type) -> notices.add(type), entry -> {}),
+          (u, o) -> metrics.add(u + ":" + o),
+          clock,
+          UUID::randomUUID);
 
   private void anaIsOpen() {
     open.put(ana, new ContactableCandidatesPort.Candidate("Ana", "Backend"));
@@ -246,5 +280,55 @@ class RecontactTest {
     isCandidate = false;
     var list = new ListMyInvitationsService(capabilities, store);
     assertThatThrownBy(() -> list.execute(ana)).isInstanceOf(ForbiddenCapabilityException.class);
+  }
+
+  // ---- BR-VIS-12 y 13: la solicitud de contacto a un sugerido ----
+
+  @Test
+  void aContactRequestReachesTheSuggestedCandidateWithItsOriginAndAcceptingApplies() {
+    UUID id = contact.execute(new RequestCandidateContactCommand(recruiter, ownJob, anaProfile));
+
+    assertThat(invitations.get(id).origin()).isEqualTo(RecontactInvitation.Origin.SUGGESTION);
+    assertThat(notices).containsExactly("CONTACT_REQUEST");
+    assertThat(new ListMyInvitationsService(capabilities, store).execute(ana).get(0).origin())
+        .isEqualTo("SUGGESTION");
+    // Sin empresa: al aceptar vale la regla de su origen, no la del recontacto.
+    assertThat(respond.execute(new RespondInvitationCommand(ana, id, true))).isPresent();
+    assertThat(submitted)
+        .singleElement()
+        .satisfies(c -> assertThat(c.jobPostingId()).isEqualTo(ownJob));
+    assertThat(metrics).contains("request_candidate_contact:requested");
+  }
+
+  @Test
+  void aPostingThatIsNotOpenOrAProfileThatWasNotShownIsNotFound() {
+    var notOwn = new RequestCandidateContactCommand(recruiter, UUID.randomUUID(), anaProfile);
+    var notShown = new RequestCandidateContactCommand(recruiter, ownJob, UUID.randomUUID());
+
+    assertThatThrownBy(() -> contact.execute(notOwn)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> contact.execute(notShown)).isInstanceOf(NotFoundException.class);
+    assertThat(invitations).isEmpty();
+    assertThat(notices).isEmpty();
+  }
+
+  @Test
+  void oneInvitationPerCandidateAndPostingWhateverItsOrigin() {
+    var request = new RequestCandidateContactCommand(recruiter, ownJob, anaProfile);
+    inProcess.add(ana + "/" + ownJob);
+
+    assertThatThrownBy(() -> contact.execute(request)).isInstanceOf(InvalidStateException.class);
+    isRecruiter = false;
+    assertThatThrownBy(() -> contact.execute(request))
+        .isInstanceOf(ForbiddenCapabilityException.class);
+  }
+
+  @Test
+  void aSuggestedPostingThatClosedCannotBeAccepted() {
+    UUID id = contact.execute(new RequestCandidateContactCommand(recruiter, ownJob, anaProfile));
+    contactable.remove(ownJob);
+    var accept = new RespondInvitationCommand(ana, id, true);
+
+    assertThatThrownBy(() -> respond.execute(accept)).isInstanceOf(InvalidStateException.class);
+    assertThat(submitted).isEmpty();
   }
 }

@@ -255,7 +255,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("compatibility_score_snapshots", List.of("compatibilityScoreHistory")),
             Map.entry("profile_view_log", List.of("shownInSuggestions", "suggestionsISaw")),
             Map.entry("audit_log", List.of("auditedActions")),
-            Map.entry("feature_flag_accounts", List.of("featurePilots")));
+            Map.entry("feature_flag_accounts", List.of("featurePilots")),
+            Map.entry("match_feedback", List.of("matchFeedbackGiven")));
     Map<String, String> excluded =
         Map.of(
             "outbox_events", "mensajería interna, solo identificadores",

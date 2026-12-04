@@ -11,6 +11,9 @@ public interface RecontactScopePort {
 
   boolean canInviteTo(AccountId recruiter, UUID jobPostingId);
 
+  /** Sin exigir empresa: la vacante es suya, publicada y aceptando postulaciones (BR-VIS-12). */
+  boolean canContactFor(AccountId recruiter, UUID jobPostingId);
+
   List<Posting> invitablePostings(AccountId recruiter);
 
   record Posting(UUID id, String title) {}

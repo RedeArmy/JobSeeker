@@ -262,6 +262,7 @@ final class MigrationRules {
         "profile_embedding_accounts",
         "matching_work_queue",
         "profile_view_log",
+        "match_feedback",
         "compatibility_scores_current",
         "compatibility_score_snapshots",
         "application_profile_snapshots");

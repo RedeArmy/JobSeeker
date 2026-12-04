@@ -124,4 +124,17 @@ class OrphanedPostingsTest {
     f.successions.former.add(id);
     assertThat(scope.formerPostings(f.owner)).containsExactly(id);
   }
+
+  // BR-VIS-12: a un sugerido se le contacta desde una vacante propia y abierta, con o sin empresa.
+  @Test
+  void contactingASuggestedCandidateNeedsAnOpenPostingItManagesButNoCompany() {
+    var scope = new GetRecontactScopeService(f.store, f.successions, f.access, f.successions);
+    JobPostingView personal = JobStates.published(f);
+    UUID id = personal.posting().id().value();
+
+    assertThat(scope.canContactFor(f.owner, id)).isTrue();
+    assertThat(scope.canInviteTo(f.owner, id)).as("el recontacto sí exige empresa").isFalse();
+    assertThat(scope.canContactFor(colleague, id)).isFalse();
+    assertThat(scope.canContactFor(f.owner, UUID.randomUUID())).isFalse();
+  }
 }

@@ -2,6 +2,7 @@ package com.usac.jobseeker.matching.infrastructure.config;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
+import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.CalculateCompatibilityScoreService;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.CalculateCompatibilityScoreUseCase;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoreCalculator;
@@ -30,6 +31,8 @@ import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreS
 import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreUseCase;
 import com.usac.jobseeker.matching.application.usecase.getapplicantscores.GetApplicantScoresService;
 import com.usac.jobseeker.matching.application.usecase.getapplicantscores.GetApplicantScoresUseCase;
+import com.usac.jobseeker.matching.application.usecase.listmatchfeedback.ListMatchFeedbackService;
+import com.usac.jobseeker.matching.application.usecase.listmatchfeedback.ListMatchFeedbackUseCase;
 import com.usac.jobseeker.matching.application.usecase.migratealgorithmversion.MigrateAlgorithmVersionService;
 import com.usac.jobseeker.matching.application.usecase.migratealgorithmversion.MigrateAlgorithmVersionUseCase;
 import com.usac.jobseeker.matching.application.usecase.purgeexpiredprofileviews.ProfileViewRetentionPolicy;
@@ -40,6 +43,10 @@ import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.RankJobsB
 import com.usac.jobseeker.matching.application.usecase.rankjobsbyquery.RankJobsByQueryUseCase;
 import com.usac.jobseeker.matching.application.usecase.recomputescoresforentity.RecomputeScoresForEntityService;
 import com.usac.jobseeker.matching.application.usecase.recomputescoresforentity.RecomputeScoresForEntityUseCase;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackService;
+import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackUseCase;
+import com.usac.jobseeker.matching.application.usecase.resolvesuggestedcandidate.ResolveSuggestedCandidateService;
+import com.usac.jobseeker.matching.application.usecase.resolvesuggestedcandidate.ResolveSuggestedCandidateUseCase;
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileService;
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.AvailabilityPort;
@@ -63,9 +70,11 @@ import com.usac.jobseeker.matching.infrastructure.adapter.out.metrics.EmbeddingQ
 import com.usac.jobseeker.matching.infrastructure.adapter.out.metrics.ScoringCalibrationMetrics;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcEmbeddingRepository;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcEmbeddingWorkQueue;
+import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcMatchFeedbackStore;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcMatchingPersonalData;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcProfileViewLog;
 import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcScoreStore;
+import com.usac.jobseeker.matching.infrastructure.adapter.out.persistence.JdbcSuggestionLookup;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Clock;
@@ -339,6 +348,51 @@ class MatchingConfiguration {
         scoring.snapshotRetention(),
         metrics,
         Clock.systemUTC());
+  }
+
+  // BR-VIS-12: «mostrado» vale lo que el registro de perfiles vistos conserva.
+  @Bean
+  JdbcSuggestionLookup jdbcSuggestionLookup(JdbcClient jdbc) {
+    return new JdbcSuggestionLookup(jdbc);
+  }
+
+  @Bean
+  ResolveSuggestedCandidateUseCase resolveSuggestedCandidateUseCase(
+      RecruiterTrustPort trust,
+      JdbcSuggestionLookup lookup,
+      UseCaseMetricsPort metrics,
+      MatchingProperties properties) {
+    return new ResolveSuggestedCandidateService(
+        trust, lookup, metrics, properties.suggestions().viewLogRetention(), Clock.systemUTC());
+  }
+
+  // BR-MATCH-11: valorar un puntaje que se vio; nunca es una etiqueta (TD-037).
+  @Bean
+  JdbcMatchFeedbackStore jdbcMatchFeedbackStore(JdbcClient jdbc) {
+    return new JdbcMatchFeedbackStore(jdbc);
+  }
+
+  @Bean
+  RecordMatchFeedbackUseCase recordMatchFeedbackUseCase(
+      JdbcMatchFeedbackStore feedback,
+      JdbcScoreStore scores,
+      RecruiterTrustPort trust,
+      JdbcSuggestionLookup lookup,
+      UseCaseMetricsPort metrics,
+      MatchingProperties properties) {
+    return new RecordMatchFeedbackService(
+        feedback,
+        scores,
+        new RecordMatchFeedbackService.Visibility(
+            trust, lookup, properties.suggestions().viewLogRetention()),
+        metrics,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  ListMatchFeedbackUseCase listMatchFeedbackUseCase(
+      JdbcMatchFeedbackStore feedback, OperatorPolicyPort operators) {
+    return new ListMatchFeedbackService(feedback, operators);
   }
 
   // TD-035: la ventana de la cuota entra en la política para que el plazo nunca pueda ser menor.

@@ -33,6 +33,9 @@ import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.Notify
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateUseCase;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactUseCase;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.SuggestedCandidatePort;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicantReadinessPort;
@@ -224,6 +227,26 @@ class AtsConfiguration {
         capabilities,
         new InviteCandidateService.Targets(scope, past),
         new InviteCandidateService.Writes(store, notices, audit),
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
+  }
+
+  // BR-VIS-12: la misma invitación con otro origen; quién es el sugerido lo resuelve `matching`.
+  @Bean
+  RequestCandidateContactUseCase requestCandidateContactUseCase(
+      ActorCapabilityPort capabilities,
+      SuggestedCandidatePort suggested,
+      RecontactScopePort scope,
+      JdbcInvitationRepository store,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new RequestCandidateContactService(
+        capabilities,
+        suggested,
+        scope,
+        new RequestCandidateContactService.Writes(store, notices, audit),
         metrics,
         Clock.systemUTC(),
         UUID::randomUUID);

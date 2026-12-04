@@ -39,12 +39,22 @@ final class ActivityCatalog {
           ignored("/api/v1/me/deletion-request"),
           ignored("/api/v1/me/notices"),
           ignored("/api/v1/me/legal"),
+          // BR-MATCH-11: valorar un puntaje es trabajo con candidatos o con la búsqueda propia.
+          counts(
+              "/api/v1/matching/jobs/{jobId}/suggestions/{candidateProfileId}/feedback",
+              ActivityCategory.PIPELINE),
+          counts("/api/v1/matching/jobs/{jobId}/score/feedback", ActivityCategory.APPLICATION),
           ignored("/api/v1/matching"),
           // Sin sesión: la hace quien abre el enlace del correo, no una cuenta que use el producto.
           ignored("/notificaciones"),
           // Acciones con efecto.
           counts("/app/candidate-cv", ActivityCategory.CV),
           counts("/api/v1/me/candidate-profile/cv", ActivityCategory.CV),
+          // BR-VIS-12: pedir contacto a un sugerido es invitar (antes que las reglas generales).
+          counts("/app/jobs/{id}/contact-requests", ActivityCategory.INVITATION),
+          counts("/app/jobs/{id}/suggestions/{profileId}/feedback", ActivityCategory.PIPELINE),
+          counts("/app/jobs/{id}/score/feedback", ActivityCategory.APPLICATION),
+          counts("/api/v1/ats/jobs/{jobId}/contact-requests", ActivityCategory.INVITATION),
           counts("/app/jobs/{id}/application", ActivityCategory.APPLICATION),
           counts("/app/applications", ActivityCategory.APPLICATION),
           counts("/api/v1/tracker/invitations", ActivityCategory.INVITATION),

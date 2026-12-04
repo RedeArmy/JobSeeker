@@ -70,6 +70,11 @@ class RecontactControllersTest {
               }
 
               @Override
+              public boolean canContactFor(AccountId recruiter, UUID id) {
+                return id.equals(job);
+              }
+
+              @Override
               public List<Posting> invitablePostings(AccountId recruiter) {
                 return List.of(new Posting(job, "Nueva"));
               }

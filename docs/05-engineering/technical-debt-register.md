@@ -244,7 +244,7 @@ Corte: 27-nov-2026.
 - **Evidencia:** El puntaje es **preliminar** (ADR-0030): la respuesta lleva `calibrated: false`, `jobseeker_matching_scoring_calibrated` vale 0 y arranca un aviso en el registro; los pesos son los de `03-lld.md` §2.3, `α = 0,30` y la completitud mínima 0,5 son los iniciales. **Las herramientas para cerrarlo ya existen y están probadas** (`scripts/eval/matching_eval.py`: `calibrate`, `emit-config`, que se niega si no se cumple el protocolo, y `retrieval-recall` para el control C1); lo que falta son **datos reales**. Con embeddings reales el coseno vacante-candidato va de 0,17 a 0,85, así que sin calibrar el semántico comprime el rango.
 - **Interés (qué cuesta no pagarla):** La métrica de éxito «precisión ≥ 0,85» no puede medirse con un puntaje sin calibrar, y el orden de los sugeridos puede estar sesgado por la compresión del coseno.
 - **Disparador:** Pares etiquetados reales (protocolo de 300 pares del ADR-0018).
-- **Remediación propuesta:** Etiquetar los pares con dos personas independientes (κ ≥ 0,6); `calibrate` para ver el ajuste fuera de pliegue; `retrieval-recall` (C1, ≥ 0,95); fijar el umbral contrafactual (C5); `emit-config` y pegar las dos propiedades.
+- **Remediación propuesta:** Elegir parte de los pares entre las valoraciones con desacuerdo (`GET /api/v1/admin/matching/feedback`, BR-MATCH-11; nunca como etiquetas). Etiquetar los pares con dos personas independientes (κ ≥ 0,6); `calibrate` para ver el ajuste fuera de pliegue; `retrieval-recall` (C1, ≥ 0,95); fijar el umbral contrafactual (C5); `emit-config` y pegar las dos propiedades.
 - **Criterio de cierre:** Parámetros ajustados y archivados, precisión con intervalo de confianza sobre la reserva, y `calibrated: true` en producción.
 - **Referencias:** ADR-0017 decisiones 5 y 12; ADR-0030; `12-lectura-por-lotes-y-persistencia-del-puntaje.md` §5; `scripts/eval/README.md`
 
@@ -399,6 +399,7 @@ Corte: 27-nov-2026.
 | 1.38 | 2026-11-30 | TD-058: la parte semántica de la búsqueda (ADR-0023) está sin calibrar ni medir con Ollama. |
 | 1.39 | 2026-12-01 | TD-054 se resuelve (TD-R67) con ADR-0022. Se registran TD-059, TD-060 y TD-061. |
 | 1.40 | 2026-12-03 | TD-061 se acota: los cambios de estado de una postulación ya salen por correo, detrás de la primera bandera de funcionalidad (ADR-0033). |
+| 1.41 | 2026-12-03 | TD-037 gana una fuente para elegir pares: las valoraciones de puntajes (BR-MATCH-11). Sin deuda nueva: la solicitud de contacto (BR-VIS-12) y la valoración quedan completas. |
 
 ## 9. Plantilla de ficha
 

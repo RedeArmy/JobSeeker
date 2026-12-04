@@ -38,6 +38,14 @@ public class JdbcMatchingPersonalData implements PersonalDataPort {
       "select coalesce(json_agg(t), '[]'::json)::text from (select job_posting_id, viewed_at"
           + " from profile_view_log where viewer_account_id = :account order by viewed_at) t";
 
+  // BR-MATCH-11: lo que esta cuenta valoró. La valoración de un reclutador sobre un candidato no
+  // se exporta al candidato: es una evaluación interna, como el motivo de un descarte
+  // (BR-TRACK-03).
+  private static final String FEEDBACK_GIVEN =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select job_posting_id, rater_role,"
+          + " verdict, reason, overall, algorithm_version, updated_at from match_feedback"
+          + " where rater_account_id = :account order by updated_at) t";
+
   private final JdbcClient jdbc;
 
   public JdbcMatchingPersonalData(JdbcClient jdbc) {
@@ -51,6 +59,7 @@ public class JdbcMatchingPersonalData implements PersonalDataPort {
     sections.put("compatibilityScoreHistory", json(SCORE_HISTORY, account));
     sections.put("shownInSuggestions", json(SHOWN, account));
     sections.put("suggestionsISaw", json(SEEN, account));
+    sections.put("matchFeedbackGiven", json(FEEDBACK_GIVEN, account));
     return sections;
   }
 

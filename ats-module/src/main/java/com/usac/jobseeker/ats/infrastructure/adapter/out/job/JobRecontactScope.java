@@ -28,6 +28,11 @@ public class JobRecontactScope implements RecontactScopePort {
   }
 
   @Override
+  public boolean canContactFor(AccountId recruiter, UUID jobPostingId) {
+    return scope.canContactFor(recruiter, jobPostingId);
+  }
+
+  @Override
   public List<Posting> invitablePostings(AccountId recruiter) {
     return scope.invitablePostings(recruiter).stream()
         .map(p -> new Posting(p.id(), p.title()))

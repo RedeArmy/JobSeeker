@@ -77,4 +77,36 @@ class JdbcInvitationRepositoryTest {
     store.insert(second);
     assertThat(store.decide(second.id(), RecontactInvitation.Status.DECLINED, null, NOW)).isTrue();
   }
+
+  // BR-VIS-12: el origen se guarda y vuelve; comparte el límite de una por candidato y vacante.
+  @Test
+  void aSuggestionInvitationKeepsItsOriginAndSharesTheOnePerPairLimit() {
+    RecontactInvitation recontact = invitation(parties.job());
+    RecontactInvitation suggestion =
+        new RecontactInvitation(
+            UUID.randomUUID(),
+            recontact.recruiter(),
+            recontact.candidate(),
+            AtsPostgres.job(jdbc, recontact.recruiter().value()),
+            RecontactInvitation.Status.PENDING,
+            NOW,
+            RecontactInvitation.Origin.SUGGESTION);
+
+    assertThat(store.insert(suggestion)).isTrue();
+    assertThat(store.find(suggestion.id()))
+        .get()
+        .extracting(RecontactInvitation::origin)
+        .isEqualTo(RecontactInvitation.Origin.SUGGESTION);
+    assertThat(
+            store.insert(
+                new RecontactInvitation(
+                    UUID.randomUUID(),
+                    recontact.recruiter(),
+                    recontact.candidate(),
+                    suggestion.jobPostingId(),
+                    RecontactInvitation.Status.PENDING,
+                    NOW)))
+        .as("otra invitación al mismo par, de recontacto")
+        .isFalse();
+  }
 }

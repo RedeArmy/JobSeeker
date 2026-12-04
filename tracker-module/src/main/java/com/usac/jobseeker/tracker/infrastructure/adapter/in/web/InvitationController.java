@@ -59,7 +59,10 @@ public class InvitationController {
       content = @Content(schema = @Schema(ref = ENVELOPE)))
   public List<InvitationView> myInvitations(Principal principal) {
     return list.execute(caller(principal)).stream()
-        .map(i -> new InvitationView(i.invitationId(), i.jobPostingId(), i.createdAt().toString()))
+        .map(
+            i ->
+                new InvitationView(
+                    i.invitationId(), i.jobPostingId(), i.createdAt().toString(), i.origin()))
         .toList();
   }
 
@@ -134,7 +137,15 @@ public class InvitationController {
   }
 
   @Schema(name = "TrackerInvitation")
-  public record InvitationView(UUID invitationId, UUID jobPostingId, String createdAt) {}
+  public record InvitationView(
+      UUID invitationId,
+      UUID jobPostingId,
+      String createdAt,
+      @Schema(
+              description =
+                  "`RECONTACT` (un proceso anterior, BR-VIS-10) o `SUGGESTION` (salió entre los"
+                      + " sugeridos de la vacante, BR-VIS-12).")
+          String origin) {}
 
   @Schema(name = "InvitationAccepted")
   public record Accepted(UUID applicationId) {}
