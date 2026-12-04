@@ -52,7 +52,10 @@ class HomeController {
               "Tienes una invitación para un proceso nuevo. Revísala en «Invitaciones»."),
           Map.entry(
               "INVITATION_ACCEPTED",
-              "Un candidato aceptó tu invitación: ya está en el pipeline de la vacante."));
+              "Un candidato aceptó tu invitación: ya está en el pipeline de la vacante."),
+          Map.entry(
+              "APPLICATION_UPDATED",
+              "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."));
 
   private final ListMyNoticesUseCase notices;
   private final OperatorPolicyPort operators;

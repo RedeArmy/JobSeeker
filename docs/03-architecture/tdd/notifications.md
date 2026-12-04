@@ -19,7 +19,8 @@ Cuatro sub-pasos del ADR-0022. Los tres primeros están en este TDD y se constru
 | 1 | `account_contacts`: la copia del correo, escrita al iniciar sesión y por `account.email_changed` | ✅ Construido |
 | 2 | Puerto de correo, adaptador SMTP, trabajador de envío y registro de entregas | ✅ Construido |
 | 3 | Cada aviso de `auth` sale por correo, con preferencias y baja de un clic (cierra TD-054) | ✅ Construido |
-| 4 | Estados de postulación, solicitudes de información e invitaciones (BR-TRACK-02, BR-FUP-04, BR-ELIG-09) | Por hacer, con `ats` y `tracker` (TD-061) |
+| 4 | Estados de postulación (BR-TRACK-02) | ✅ Construido (§12), detrás de la bandera `application-update-notices` |
+| 4b | Solicitudes de información (BR-FUP-04) e invitación directa de elegibilidad (BR-ELIG-09) | Con esas funciones, en la Ola 2 (TD-061) |
 
 ## 2. Reparto de responsabilidades
 
@@ -140,4 +141,16 @@ Clavaris local aislado, JobSeeker desde el jar construido y un Mailpit; datos de
 | Registros del servidor | ✅ Sin errores ni direcciones |
 
 **No validado contra Clavaris real:** `account.email_changed`. Cambiar el correo en Clavaris exige su propio correo de confirmación, que su proveedor aún no envía en este entorno. El cuerpo se tomó de lo observado en el spike (`06-spike-contrato-clavaris.md`, addendum 13: `email` es el nuevo, `previousEmail` el anterior) y la prueba de integración envía una entrega firmada con esa forma.
+
+## 12. Sub-paso 4 — Cambios de estado de una postulación (3-dic-2026)
+
+- **Disparador:** el evento `ats.application_status_changed`, que `ats` ya publica en la misma transacción de cada cambio (etapa, decisión, reapertura, retiro).
+- **Quién avisa:** `ats`, con el caso de uso `notifyapplicationupdate` y su consumidor (`ats-application-update-notice`). Lee la postulación actual y pide a `auth` el aviso `APPLICATION_UPDATED` por el puerto que ya usa para las invitaciones.
+- **No se avisa** lo que hace el propio candidato: el retiro (`WITHDRAWN`). Postular publica otro evento y tampoco avisa.
+- **Una vez por evento:** se marca en `processed_events` en la misma transacción que el aviso, porque la bandeja entrega al menos una vez.
+- **Contenido:** el aviso es genérico, «Hay novedades en una de tus postulaciones», sin la vacante, la etapa ni el motivo (BR-TRACK-03). El detalle está en el tracker.
+- **Categoría:** `APPLICATIONS`; se puede apagar y lleva baja de un clic. El correo sale por el mismo camino del sub-paso 3.
+- **Bandera:** `application-update-notices` (ADR-0033), por la cuenta del candidato. Apagada, no se crea ni el aviso dentro de la aplicación. Nace en `OFF`.
+- **Límite conocido:** varios movimientos seguidos del reclutador producen un correo cada uno. Si molesta, la solución es un resumen; queda anotado en TD-061.
+- **Validado en el entorno local con Clavaris real y Mailpit (3-dic-2026):** la candidata postuló desde la pantalla; el operador puso la bandera en piloto con ella desde `/app/operator/feature-flags`; el reclutador movió la postulación a entrevista desde el pipeline. Se creó el aviso `APPLICATION_UPDATED`, la entrega quedó `SENT` y llegó el correo «JobSeeker: hay novedades en una de tus postulaciones», con la baja de la categoría `APPLICATIONS`. Sin errores en el servidor.
 

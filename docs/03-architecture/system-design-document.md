@@ -224,7 +224,7 @@ Ver Risk Register del protocolo de tesis para el detalle completo de riesgos aca
 ## 9. Preguntas abiertas
 
 - ¿El módulo `shared-kernel` se empaqueta como módulo Maven/Gradle separado dentro del monorepo, o como código fuente compartido sin límite de build independiente?
-- ¿Se requiere un mecanismo de feature flag basado en configuración (p. ej. Spring profiles) o una librería dedicada (p. ej. Unleash) desde el inicio, o se pospone hasta que exista la primera funcionalidad incompleta que lo necesite?
+- ~~¿Mecanismo de feature flag?~~ **Resuelta el 3-dic-2026:** tabla propia con caché corta, cambiada por operadores y con pilotos por cuenta (ADR-0033).
 - ¿Los dos batches de la sección 4.6 corren como un único `@Scheduled` combinado o como procesos independientes? (misma pregunta abierta de `data-model.md` §6)
 - ¿El stack de observabilidad (sección 4.9, ADR-0012) corre también en producción, o su alcance se limita a desarrollo/staging? Misma pregunta abierta de ADR-0012.
 - ¿Qué ruleset de linting valida el spec OpenAPI en CI (sección 4.7, ADR-0010)?

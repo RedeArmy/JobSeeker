@@ -46,7 +46,7 @@ Ejemplo: `feat(matching): calcula desglose explicable por dimensión (BR-MATCH-0
 ## 4. Estrategia de feature flags
 
 - Funcionalidad incompleta o en progreso se integra a `main` oculta tras un feature flag, nunca aislada en una rama de larga vida (`roadmap-and-release-plan.md` §5).
-- El mecanismo concreto de feature flag (Spring profiles vs. librería dedicada) es una pregunta abierta compartida con `system-design-document.md` §9 — no se duplica aquí.
+- El mecanismo es una tabla propia con caché corta, encendida por un operador y con pilotos por cuenta (ADR-0033, `tdd/feature-flags.md`). Una bandera nueva nace por migración en `OFF`.
 - Un flag se retira del código (y de la configuración) tan pronto la funcionalidad se estabiliza y se habilita para el 100% de la validación — un flag no es una forma de dejar código muerto permanentemente.
 
 ## 5. Proceso de PR / self-review para desarrollador único

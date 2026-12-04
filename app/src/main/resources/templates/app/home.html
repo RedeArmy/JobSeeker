@@ -48,6 +48,7 @@
     <p th:unless="${recruiter}"><a th:href="@{/app/account/recruiter}">¿Quieres contratar? Activa tu cuenta de reclutador</a></p>
     <p th:if="${operator}"><a th:href="@{/app/operator/recruiters}">Verificar reclutadores (operador)</a></p>
     <p th:if="${operator}"><a th:href="@{/app/operator/metrics}">Métricas del producto (operador)</a></p>
+    <p th:if="${operator}"><a th:href="@{/app/operator/feature-flags}">Banderas de funcionalidad (operador)</a></p>
     <p><a th:href="@{/app/survey}">Tu opinión</a></p>
     <p><a th:href="@{/app/account/export}">Descargar mis datos</a></p>
     <p><a th:href="@{/app/account/deletion}">Eliminar mi cuenta</a></p>

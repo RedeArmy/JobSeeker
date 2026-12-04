@@ -274,7 +274,15 @@ final class MigrationRules {
         "application_answers",
         "application_follow_up_requests",
         "application_follow_up_items");
-    put(owners, "app", "outbox_events", "processed_events", "idempotency_keys", "audit_log");
+    put(
+        owners,
+        "app",
+        "outbox_events",
+        "processed_events",
+        "idempotency_keys",
+        "audit_log",
+        "feature_flags",
+        "feature_flag_accounts");
     return Map.copyOf(owners);
   }
 

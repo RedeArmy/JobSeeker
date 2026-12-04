@@ -109,7 +109,7 @@ flowchart LR
 
 - ¿Cuál es el TTL de saneamiento concreto para las claves de Redis, dado que la invalidación primaria depende del cambio de hash y no de expiración?
 - ¿Supabase se usa también para el ambiente de staging, o staging corre contra una instancia Postgres self-hosted separada de producción?
-- ¿Qué mecanismo de feature flag gobierna la activación del adaptador de LLM externo selectivo (sección 3) — el mismo mecanismo transversal mencionado como pregunta abierta en `system-design-document.md` §9?
+- ~~¿Qué mecanismo de feature flag gobierna el adaptador de LLM externo selectivo?~~ **Resuelta el 3-dic-2026:** el de ADR-0033, con una bandera propia cuando el adaptador exista.
 - ¿Cuál es el backend concreto de almacenamiento de archivos (sección 6)? Determina si se requiere una nueva integración con un proveedor externo (p. ej. S3-compatible) no contemplada en el stack original.
 - ¿Con qué intervalo hace scrape Prometheus (sección 7)? Determina la resolución temporal de las métricas y el retraso máximo de detección de una alerta.
 - ¿Qué canal concreto usa Alertmanager para notificar (sección 7)? Misma pregunta abierta de ADR-0012.
