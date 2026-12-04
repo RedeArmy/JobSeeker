@@ -31,6 +31,11 @@ public final class PairFixtures {
   public final Map<AccountId, CandidateSignals> candidates = new HashMap<>();
   public final Map<JobPostingId, JobSignals> jobs = new HashMap<>();
   public final Map<String, Double> cosines = new HashMap<>();
+
+  /** TD-038: las afinidades de experiencia por par `perfil:vacante`. */
+  public final Map<String, com.usac.jobseeker.matching.domain.model.ExperienceAffinities>
+      experiences = new HashMap<>();
+
   public final Map<CandidateProfileId, AccountId> accounts = new HashMap<>();
   public final InMemoryScoreStore store = new InMemoryScoreStore();
   public final List<String> metrics = new ArrayList<>();
@@ -101,7 +106,33 @@ public final class PairFixtures {
                   .findFirst();
             }
           },
-          store);
+          store,
+          new ExperienceAffinityPort() {
+            public com.usac.jobseeker.matching.domain.model.ExperienceAffinities forPair(
+                CandidateProfileId profile, JobPostingId job) {
+              return experiences.getOrDefault(
+                  profile.value() + ":" + job.value(),
+                  com.usac.jobseeker.matching.domain.model.ExperienceAffinities.NONE);
+            }
+
+            public Map<
+                    CandidateProfileId,
+                    com.usac.jobseeker.matching.domain.model.ExperienceAffinities>
+                forJob(JobPostingId job, Collection<CandidateProfileId> profiles) {
+              Map<CandidateProfileId, com.usac.jobseeker.matching.domain.model.ExperienceAffinities>
+                  found = new HashMap<>();
+              profiles.forEach(p -> found.put(p, forPair(p, job)));
+              return found;
+            }
+
+            public Map<JobPostingId, com.usac.jobseeker.matching.domain.model.ExperienceAffinities>
+                forProfile(CandidateProfileId profile, Collection<JobPostingId> ids) {
+              Map<JobPostingId, com.usac.jobseeker.matching.domain.model.ExperienceAffinities>
+                  found = new HashMap<>();
+              ids.forEach(j -> found.put(j, forPair(profile, j)));
+              return found;
+            }
+          });
 
   /** Un candidato completo (declara Java) conocido por el mundo, con su cuenta enlazada. */
   public CandidateSignals candidate(String skill) {

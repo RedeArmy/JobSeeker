@@ -59,6 +59,73 @@ class CalculateCompatibilityScoreServiceTest {
     assertThat(result.score().score()).isEqualTo(world.calculator.score(candidate, job, 0.8));
   }
 
+  // TD-038: la afinidad guardada de cada experiencia llega al puntaje; sin ella cuenta entera.
+  @Test
+  void theStoredExperienceAffinitiesWeightTheYears() {
+    var base = world.candidate("Java");
+    var experience =
+        new com.usac.jobseeker.matching.domain.model.CandidateSignals.Experience(
+            "Contador", java.time.LocalDate.of(2016, 1, 1), null, "Cierres");
+    var candidate =
+        new com.usac.jobseeker.matching.domain.model.CandidateSignals(
+            base.profileId(),
+            base.accountId(),
+            true,
+            "Backend",
+            "GT",
+            null,
+            null,
+            false,
+            null,
+            java.util.List.of(experience),
+            java.util.List.of(),
+            java.util.List.of(),
+            java.util.List.of(),
+            base.skills(),
+            java.util.List.of(),
+            java.util.List.of());
+    world.candidates.put(candidate.accountId(), candidate);
+    var plain = world.job("PUBLISHED");
+    var job =
+        new com.usac.jobseeker.matching.domain.model.JobSignals(
+            plain.jobId(),
+            1,
+            true,
+            false,
+            "PUBLISHED",
+            "Backend",
+            "Descripción",
+            null,
+            null,
+            null,
+            java.util.List.of(
+                new com.usac.jobseeker.matching.domain.model.JobSignals.Requirement(
+                    "EXPERIENCE_YEARS", true, null, null, null, 3, null, null)));
+    world.jobs.put(job.jobId(), job);
+    world.similar(candidate, job, 0.8);
+    double whole = experienceScore(run(candidate, job, ScoreReason.CANDIDATE_VIEW));
+
+    world.experiences.put(
+        candidate.profileId().value() + ":" + job.jobId().value(),
+        new com.usac.jobseeker.matching.domain.model.ExperienceAffinities(
+            java.util.Map.of(
+                com.usac.jobseeker.matching.domain.service.ExperienceTexts.of(experience)
+                    .contentHash(),
+                0.1)));
+    double unrelated = experienceScore(run(candidate, job, ScoreReason.CANDIDATE_VIEW));
+
+    assertThat(whole).isEqualTo(1.0);
+    assertThat(unrelated).isZero();
+  }
+
+  private static double experienceScore(CalculatedScore result) {
+    return result.score().score().breakdown().dimensions().stream()
+        .filter(d -> d.dimension() == com.usac.jobseeker.matching.domain.model.Dimension.EXPERIENCE)
+        .findFirst()
+        .orElseThrow()
+        .score();
+  }
+
   @Test
   void anAccountWithoutAReadableProfileHasNothingToScore() {
     var job = world.job("PUBLISHED");

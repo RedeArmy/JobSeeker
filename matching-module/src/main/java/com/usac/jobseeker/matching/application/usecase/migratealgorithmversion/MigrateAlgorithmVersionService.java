@@ -110,7 +110,11 @@ public class MigrateAlgorithmVersionService implements MigrateAlgorithmVersionUs
                 new StoredScore(
                     old.profile(),
                     old.job(),
-                    calculator.score(signals.get(), job.get(), cosine.get()),
+                    calculator.score(
+                        signals.get(),
+                        job.get(),
+                        cosine.get(),
+                        sources.experiences().forPair(old.profile(), old.job())),
                     old.reason(),
                     now)));
     return true;

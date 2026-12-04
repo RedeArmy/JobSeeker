@@ -6,6 +6,7 @@ import com.usac.jobseeker.matching.application.usecase.calculatecompatibilitysco
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoringSources;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import com.usac.jobseeker.matching.domain.model.ScoreReason;
@@ -86,6 +87,8 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       return 0;
     }
     Map<JobPostingId, Double> cosines = sources.similarity().cosinesForProfile(profile.get(), jobs);
+    Map<JobPostingId, ExperienceAffinities> affinities =
+        sources.experiences().forProfile(profile.get(), jobs);
     // Todas las vacantes en una lectura, no una por par: un perfil con 200 pares costaba 400
     // consultas por cada edición (coding-standards §8.1).
     Map<JobPostingId, JobSignals> jobSignals = sources.jobs().readAll(jobs);
@@ -102,6 +105,7 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
                 job,
                 signalsOfJob,
                 cosine,
+                affinities.getOrDefault(job, ExperienceAffinities.NONE),
                 applied.contains(job),
                 now));
       }
@@ -125,6 +129,8 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
     Map<CandidateProfileId, AccountId> accountOf = sources.directory().accountsOf(profiles);
     Map<AccountId, CandidateSignals> signalsOf = sources.candidates().readAll(accountOf.values());
     Map<CandidateProfileId, Double> cosines = sources.similarity().cosinesForJob(job, profiles);
+    Map<CandidateProfileId, ExperienceAffinities> affinities =
+        sources.experiences().forJob(job, profiles);
     Instant now = clock.instant();
     List<StoredScore> fresh = new ArrayList<>();
     for (CandidateProfileId profile : profiles) {
@@ -134,7 +140,14 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       if (signals != null && cosine != null) {
         fresh.add(
             recomputed(
-                signals, profile, job, jobSignals.get(), cosine, applied.contains(profile), now));
+                signals,
+                profile,
+                job,
+                jobSignals.get(),
+                cosine,
+                affinities.getOrDefault(profile, ExperienceAffinities.NONE),
+                applied.contains(profile),
+                now));
       }
     }
     return save(fresh, profiles.size());
@@ -150,12 +163,13 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       JobPostingId job,
       JobSignals jobSignals,
       double cosine,
+      ExperienceAffinities experiences,
       boolean applied,
       Instant now) {
     return new StoredScore(
         profile,
         job,
-        calculator.score(signals, jobSignals, cosine),
+        calculator.score(signals, jobSignals, cosine, experiences),
         applied ? ScoreReason.APPLIED : ScoreReason.SUGGESTED,
         now);
   }

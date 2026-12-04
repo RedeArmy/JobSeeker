@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoreCalculator;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoringSources;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import java.util.Objects;
 import java.util.Optional;
@@ -41,6 +42,9 @@ public class WhatIfScoreService implements WhatIfScoreUseCase {
     CandidateSignals signals =
         sources.candidates().read(query.candidate()).orElseThrow(InvalidStateException::new);
     Optional<Double> cosine = sources.similarity().cosine(signals.profileId(), query.job());
+    // El «qué pasaría si» no añade experiencias: usa las afinidades guardadas tal cual (§15.3).
+    ExperienceAffinities experiences =
+        sources.experiences().forPair(signals.profileId(), query.job());
     if (cosine.isEmpty()) {
       metrics.count(USE_CASE, "pending_embedding");
       return new WhatIfScoreResult(WhatIfScoreResult.Status.PENDING_EMBEDDING, null, null);
@@ -49,7 +53,7 @@ public class WhatIfScoreService implements WhatIfScoreUseCase {
     metrics.count(USE_CASE, "ok");
     return new WhatIfScoreResult(
         WhatIfScoreResult.Status.OK,
-        calculator.score(signals, job, cosine.get()),
-        calculator.score(hypothetical, job, cosine.get()));
+        calculator.score(signals, job, cosine.get(), experiences),
+        calculator.score(hypothetical, job, cosine.get(), experiences));
   }
 }
