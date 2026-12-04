@@ -57,7 +57,10 @@ public class InvitationScreenController {
             .map(
                 i ->
                     new Row(
-                        i.invitationId(), i.jobPostingId(), ApplicationLabels.day(i.createdAt())))
+                        i.invitationId(),
+                        i.jobPostingId(),
+                        ApplicationLabels.day(i.createdAt()),
+                        "SUGGESTION".equals(i.origin())))
             .toList());
     model.addAttribute("message", message == null ? null : MESSAGES.get(message));
     return "tracker/invitations";
@@ -109,5 +112,5 @@ public class InvitationScreenController {
   }
 
   /** Una invitación en la pantalla. */
-  record Row(UUID id, UUID jobPostingId, String sentOn) {}
+  record Row(UUID id, UUID jobPostingId, String sentOn, boolean fromSuggestions) {}
 }

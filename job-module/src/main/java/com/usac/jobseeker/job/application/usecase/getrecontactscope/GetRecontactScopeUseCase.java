@@ -16,6 +16,13 @@ public interface GetRecontactScopeUseCase {
   /** Si la vacante es de su empresa actual, la gestiona, está publicada y recibe. */
   boolean canInviteTo(AccountId recruiter, UUID jobPostingId);
 
+  /**
+   * Si un sugerido puede ser invitado a esta vacante por quien la gestiona (BR-VIS-12): publicada,
+   * aceptando postulaciones y gestionada por ese reclutador. A diferencia de {@link #canInviteTo}
+   * no exige empresa: un reclutador independiente también contacta a sus sugeridos.
+   */
+  boolean canContactFor(AccountId recruiter, UUID jobPostingId);
+
   /** Las vacantes a las que puede invitar, con su título, en tipos propios (ARCH-04). */
   List<InvitablePosting> invitablePostings(AccountId recruiter);
 

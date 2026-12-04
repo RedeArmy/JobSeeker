@@ -16,6 +16,9 @@
     <li class="card" th:each="i : ${invitations}">
       <a th:href="@{/app/jobs/{id}(id=${i.jobPostingId()})}">Ver la vacante</a>
       <span class="hint" th:text="|Enviada el ${i.sentOn()}|">Enviada</span>
+      <!-- BR-VIS-12: de dónde salió; el reclutador no conoce tu nombre ni tu contacto hasta que aceptes. -->
+      <p th:if="${i.fromSuggestions()}">Tu perfil apareció entre los candidatos sugeridos de esta vacante. Quien invita no conoce tu nombre ni tu contacto.</p>
+      <p th:unless="${i.fromSuggestions()}">Te invita alguien que llevó un proceso al que postulaste antes.</p>
       <!-- BR-VIS-10: aceptar es postular, y se dice antes de hacerlo. -->
       <p>Si aceptas, postulas con tu CV vigente y quien invita verá tus datos de contacto.</p>
       <form th:action="@{/app/invitations/{id}/acceptance(id=${i.id()})}" method="post"><button type="submit">Aceptar y postular</button></form>

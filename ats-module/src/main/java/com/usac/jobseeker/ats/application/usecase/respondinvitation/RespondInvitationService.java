@@ -71,7 +71,13 @@ public class RespondInvitationService implements RespondInvitationUseCase {
       metrics.count(USE_CASE, "declined");
       return Optional.empty();
     }
-    if (!scope.canInviteTo(invitation.recruiter(), invitation.jobPostingId())) {
+    // Al aceptar se vuelve a comprobar con la regla de su origen: la de empresa para el recontacto
+    // (BR-VIS-10) y, para un sugerido, que la vacante siga siendo suya y abierta (BR-VIS-12).
+    boolean stillOpen =
+        invitation.origin() == RecontactInvitation.Origin.SUGGESTION
+            ? scope.canContactFor(invitation.recruiter(), invitation.jobPostingId())
+            : scope.canInviteTo(invitation.recruiter(), invitation.jobPostingId());
+    if (!stillOpen) {
       metrics.count(USE_CASE, "closed");
       throw new InvalidStateException();
     }

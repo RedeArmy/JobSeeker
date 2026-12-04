@@ -26,7 +26,7 @@ public class ListMyInvitationsService implements ListMyInvitationsUseCase {
       throw new ForbiddenCapabilityException();
     }
     return store.pendingOf(candidate).stream()
-        .map(i -> new Invitation(i.id(), i.jobPostingId(), i.createdAt()))
+        .map(i -> new Invitation(i.id(), i.jobPostingId(), i.createdAt(), i.origin().name()))
         .toList();
   }
 }

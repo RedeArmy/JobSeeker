@@ -32,6 +32,11 @@ class JobRecontactScopeTest {
               }
 
               @Override
+              public boolean canContactFor(AccountId recruiter, UUID jobPostingId) {
+                return !jobPostingId.equals(job);
+              }
+
+              @Override
               public List<InvitablePosting> invitablePostings(AccountId recruiter) {
                 return List.of(new InvitablePosting(job, "Nueva"));
               }
@@ -40,6 +45,8 @@ class JobRecontactScopeTest {
 
     assertThat(scope.formerPostings(account)).containsExactly(job);
     assertThat(scope.canInviteTo(account, job)).isTrue();
+    assertThat(scope.canContactFor(account, job)).isFalse();
+    assertThat(scope.canContactFor(account, UUID.randomUUID())).isTrue();
     assertThat(scope.invitablePostings(account))
         .extracting(com.usac.jobseeker.ats.application.support.RecontactScopePort.Posting::title)
         .containsExactly("Nueva");

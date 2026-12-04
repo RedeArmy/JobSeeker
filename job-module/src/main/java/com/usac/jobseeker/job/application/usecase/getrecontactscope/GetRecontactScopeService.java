@@ -47,6 +47,16 @@ public class GetRecontactScopeService implements GetRecontactScopeUseCase {
     return invitable(recruiter, jobPostingId);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public boolean canContactFor(AccountId recruiter, UUID jobPostingId) {
+    return postings
+        .findById(new JobPostingId(jobPostingId))
+        .filter(p -> p.status() == JobStatus.PUBLISHED && p.acceptingApplications())
+        .filter(p -> access.manages(recruiter, p))
+        .isPresent();
+  }
+
   // Sin anotación: la usan los dos métodos públicos, cada uno ya dentro de su transacción. Llamar a
   // uno anotado desde `this` no pasaría por el proxy de Spring.
   private boolean invitable(AccountId recruiter, UUID jobPostingId) {
