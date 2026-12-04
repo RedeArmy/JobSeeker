@@ -5,7 +5,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -46,5 +48,10 @@ public final class MatchingPostgres {
           .migrate();
     }
     return dataSource;
+  }
+
+  /** Transacciones sobre la misma base, para los adaptadores que abren la suya (TD-062). */
+  public static TransactionTemplate transactions() {
+    return new TransactionTemplate(new DataSourceTransactionManager(dataSource()));
   }
 }

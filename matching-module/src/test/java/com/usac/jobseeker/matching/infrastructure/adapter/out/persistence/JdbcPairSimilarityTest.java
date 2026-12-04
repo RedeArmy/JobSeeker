@@ -30,7 +30,8 @@ class JdbcPairSimilarityTest {
       org.assertj.core.data.Offset.offset(1e-6);
 
   private final JdbcClient jdbc = JdbcClient.create(MatchingPostgres.dataSource());
-  private final JdbcEmbeddingRepository repository = new JdbcEmbeddingRepository(jdbc);
+  private final JdbcEmbeddingRepository repository =
+      new JdbcEmbeddingRepository(jdbc, MatchingPostgres.transactions());
   private final JdbcEmbeddingWorkQueue queue = new JdbcEmbeddingWorkQueue(jdbc);
 
   @BeforeEach

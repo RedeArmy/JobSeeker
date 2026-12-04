@@ -109,7 +109,7 @@ El desglose lleva `completeness`, `α` y la marca de **no calibrado** mientras n
 ## 8. Rendimiento y degradación
 
 - **NFR-PERF-01:** score visible en ≤ 2 s con caché y ≤ 5 s sin ella; como el caso de uso no llama a Ollama, el camino sin caché es lectura más aritmética.
-- **NFR-PERF-04:** sugeridos en ≤ 3 s sobre 10⁴ perfiles descubribles; el índice HNSW parcial y los 200 recuperados lo permiten. Con `hnsw.iterative_scan = relaxed_order` para los filtros residuales (`02-hld-system-design.md` §5.2). Se **mide** con vectores reales: la medición de pgvector del ADR-0018 fue sobre un corpus semisintético y es una cota optimista (`data-model.md` §6).
+- **NFR-PERF-04:** sugeridos en ≤ 3 s sobre 10⁴ perfiles descubribles; el índice HNSW parcial y los 200 recuperados lo permiten. Con `hnsw.iterative_scan = relaxed_order` para los filtros residuales (`02-hld-system-design.md` §5.2) y el índice siempre tomado (`enable_sort = off` local, TD-R68). Medido con carga en `docs/05-engineering/load-testing.md`: p95 de 1,6 s a 100 personas en la VM de desarrollo. Se **mide** con vectores reales: la medición de pgvector del ADR-0018 fue sobre un corpus semisintético y es una cota optimista (`data-model.md` §6).
 - **NFR-AVAIL-02:** con Ollama caído se sirve el último score con aviso; la cola acumula y se vacía al volver. No se calcula con datos a medias.
 
 ## 9. Pruebas
