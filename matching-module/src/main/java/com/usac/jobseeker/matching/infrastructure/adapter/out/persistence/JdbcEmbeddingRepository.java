@@ -22,9 +22,12 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Adaptador JDBC de `profile_embeddings` y `job_embeddings` (`data-model.md` §4.7.1). Los vectores
@@ -55,18 +58,41 @@ public class JdbcEmbeddingRepository
    */
   public static final int DEFAULT_EF_SEARCH = 100;
 
+  /** Vecinos de una vacante entre los perfiles descubribles (etapa 1 de los sugeridos). */
+  static final String NEAREST_PROFILES_SQL =
+      "select n.candidate_profile_id, a.account_id, n.similarity from ("
+          + " select candidate_profile_id, embedding <=> cast(:query as vector) as distance,"
+          + " 1 - (embedding <=> cast(:query as vector)) as similarity"
+          + " from profile_embeddings where discoverable and embedding is not null"
+          + " and embedding_model = :model"
+          + " order by embedding <=> cast(:query as vector) limit :limit) n"
+          + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
+          + " where a.anonymized_at is null order by n.distance";
+
+  /** Vacantes publicadas más cercanas a la consulta de una búsqueda (ADR-0023). */
+  static final String NEAREST_JOBS_SQL =
+      "select n.job_posting_id from ("
+          + " select job_posting_id, embedding <=> cast(:query as vector) as distance"
+          + " from job_embeddings where published and embedding is not null"
+          + " and embedding_model = :model"
+          + " order by embedding <=> cast(:query as vector) limit :limit) n"
+          + " where 1 - n.distance >= :floor order by n.distance, n.job_posting_id";
+
   private final JdbcClient jdbc;
+  private final TransactionOperations transactions;
   private final int efSearch;
 
-  public JdbcEmbeddingRepository(JdbcClient jdbc) {
-    this(jdbc, DEFAULT_EF_SEARCH);
+  public JdbcEmbeddingRepository(JdbcClient jdbc, TransactionOperations transactions) {
+    this(jdbc, transactions, DEFAULT_EF_SEARCH);
   }
 
-  public JdbcEmbeddingRepository(JdbcClient jdbc, int efSearch) {
+  public JdbcEmbeddingRepository(
+      JdbcClient jdbc, TransactionOperations transactions, int efSearch) {
     if (efSearch < 1 || efSearch > MAX_EF_SEARCH) {
       throw new IllegalArgumentException("ef_search debe estar entre 1 y " + MAX_EF_SEARCH);
     }
     this.jdbc = jdbc;
+    this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.efSearch = efSearch;
   }
 
@@ -287,69 +313,92 @@ public class JdbcEmbeddingRepository
   @Override
   public List<UUID> nearestPublished(
       EmbeddingVector query, String model, int limit, double minSimilarity) {
-    return jdbc.sql(
-            "select n.job_posting_id from ("
-                + " select job_posting_id, embedding <=> cast(:query as vector) as distance"
-                + " from job_embeddings where published and embedding is not null"
-                + " and embedding_model = :model"
-                + " order by embedding <=> cast(:query as vector) limit :limit) n"
-                + " where 1 - n.distance >= :floor order by n.distance, n.job_posting_id")
-        .param("query", toLiteral(query))
-        .param(MODEL_PARAM, model)
-        .param("limit", limit)
-        .param("floor", minSimilarity)
-        .query((rows, n) -> rows.getObject("job_posting_id", UUID.class))
-        .list();
+    if (limit <= 0) {
+      return List.of();
+    }
+    return inIndexOrder(
+        limit,
+        () ->
+            jdbc.sql(NEAREST_JOBS_SQL)
+                .param("query", toLiteral(query))
+                .param(MODEL_PARAM, model)
+                .param("limit", limit)
+                .param("floor", minSimilarity)
+                .query((rows, n) -> rows.getObject("job_posting_id", UUID.class))
+                .list());
   }
 
   // `<=>` es la distancia coseno de pgvector; la similitud es `1 - distancia`. La condición
-  // coincide
-  // con la del índice parcial para que pueda usarse; el filtro por modelo NO está en el índice y es
-  // un filtro adicional (data-model.md §5.1).
-  //
-  // TD-012: un filtro adicional se aplica después de recorrer el índice, y sin escaneo iterativo el
-  // recall@20 medido cae a 0,38 (`anexos/embeddings-esquema/recall`). Por eso se fija
-  // `hnsw.iterative_scan = relaxed_order`, y `ef_search` nunca por debajo de lo pedido para que una
-  // página de 50 no devuelva menos filas que `limit`. `set_config(.., true)` vale solo dentro de la
-  // transacción, así que el ajuste actúa en la del caso de uso y no se filtra a otras consultas del
-  // *pool*. `relaxed_order` puede entregar los resultados algo desordenados, de ahí el reordenado
-  // exterior (BR-MATCH-06 muestra un orden).
+  // coincide con la del índice parcial para que pueda usarse; el filtro por modelo NO está en el
+  // índice y es un filtro adicional (data-model.md §5.1). La unión con la cuenta va FUERA de la
+  // consulta ordenada por distancia; una cuenta con lápida (anonimizada) no se devuelve nunca.
   @Override
   public List<NearestProfile> nearestDiscoverable(EmbeddingVector query, String model, int limit) {
     if (limit <= 0) {
       return List.of();
     }
+    return inIndexOrder(
+        limit,
+        () ->
+            jdbc.sql(NEAREST_PROFILES_SQL)
+                .param("query", toLiteral(query))
+                .param(MODEL_PARAM, model)
+                .param("limit", limit)
+                .query(
+                    (rows, n) ->
+                        new NearestProfile(
+                            new CandidateProfileId(
+                                rows.getObject("candidate_profile_id", UUID.class)),
+                            new AccountId(rows.getObject("account_id", UUID.class)),
+                            rows.getDouble("similarity")))
+                .list());
+  }
+
+  /**
+   * Ejecuta una consulta de vecinos por el índice HNSW, dentro de la transacción del llamador o de
+   * una propia: los ajustes con `set_config(.., true)` solo valen dentro de una transacción, y sin
+   * ella se perderían antes de la consulta (la búsqueda no tiene una, porque espera al modelo).
+   */
+  private <T> List<T> inIndexOrder(int limit, Supplier<List<T>> query) {
+    List<T> rows =
+        transactions.execute(
+            status -> {
+              prepareIndexOrder(limit);
+              List<T> found = query.get();
+              restoreSort();
+              return found;
+            });
+    return Objects.requireNonNullElse(rows, List.of());
+  }
+
+  // TD-012: el filtro por modelo se aplica después de recorrer el índice y sin escaneo iterativo
+  // la página sale incompleta (recall@20 de 0,38, `anexos/embeddings-esquema/recall`); de ahí
+  // `hnsw.iterative_scan = relaxed_order` y `ef_search` nunca por debajo de lo pedido.
+  // `relaxed_order` puede entregar las filas algo desordenadas: las consultas reordenan fuera.
+  //
+  // TD-062: el plan no puede depender de la estimación de costo de pgvector, que no es monótona en
+  // `ef_search` (con 10.000 perfiles, 200 recorría la tabla entera y 100 o 400 usaban el índice).
+  // Con `enable_sort = off` ningún plan que ordene compite con el HNSW, que ya entrega el orden;
+  // sin
+  // el índice la consulta sigue siendo correcta, solo más lenta. Visible para las pruebas, que
+  // comprueban el plan con `EXPLAIN` bajo estos mismos ajustes.
+  void prepareIndexOrder(int limit) {
     jdbc.sql(
             "select set_config('hnsw.iterative_scan', 'relaxed_order', true),"
-                + " set_config('hnsw.ef_search', :ef, true)")
+                + " set_config('hnsw.ef_search', :ef, true), set_config('enable_sort', 'off', true)")
         .param(
             "ef",
             String.valueOf(
                 Math.clamp(efSearch, limit > MAX_EF_SEARCH ? MAX_EF_SEARCH : limit, MAX_EF_SEARCH)))
         .query()
         .singleRow();
-    // La unión con la cuenta va FUERA de la consulta ordenada por distancia, para que el
-    // planificador
-    // pueda seguir usando el índice HNSW; una cuenta con lápida (anonimizada) no se devuelve nunca.
-    return jdbc.sql(
-            "select n.candidate_profile_id, a.account_id, n.similarity from ("
-                + " select candidate_profile_id, embedding <=> cast(:query as vector) as distance,"
-                + " 1 - (embedding <=> cast(:query as vector)) as similarity"
-                + " from profile_embeddings where discoverable and embedding is not null"
-                + " and embedding_model = :model"
-                + " order by embedding <=> cast(:query as vector) limit :limit) n"
-                + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
-                + " where a.anonymized_at is null order by n.distance")
-        .param("query", toLiteral(query))
-        .param(MODEL_PARAM, model)
-        .param("limit", limit)
-        .query(
-            (rows, n) ->
-                new NearestProfile(
-                    new CandidateProfileId(rows.getObject("candidate_profile_id", UUID.class)),
-                    new AccountId(rows.getObject("account_id", UUID.class)),
-                    rows.getDouble("similarity")))
-        .list();
+  }
+
+  // `enable_sort` vuelve a su valor de sesión en cuanto termina la consulta: el resto de la
+  // transacción del caso de uso (puntuar, la cuota de vistas) necesita poder ordenar. `SET LOCAL ..
+  // TO DEFAULT` y no leer `pg_settings`, que costaba ~6 ms por llamada bajo carga.
+  private void restoreSort() {
+    jdbc.sql("set local enable_sort to default").update();
   }
 
   // ---- similitud de pares y directorio de perfiles (TD-036) ----

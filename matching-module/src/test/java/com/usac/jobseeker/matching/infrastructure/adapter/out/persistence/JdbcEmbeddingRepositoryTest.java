@@ -37,7 +37,8 @@ class JdbcEmbeddingRepositoryTest {
   private static final Instant NOW = Instant.parse("2026-11-23T10:00:00.123456Z");
 
   private final JdbcClient jdbc = JdbcClient.create(MatchingPostgres.dataSource());
-  private final JdbcEmbeddingRepository repository = new JdbcEmbeddingRepository(jdbc);
+  private final JdbcEmbeddingRepository repository =
+      new JdbcEmbeddingRepository(jdbc, MatchingPostgres.transactions());
 
   private static CandidateProfileId profile() {
     return new CandidateProfileId(UUID.randomUUID());

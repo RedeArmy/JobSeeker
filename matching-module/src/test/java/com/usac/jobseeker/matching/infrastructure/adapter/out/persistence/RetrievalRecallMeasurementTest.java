@@ -33,8 +33,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 class RetrievalRecallMeasurementTest {
 
   private static final int QUERIES = 30;
-  private static final int[] PAGES = {10, 20, 50};
-  private static final int[] EF = {40, 100, 200};
+  // 200 es el tope de recuperación de los sugeridos (`retrieval-cap`, TD-062).
+  private static final int[] PAGES = {10, 20, 50, 200};
+  private static final int[] EF = {40, 100, 200, 400};
 
   private final DataSource dataSource = MatchingPostgres.dataSource();
   private final JdbcClient jdbc = JdbcClient.create(dataSource);
@@ -77,7 +78,7 @@ class RetrievalRecallMeasurementTest {
   /** Imprime la fila y devuelve la media de filas devueltas por consulta. */
   private double row(
       int page, int ef, boolean rule, List<EmbeddingVector> queries, List<Set<UUID>> exact) {
-    var repository = new JdbcEmbeddingRepository(jdbc, ef);
+    var repository = new JdbcEmbeddingRepository(jdbc, tx, ef);
     List<Double> times = new ArrayList<>();
     double recall = 0;
     double rows = 0;

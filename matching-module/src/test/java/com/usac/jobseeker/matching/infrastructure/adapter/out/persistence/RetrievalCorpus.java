@@ -101,6 +101,30 @@ final class RetrievalCorpus {
     jdbc.execute("analyze profile_embeddings");
   }
 
+  /** Inserta `count` vacantes publicadas del modelo vigente, con la misma geometría (ADR-0023). */
+  void loadJobs(DataSource dataSource, int count) {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    jdbc.update("delete from job_embeddings");
+    List<Object[]> batch = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      batch.add(
+          new Object[] {
+            UUID.randomUUID(),
+            literal(point(0.6)),
+            MODEL,
+            DIMENSIONS,
+            HASH,
+            new Timestamp(System.currentTimeMillis())
+          });
+    }
+    jdbc.batchUpdate(
+        "insert into job_embeddings (job_posting_id, published, embedding, embedding_model,"
+            + " embedding_dim, embedding_content_hash, embedding_truncated, embedding_computed_at)"
+            + " values (?, true, cast(? as vector), ?, ?, ?, false, ?)",
+        batch);
+    jdbc.execute("analyze job_embeddings");
+  }
+
   static String literal(float[] values) {
     StringBuilder text = new StringBuilder("[");
     for (int i = 0; i < values.length; i++) {

@@ -30,6 +30,11 @@ class JdbcEmbeddingRetrievalRecallTest {
   private static final int PROFILES = 4000;
   private static final int PAGE = 50;
   private static final int QUERIES = 12;
+  private static final int JOBS = 600;
+  // El tope de recuperación de los sugeridos (`retrieval-cap`) y la página de la búsqueda.
+  private static final int RETRIEVAL_CAP = 200;
+  private static final int SEARCH_NEIGHBOURS = 100;
+  private static final String HNSW_PROFILES = "idx_pe_embedding_hnsw";
 
   private static final DataSource DATA_SOURCE = MatchingPostgres.dataSource();
   private static final JdbcClient JDBC = JdbcClient.create(DATA_SOURCE);
@@ -42,19 +47,23 @@ class JdbcEmbeddingRetrievalRecallTest {
     corpus = new RetrievalCorpus(42);
     // Un 30 % de otro modelo y un 20 % oculto: el filtro por modelo no está en el índice.
     corpus.load(DATA_SOURCE, PROFILES, 0.3, 0.2);
+    corpus.loadJobs(DATA_SOURCE, JOBS);
   }
 
   @AfterAll
   static void clean() {
     JDBC.sql("delete from profile_embeddings").update();
     JDBC.sql("delete from profile_embedding_accounts").update();
+    JDBC.sql("delete from job_embeddings").update();
   }
 
   /**
    * Fuerza el índice HNSW: a pocos miles de filas el planificador prefiere el btree de
    * `embedding_model` más una ordenación (exacta), así que se quita ese índice dentro de la
    * transacción, que se revierte al terminar, y se comprueba por `EXPLAIN` que de verdad se usa el
-   * HNSW. Sin esa comprobación la prueba pasaría sin ejercitar el índice.
+   * HNSW. Sin esa comprobación la prueba pasaría sin ejercitar el índice. El adaptador ya lo fuerza
+   * por sí mismo (TD-062); aquí sigue haciendo falta para la consulta sin reglas del control
+   * negativo.
    */
   private static <T> T withIndexForced(java.util.function.Supplier<T> action) {
     return TX.execute(
@@ -62,7 +71,7 @@ class JdbcEmbeddingRetrievalRecallTest {
           JDBC.sql("drop index idx_pe_embedding_model").update();
           JDBC.sql("set local enable_seqscan = off").update();
           JDBC.sql("set local enable_bitmapscan = off").update();
-          assertThat(plan()).contains("idx_pe_embedding_hnsw");
+          assertThat(plan()).contains(HNSW_PROFILES);
           T result = action.get();
           status.setRollbackOnly();
           return result;
@@ -119,7 +128,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   @Test
   void aFullPageComesBackAlmostEqualToTheExactOneEvenWithTheModelFilterOutsideTheIndex() {
-    var repository = new JdbcEmbeddingRepository(JDBC);
+    var repository = new JdbcEmbeddingRepository(JDBC, TX);
     double total = 0;
     for (int q = 0; q < QUERIES; q++) {
       EmbeddingVector query = corpus.query();
@@ -136,7 +145,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   @Test
   void theResultsAreOrderedByDescendingSimilarity() {
-    var repository = new JdbcEmbeddingRepository(JDBC);
+    var repository = new JdbcEmbeddingRepository(JDBC, TX);
 
     List<NearestProfile> found =
         withIndexForced(
@@ -181,7 +190,7 @@ class JdbcEmbeddingRetrievalRecallTest {
             true)) {
       var jdbc = JdbcClient.create(single);
       var tx = new TransactionTemplate(new DataSourceTransactionManager(single));
-      var repository = new JdbcEmbeddingRepository(jdbc, 200);
+      var repository = new JdbcEmbeddingRepository(jdbc, tx, 200);
 
       tx.executeWithoutResult(
           status -> {
@@ -193,12 +202,13 @@ class JdbcEmbeddingRetrievalRecallTest {
       // Fuera de la transacción vuelve el valor por defecto de pgvector.
       assertThat(setting(jdbc, "hnsw.ef_search")).isEqualTo("40");
       assertThat(setting(jdbc, "hnsw.iterative_scan")).isEqualTo("off");
+      assertThat(setting(jdbc, "enable_sort")).isEqualTo("on");
     }
   }
 
   @Test
   void efSearchIsNeverBelowThePageSize() {
-    var repository = new JdbcEmbeddingRepository(JDBC, 20);
+    var repository = new JdbcEmbeddingRepository(JDBC, TX, 20);
 
     TX.executeWithoutResult(
         status -> {
@@ -209,23 +219,133 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   @Test
   void theConstructorRefusesAnEfSearchOutsideWhatPgvectorAccepts() {
-    assertThatThrownBy(() -> new JdbcEmbeddingRepository(JDBC, 0))
+    assertThatThrownBy(() -> new JdbcEmbeddingRepository(JDBC, TX, 0))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new JdbcEmbeddingRepository(JDBC, 1001))
+    assertThatThrownBy(() -> new JdbcEmbeddingRepository(JDBC, TX, 1001))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(new JdbcEmbeddingRepository(JDBC, 1)).isNotNull();
-    assertThat(new JdbcEmbeddingRepository(JDBC, 1000)).isNotNull();
+    assertThat(new JdbcEmbeddingRepository(JDBC, TX, 1)).isNotNull();
+    assertThat(new JdbcEmbeddingRepository(JDBC, TX, 1000)).isNotNull();
   }
 
   // Una página mayor que el máximo de pgvector no debe romper la consulta: se acota a 1000.
   @Test
   void aPageLargerThanThePgvectorMaximumClampsEfSearch() {
-    var repository = new JdbcEmbeddingRepository(JDBC, 100);
+    var repository = new JdbcEmbeddingRepository(JDBC, TX, 100);
 
     TX.executeWithoutResult(
         status -> {
           repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 2000);
           assertThat(setting(JDBC, "hnsw.ef_search")).isEqualTo("1000");
+        });
+  }
+
+  /**
+   * El plan de la consulta real, con los ajustes reales del adaptador y sin ninguna ayuda externa
+   * (TD-062). Se revierte al terminar.
+   */
+  private static String planOf(
+      int ef, String sql, int limit, java.util.Map<String, Object> params) {
+    return TX.execute(
+        status -> {
+          new JdbcEmbeddingRepository(JDBC, TX, ef).prepareIndexOrder(limit);
+          String plan =
+              String.join(
+                  "\n",
+                  JDBC.sql("explain " + sql)
+                      .params(params)
+                      .param("limit", limit)
+                      .query(String.class)
+                      .list());
+          status.setRollbackOnly();
+          return plan;
+        });
+  }
+
+  private static java.util.Map<String, Object> profileParams() {
+    return java.util.Map.of(
+        "query", RetrievalCorpus.literal(corpus.query().values()), "model", RetrievalCorpus.MODEL);
+  }
+
+  // TD-062: la estimación de pgvector no es monótona en `ef_search`; el plan tiene que usar el
+  // índice con cualquier valor y tanto en una página como en el tope de recuperación.
+  @Test
+  void theSuggestionsRetrievalUsesTheHnswIndexWhateverTheEfSearch() {
+    for (int ef : new int[] {1, 40, 100, 150, 200, 250, 400, 1000}) {
+      for (int limit : new int[] {PAGE, RETRIEVAL_CAP}) {
+        assertThat(planOf(ef, JdbcEmbeddingRepository.NEAREST_PROFILES_SQL, limit, profileParams()))
+            .as("ef_search %d, límite %d", ef, limit)
+            .contains(HNSW_PROFILES);
+      }
+    }
+  }
+
+  // Control negativo de TD-062: con los ajustes de antes (sin `enable_sort = off`), el mismo
+  // volumen y el tope de recuperación el planificador deja el índice; así la prueba anterior de
+  // verdad ejercita el problema.
+  @Test
+  void withoutTheSortRuleThePlannerLeavesTheIndex() {
+    String plan =
+        TX.execute(
+            status -> {
+              JDBC.sql(
+                      "select set_config('hnsw.iterative_scan', 'relaxed_order', true),"
+                          + " set_config('hnsw.ef_search', '200', true)")
+                  .query()
+                  .singleRow();
+              String explained =
+                  String.join(
+                      "\n",
+                      JDBC.sql("explain " + JdbcEmbeddingRepository.NEAREST_PROFILES_SQL)
+                          .params(profileParams())
+                          .param("limit", RETRIEVAL_CAP)
+                          .query(String.class)
+                          .list());
+              status.setRollbackOnly();
+              return explained;
+            });
+
+    assertThat(plan).doesNotContain(HNSW_PROFILES);
+  }
+
+  @Test
+  void theJobSearchUsesItsHnswIndexAndReturnsTheFullPage() {
+    for (int ef : new int[] {1, 40, 100, 200, 1000}) {
+      assertThat(
+              planOf(
+                  ef,
+                  JdbcEmbeddingRepository.NEAREST_JOBS_SQL,
+                  SEARCH_NEIGHBOURS,
+                  java.util.Map.of(
+                      "query",
+                      RetrievalCorpus.literal(corpus.query().values()),
+                      "model",
+                      RetrievalCorpus.MODEL,
+                      "floor",
+                      -1.0)))
+          .as("ef_search %d", ef)
+          .contains("idx_je_embedding_hnsw");
+    }
+
+    // Sin transacción del llamador, como la búsqueda: el adaptador abre la suya. Con el ajuste por
+    // defecto de pgvector (40) por el índice saldrían 40 vacantes, no las 100 pedidas.
+    List<UUID> found =
+        new JdbcEmbeddingRepository(JDBC, TX)
+            .nearestPublished(corpus.query(), RetrievalCorpus.MODEL, SEARCH_NEIGHBOURS, -1);
+
+    assertThat(found).hasSize(SEARCH_NEIGHBOURS).doesNotHaveDuplicates();
+  }
+
+  // El resto de la transacción del caso de uso (puntuar, la cuota de vistas) vuelve a poder
+  // ordenar.
+  @Test
+  void theSortSettingIsRestoredRightAfterTheQuery() {
+    var repository = new JdbcEmbeddingRepository(JDBC, TX);
+
+    TX.executeWithoutResult(
+        status -> {
+          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, PAGE);
+          assertThat(setting(JDBC, "enable_sort")).isEqualTo("on");
+          assertThat(setting(JDBC, "hnsw.iterative_scan")).isEqualTo("relaxed_order");
         });
   }
 

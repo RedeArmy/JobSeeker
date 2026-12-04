@@ -54,13 +54,14 @@ Es el caso del que advertía el anexo: sin escaneo iterativo, el filtro por mode
 
 **C. Latencia** (la consulta con el HNSW forzado, en esta VM, 30 consultas por celda): p50 ≈ 26–40 ms y p95 ≈ 31–66 ms en todas las configuraciones, con y sin regla; un único pico de 170 ms atribuible a las pausas de la VM (ver la nota de VM congelada). Muy por debajo de NFR-PERF-04 (3 s). **La regla no tiene coste medible.**
 
-**D. Plan del planificador.** Con 10.000 perfiles unas veces usa el HNSW y otras el escaneo exacto (30.000 y 90 % de otro modelo: escaneo exacto); ambos dan resultados correctos y cuestan ~30 ms. La regla actúa solo si se usa el índice, y no hace daño si no.
+**D. Plan del planificador.** Con 10.000 perfiles unas veces usa el HNSW y otras el escaneo exacto (30.000 y 90 % de otro modelo: escaneo exacto); ambos dan resultados correctos y cuestan ~30 ms. La regla actúa solo si se usa el índice, y no hace daño si no. **Corregido el 3-dic-2026 (TD-R68):** con concurrencia el escaneo exacto sí hace daño (765 ms de media a 100 personas frente a 22 ms por el índice, `docs/05-engineering/load-testing.md` §4); desde entonces las consultas toman siempre el índice (§2.3, punto 4).
 
 ### 2.3 Decisión aplicada
 
 1. `nearestDiscoverable` fija con `set_config(..., true)`, **local a la transacción** del caso de uso (no se filtra al *pool*): `hnsw.iterative_scan = relaxed_order` y `hnsw.ef_search = max(configurado, página)`.
 2. `ef_search` es configuración (`jobseeker.matching.retrieval.ef-search`, `MATCHING_RETRIEVAL_EF_SEARCH`), por defecto **100**: es el menor de los medidos con recall ≈ 1 y página de 50 completa.
 3. Como `relaxed_order` puede entregar los resultados algo desordenados, la consulta se **reordena por distancia** en una consulta exterior (BR-MATCH-06 muestra un orden).
+4. *(3-dic-2026, TD-R68)* El plan no depende de la estimación de costo de pgvector, que no es monótona en `ef_search`: `enable_sort = off`, también local y restaurado tras la consulta, hace que ningún plan que ordene compita con el HNSW. La búsqueda de vacantes (ADR-0023) usa las mismas reglas, y el adaptador abre una transacción propia si el llamador no tiene una. Recall@200 con 10.000 perfiles: 0,969; recall@50: 1,0.
 
 ### 2.4 Qué no se midió (límites)
 

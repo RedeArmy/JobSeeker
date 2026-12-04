@@ -84,6 +84,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Raíz de composición de `matching` (ADR-0015, ARCH-02): los casos de uso son beans aquí y no
@@ -96,8 +98,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class MatchingConfiguration {
 
   @Bean
-  JdbcEmbeddingRepository jdbcEmbeddingRepository(JdbcClient jdbc, MatchingProperties properties) {
-    return new JdbcEmbeddingRepository(jdbc, properties.retrieval().efSearch());
+  JdbcEmbeddingRepository jdbcEmbeddingRepository(
+      JdbcClient jdbc, MatchingProperties properties, PlatformTransactionManager transactions) {
+    // La recuperación vectorial necesita una transacción para sus ajustes locales (TD-062); se une
+    // a la del caso de uso si la hay.
+    return new JdbcEmbeddingRepository(
+        jdbc, new TransactionTemplate(transactions), properties.retrieval().efSearch());
   }
 
   @Bean

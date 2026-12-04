@@ -46,17 +46,17 @@ Este registro **no** reemplaza a los ADR (que fijan decisiones) ni a las notas d
 
 ## 4. Tablero
 
-Corte: 27-nov-2026.
+Corte: 3-dic-2026.
 
 | Severidad | Abiertas o planificadas |
 |---|---|
 | S1 Crítica | 0 |
-| S2 Alta | 4 |
-| S3 Media | 6 |
-| S4 Baja | 3 |
-| **Total** | **13** |
+| S2 Alta | 5 |
+| S3 Media | 9 |
+| S4 Baja | 4 |
+| **Total** | **18** |
 
-- **Abiertas:** 9 · **Planificadas:** 6 · **Resueltas:** 66 · **Aceptadas:** 7.
+- **Abiertas:** 10 · **Planificadas:** 8 · **Resueltas:** 68 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -78,6 +78,7 @@ Corte: 27-nov-2026.
 | TD-059 | Sin rebotes ni quejas del correo: se sigue escribiendo a direcciones que fallan | Operación | S3 | M | Leída | Abierta | Con tráfico real de correo, o al subir de plan |
 | TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
 | TD-061 | Las solicitudes de información y la invitación directa aún no salen por correo; los cambios de estado no se agrupan | Producto | S3 | M | Leída | Planificada | Solicitudes de información (BR-FUP) e invitación directa (BR-ELIG-09), en la Ola 2 |
+| TD-063 | NFR-SCAL-01 (100 personas a la vez) sin verificar fuera de la VM de desarrollo | Rendimiento | S3 | S | Medida | Abierta | El servidor real (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | Taxonomía de habilidades y experiencia relevante (los aliases ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -92,7 +93,7 @@ Corte: 27-nov-2026.
 - **Interés (qué cuesta no pagarla):** Con valores por defecto (pool de 10, 200 hilos) las peticiones esperan conexión bajo carga moderada.
 - **Disparador:** Antes del primer despliegue (ADR-0026).
 - **Remediación propuesta:** Fijar `maximum-pool-size`, `connection-timeout` y `max-lifetime` según el límite del agrupador; decidir `spring.threads.virtual.enabled`; añadir `-XX:+ExitOnOutOfMemoryError`. Documentar en ADR-0026.
-- **Criterio de cierre:** Valores en `application-prod.yml` con su razón y una prueba de carga básica sin saturar el pool a la concurrencia objetivo.
+- **Criterio de cierre:** Valores en `application-prod.yml` con su razón y una prueba de carga básica sin saturar el pool a la concurrencia objetivo. El instrumento ya existe (`load-testing/`, `load-testing.md`).
 - **Referencias:** `docs/03-architecture/adr/0026-deployment-topology-and-disaster-recovery.md`
 
 #### TD-016 — Documentación y entrega sin cerrar
@@ -180,6 +181,17 @@ Corte: 27-nov-2026.
 - **Remediación propuesta:** Enlazado en tres pasos de ADR-0019 con sus controles D1–D4.
 - **Criterio de cierre:** Controles D1–D4 verificados.
 - **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
+
+#### TD-063 — NFR-SCAL-01 sin verificar fuera de la VM de desarrollo
+
+**Rendimiento** · **S3 Media** · esfuerzo **S** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** en la VM de desarrollo (3 núcleos compartidos con el generador de carga), tras TD-R68, 100 personas cumplen todos los objetivos con poca holgura de CPU; antes, los sugeridos y la búsqueda los pasaban (`load-testing.md` §4). Una VM compartida no prueba la capacidad del servidor real.
+- **Interés (qué cuesta no pagarla):** no se sabe si el servidor elegido aguanta a la cohorte de validación sin degradación perceptible.
+- **Disparador:** el servidor real (ADR-0026), antes de abrirlo a la cohorte.
+- **Remediación propuesta:** repetir `load-testing/` en el servidor con el generador en otra máquina; ajustar el dimensionamiento con TD-005.
+- **Criterio de cierre:** una ejecución a 100 personas en el servidor real que cumple los umbrales, registrada en `load-testing.md` con su fecha y su máquina.
+- **Referencias:** `docs/05-engineering/load-testing.md`, NFR-SCAL-01, TD-005
 
 #### TD-061 — Las solicitudes de información y la invitación directa aún no salen por correo
 
@@ -341,6 +353,7 @@ Corte: 27-nov-2026.
 | TD-R65 | No se podía volver a invitar desde la empresa nueva a candidatos de procesos anteriores (TD-056) | Producto | S3 | 2026-11-29 | Rama `feat/account-deletion` | Con las opciones recomendadas que aprobó el responsable (BR-VIS-09 a 11): solo referencia, perfil actual sin contacto, invitación que el candidato acepta postulando, y solo a quien está abierto a trabajar, descubrible y no excluyó al reclutador. |
 | TD-R66 | El borrado de identidad en Clavaris se daba por perdido tras 10 intentos de la bandeja (unos minutos), y la Secret Key no llegaba al contenedor | Cumplimiento | S1 | 2026-11-30 | Rama `fix/clavaris-erasure-and-delete-key` | Defecto introducido con TD-R61 y no detectado entonces: sus pruebas no llegaban a agotar los intentos. Ahora `retrypendingidentityerasures` insiste cada hora desde el estado guardado, con dos métricas y la alerta `IdentityErasureOverdue`; `docker-compose.yml` pasa las variables; en `prod` no se arranca sin la clave; y `scripts/clavaris-secret-key.sh` la crea, verifica, rota y revoca (probado contra un Clavaris real aislado). |
 | TD-R67 | Los avisos eran solo dentro de la aplicación (TD-054) | Producto | S3 | 2026-12-01 | ADR-0022 | Con el proveedor que eligió el responsable (Resend por SMTP): `account_contacts` (copia del correo, por el inicio de sesión y `account.email_changed`), `EmailSenderPort` con su adaptador SMTP, el consumidor `send-notice-email` por la bandeja, preferencias por categoría y la baja de un clic firmada (RFC 8058). Probado de punta a punta contra un Mailpit real (`NotificationsIntegrationTest`). Sigue pendiente un dominio de envío verificado, TD-059, TD-060 y TD-061 |
+| TD-R68 | Los sugeridos no usaban el índice HNSW con 10 000 perfiles y la búsqueda semántica podía perder resultados (TD-062) | Rendimiento | S3 | 2026-12-03 | Rama `feat/load-tests` | Hallado por la primera prueba de carga: la estimación de costo de pgvector no es monótona en `ef_search` (con 10 000 perfiles, 150–201 y 1 000 recorrían la tabla). `nearestDiscoverable` y `nearestPublished` toman siempre el índice con `enable_sort = off` local a la transacción (se restaura tras la consulta) y abren una transacción propia si el llamador no la tiene; la búsqueda gana además el escaneo iterativo y `ef_search` no menor que lo pedido, sin los cuales por el índice devolvía 40 de 100 vacantes. Pruebas con `EXPLAIN` de la consulta real para `ef_search` de 1 a 1 000, control negativo y página completa. Recall@200 con 10 000 perfiles: 0,969 (antes exacto por el recorrido); a 100 personas, sugeridos p95 3,73 → 1,61 s y búsqueda 2,26 → 1,01 s (`load-testing.md` §4.2). |
 
 ## 7. Deuda aceptada
 
@@ -400,6 +413,7 @@ Corte: 27-nov-2026.
 | 1.39 | 2026-12-01 | TD-054 se resuelve (TD-R67) con ADR-0022. Se registran TD-059, TD-060 y TD-061. |
 | 1.40 | 2026-12-03 | TD-061 se acota: los cambios de estado de una postulación ya salen por correo, detrás de la primera bandera de funcionalidad (ADR-0033). |
 | 1.41 | 2026-12-03 | TD-037 gana una fuente para elegir pares: las valoraciones de puntajes (BR-MATCH-11). Sin deuda nueva: la solicitud de contacto (BR-VIS-12) y la valoración quedan completas. |
+| 1.42 | 2026-12-03 | Primera prueba de carga (`load-testing.md`): TD-062 (los sugeridos no usaban el índice HNSW con 10 000 perfiles) se registra y se resuelve en el mismo cambio (TD-R68); entra TD-063 (NFR-SCAL-01 sin verificar fuera de la VM de desarrollo). Se recuenta el tablero. |
 
 ## 9. Plantilla de ficha
 
