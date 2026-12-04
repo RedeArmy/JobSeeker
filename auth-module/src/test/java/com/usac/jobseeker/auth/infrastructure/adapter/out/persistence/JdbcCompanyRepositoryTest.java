@@ -120,7 +120,13 @@ class JdbcCompanyRepositoryTest {
         .extracting(com.usac.jobseeker.auth.application.support.NoticeStorePort.Notice::type)
         .containsExactly(NoticeType.POSTINGS_RECEIVED, NoticeType.BACKUP_REMOVED);
     assertThat(repository.countUnread(ana)).isEqualTo(2);
+    // TD-061: el tipo, la ventana y la lectura deciden si un aviso agrupa al siguiente.
+    assertThat(repository.hasUnreadSince(ana, NoticeType.POSTINGS_RECEIVED, T0)).isTrue();
+    assertThat(repository.hasUnreadSince(ana, NoticeType.POSTINGS_RECEIVED, T0.plusSeconds(6)))
+        .isFalse();
+    assertThat(repository.hasUnreadSince(ana, NoticeType.APPLICATION_UPDATED, T0)).isFalse();
     repository.markAllRead(ana, T0.plusSeconds(9));
+    assertThat(repository.hasUnreadSince(ana, NoticeType.POSTINGS_RECEIVED, T0)).isFalse();
     assertThat(repository.countUnread(ana)).isZero();
     assertThat(repository.latest(ana, 1))
         .singleElement()

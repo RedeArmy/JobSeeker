@@ -109,7 +109,8 @@ class AuthConfigurationTest {
             new AuthProperties.AccountDeletion(30, 200),
             new AuthProperties.Legal(
                 new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)),
-            new AuthProperties.Notifications(null, null, true, false));
+            new AuthProperties.Notifications(
+                null, null, true, false, java.time.Duration.ofHours(1)));
     var metrics =
         (com.usac.jobseeker.common.application.observability.UseCaseMetricsPort)
             (useCase, outcome) -> {};
@@ -199,7 +200,8 @@ class AuthConfigurationTest {
                         new AuthProperties.Legal(
                             new AuthProperties.Document(null, null),
                             new AuthProperties.Document(null, null)),
-                        new AuthProperties.Notifications(null, null, true, false)))
+                        new AuthProperties.Notifications(
+                            null, null, true, false, java.time.Duration.ofHours(1))))
                 .enabled())
         .isFalse();
   }
@@ -228,7 +230,15 @@ class AuthConfigurationTest {
                 configuration.acceptBackupUseCase(companies, eligibility, metrics),
                 configuration.getSuccessionPlanUseCase(companies, eligibility),
                 configuration.listMyNoticesUseCase(companies),
-                configuration.notifyAccountUseCase(companies)))
+                configuration.notifyAccountUseCase(
+                    companies,
+                    new AuthProperties(
+                        new AuthProperties.AccountDeletion(30, 200),
+                        new AuthProperties.Legal(
+                            new AuthProperties.Document(null, null),
+                            new AuthProperties.Document(null, null)),
+                        new AuthProperties.Notifications(
+                            null, null, true, false, java.time.Duration.ofHours(1))))))
         .doesNotContainNull();
   }
 }

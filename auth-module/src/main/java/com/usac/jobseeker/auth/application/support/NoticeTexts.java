@@ -81,10 +81,28 @@ public final class NoticeTexts {
             "un reclutador te invita a postular",
             "Un reclutador te invita a postular a una de sus vacantes. Revísala en «Invitaciones»."));
     texts.put(
+        NoticeType.ELIGIBILITY_INVITATION,
+        new Text(
+            "un reclutador te invita a postular a su vacante",
+            "Un reclutador te invita a postular a una vacante aunque no cumplas todos sus"
+                + " requisitos. Revísala en «Invitaciones»."));
+    texts.put(
         NoticeType.APPLICATION_UPDATED,
         new Text(
             "hay novedades en una de tus postulaciones",
             "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."));
+    texts.put(
+        NoticeType.FOLLOW_UP_REQUEST,
+        new Text(
+            "te piden información sobre una postulación",
+            "Un reclutador te pide información adicional sobre una de tus postulaciones."
+                + " Respóndela en «Mis postulaciones»; no responder no detiene tu proceso."));
+    texts.put(
+        NoticeType.FOLLOW_UP_ANSWERED,
+        new Text(
+            "un candidato respondió tu solicitud",
+            "Un candidato respondió tu solicitud de información. Revísala en el detalle de su"
+                + " postulación."));
     return texts;
   }
 }

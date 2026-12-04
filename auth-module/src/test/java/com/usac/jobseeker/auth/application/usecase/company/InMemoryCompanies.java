@@ -130,6 +130,11 @@ public final class InMemoryCompanies implements CompanyStorePort, NoticeStorePor
   }
 
   @Override
+  public boolean hasUnreadSince(AccountId account, NoticeType type, Instant since) {
+    return !markedRead.contains(account) && noticesOf(account).contains(type);
+  }
+
+  @Override
   public List<Notice> latest(AccountId account, int limit) {
     return noticesOf(account).stream()
         .limit(limit)
