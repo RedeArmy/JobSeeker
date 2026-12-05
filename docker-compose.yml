@@ -179,7 +179,7 @@ services:
     # Embeddings locales (ADR-0004, ADR-0018); la generación de texto no está en la ruta crítica.
     # Los modelos se bajan con `scripts/dev-up.sh --ai`.
     profiles: ["ai"]
-    image: ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
     ports:
       - "127.0.0.1:${OLLAMA_PORT:?defínelo en .env (ver .env.example)}:11434"
     volumes:
