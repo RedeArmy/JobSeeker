@@ -61,6 +61,11 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
+        <!-- Leer la cuenta de la carga de `profile.anonymized` (BR-DATA-05); versión del BOM de Spring Boot. -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
         <!-- Log estructurado de los casos de uso (ADR-0012): solo la API, el motor lo pone `app`. -->
         <dependency>
             <groupId>org.slf4j</groupId>

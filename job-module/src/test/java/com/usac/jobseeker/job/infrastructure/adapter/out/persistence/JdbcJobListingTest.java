@@ -3,6 +3,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
@@ -92,7 +93,7 @@ class JdbcJobListingTest {
   // BR-JOB-11: borrador, archivada y eliminada nunca aparecen; las cerradas van detrás.
   @Test
   void theOpenListingHasOnlyPublishedThenClosedAndNeverTheViewersOwn() {
-    long before = postings.countVisibleToCandidates(viewer);
+    long before = postings.countVisibleToCandidates(viewer, CandidateFacts.NONE);
     JobPosting older = published(owner, "vieja", FUTURE);
     JobPosting newer = published(owner, "nueva", FUTURE.plusSeconds(10));
     JobPosting closed =
@@ -109,17 +110,18 @@ class JdbcJobListingTest {
     moved(archived, JobStatus.ARCHIVED, FUTURE.plusSeconds(42));
     JobPosting own = published(viewer, "propia", FUTURE.plusSeconds(50));
 
-    assertThat(postings.countVisibleToCandidates(viewer)).isEqualTo(before + 3);
-    assertThat(postings.findVisibleToCandidates(viewer, 0, 2))
+    assertThat(postings.countVisibleToCandidates(viewer, CandidateFacts.NONE))
+        .isEqualTo(before + 3);
+    assertThat(postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, 0, 2))
         .extracting(JobPosting::id)
         .containsExactly(newer.id(), older.id());
     // Las cerradas van al final del listado, detrás de toda publicada de cualquier prueba.
-    assertThat(postings.findVisibleToCandidates(viewer, 0, (int) before + 3))
+    assertThat(postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, 0, (int) before + 3))
         .extracting(JobPosting::id)
         .contains(closed.id())
         .doesNotContain(own.id(), archived.id());
     // Para otra cuenta, la propia de `viewer` sí aparece.
-    assertThat(postings.findVisibleToCandidates(owner, 0, 1))
+    assertThat(postings.findVisibleToCandidates(owner, CandidateFacts.NONE, 0, 1))
         .extracting(JobPosting::id)
         .containsExactly(own.id());
   }

@@ -135,6 +135,156 @@
         </th:block>
       </section>
 
+      <section>
+        <h2>Reglas de elegibilidad</h2>
+        <!-- BR-ELIG-06: filtran quién puede postular; nunca cambian la compatibilidad. -->
+        <p class="hint">Quien no cumpla una regla activa no puede postular. Las reglas no cambian la compatibilidad; si al candidato le falta el dato, cuenta como no cumplida.</p>
+        <p th:if="${rules.isEmpty()}">Todavía no tiene reglas: cualquiera puede postular.</p>
+        <ul class="card-list">
+          <li class="card" th:each="r, i : ${rules}">
+            <span th:text="${r.text()}">Residir en GT</span>
+            <span class="badge" th:if="${r.hides()}">oculta la vacante</span>
+            <span class="badge" th:unless="${r.active()}">desactivada</span>
+            <th:block th:if="${job.editable()}">
+              <button type="button"
+                      th:attr="hx-put=@{/app/jobs/{id}/eligibility-rules/{position}/active(id=${job.id()}, position=${i.index}, active=${!r.active()}, version=${job.version()})}"
+                      hx-target="#job-content" hx-swap="outerHTML" th:text="${r.active()} ? 'Desactivar' : 'Activar'">Desactivar</button>
+              <button type="button"
+                      th:attr="hx-delete=@{/app/jobs/{id}/eligibility-rules/{position}(id=${job.id()}, position=${i.index}, version=${job.version()})}"
+                      hx-target="#job-content" hx-swap="outerHTML">Quitar</button>
+            </th:block>
+          </li>
+        </ul>
+        <th:block th:if="${job.editable()}">
+          <details>
+            <summary>País de residencia</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="COUNTRY_OF_RESIDENCE"/>
+              <label>Países admitidos, separados por comas (p. ej. GT, SV) <input type="text" name="countries" maxlength="200" required/></label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de país</button>
+            </form>
+          </details>
+          <details>
+            <summary>Autorización de trabajo</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="WORK_AUTHORIZATION"/>
+              <label>País donde debe poder trabajar (p. ej. US) <input type="text" name="country" maxlength="2" required/></label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de autorización</button>
+            </form>
+          </details>
+          <details>
+            <summary>Formación terminada</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="ACADEMIC_LEVEL"/>
+              <label>Nivel mínimo
+                <select name="minLevel">
+                  <option th:each="l : ${educationLevels}" th:value="${l.key}" th:text="${l.value}">Técnico</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de formación</button>
+            </form>
+          </details>
+          <details>
+            <summary>Años de experiencia</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="YEARS_OF_EXPERIENCE"/>
+              <label>Años como mínimo <input type="number" name="minYears" min="1" max="60" required/></label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de experiencia</button>
+            </form>
+          </details>
+          <details>
+            <summary>Modalidad</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="MODALITY"/>
+              <fieldset>
+                <legend>Modalidades admitidas</legend>
+                <label th:each="m : ${modalities}"><input type="checkbox" name="modalities" th:value="${m.key}"/> <span th:text="${m.value}">Remoto</span></label>
+              </fieldset>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de modalidad</button>
+            </form>
+          </details>
+          <details>
+            <summary>Jornada</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="AVAILABILITY_SCHEDULE"/>
+              <label>Jornada
+                <select name="schedule">
+                  <option th:each="j : ${schedules}" th:value="${j.key}" th:text="${j.value}">Tiempo completo</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de jornada</button>
+            </form>
+          </details>
+          <details>
+            <summary>Idioma</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="LANGUAGE_PROFICIENCY"/>
+              <label>Código del idioma (p. ej. en) <input type="text" name="language" maxlength="3" required/></label>
+              <label>Nivel mínimo
+                <select name="minProficiency">
+                  <option th:each="l : ${proficiencies}" th:value="${l.key}" th:text="${l.value}">B2</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de idioma</button>
+            </form>
+          </details>
+          <details>
+            <summary>Disposición a reubicarse</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="RELOCATION_WILLINGNESS"/>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla de reubicación</button>
+            </form>
+          </details>
+          <details>
+            <summary>Expectativa salarial</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/eligibility-rules(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <input type="hidden" name="type" value="SALARY_EXPECTATION"/>
+              <label>Tope que se puede pagar <input type="number" name="maxAmount" min="0.01" step="0.01" required/></label>
+              <label>Moneda (p. ej. GTQ) <input type="text" name="currency" maxlength="3" required/></label>
+              <label>Periodo
+                <select name="period">
+                  <option th:each="p : ${periods}" th:value="${p.key}" th:text="${p.value}">Mensual</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="hideIfNotEligible" value="true"/> Ocultar la vacante a quien no cumpla</label>
+              <button type="submit">Añadir regla salarial</button>
+            </form>
+          </details>
+        </th:block>
+      </section>
+
+      <section>
+        <h2>Invitaciones directas</h2>
+        <!-- BR-ELIG-09/10: se invita desde la lista de sugeridos; salta todas las reglas para esa persona. -->
+        <p class="hint">Un candidato invitado puede ver y postular a esta vacante aunque no cumpla las reglas. Se invita desde <a th:href="@{/app/jobs/{id}/suggestions(id=${job.id()})}">los candidatos sugeridos</a>.</p>
+        <p th:if="${invitations.isEmpty()}">No hay invitaciones vigentes.</p>
+        <ul class="card-list">
+          <li class="card" th:each="inv : ${invitations}">
+            <span th:text="|Perfil ${#strings.substring(inv.profileId().toString(), 0, 8)} · invitado el ${inv.invitedOn()}|">Perfil 1a2b3c4d · invitado el 4 dic 2026</span>
+            <button type="button"
+                    th:attr="hx-delete=@{/app/jobs/{id}/invitations/{p}(id=${job.id()}, p=${inv.profileId()})}"
+                    hx-target="#job-content" hx-swap="outerHTML">Revocar</button>
+          </li>
+        </ul>
+      </section>
+
       <section th:if="${job.editable()}">
         <h2>Datos de la vacante</h2>
         <form th:attr="hx-put=@{/app/jobs/{id}/details(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">

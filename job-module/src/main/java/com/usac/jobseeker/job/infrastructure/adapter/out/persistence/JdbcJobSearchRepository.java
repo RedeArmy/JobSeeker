@@ -2,6 +2,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsQuery;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,9 @@ public class JdbcJobSearchRepository implements JobSearchStorePort {
                   'áàäâéèëêíìïîóòöôúùüûñ', 'aaaaeeeeiiiioooouuuun')), 'B') as document
           from job_postings p
           where p.status in ('PUBLISHED', 'CLOSED') and p.recruiter_account_id <> :viewer
+              and"""
+          + EligibilitySql.VISIBLE_TO_VIEWER
+          + """
               and (not cast(:onlyOpen as boolean) or p.status = 'PUBLISHED')
               and (cast(:modality as text) is null or p.modality = :modality)
               and (cast(:country as text) is null or p.country = :country)
@@ -89,11 +93,12 @@ public class JdbcJobSearchRepository implements JobSearchStorePort {
   private record Row(long total, UUID id) {}
 
   @Override
-  public Hits search(SearchJobPostingsQuery q, List<UUID> semantic) {
+  public Hits search(SearchJobPostingsQuery q, List<UUID> semantic, CandidateFacts facts) {
     List<Row> rows =
         jdbc.sql(SEARCH_SQL)
             .param("text", q.text())
             .param("viewer", q.viewer().value())
+            .param("eligibilityFacts", EligibilityJson.facts(facts))
             .param("onlyOpen", q.onlyOpen())
             .param("modality", q.modality() == null ? null : q.modality().name())
             .param("country", q.country())

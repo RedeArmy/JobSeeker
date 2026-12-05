@@ -6,23 +6,33 @@ import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.support.ApplicationCvPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.ContactableCandidatesPort;
+import com.usac.jobseeker.ats.application.support.FollowUpStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.application.support.PastCandidates;
 import com.usac.jobseeker.ats.application.support.RecontactNoticePort;
 import com.usac.jobseeker.ats.application.support.RecontactScopePort;
 import com.usac.jobseeker.ats.application.support.RecruiterMoves;
+import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpService;
+import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpUseCase;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageService;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationService;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersService;
+import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationService;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
+import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.DirectInvitationPort;
+import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantDirectInvitationService;
+import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantDirectInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateService;
 import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateUseCase;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsService;
+import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
@@ -36,17 +46,22 @@ import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplic
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactUseCase;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.SuggestedCandidatePort;
+import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpService;
+import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpUseCase;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicantReadinessPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobApplicationGatePort;
+import com.usac.jobseeker.ats.application.usecase.submitapplication.JobEligibilityPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationService;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationService;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.in.event.ApplicationUpdateNoticeConsumer;
+import com.usac.jobseeker.ats.infrastructure.adapter.in.event.FollowUpAnswersErasureConsumer;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
@@ -82,6 +97,7 @@ class AtsConfiguration {
       ActorCapabilityPort capabilities,
       IdempotencyKeysPort idempotency,
       JobApplicationGatePort gate,
+      JobEligibilityPort eligibility,
       ApplicantReadinessPort readiness,
       JdbcApplicationRepository store,
       ApplicationSnapshotPort snapshots,
@@ -89,7 +105,7 @@ class AtsConfiguration {
       UseCaseMetricsPort metrics) {
     return new SubmitApplicationService(
         new SubmitApplicationService.Ports(
-            capabilities, idempotency, gate, readiness, store, snapshots, events),
+            capabilities, idempotency, gate, eligibility, readiness, store, snapshots, events),
         metrics,
         UUID::randomUUID,
         Clock.systemUTC());
@@ -233,6 +249,16 @@ class AtsConfiguration {
   }
 
   // BR-VIS-12: la misma invitación con otro origen; quién es el sugerido lo resuelve `matching`.
+  // BR-ELIG-09 a 12: invitar a un sugerido pese a las reglas; la invitación la guarda `job`.
+  @Bean
+  GrantDirectInvitationUseCase grantDirectInvitationUseCase(
+      ActorCapabilityPort capabilities,
+      SuggestedCandidatePort suggested,
+      DirectInvitationPort invitations,
+      UseCaseMetricsPort metrics) {
+    return new GrantDirectInvitationService(capabilities, suggested, invitations, metrics);
+  }
+
   @Bean
   RequestCandidateContactUseCase requestCandidateContactUseCase(
       ActorCapabilityPort capabilities,
@@ -291,6 +317,61 @@ class AtsConfiguration {
   ApplicationUpdateNoticeConsumer applicationUpdateNoticeConsumer(
       NotifyApplicationUpdateUseCase notify) {
     return new ApplicationUpdateNoticeConsumer(notify);
+  }
+
+  // ---- solicitudes de información adicional (BR-FUP-01 a 05) ----
+
+  @Bean
+  JdbcFollowUpRepository jdbcFollowUpRepository(JdbcClient jdbc) {
+    return new JdbcFollowUpRepository(jdbc);
+  }
+
+  @Bean
+  RequestFollowUpUseCase requestFollowUpUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository applications,
+      FollowUpStorePort store,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new RequestFollowUpService(
+        capabilities,
+        jobs,
+        applications,
+        new RequestFollowUpService.Writes(store, notices, audit),
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  AnswerFollowUpUseCase answerFollowUpUseCase(
+      FollowUpStorePort store,
+      JdbcApplicationRepository applications,
+      RecontactNoticePort notices,
+      UseCaseMetricsPort metrics) {
+    return new AnswerFollowUpService(store, applications, notices, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  ListFollowUpsUseCase listFollowUpsUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository applications,
+      FollowUpStorePort store) {
+    return new ListFollowUpsService(capabilities, jobs, applications, store);
+  }
+
+  @Bean
+  EraseFollowUpAnswersUseCase eraseFollowUpAnswersUseCase(
+      FollowUpStorePort store, UseCaseMetricsPort metrics) {
+    return new EraseFollowUpAnswersService(store, metrics);
+  }
+
+  @Bean
+  FollowUpAnswersErasureConsumer followUpAnswersErasureConsumer(EraseFollowUpAnswersUseCase erase) {
+    return new FollowUpAnswersErasureConsumer(erase);
   }
 
   @Bean

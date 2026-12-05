@@ -3,6 +3,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.PostingTransferPort;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
@@ -33,6 +34,8 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTransferPort {
 
   private static final String ID = "id";
+  private static final String VIEWER = "viewer";
+  private static final String FACTS = "eligibilityFacts";
   private static final String OWNER = "owner";
   private static final String LIMIT = "limit";
   private static final String OFFSET = "offset";
@@ -116,12 +119,16 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
   // BR-JOB-11: el estado visible se filtra aquí, en SQL, nunca después en memoria (TDD de job §5,
   // regla 4). Las cerradas van detrás de las publicadas: siguen visibles, pero ya no reciben.
   @Override
-  public List<JobPosting> findVisibleToCandidates(AccountId excludedOwner, long offset, int limit) {
+  public List<JobPosting> findVisibleToCandidates(
+      AccountId viewer, CandidateFacts facts, long offset, int limit) {
     return jdbc.sql(
             SELECT
-                + " where status in ('PUBLISHED', 'CLOSED') and recruiter_account_id <> :owner"
+                + " p where status in ('PUBLISHED', 'CLOSED') and recruiter_account_id <> :viewer"
+                + " and"
+                + EligibilitySql.VISIBLE_TO_VIEWER
                 + " order by status = 'CLOSED', published_at desc, id limit :limit offset :offset")
-        .param(OWNER, excludedOwner.value())
+        .param(VIEWER, viewer.value())
+        .param(FACTS, EligibilityJson.facts(facts))
         .param(LIMIT, limit)
         .param(OFFSET, offset)
         .query((rows, n) -> postingOf(rows))
@@ -129,11 +136,13 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
   }
 
   @Override
-  public long countVisibleToCandidates(AccountId excludedOwner) {
+  public long countVisibleToCandidates(AccountId viewer, CandidateFacts facts) {
     return jdbc.sql(
-            "select count(*) from job_postings where status in ('PUBLISHED', 'CLOSED')"
-                + " and recruiter_account_id <> :owner")
-        .param(OWNER, excludedOwner.value())
+            "select count(*) from job_postings p where status in ('PUBLISHED', 'CLOSED')"
+                + " and recruiter_account_id <> :viewer and"
+                + EligibilitySql.VISIBLE_TO_VIEWER)
+        .param(VIEWER, viewer.value())
+        .param(FACTS, EligibilityJson.facts(facts))
         .query(Long.class)
         .single();
   }

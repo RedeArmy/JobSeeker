@@ -1,11 +1,13 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.job.domain.model.EducationLevel;
+import com.usac.jobseeker.job.domain.model.EligibilityRule;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
 import com.usac.jobseeker.job.domain.model.JobStatus;
 import com.usac.jobseeker.job.domain.model.SalaryPeriod;
 import com.usac.jobseeker.job.domain.model.SalaryRange;
 import com.usac.jobseeker.job.domain.model.WorkModality;
+import com.usac.jobseeker.job.domain.model.WorkSchedule;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -90,6 +92,41 @@ final class JobLabels {
       case POSTGRAD_SPECIALIZATION -> "Especialización o postgrado";
       case MASTERS -> "Maestría";
       case DOCTORATE -> "Doctorado";
+    };
+  }
+
+  static String schedule(WorkSchedule schedule) {
+    return switch (schedule) {
+      case FULL_TIME -> "Tiempo completo";
+      case PART_TIME -> "Medio tiempo";
+      case WEEKENDS -> "Fines de semana";
+    };
+  }
+
+  /** Una regla de elegibilidad en una línea, como la leería el reclutador (BR-ELIG-01). */
+  static String rule(EligibilityRule r) {
+    return switch (r.type()) {
+      case COUNTRY_OF_RESIDENCE -> "Residir en " + String.join(", ", r.countries());
+      case WORK_AUTHORIZATION -> "Autorización para trabajar en " + r.country();
+      case ACADEMIC_LEVEL -> "Formación terminada: " + education(r.minLevel()) + " o más";
+      case YEARS_OF_EXPERIENCE -> r.minYears() + " años de experiencia o más";
+      case MODALITY ->
+          "Buscar modalidad "
+              + String.join(
+                  " o ",
+                  r.modalities().stream()
+                      .map(m -> modality(m).toLowerCase(java.util.Locale.ROOT))
+                      .toList());
+      case AVAILABILITY_SCHEDULE -> "Jornada: " + schedule(r.schedule());
+      case LANGUAGE_PROFICIENCY ->
+          "Idioma " + r.language() + " en nivel " + r.minProficiency().name() + " o más";
+      case RELOCATION_WILLINGNESS -> "Dispuesto a reubicarse";
+      case SALARY_EXPECTATION ->
+          "Expectativa salarial de hasta "
+              + plain(r.maxAmount())
+              + " "
+              + r.currency()
+              + (r.period() == SalaryPeriod.MONTH ? " al mes" : " al año");
     };
   }
 

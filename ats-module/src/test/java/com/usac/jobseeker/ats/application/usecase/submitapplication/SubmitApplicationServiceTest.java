@@ -16,6 +16,8 @@ import com.usac.jobseeker.ats.domain.model.StatusChange;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException.UnmetRule;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
@@ -46,6 +48,8 @@ class SubmitApplicationServiceTest {
 
   private boolean isCandidate = true;
   private JobApplicationGatePort.Gate gate = JobApplicationGatePort.Gate.OPEN;
+  private JobEligibilityPort.Eligibility eligibility =
+      new JobEligibilityPort.Eligibility(false, List.of());
   private ApplicantReadinessPort.Readiness readiness =
       new ApplicantReadinessPort.Readiness(List.of(), Optional.of(profile), Optional.of(cv));
   private final Store store = new Store();
@@ -88,6 +92,7 @@ class SubmitApplicationServiceTest {
               },
               keys,
               (account, jobId) -> gate,
+              (account, jobId) -> eligibility,
               account -> readiness,
               store,
               snapshotPort,
@@ -193,6 +198,37 @@ class SubmitApplicationServiceTest {
         new ApplicantReadinessPort.Readiness(List.of("CV"), Optional.empty(), Optional.empty());
 
     assertThatThrownBy(() -> submit(null)).isInstanceOf(NotFoundException.class);
+  }
+
+  // BR-ELIG-02/03: incumplir una regla impide postular y dice cuál; va antes que la preparación.
+  @Test
+  void anUnmetEligibilityRuleBlocksBeforeTheReadinessAndSaysWhich() {
+    eligibility =
+        new JobEligibilityPort.Eligibility(
+            false, List.of(new UnmetRule("SALARY_EXPECTATION", "NOT_COMPARABLE")));
+    readiness =
+        new ApplicantReadinessPort.Readiness(List.of("CV"), Optional.empty(), Optional.empty());
+
+    assertThatThrownBy(() -> submit(null))
+        .isInstanceOfSatisfying(
+            ApplicationNotEligibleException.class,
+            denied ->
+                assertThat(denied.unmet())
+                    .containsExactly(new UnmetRule("SALARY_EXPECTATION", "NOT_COMPARABLE")));
+    assertThat(store.rows).isEmpty();
+    assertThat(events).isEmpty();
+    assertThat(metrics).containsExactly("not_eligible");
+  }
+
+  // BR-ELIG-04: la que una regla le oculta no existe para él, igual que en el listado.
+  @Test
+  void aPostingARuleHidesFromTheCandidateDoesNotExist() {
+    eligibility =
+        new JobEligibilityPort.Eligibility(
+            true, List.of(new UnmetRule("COUNTRY_OF_RESIDENCE", "NOT_MET")));
+
+    assertThatThrownBy(() -> submit(null)).isInstanceOf(NotFoundException.class);
+    assertThat(metrics).containsExactly("not_found");
   }
 
   @Test

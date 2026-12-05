@@ -21,7 +21,8 @@ class JdbcJobPersonalDataTest {
   void everySectionIsQueriedAndAnUnknownAccountGetsNothing() {
     var sections = data.sections(new AccountId(UUID.randomUUID()));
 
-    assertThat(sections.keySet()).containsExactlyInAnyOrder("jobPostings", "jobPostingTransfers");
+    assertThat(sections.keySet())
+        .containsExactlyInAnyOrder("jobPostings", "jobPostingTransfers", "eligibilityInvitations");
     assertThat(sections.values()).allMatch("[]"::equals);
     assertThat(data.files(new AccountId(UUID.randomUUID()))).isEmpty();
   }

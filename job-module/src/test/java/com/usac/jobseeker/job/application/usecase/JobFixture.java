@@ -4,7 +4,10 @@ import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.job.application.support.CandidateFactsPort;
+import com.usac.jobseeker.job.application.support.CandidateInvitationStorePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.EligibilityRulesStorePort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
@@ -14,11 +17,15 @@ import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
+import com.usac.jobseeker.job.domain.model.CandidateInvitation;
+import com.usac.jobseeker.job.domain.model.EligibilityRule;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
 import com.usac.jobseeker.job.domain.model.JobStatus;
 import com.usac.jobseeker.job.domain.model.WorkModality;
+import com.usac.jobseeker.job.domain.service.EligibilityEvaluator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -128,6 +135,9 @@ public final class JobFixture {
     public final Map<JobPostingId, JobPosting> postings = new HashMap<>();
     public final Map<JobPostingId, List<JobRequirement>> requirements = new HashMap<>();
 
+    /** Reglas, datos de candidatos e invitaciones, para el filtro del listado. */
+    public final Eligibility eligibility = new Eligibility();
+
     /** Las cuentas por las que se tomó el candado de recuento, en orden. */
     public final List<AccountId> lockedFor = new ArrayList<>();
 
@@ -182,13 +192,14 @@ public final class JobFixture {
     public final Map<JobPostingId, java.util.UUID> companies = new HashMap<>();
 
     @Override
-    public List<JobPosting> findVisibleToCandidates(AccountId excluded, long offset, int limit) {
-      return visible(excluded).skip(offset).limit(limit).toList();
+    public List<JobPosting> findVisibleToCandidates(
+        AccountId excluded, CandidateFacts facts, long offset, int limit) {
+      return visible(excluded, facts).skip(offset).limit(limit).toList();
     }
 
     @Override
-    public long countVisibleToCandidates(AccountId excluded) {
-      return visible(excluded).count();
+    public long countVisibleToCandidates(AccountId excluded, CandidateFacts facts) {
+      return visible(excluded, facts).count();
     }
 
     @Override
@@ -213,9 +224,17 @@ public final class JobFixture {
     }
 
     // Lo mismo que el SQL real: publicadas antes que cerradas, de la más reciente a la más vieja.
-    private java.util.stream.Stream<JobPosting> visible(AccountId excluded) {
+    // El doble aplica la misma regla que el SQL con el evaluador de dominio (BR-ELIG-04).
+    private java.util.stream.Stream<JobPosting> visible(AccountId excluded, CandidateFacts facts) {
       return postings.values().stream()
           .filter(p -> p.status().isVisibleToCandidates() && !p.isOwnedBy(excluded))
+          .filter(
+              p ->
+                  !EligibilityEvaluator.evaluate(
+                          eligibility.findByPosting(p.id()),
+                          facts,
+                          eligibility.isInvited(p.id(), excluded))
+                      .hidden())
           .sorted(
               java.util.Comparator.comparing((JobPosting p) -> p.status() == JobStatus.CLOSED)
                   .thenComparing(JobPosting::publishedAt, java.util.Comparator.reverseOrder())
@@ -389,6 +408,92 @@ public final class JobFixture {
     @Override
     public boolean isCandidate(AccountId accountId) {
       return candidates.contains(accountId);
+    }
+  }
+
+  /** Reglas por vacante, datos por cuenta e invitaciones vigentes, en memoria. */
+  public static final class Eligibility
+      implements EligibilityRulesStorePort, CandidateFactsPort, CandidateInvitationStorePort {
+
+    public final Map<JobPostingId, List<EligibilityRule>> rules = new HashMap<>();
+    public final Map<AccountId, CandidateFacts> facts = new HashMap<>();
+    public final List<CandidateInvitation> invitations = new java.util.ArrayList<>();
+    public final java.util.Set<UUID> revoked = new java.util.HashSet<>();
+
+    @Override
+    public List<EligibilityRule> findByPosting(JobPostingId id) {
+      return rules.getOrDefault(id, List.of());
+    }
+
+    @Override
+    public void replace(JobPostingId id, List<EligibilityRule> wanted) {
+      rules.put(id, List.copyOf(wanted));
+    }
+
+    @Override
+    public CandidateFacts of(AccountId account) {
+      return facts.getOrDefault(account, CandidateFacts.NONE);
+    }
+
+    private java.util.stream.Stream<CandidateInvitation> active() {
+      return invitations.stream().filter(i -> !revoked.contains(i.id()));
+    }
+
+    @Override
+    public boolean isInvited(JobPostingId posting, AccountId candidate) {
+      return active().anyMatch(i -> i.posting().equals(posting) && i.candidate().equals(candidate));
+    }
+
+    /** Una invitación vigente sin pasar por el caso de uso, para probar quien la lee. */
+    public void invite(JobPostingId posting, AccountId candidate) {
+      invitations.add(
+          new CandidateInvitation(
+              UUID.randomUUID(),
+              posting,
+              candidate,
+              UUID.randomUUID(),
+              new AccountId(UUID.randomUUID()),
+              java.time.Instant.EPOCH));
+    }
+
+    @Override
+    public java.util.Optional<CandidateInvitation> findActive(
+        JobPostingId posting, UUID candidateProfileId) {
+      return active()
+          .filter(
+              i -> i.posting().equals(posting) && i.candidateProfileId().equals(candidateProfileId))
+          .findFirst();
+    }
+
+    @Override
+    public boolean insert(CandidateInvitation invitation) {
+      if (isInvited(invitation.posting(), invitation.candidate())) {
+        return false;
+      }
+      return invitations.add(invitation);
+    }
+
+    @Override
+    public boolean revoke(UUID invitationId, java.time.Instant at) {
+      return active().anyMatch(i -> i.id().equals(invitationId)) && revoked.add(invitationId);
+    }
+
+    @Override
+    public List<CandidateInvitation> findActiveByPosting(JobPostingId posting) {
+      return active().filter(i -> i.posting().equals(posting)).toList();
+    }
+
+    @Override
+    public List<CandidateInvitation> findActiveByCandidate(AccountId candidate) {
+      return active().filter(i -> i.candidate().equals(candidate)).toList();
+    }
+
+    @Override
+    public java.util.Set<AccountId> invitedAmong(
+        JobPostingId posting, java.util.Collection<AccountId> candidates) {
+      return candidates.stream()
+          .filter(c -> isInvited(posting, c))
+          .collect(java.util.stream.Collectors.toSet());
     }
   }
 }

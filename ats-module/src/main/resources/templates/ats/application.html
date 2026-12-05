@@ -103,6 +103,10 @@
       </form>
     </section>
 
+    <!-- Se carga aparte para que sus errores tengan sus propios textos. -->
+    <div th:attr="hx-get=@{/app/pipeline/applications/{id}/follow-ups(id=${app.id()})}"
+         hx-trigger="load" hx-swap="outerHTML"></div>
+
     <section>
       <h2>Historial</h2>
       <ol class="history">

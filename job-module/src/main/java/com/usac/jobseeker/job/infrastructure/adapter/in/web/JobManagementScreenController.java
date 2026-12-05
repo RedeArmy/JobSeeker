@@ -12,14 +12,23 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesQuery;
+import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsQuery;
+import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsUseCase;
+import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesCommand;
+import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
+import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationCommand;
+import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationUseCase;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsCommand;
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsUseCase;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageCommand;
@@ -29,6 +38,9 @@ import com.usac.jobseeker.job.application.usecase.transitionjobposting.Transitio
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingUseCase;
 import com.usac.jobseeker.job.domain.model.EducationLevel;
+import com.usac.jobseeker.job.domain.model.EligibilityRule;
+import com.usac.jobseeker.job.domain.model.EligibilityRuleDraft;
+import com.usac.jobseeker.job.domain.model.EligibilityRuleType;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
@@ -39,6 +51,7 @@ import com.usac.jobseeker.job.domain.model.RecruitingStage;
 import com.usac.jobseeker.job.domain.model.RequirementType;
 import com.usac.jobseeker.job.domain.model.SalaryPeriod;
 import com.usac.jobseeker.job.domain.model.WorkModality;
+import com.usac.jobseeker.job.domain.model.WorkSchedule;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.ArrayList;
@@ -88,7 +101,13 @@ public class JobManagementScreenController {
   private final TransitionJobPostingUseCase transitions;
   private final SetAcceptingApplicationsUseCase accepting;
   private final SetRecruitingStageUseCase stage;
+  private final GetEligibilityRulesUseCase eligibility;
+  private final ManageEligibilityRulesUseCase manageEligibility;
+  // Las invitaciones directas se ven y se revocan desde esta pantalla (BR-ELIG-09 a 13).
+  private final ListJobInvitationsUseCase invitations;
+  private final RevokeInvitationUseCase revocation;
 
+  @SuppressWarnings("java:S107") // un caso de uso por acción de la pantalla, sin fachada propia
   public JobManagementScreenController(
       CreateJobPostingUseCase create,
       UpdateJobPostingUseCase update,
@@ -96,7 +115,11 @@ public class JobManagementScreenController {
       ManageJobRequirementsUseCase requirements,
       TransitionJobPostingUseCase transitions,
       SetAcceptingApplicationsUseCase accepting,
-      SetRecruitingStageUseCase stage) {
+      SetRecruitingStageUseCase stage,
+      GetEligibilityRulesUseCase eligibility,
+      ManageEligibilityRulesUseCase manageEligibility,
+      ListJobInvitationsUseCase invitations,
+      RevokeInvitationUseCase revokeInvitation) {
     this.create = create;
     this.update = update;
     this.get = get;
@@ -104,6 +127,10 @@ public class JobManagementScreenController {
     this.transitions = transitions;
     this.accepting = accepting;
     this.stage = stage;
+    this.eligibility = eligibility;
+    this.manageEligibility = manageEligibility;
+    this.invitations = invitations;
+    this.revocation = revokeInvitation;
   }
 
   /** Los datos tal como llegan del formulario; un campo vacío es «sin dato». */
@@ -151,6 +178,55 @@ public class JobManagementScreenController {
     }
   }
 
+  /** Una regla de elegibilidad nueva: cada tipo tiene su formulario y solo envía sus campos. */
+  record RuleForm(
+      EligibilityRuleType type,
+      Boolean hideIfNotEligible,
+      String countries,
+      String country,
+      EducationLevel minLevel,
+      Integer minYears,
+      List<WorkModality> modalities,
+      WorkSchedule schedule,
+      String language,
+      LanguageProficiency minProficiency,
+      BigDecimal maxAmount,
+      String currency,
+      SalaryPeriod period,
+      Long version) {
+
+    EligibilityRuleDraft draft() {
+      // Los países se escriben separados por comas; el dominio valida cada código.
+      List<String> codes =
+          countries == null || countries.isBlank()
+              ? null
+              : java.util.Arrays.stream(countries.split(","))
+                  .map(String::trim)
+                  .filter(c -> !c.isEmpty())
+                  .map(c -> c.toUpperCase(Locale.ROOT))
+                  .toList();
+      return new EligibilityRuleDraft(
+          required("type", type),
+          hideIfNotEligible,
+          true,
+          codes,
+          blankToNull(country),
+          minLevel,
+          minYears,
+          modalities == null || modalities.isEmpty() ? null : modalities,
+          schedule,
+          language == null || language.isBlank() ? null : language.trim().toLowerCase(Locale.ROOT),
+          minProficiency,
+          maxAmount,
+          blankToNull(currency),
+          period);
+    }
+
+    private static String blankToNull(String raw) {
+      return raw == null || raw.isBlank() ? null : raw.trim().toUpperCase(Locale.ROOT);
+    }
+  }
+
   @PostMapping(BASE)
   ResponseEntity<Void> createPosting(Principal principal, @ModelAttribute DetailsForm form) {
     JobPostingView view =
@@ -160,7 +236,7 @@ public class JobManagementScreenController {
 
   @GetMapping(ONE + "/manage")
   String manage(Principal principal, @PathVariable(ID) String id, Model model) {
-    fill(model, owned(principal, id));
+    fill(principal, model, owned(principal, id));
     return PAGE_VIEW;
   }
 
@@ -171,6 +247,7 @@ public class JobManagementScreenController {
       @ModelAttribute DetailsForm form,
       Model model) {
     return content(
+        principal,
         model,
         update.execute(
             new UpdateJobPostingCommand(
@@ -219,6 +296,94 @@ public class JobManagementScreenController {
         model);
   }
 
+  @PostMapping(ONE + "/eligibility-rules")
+  String addRule(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @ModelAttribute RuleForm form,
+      Model model) {
+    EligibilityRuleDraft added = form.draft();
+    return replaceRules(
+        principal,
+        id,
+        version(form.version()),
+        current -> {
+          current.add(added);
+          return current;
+        },
+        model);
+  }
+
+  @DeleteMapping(ONE + "/eligibility-rules/{position}")
+  String removeRule(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable("position") int position,
+      @RequestParam(name = VERSION, required = false) Long expected,
+      Model model) {
+    return replaceRules(
+        principal,
+        id,
+        version(expected),
+        current -> {
+          checkPosition(current, position);
+          current.remove(position);
+          return current;
+        },
+        model);
+  }
+
+  // BR-ELIG-05: desactivar la deja guardada sin evaluarla; reactivarla la vuelve a aplicar.
+  @PutMapping(ONE + "/eligibility-rules/{position}/active")
+  String toggleRule(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable("position") int position,
+      @RequestParam(name = "active") boolean active,
+      @RequestParam(name = VERSION, required = false) Long expected,
+      Model model) {
+    return replaceRules(
+        principal,
+        id,
+        version(expected),
+        current -> {
+          checkPosition(current, position);
+          EligibilityRuleDraft r = current.get(position);
+          current.set(
+              position,
+              new EligibilityRuleDraft(
+                  r.type(),
+                  r.hideIfNotEligible(),
+                  active,
+                  r.countries(),
+                  r.country(),
+                  r.minLevel(),
+                  r.minYears(),
+                  r.modalities(),
+                  r.schedule(),
+                  r.language(),
+                  r.minProficiency(),
+                  r.maxAmount(),
+                  r.currency(),
+                  r.period()));
+          return current;
+        },
+        model);
+  }
+
+  // BR-ELIG-13: revocar no retira la postulación ya enviada; solo vuelve a aplicar las reglas.
+  @DeleteMapping(ONE + "/invitations/{profileId}")
+  String revokeInvitation(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable("profileId") String profileId,
+      Model model) {
+    revocation.execute(
+        new RevokeInvitationCommand(
+            caller(principal), postingId(id), postingId(profileId).value()));
+    return content(principal, model, owned(principal, id), "Invitación revocada.");
+  }
+
   @PostMapping(ONE + "/transitions")
   String transition(
       Principal principal,
@@ -228,6 +393,7 @@ public class JobManagementScreenController {
       Model model) {
     JobPostingView view = move(principal, id, required("to", to), version(expected));
     return content(
+        principal,
         model,
         view,
         "La vacante quedó "
@@ -252,6 +418,7 @@ public class JobManagementScreenController {
       @RequestParam(name = VERSION, required = false) Long expected,
       Model model) {
     return content(
+        principal,
         model,
         accepting.execute(
             new SetAcceptingApplicationsCommand(
@@ -267,6 +434,7 @@ public class JobManagementScreenController {
       @RequestParam(name = VERSION, required = false) Long expected,
       Model model) {
     return content(
+        principal,
         model,
         stage.execute(
             new SetRecruitingStageCommand(
@@ -348,7 +516,33 @@ public class JobManagementScreenController {
         requirements.execute(
             new ManageJobRequirementsCommand(
                 caller(principal), postingId(id), expected, change.apply(current.requirements())));
-    return content(model, saved, "Requisitos actualizados.");
+    return content(principal, model, saved, "Requisitos actualizados.");
+  }
+
+  // Igual que los requisitos: la lista entera se arma sobre la guardada, con la versión vista.
+  private String replaceRules(
+      Principal principal,
+      String id,
+      long expected,
+      java.util.function.UnaryOperator<List<EligibilityRuleDraft>> change,
+      Model model) {
+    EligibilityRulesView current =
+        eligibility.execute(new GetEligibilityRulesQuery(caller(principal), postingId(id)));
+    if (current.posting().version() != expected) {
+      throw new StaleStateException();
+    }
+    List<EligibilityRuleDraft> wanted = new ArrayList<>();
+    current.rules().forEach(r -> wanted.add(EligibilityRulesContract.Rule.from(r).draft()));
+    manageEligibility.execute(
+        new ManageEligibilityRulesCommand(
+            caller(principal), postingId(id), expected, change.apply(wanted)));
+    return content(principal, model, owned(principal, id), "Reglas de elegibilidad actualizadas.");
+  }
+
+  private static void checkPosition(List<?> current, int position) {
+    if (position < 0 || position >= current.size()) {
+      throw new StaleStateException();
+    }
   }
 
   private static List<JobRequirementDraft> drafts(List<JobRequirement> stored) {
@@ -382,18 +576,27 @@ public class JobManagementScreenController {
     return ERRORS;
   }
 
-  private String content(Model model, JobPostingView view, String notice) {
-    fill(model, view);
+  private String content(Principal principal, Model model, JobPostingView view, String notice) {
+    fill(principal, model, view);
     model.addAttribute("notice", notice);
     return CONTENT_FRAGMENT;
   }
 
-  private void fill(Model model, JobPostingView view) {
-    JobPosting p = view.posting();
+  private void fill(Principal principal, Model model, JobPostingView view) {
+    // Las reglas se leen aparte: tocan la versión de la vacante pero no son parte de su vista.
+    EligibilityRulesView rules =
+        eligibility.execute(new GetEligibilityRulesQuery(caller(principal), view.posting().id()));
+    JobPosting p = rules.posting();
     options(model);
     model.addAttribute("job", Managed.of(p));
     model.addAttribute(
         "requirements", view.requirements().stream().map(JobLabels::requirement).toList());
+    model.addAttribute("rules", rules.rules().stream().map(RuleLine::of).toList());
+    model.addAttribute(
+        "invitations",
+        invitations.execute(new ListJobInvitationsQuery(caller(principal), p.id())).stream()
+            .map(i -> new InvitationLine(i.candidateProfileId(), JobLabels.day(i.invitedAt())))
+            .toList());
   }
 
   /** Las opciones de los desplegables, comunes al alta y a la gestión. */
@@ -404,6 +607,18 @@ public class JobManagementScreenController {
         labelled(SalaryPeriod.values(), p -> p == SalaryPeriod.MONTH ? "Mensual" : "Anual"));
     model.addAttribute("educationLevels", labelled(EducationLevel.values(), JobLabels::education));
     model.addAttribute("proficiencies", labelled(LanguageProficiency.values(), Enum::name));
+    model.addAttribute("schedules", labelled(WorkSchedule.values(), JobLabels::schedule));
+  }
+
+  /** Una invitación vigente: el perfil opaco, como en la lista de sugeridos, y su fecha. */
+  record InvitationLine(UUID profileId, String invitedOn) {}
+
+  /** Una regla guardada tal como se lista: su texto y si está activa y oculta la vacante. */
+  record RuleLine(String text, boolean active, boolean hides) {
+
+    static RuleLine of(EligibilityRule rule) {
+      return new RuleLine(JobLabels.rule(rule), rule.active(), rule.hideIfNotEligible());
+    }
   }
 
   private static <E extends Enum<E>> Map<String, String> labelled(

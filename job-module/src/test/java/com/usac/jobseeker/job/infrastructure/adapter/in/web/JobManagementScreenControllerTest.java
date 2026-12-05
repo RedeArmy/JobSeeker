@@ -8,10 +8,17 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
+import com.usac.jobseeker.job.application.usecase.listjobinvitations.JobInvitation;
+import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesCommand;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
+import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationCommand;
 import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingCommand;
+import com.usac.jobseeker.job.domain.model.EligibilityCases;
+import com.usac.jobseeker.job.domain.model.EligibilityRule;
+import com.usac.jobseeker.job.domain.model.EligibilityRuleType;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
@@ -40,6 +47,11 @@ class JobManagementScreenControllerTest {
   private final List<ManageJobRequirementsCommand> replaced = new ArrayList<>();
   private final List<TransitionJobPostingCommand> moved = new ArrayList<>();
   private boolean owned = true;
+  private final List<ManageEligibilityRulesCommand> ruleChanges = new ArrayList<>();
+  private final List<RevokeInvitationCommand> revoked = new ArrayList<>();
+  private final UUID invitedProfile = UUID.randomUUID();
+  private final List<JobInvitation> invitations = List.of(new JobInvitation(invitedProfile, NOW));
+  private List<EligibilityRule> rules = List.of(EligibilityCases.rules().get(0));
   private JobStatus status = JobStatus.DRAFT;
 
   private static final JobRequirement JAVA =
@@ -78,7 +90,14 @@ class JobManagementScreenControllerTest {
             return view();
           },
           command -> view(),
-          command -> view());
+          command -> view(),
+          query -> new EligibilityRulesView(posting(), rules),
+          command -> {
+            ruleChanges.add(command);
+            return new EligibilityRulesView(posting(), rules);
+          },
+          query -> invitations,
+          revoked::add);
 
   private static JobManagementScreenController.DetailsForm details(String description) {
     return new JobManagementScreenController.DetailsForm(
@@ -119,6 +138,105 @@ class JobManagementScreenControllerTest {
         .containsExactly(RequirementType.SKILL, RequirementType.EXPERIENCE_YEARS);
     assertThat(replaced.get(1).requirements()).isEmpty();
     assertThat(model).containsEntry("notice", "Requisitos actualizados.");
+  }
+
+  private static JobManagementScreenController.RuleForm modality(long version) {
+    return new JobManagementScreenController.RuleForm(
+        EligibilityRuleType.MODALITY,
+        true,
+        null,
+        null,
+        null,
+        null,
+        List.of(WorkModality.REMOTE),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        version);
+  }
+
+  @Test
+  void aRuleIsAddedToggledOrRemovedOverTheStoredListWithTheVersionThatWasSeen() {
+    var model = new ExtendedModelMap();
+
+    assertThat(controller.addRule(principal, id, modality(1), model))
+        .isEqualTo("job/manage :: content");
+    controller.toggleRule(principal, id, 0, false, 1L, new ExtendedModelMap());
+    controller.removeRule(principal, id, 0, 1L, new ExtendedModelMap());
+
+    assertThat(ruleChanges).hasSize(3);
+    assertThat(ruleChanges.get(0).rules())
+        .extracting(r -> r.type())
+        .containsExactly(EligibilityRuleType.COUNTRY_OF_RESIDENCE, EligibilityRuleType.MODALITY);
+    assertThat(ruleChanges.get(0).rules().get(1).hideIfNotEligible()).isTrue();
+    assertThat(ruleChanges.get(1).rules().get(0).active()).isFalse();
+    assertThat(ruleChanges.get(2).rules()).isEmpty();
+    assertThat(ruleChanges).allSatisfy(c -> assertThat(c.expectedVersion()).isEqualTo(1L));
+    assertThat(model).containsEntry("notice", "Reglas de elegibilidad actualizadas.");
+    assertThat(model.get("rules"))
+        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+        .singleElement()
+        .isEqualTo(new JobManagementScreenController.RuleLine("Residir en GT, SV", true, true));
+  }
+
+  @Test
+  void theCountriesOfARuleAreReadFromACommaSeparatedListInUpperCase() {
+    var form =
+        new JobManagementScreenController.RuleForm(
+            EligibilityRuleType.COUNTRY_OF_RESIDENCE,
+            null,
+            " gt, sv ,",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            1L);
+
+    assertThat(form.draft().countries()).containsExactly("GT", "SV");
+    assertThat(form.draft().active()).isTrue();
+  }
+
+  @Test
+  void anInvitationIsListedByItsOpaqueProfileAndRevokedFromTheScreen() {
+    var model = new ExtendedModelMap();
+
+    assertThat(controller.revokeInvitation(principal, id, invitedProfile.toString(), model))
+        .isEqualTo("job/manage :: content");
+
+    assertThat(revoked)
+        .singleElement()
+        .satisfies(
+            r -> {
+              assertThat(r.owner().value()).isEqualTo(caller);
+              assertThat(r.candidateProfileId()).isEqualTo(invitedProfile);
+            });
+    assertThat(model).containsEntry("notice", "Invitación revocada.");
+    assertThat(model.get("invitations"))
+        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+        .singleElement()
+        .extracting("profileId")
+        .isEqualTo(invitedProfile);
+  }
+
+  @Test
+  void anOldVersionOrAMissingRulePositionIsRejectedWithoutTouchingTheRules() {
+    var model = new ExtendedModelMap();
+    var outdated = modality(9);
+
+    assertThatThrownBy(() -> controller.addRule(principal, id, outdated, model))
+        .isInstanceOf(StaleStateException.class);
+    assertThatThrownBy(() -> controller.removeRule(principal, id, 3, 1L, model))
+        .isInstanceOf(StaleStateException.class);
+    assertThat(ruleChanges).isEmpty();
   }
 
   @Test

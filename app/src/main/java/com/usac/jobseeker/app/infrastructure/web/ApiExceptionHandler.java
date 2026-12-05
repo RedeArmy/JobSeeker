@@ -3,6 +3,7 @@ package com.usac.jobseeker.app.infrastructure.web;
 import com.usac.jobseeker.app.infrastructure.security.ErrorEnvelope;
 import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -222,6 +223,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request,
                 "APPLICATION_REQUIREMENTS_MISSING",
                 "Completa tu perfil antes de postular.",
+                details));
+  }
+
+  /**
+   * El candidato incumple reglas de elegibilidad de la vacante (BR-ELIG-02 y 03): 422 con cada
+   * regla como detalle (su tipo y el motivo), para que la interfaz le diga qué completar o qué no
+   * cumple.
+   */
+  @ExceptionHandler(ApplicationNotEligibleException.class)
+  ResponseEntity<Object> notEligible(
+      ApplicationNotEligibleException exception, HttpServletRequest request) {
+    List<Map<String, String>> details =
+        exception.unmet().stream()
+            .map(rule -> Map.of(DETAIL_FIELD, rule.ruleType(), DETAIL_CODE, rule.reason()))
+            .toList();
+    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+        .body(
+            ErrorEnvelope.body(
+                request,
+                "NOT_ELIGIBLE",
+                "No cumples los requisitos de elegibilidad de esta vacante.",
                 details));
   }
 

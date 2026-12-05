@@ -4,6 +4,8 @@ import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
+import com.usac.jobseeker.job.application.support.CandidateFactsPort;
+import com.usac.jobseeker.job.application.support.CandidateNoticePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.OrphanedPostings;
@@ -14,10 +16,14 @@ import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingService;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityService;
+import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityUseCase;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
+import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
+import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingService;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobsignals.GetJobSignalsService;
@@ -27,14 +33,24 @@ import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPosting
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeService;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeUseCase;
+import com.usac.jobseeker.job.application.usecase.invitecandidate.InviteCandidateService;
+import com.usac.jobseeker.job.application.usecase.invitecandidate.InviteCandidateUseCase;
+import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsService;
+import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsService;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsService;
+import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesService;
+import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationService;
+import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationUseCase;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSemanticRankingPort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsService;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsUseCase;
@@ -46,7 +62,11 @@ import com.usac.jobseeker.job.application.usecase.transitionjobposting.Transitio
 import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityService;
+import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
@@ -165,8 +185,10 @@ class JobConfiguration {
       JdbcJobRequirementsRepository requirements,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
-      PostingAccess access) {
-    return new GetJobPostingService(postings, requirements, capabilities, metrics, access);
+      PostingAccess access,
+      ValidateJobEligibilityUseCase eligibility) {
+    return new GetJobPostingService(
+        postings, requirements, capabilities, metrics, access, eligibility);
   }
 
   @Bean
@@ -174,8 +196,9 @@ class JobConfiguration {
       JdbcJobPostingRepository postings,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
-      SuccessionPort succession) {
-    return new ListJobPostingsService(postings, capabilities, metrics, succession);
+      SuccessionPort succession,
+      CandidateFactsPort facts) {
+    return new ListJobPostingsService(postings, capabilities, metrics, succession, facts);
   }
 
   // ADR-0023: el umbral de trigramas es un valor inicial sin calibrar (TD-058).
@@ -192,13 +215,89 @@ class JobConfiguration {
       JdbcJobPostingRepository postings,
       CapabilityPort capabilities,
       ObjectProvider<JobSemanticRankingPort> semantic,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      CandidateFactsPort facts) {
     return new SearchJobPostingsService(
         search,
         postings,
         capabilities,
         semantic.getIfAvailable(() -> text -> Optional.empty()),
-        metrics);
+        metrics,
+        facts);
+  }
+
+  // Reglas de elegibilidad (BR-ELIG-01 a 08) e invitación (BR-ELIG-10), TDD de job §6.
+  @Bean
+  JdbcEligibilityRulesRepository jdbcEligibilityRulesRepository(JdbcClient jdbc) {
+    return new JdbcEligibilityRulesRepository(jdbc);
+  }
+
+  @Bean
+  JdbcCandidateInvitationRepository jdbcCandidateInvitationRepository(JdbcClient jdbc) {
+    return new JdbcCandidateInvitationRepository(jdbc);
+  }
+
+  @Bean
+  ManageEligibilityRulesUseCase manageEligibilityRulesUseCase(
+      JdbcEligibilityRulesRepository rules, JobChange change) {
+    return new ManageEligibilityRulesService(rules, change, Clock.systemUTC());
+  }
+
+  @Bean
+  GetEligibilityRulesUseCase getEligibilityRulesUseCase(
+      JdbcEligibilityRulesRepository rules, JobChange change, UseCaseMetricsPort metrics) {
+    return new GetEligibilityRulesService(rules, change, metrics);
+  }
+
+  @Bean
+  ValidateJobEligibilityUseCase validateJobEligibilityUseCase(
+      JdbcEligibilityRulesRepository rules,
+      CandidateFactsPort facts,
+      JdbcCandidateInvitationRepository invitations,
+      UseCaseMetricsPort metrics) {
+    return new ValidateJobEligibilityService(rules, facts, invitations, metrics);
+  }
+
+  // BR-ELIG-09 a 13: la invitación directa y lo que el reclutador ve antes de invitar.
+  @Bean
+  InviteCandidateUseCase eligibilityInviteCandidateUseCase(
+      JdbcCandidateInvitationRepository invitations,
+      JobChange change,
+      CandidateNoticePort notices,
+      AuditPort audit) {
+    return new InviteCandidateService(
+        invitations,
+        change,
+        new InviteCandidateService.Effects(notices, audit),
+        Clock.systemUTC(),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  RevokeInvitationUseCase eligibilityRevokeInvitationUseCase(
+      JdbcCandidateInvitationRepository invitations, JobChange change, AuditPort audit) {
+    return new RevokeInvitationService(invitations, change, audit, Clock.systemUTC());
+  }
+
+  @Bean
+  ListJobInvitationsUseCase listJobInvitationsUseCase(
+      JdbcCandidateInvitationRepository invitations, JobChange change) {
+    return new ListJobInvitationsService(invitations, change);
+  }
+
+  @Bean
+  ListMyEligibilityInvitationsUseCase listMyEligibilityInvitationsUseCase(
+      JdbcCandidateInvitationRepository invitations, JdbcJobPostingRepository postings) {
+    return new ListMyEligibilityInvitationsService(invitations, postings);
+  }
+
+  @Bean
+  CheckCandidatesEligibilityUseCase checkCandidatesEligibilityUseCase(
+      JdbcEligibilityRulesRepository rules,
+      CandidateFactsPort facts,
+      JdbcCandidateInvitationRepository invitations,
+      JobChange change) {
+    return new CheckCandidatesEligibilityService(rules, facts, invitations, change);
   }
 
   @Bean

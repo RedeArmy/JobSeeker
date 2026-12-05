@@ -2,9 +2,11 @@ package com.usac.jobseeker.job.application.usecase.listjobpostings;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
+import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import java.util.List;
 import java.util.Objects;
@@ -27,16 +29,19 @@ public class ListJobPostingsService implements ListJobPostingsUseCase {
   private final CapabilityPort capabilities;
   private final UseCaseMetricsPort metrics;
   private final SuccessionPort succession;
+  private final CandidateFactsPort facts;
 
   public ListJobPostingsService(
       JobPostingStorePort postings,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
-      SuccessionPort succession) {
+      SuccessionPort succession,
+      CandidateFactsPort facts) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.succession = Objects.requireNonNull(succession, "succession");
+    this.facts = Objects.requireNonNull(facts, "facts");
   }
 
   @Override
@@ -57,8 +62,12 @@ public class ListJobPostingsService implements ListJobPostingsUseCase {
       content = postings.findOwned(query.viewer(), company, query.offset(), query.size());
       total = postings.countOwned(query.viewer(), company);
     } else {
-      content = postings.findVisibleToCandidates(query.viewer(), query.offset(), query.size());
-      total = postings.countVisibleToCandidates(query.viewer());
+      // BR-ELIG-04: las reglas que ocultan se evalúan en el mismo SQL, con los datos del perfil.
+      CandidateFacts viewerFacts = facts.of(query.viewer());
+      content =
+          postings.findVisibleToCandidates(
+              query.viewer(), viewerFacts, query.offset(), query.size());
+      total = postings.countVisibleToCandidates(query.viewer(), viewerFacts);
     }
     metrics.count(USE_CASE, mine ? "mine" : "open");
     return new JobPostingPage(content, query.page(), query.size(), total, mine);
