@@ -57,7 +57,7 @@ services:
   mailpit:
     # Receptor SMTP local con interfaz web para los correos de notificación; en staging y
     # producción se reemplaza por un proveedor transaccional (ADR-0026).
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - "127.0.0.1:${MAIL_PORT:?defínelo en .env (ver .env.example)}:1025"
       - "127.0.0.1:8025:8025"
