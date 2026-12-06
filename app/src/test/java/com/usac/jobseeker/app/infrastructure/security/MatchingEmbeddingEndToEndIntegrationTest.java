@@ -204,8 +204,10 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     assertThat(hasVector(id)).isTrue();
     assertThat(discoverableCopy(id)).isTrue();
-    assertThat(OLLAMA_CALLS.get()).isEqualTo(1);
-    String sent = OLLAMA_BODIES.get(0);
+    // El perfil y su única experiencia, cada uno en su llamada (TD-038); ninguno lleva datos
+    // personales ni el nombre de la empresa.
+    assertThat(OLLAMA_CALLS.get()).isEqualTo(2);
+    String sent = String.join(" ", OLLAMA_BODIES);
     assertThat(sent)
         .doesNotContain(
             SECRET_NAME, SECRET_EMAIL, SECRET_PHONE, "Empresa Confidencial", "Mi biografia privada")
@@ -231,8 +233,9 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     deliverEvents();
     runWorker();
 
-    assertThat(OLLAMA_CALLS.get()).isEqualTo(1);
-    assertThat(OLLAMA_BODIES.get(0)).contains("Go", "SQL");
+    // Una llamada para el perfil y otra para la experiencia, no una por edición.
+    assertThat(OLLAMA_CALLS.get()).isEqualTo(2);
+    assertThat(String.join(" ", OLLAMA_BODIES)).contains("Go", "SQL");
   }
 
   @Test
@@ -240,7 +243,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     UUID id = candidateWithEverything();
     deliverEvents();
     runWorker();
-    assertThat(OLLAMA_CALLS.get()).isEqualTo(1);
+    assertThat(OLLAMA_CALLS.get()).isEqualTo(2);
 
     mvc.perform(
             json(
@@ -253,7 +256,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     deliverEvents();
     runWorker();
 
-    assertThat(OLLAMA_CALLS.get()).as("el país y la modalidad no se embeben").isEqualTo(1);
+    assertThat(OLLAMA_CALLS.get()).as("el país y la modalidad no se embeben").isEqualTo(2);
   }
 
   @Test
@@ -631,7 +634,8 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     assertThat(hasVector(candidateId)).isTrue();
     assertThat(jobHasVector(jobId)).isTrue();
-    assertThat(OLLAMA_CALLS.get()).isEqualTo(2);
+    // El perfil, su experiencia y la vacante.
+    assertThat(OLLAMA_CALLS.get()).isEqualTo(3);
   }
 
   // ---- candidatos sugeridos (REQ-R-10, REQ-R-11) ----

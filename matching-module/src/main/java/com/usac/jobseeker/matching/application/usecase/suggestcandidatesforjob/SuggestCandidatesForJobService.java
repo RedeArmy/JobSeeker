@@ -13,6 +13,8 @@ import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
 import com.usac.jobseeker.matching.domain.model.CompatibilityScore;
 import com.usac.jobseeker.matching.domain.model.EntityEmbedding;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
+import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import com.usac.jobseeker.matching.domain.model.ScoreReason;
 import com.usac.jobseeker.matching.domain.model.StoredScore;
@@ -136,7 +138,12 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
       throw denied(Reason.QUOTA_EXCEEDED, "quota_exceeded");
     }
     views.append(query.recruiter(), query.job(), allowance.allowed(), now);
-    List<SuggestedCandidate> shown = allowance.allowed().stream().map(scored::get).toList();
+    List<SuggestedCandidate> shown =
+        withEligibility(
+            query.recruiter(),
+            query.job(),
+            allowance.allowed().stream().map(scored::get).toList(),
+            accountOf(recovered));
     // Lo que un reclutador vio es un par «con motivo» (ADR-0017, decisión 9): se guarda su puntaje
     // vigente, y los recálculos lo mantienen al día. Una sola sentencia para todos los mostrados.
     sources
@@ -150,6 +157,33 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
                 .toList());
     return served(
         SuggestionsResult.Status.OK, shown, allowance.remaining(), recovered.size(), incomplete);
+  }
+
+  // BR-ELIG-12: solo los mostrados, en una llamada; las reglas nunca reordenan ni puntúan.
+  private List<SuggestedCandidate> withEligibility(
+      AccountId recruiter,
+      JobPostingId job,
+      List<SuggestedCandidate> shown,
+      Map<CandidateProfileId, AccountId> accounts) {
+    if (shown.isEmpty()) {
+      return shown;
+    }
+    Map<AccountId, SuggestedEligibility> checked =
+        sources
+            .eligibility()
+            .check(recruiter, job, shown.stream().map(c -> accounts.get(c.profile())).toList());
+    return shown.stream()
+        .map(
+            c ->
+                c.withEligibility(
+                    checked.getOrDefault(accounts.get(c.profile()), SuggestedEligibility.ELIGIBLE)))
+        .toList();
+  }
+
+  private static Map<CandidateProfileId, AccountId> accountOf(List<NearestProfile> recovered) {
+    Map<CandidateProfileId, AccountId> accounts = new HashMap<>();
+    recovered.forEach(n -> accounts.put(n.candidate(), n.account()));
+    return accounts;
   }
 
   /**
@@ -169,10 +203,21 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
     // Todas las señales con pocas consultas, no una tanda por candidato (TD-039).
     Map<AccountId, CandidateSignals> signalsOf =
         sources.candidates().readAll(recovered.stream().map(NearestProfile::account).toList());
+    // Las afinidades de experiencia de todos los recuperados en una consulta (TD-038).
+    Map<CandidateProfileId, ExperienceAffinities> affinities =
+        sources
+            .experiences()
+            .forJob(jobSignals.jobId(), recovered.stream().map(NearestProfile::candidate).toList());
     int incomplete = 0;
     List<ScoredPair> complete = new ArrayList<>();
     for (NearestProfile nearest : recovered) {
-      Scoring result = scoreOne(nearest, signalsOf.get(nearest.account()), jobSignals, today);
+      Scoring result =
+          scoreOne(
+              nearest,
+              signalsOf.get(nearest.account()),
+              affinities.getOrDefault(nearest.candidate(), ExperienceAffinities.NONE),
+              jobSignals,
+              today);
       switch (result.status()) {
         case INCOMPLETE -> incomplete++;
         case SCORED -> complete.add(result.pair());
@@ -221,7 +266,11 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
 
   // Puntúa a un recuperado con aritmética, sin llamar a ningún modelo; `signals` ya viene leído.
   private Scoring scoreOne(
-      NearestProfile nearest, CandidateSignals signals, JobSignals jobSignals, LocalDate today) {
+      NearestProfile nearest,
+      CandidateSignals signals,
+      ExperienceAffinities experiences,
+      JobSignals jobSignals,
+      LocalDate today) {
     if (signals == null || !signals.discoverable()) {
       return new Scoring(Status.SKIPPED, null);
     }
@@ -230,6 +279,7 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
             signals,
             jobSignals,
             nearest.cosineSimilarity(),
+            experiences,
             scoring.weights(),
             scoring.calibration(),
             today);

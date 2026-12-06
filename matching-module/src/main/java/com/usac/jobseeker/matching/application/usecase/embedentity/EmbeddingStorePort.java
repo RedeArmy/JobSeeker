@@ -2,9 +2,13 @@ package com.usac.jobseeker.matching.application.usecase.embedentity;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
+import com.usac.jobseeker.matching.domain.model.EmbeddingVector;
 import com.usac.jobseeker.matching.domain.model.EntityEmbedding;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Puerto de salida de los vectores, que son de `matching` (`data-model.md` §4.7.1). Guarda además
@@ -59,6 +63,21 @@ public interface EmbeddingStorePort {
    * borra la fila, para que repetir el evento sea idempotente. Devuelve si había fila.
    */
   boolean clearProfileEmbedding(CandidateProfileId id);
+
+  // ---- experiencias (TD-038, tdd/matching-module.md §15.1) ----
+
+  /** El modelo de cada experiencia ya embebida del perfil, por el *hash* de su texto. */
+  Map<String, String> findExperienceModels(CandidateProfileId id);
+
+  /**
+   * Guarda el vector de una experiencia. Devuelve `false`, sin escribir, si la cuenta fue
+   * anonimizada mientras el modelo trabajaba (BR-DATA-05).
+   */
+  boolean saveExperienceEmbedding(
+      CandidateProfileId id, String contentHash, EmbeddingVector vector, String model, Instant at);
+
+  /** Borra las experiencias del perfil cuyo *hash* ya no está entre las vigentes. */
+  int retainExperiences(CandidateProfileId id, Set<String> contentHashes);
 
   Optional<JobEmbeddingState> findJobState(JobPostingId id);
 

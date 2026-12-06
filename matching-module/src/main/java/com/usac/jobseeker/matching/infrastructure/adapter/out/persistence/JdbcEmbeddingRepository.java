@@ -1,6 +1,7 @@
 package com.usac.jobseeker.matching.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ExperienceAffinityPort;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.PairSimilarityPort;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ProfileDirectoryPort;
 import com.usac.jobseeker.matching.application.usecase.embedentity.EmbeddingStorePort;
@@ -13,9 +14,11 @@ import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.EmbeddingMeta;
 import com.usac.jobseeker.matching.domain.model.EmbeddingVector;
 import com.usac.jobseeker.matching.domain.model.EntityEmbedding;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,6 +43,7 @@ public class JdbcEmbeddingRepository
         EmbeddingStorePort,
         CandidateRetrievalPort,
         PairSimilarityPort,
+        ExperienceAffinityPort,
         ProfileDirectoryPort {
 
   /**
@@ -229,11 +234,23 @@ public class JdbcEmbeddingRepository
                 .param(ACCOUNT, accountId.value())
                 .update()
             == 1;
-    return newlyBuried || cleared;
+    // Los vectores de las experiencias también son derivados de su texto (BR-DATA-05, TD-038).
+    boolean experiences =
+        jdbc.sql(
+                    "delete from experience_embeddings where candidate_profile_id = (select"
+                        + " candidate_profile_id from profile_embedding_accounts"
+                        + " where account_id = :account)")
+                .param(ACCOUNT, accountId.value())
+                .update()
+            > 0;
+    return newlyBuried || cleared || experiences;
   }
 
   @Override
   public boolean clearProfileEmbedding(CandidateProfileId id) {
+    jdbc.sql("delete from experience_embeddings where candidate_profile_id = :id")
+        .param("id", id.value())
+        .update();
     return jdbc.sql(
                 "update profile_embeddings set discoverable = false, embedding = null,"
                     + " embedding_model = null, embedding_dim = null,"
@@ -243,6 +260,110 @@ public class JdbcEmbeddingRepository
             .param("id", id.value())
             .update()
         == 1;
+  }
+
+  // ---- experiencias (TD-038, tdd/matching-module.md §15) ----
+
+  @Override
+  public Map<String, String> findExperienceModels(CandidateProfileId id) {
+    Map<String, String> models = new HashMap<>();
+    jdbc.sql(
+            "select content_hash, embedding_model from experience_embeddings"
+                + " where candidate_profile_id = :id")
+        .param("id", id.value())
+        .query((rows, n) -> models.put(rows.getString(1), rows.getString(2)))
+        .list();
+    return models;
+  }
+
+  @Override
+  public boolean saveExperienceEmbedding(
+      CandidateProfileId id, String contentHash, EmbeddingVector vector, String model, Instant at) {
+    return jdbc.sql(
+                "insert into experience_embeddings (candidate_profile_id, content_hash, embedding,"
+                    + " embedding_model, computed_at) select :id, :hash, cast(:vector as vector),"
+                    + " :model, :at"
+                    + NOT_ANONYMIZED
+                    + " on conflict (candidate_profile_id, content_hash) do update set"
+                    + " embedding = excluded.embedding, embedding_model = excluded.embedding_model,"
+                    + " computed_at = excluded.computed_at")
+            .param("id", id.value())
+            .param("hash", contentHash)
+            .param("vector", toLiteral(vector))
+            .param(MODEL_PARAM, model)
+            .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+            .update()
+        == 1;
+  }
+
+  @Override
+  public int retainExperiences(CandidateProfileId id, Set<String> contentHashes) {
+    return jdbc.sql(
+            "delete from experience_embeddings where candidate_profile_id = :id"
+                + " and not (content_hash = any(:hashes))")
+        .param("id", id.value())
+        .param("hashes", contentHashes.toArray(String[]::new))
+        .update();
+  }
+
+  // Mismo modelo que la vacante y ambos vectores presentes, como el coseno del par (ADR-0018).
+  private static final String AFFINITIES =
+      "select e.candidate_profile_id, j.job_posting_id, e.content_hash,"
+          + " 1 - (e.embedding <=> j.embedding) from experience_embeddings e"
+          + " join job_embeddings j on j.embedding_model = e.embedding_model"
+          + " and j.embedding is not null";
+
+  @Override
+  public ExperienceAffinities forPair(CandidateProfileId profile, JobPostingId job) {
+    return forJob(job, List.of(profile)).getOrDefault(profile, ExperienceAffinities.NONE);
+  }
+
+  @Override
+  public Map<CandidateProfileId, ExperienceAffinities> forJob(
+      JobPostingId job, Collection<CandidateProfileId> profiles) {
+    if (profiles.isEmpty()) {
+      return Map.of();
+    }
+    Map<CandidateProfileId, Map<String, Double>> found = new HashMap<>();
+    jdbc.sql(
+            AFFINITIES
+                + " where j.job_posting_id = :job and e.candidate_profile_id = any(:profiles)")
+        .param("job", job.value())
+        .param("profiles", profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
+        .query(
+            (rows, n) ->
+                found
+                    .computeIfAbsent(
+                        new CandidateProfileId(rows.getObject(1, UUID.class)), k -> new HashMap<>())
+                    .put(rows.getString(3), rows.getDouble(4)))
+        .list();
+    Map<CandidateProfileId, ExperienceAffinities> result = new HashMap<>();
+    found.forEach((k, v) -> result.put(k, new ExperienceAffinities(v)));
+    return result;
+  }
+
+  @Override
+  public Map<JobPostingId, ExperienceAffinities> forProfile(
+      CandidateProfileId profile, Collection<JobPostingId> jobs) {
+    if (jobs.isEmpty()) {
+      return Map.of();
+    }
+    Map<JobPostingId, Map<String, Double>> found = new HashMap<>();
+    jdbc.sql(
+            AFFINITIES
+                + " where e.candidate_profile_id = :profile and j.job_posting_id = any(:jobs)")
+        .param("profile", profile.value())
+        .param("jobs", jobs.stream().map(JobPostingId::value).toArray(UUID[]::new))
+        .query(
+            (rows, n) ->
+                found
+                    .computeIfAbsent(
+                        new JobPostingId(rows.getObject(2, UUID.class)), k -> new HashMap<>())
+                    .put(rows.getString(3), rows.getDouble(4)))
+        .list();
+    Map<JobPostingId, ExperienceAffinities> result = new HashMap<>();
+    found.forEach((k, v) -> result.put(k, new ExperienceAffinities(v)));
+    return result;
   }
 
   // ---- vacantes ----

@@ -8,19 +8,34 @@ import java.util.Objects;
 
 /**
  * Un candidato sugerido: su identificador opaco, el puntaje con su desglose, la disponibilidad que
- * *este* reclutador puede ver y la tarjeta enmascarada (REQ-C-07). No lleva la cuenta, el nombre ni
- * ningún dato de contacto.
+ * *este* reclutador puede ver, la tarjeta enmascarada (REQ-C-07) y las reglas que incumple
+ * (BR-ELIG-12). No lleva la cuenta, el nombre ni ningún dato de contacto.
  */
 public record SuggestedCandidate(
     CandidateProfileId profile,
     CompatibilityScore score,
     Availability availability,
-    CandidateCard card) {
+    CandidateCard card,
+    SuggestedEligibility eligibility) {
 
   public SuggestedCandidate {
     Objects.requireNonNull(profile, "profile");
     Objects.requireNonNull(score, "score");
     Objects.requireNonNull(availability, "availability");
     Objects.requireNonNull(card, "card");
+    Objects.requireNonNull(eligibility, "eligibility");
+  }
+
+  /** Antes de preguntar a `job`: la elegibilidad se añade solo a los que se muestran. */
+  public SuggestedCandidate(
+      CandidateProfileId profile,
+      CompatibilityScore score,
+      Availability availability,
+      CandidateCard card) {
+    this(profile, score, availability, card, SuggestedEligibility.ELIGIBLE);
+  }
+
+  public SuggestedCandidate withEligibility(SuggestedEligibility checked) {
+    return new SuggestedCandidate(profile, score, availability, card, checked);
   }
 }

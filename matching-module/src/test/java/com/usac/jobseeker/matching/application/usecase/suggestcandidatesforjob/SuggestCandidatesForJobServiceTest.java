@@ -62,6 +62,8 @@ class SuggestCandidatesForJobServiceTest {
   private final List<Pooled> pool = new ArrayList<>();
   private final Map<AccountId, Pooled> byAccount = new HashMap<>();
   private final List<String> calls = new ArrayList<>();
+  private final List<List<AccountId>> eligibilityAsked = new ArrayList<>();
+  private final Map<AccountId, SuggestedEligibility> eligibilityOf = new HashMap<>();
   private final List<String> metrics = new ArrayList<>();
   private final List<List<CandidateProfileId>> recorded = new ArrayList<>();
   private final Set<CandidateProfileId> viewed = new HashSet<>();
@@ -158,7 +160,14 @@ class SuggestCandidatesForJobServiceTest {
                 return all;
               }
             },
-            scoreStore),
+            scoreStore,
+            (recruiter, id, candidates) -> {
+              eligibilityAsked.add(List.copyOf(candidates));
+              Map<AccountId, SuggestedEligibility> found = new HashMap<>();
+              candidates.forEach(c -> found.put(c, eligibilityOf.get(c)));
+              found.values().removeIf(java.util.Objects::isNull);
+              return found;
+            }),
         new ProfileViewLogPort() {
           public void lock(AccountId viewer) {
             calls.add("lock");
@@ -642,6 +651,38 @@ class SuggestCandidatesForJobServiceTest {
         .filteredOn(s -> s.profile().equals(first.profile()))
         .singleElement()
         .satisfies(s -> assertThat(s.score()).isEqualTo(first.score()));
+  }
+
+  // BR-ELIG-12: las reglas incumplidas se piden una vez, solo de los mostrados, y no reordenan.
+  @Test
+  void theShownCandidatesCarryTheRulesTheyMissWithoutChangingTheOrderOrTheScore() {
+    var best = candidate(0.9, Availability.UNSET);
+    var second = candidate(0.8, Availability.UNSET);
+    for (int i = 0; i < 5; i++) {
+      candidate(0.3 - i * 0.01, Availability.UNSET);
+    }
+    eligibilityOf.put(
+        best.nearest().account(), new SuggestedEligibility(false, List.of("COUNTRY_OF_RESIDENCE")));
+
+    var result = ask(2);
+
+    assertThat(eligibilityAsked)
+        .singleElement()
+        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+        .containsExactly(best.nearest().account(), second.nearest().account());
+    assertThat(result.candidates())
+        .extracting(SuggestedCandidate::profile)
+        .containsExactly(best.nearest().candidate(), second.nearest().candidate());
+    assertThat(result.candidates().get(0).eligibility().unmetRules())
+        .containsExactly("COUNTRY_OF_RESIDENCE");
+    assertThat(result.candidates().get(1).eligibility()).isEqualTo(SuggestedEligibility.ELIGIBLE);
+  }
+
+  @Test
+  void nobodyShownMeansEligibilityIsNotAsked() {
+    ask(5);
+
+    assertThat(eligibilityAsked).isEmpty();
   }
 
   @Test

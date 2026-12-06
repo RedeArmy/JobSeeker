@@ -46,6 +46,22 @@ final class MatchingLabels {
   }
 
   /** `UNSET` no se pinta: es también lo que ve quien el candidato excluyó (BR-VIS-06). */
+  /** BR-ELIG-12: la regla incumplida en palabras del reclutador. */
+  static String eligibilityRule(String ruleType) {
+    return switch (ruleType) {
+      case "COUNTRY_OF_RESIDENCE" -> "País de residencia";
+      case "WORK_AUTHORIZATION" -> "Autorización de trabajo";
+      case "ACADEMIC_LEVEL" -> "Formación terminada";
+      case "YEARS_OF_EXPERIENCE" -> "Años de experiencia";
+      case "MODALITY" -> "Modalidad";
+      case "AVAILABILITY_SCHEDULE" -> "Jornada";
+      case "LANGUAGE_PROFICIENCY" -> "Idioma";
+      case "RELOCATION_WILLINGNESS" -> "Disposición a reubicarse";
+      case "SALARY_EXPECTATION" -> "Expectativa salarial";
+      default -> ruleType;
+    };
+  }
+
   static String availability(Availability availability) {
     return switch (availability) {
       case OPEN_TO_WORK -> "Abierto a oportunidades";
