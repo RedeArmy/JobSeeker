@@ -49,7 +49,10 @@ class InvitationUseCasesTest {
   private final ListJobInvitationsService list =
       new ListJobInvitationsService(f.store.eligibility, f.change);
   private final ListMyEligibilityInvitationsService mine =
-      new ListMyEligibilityInvitationsService(f.store.eligibility, f.store);
+      new ListMyEligibilityInvitationsService(
+          f.store.eligibility,
+          f.store,
+          (useCase, outcome) -> f.metrics.add(useCase + ":" + outcome));
   private final CheckCandidatesEligibilityService check =
       new CheckCandidatesEligibilityService(
           f.store.eligibility, f.store.eligibility, f.store.eligibility, f.change);
@@ -142,6 +145,7 @@ class InvitationUseCasesTest {
 
     JobStates.transition(f, published, JobStatus.CLOSED);
     assertThat(mine.execute(new ListMyEligibilityInvitationsQuery(candidate))).isEmpty();
+    assertThat(f.metrics).contains("list_my_eligibility_invitations:found");
     assertThatThrownBy(
             () -> list.execute(new ListJobInvitationsQuery(f.stranger, published.posting().id())))
         .isInstanceOf(NotFoundException.class);

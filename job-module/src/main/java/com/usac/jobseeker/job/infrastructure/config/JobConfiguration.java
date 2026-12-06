@@ -287,8 +287,10 @@ class JobConfiguration {
 
   @Bean
   ListMyEligibilityInvitationsUseCase listMyEligibilityInvitationsUseCase(
-      JdbcCandidateInvitationRepository invitations, JdbcJobPostingRepository postings) {
-    return new ListMyEligibilityInvitationsService(invitations, postings);
+      JdbcCandidateInvitationRepository invitations,
+      JdbcJobPostingRepository postings,
+      UseCaseMetricsPort metrics) {
+    return new ListMyEligibilityInvitationsService(invitations, postings, metrics);
   }
 
   @Bean

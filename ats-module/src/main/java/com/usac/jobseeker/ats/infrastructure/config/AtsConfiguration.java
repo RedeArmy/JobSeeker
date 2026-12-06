@@ -359,8 +359,9 @@ class AtsConfiguration {
       ActorCapabilityPort capabilities,
       OwnedJobPort jobs,
       JdbcApplicationRepository applications,
-      FollowUpStorePort store) {
-    return new ListFollowUpsService(capabilities, jobs, applications, store);
+      FollowUpStorePort store,
+      UseCaseMetricsPort metrics) {
+    return new ListFollowUpsService(capabilities, jobs, applications, store, metrics);
   }
 
   @Bean

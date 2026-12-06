@@ -96,7 +96,8 @@ class FollowUpUseCasesTest {
                   ? Optional.of("PUBLISHED")
                   : Optional.empty(),
           applications,
-          store);
+          store,
+          (useCase, outcome) -> metrics.add(outcome));
 
   private Application applied() {
     return applications.put(
@@ -216,6 +217,7 @@ class FollowUpUseCasesTest {
     assertThatThrownBy(
             () -> list.execute(new ListFollowUpsQuery(stranger, application.id().value())))
         .isInstanceOf(NotFoundException.class);
+    assertThat(metrics).contains("found", "not_found");
   }
 
   @Test

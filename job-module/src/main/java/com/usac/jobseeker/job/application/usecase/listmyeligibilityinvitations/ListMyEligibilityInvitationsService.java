@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations;
 
+import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.job.application.support.CandidateInvitationStorePort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.domain.model.CandidateInvitation;
@@ -19,13 +20,19 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class ListMyEligibilityInvitationsService implements ListMyEligibilityInvitationsUseCase {
 
+  private static final String USE_CASE = "list_my_eligibility_invitations";
+
   private final CandidateInvitationStorePort invitations;
   private final JobPostingStorePort postings;
+  private final UseCaseMetricsPort metrics;
 
   public ListMyEligibilityInvitationsService(
-      CandidateInvitationStorePort invitations, JobPostingStorePort postings) {
+      CandidateInvitationStorePort invitations,
+      JobPostingStorePort postings,
+      UseCaseMetricsPort metrics) {
     this.invitations = Objects.requireNonNull(invitations, "invitations");
     this.postings = Objects.requireNonNull(postings, "postings");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
   @Override
@@ -35,6 +42,7 @@ public class ListMyEligibilityInvitationsService implements ListMyEligibilityInv
     Map<JobPostingId, JobPosting> byId =
         postings.findAllByIds(mine.stream().map(CandidateInvitation::posting).toList()).stream()
             .collect(Collectors.toMap(JobPosting::id, Function.identity()));
+    metrics.count(USE_CASE, "found");
     return mine.stream()
         .filter(i -> byId.containsKey(i.posting()))
         .filter(i -> byId.get(i.posting()).status() == JobStatus.PUBLISHED)
