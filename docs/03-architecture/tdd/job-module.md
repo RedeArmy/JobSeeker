@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.4 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5) |
+| **Versión** | 1.5 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5; Ola 2: reglas de elegibilidad, §10.6, e invitación directa, §10.7) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
@@ -91,10 +91,14 @@ Carpetas de `job-module/src/main/java/com/usac/jobseeker/job/application/usecase
 
 | Carpeta | Qué hace | Evento |
 |---|---|---|
-| `manageeligibilityrules` | Crea, modifica, activa y desactiva reglas de una vacante propia; no es retroactivo (BR-ELIG-07) | `JobEligibilityRuleChanged` |
-| `validatejobeligibility` (existe) | Evalúa las reglas activas contra el perfil del candidato; devuelve **qué reglas incumple** (BR-ELIG-03). Respeta la invitación (BR-ELIG-10) y trata el dato ausente como incumplido (BR-ELIG-08) | — |
-| `invitecandidate` | El dueño invita a un candidato, saltándose **todas** las reglas activas para esa pareja (BR-ELIG-09 a 13) | `CandidateInvited` |
-| `revokeinvitation` | Revoca sin efecto retroactivo (BR-ELIG-13) | — |
+| `manageeligibilityrules` | **Construido (4-dic-2026, §10.6).** Crea, modifica, activa y desactiva reglas de una vacante propia; no es retroactivo (BR-ELIG-07) | ninguno (§10.6) |
+| `geteligibilityrules` | **Construido (4-dic-2026, §10.6).** Las reglas de una vacante propia, con la versión de la vacante, para editarlas | — |
+| `validatejobeligibility` (construido, §10.6) | Evalúa las reglas activas contra el perfil del candidato; devuelve **qué reglas incumple** (BR-ELIG-03). Respeta la invitación (BR-ELIG-10) y trata el dato ausente como incumplido (BR-ELIG-08) | — |
+| `invitecandidate` | **Construido (4-dic-2026, §10.7).** El dueño invita a un candidato, saltándose **todas** las reglas activas para esa pareja (BR-ELIG-09 a 13) | ninguno (§10.7) |
+| `revokeinvitation` | **Construido (§10.7).** Revoca sin efecto retroactivo (BR-ELIG-13) | — |
+| `listjobinvitations` | **Construido (§10.7).** Las invitaciones vigentes de una vacante propia, por perfil opaco | — |
+| `listmyeligibilityinvitations` | **Construido (§10.7).** Las vacantes publicadas a las que el candidato fue invitado (BR-VIS-08) | — |
+| `checkcandidateseligibility` | **Construido (§10.7).** Qué reglas incumple cada uno de varios candidatos, para el dueño (BR-ELIG-12) | — |
 | `manageapplicationquestions` | Configura las preguntas y su vínculo manual a un campo del perfil | — |
 | `suggestquestionlink` | Sugiere el vínculo por similitud de embeddings (BR-APPQ-04); **nunca** lo aplica: lo confirma el reclutador | — |
 
@@ -165,7 +169,9 @@ Rutas de ejemplo; el contrato lo genera springdoc (ADR-0010). Heredan convencion
 | `PUT /api/v1/job/postings/{id}/accepting-applications` y `…/recruiting-stage` | los dos `set…` | escritura | 404, 409 |
 | `GET /api/v1/job/postings?scope=OPEN\|MINE` | `listjobpostings` | lectura | 400 (`scope` desconocido, `page` negativa, `size` fuera de 1 a 50), 403 `FORBIDDEN_CAPABILITY`; paginación `page`, `size` |
 
-Las rutas de la Ola 2 y 3 se concretan al empezarlas. Las pantallas HTMX (`/app/jobs/**`) se construyen una vez con el flujo completo de cada ola, no por endpoint; las de la Ola 1 están en §10.3.
+| `GET`/`PUT /api/v1/job/postings/{id}/eligibility-rules` | `geteligibilityrules`, `manageeligibilityrules` | lectura / escritura | 400, 404, 409 `STALE_STATE` / `INVALID_STATE`; postular sin cumplirlas es `422 NOT_ELIGIBLE` en `ats` |
+
+Las rutas restantes de la Ola 2 y 3 se concretan al empezarlas. Las pantallas HTMX (`/app/jobs/**`) se construyen una vez con el flujo completo de cada ola, no por endpoint; las de la Ola 1 están en §10.3.
 
 ## 9. Pruebas
 
@@ -266,6 +272,33 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
 - **Pantalla:** el formulario está en `/app/jobs` y es un `GET`, así que el resultado se puede enlazar y recargar. Sin texto ni filtros es el listado de siempre. La moneda y el periodo sin un importe no filtran.
 - **Límite de tasa:** política `search` para la API y para `/app/jobs` con texto.
 - **Configuración:** `jobseeker.job.search.typo-threshold` y `jobseeker.matching.search.*`, con los valores iniciales de ADR-0023.
+
+### 10.6 Reglas de elegibilidad (4-dic-2026, Ola 2)
+
+- **Dominio.** `EligibilityRule` con criterios explícitos por tipo (no un mapa libre): el constructor rechaza un criterio de otro tipo y `EligibilityRules.of` valida el conjunto (hasta 20, una por tipo salvo idioma, una por idioma; hasta 50 países). En la base es `criteria jsonb` (ADR-0007), así que un tipo nuevo no pide migración. `EligibilityEvaluator` devuelve las incumplidas con su posición, el motivo (`MISSING_DATA`, `NOT_COMPARABLE`, `NOT_MET`) y si ocultan la vacante.
+- **Desvíos de la tabla de §6:**
+  - `WORK_AUTHORIZATION` lleva su país en la regla; no usa el de la vacante, que es opcional.
+  - `MODALITY` lleva la lista de modalidades que acepta el reclutador. «Compatible» no estaba definido.
+  - `SALARY_EXPECTATION` es un tope (`maxAmount`, moneda, periodo): se cumple si el mínimo que pide el candidato no lo supera. Otra moneda o periodo es `NOT_COMPARABLE` (BR-MATCH-10, BR-ELIG-08).
+  - `RELOCATION_WILLINGNESS` nunca es `MISSING_DATA`: en `cv` es `not null default false`, así que no declararla vale «no».
+- **Sin evento.** `JobEligibilityRuleChanged` no se publica. Las reglas no tocan el score (BR-ELIG-06), nadie lo consume, y no son retroactivas (BR-ELIG-07), así que no hay nada que recalcular. Cambiarlas sí avanza la versión de la vacante.
+- **Datos del candidato.** `CvCandidateFacts` (adaptador hacia `cv`) usa `getprofilesnapshot`. Los años son la unión de los periodos de experiencia sin contar dos veces los solapados. El nivel es el más alto **terminado**.
+- **Visibilidad en SQL (§5, regla 4).** `EligibilitySql.VISIBLE_TO_VIEWER` es un predicado constante (ADR-0032). Los datos del candidato van como un parámetro JSON. Lo usan el listado general, su total y la búsqueda. Una invitación vigente lo salta (BR-VIS-08). `JdbcEligibilityTest` comprueba que el SQL decide igual que el evaluador para cada tipo y una matriz de perfiles.
+- **Ficha y postulación.** La ficha de una vacante que una regla le oculta es `404`, como si no existiera. Postular a ella también da `404`. Incumplir sin ocultar da `422 NOT_ELIGIBLE`, con el tipo y el motivo de cada regla en `details`. Se comprueba antes que la preparación del candidato (BR-CAND-01). `ats` lo recibe por `JobEligibilityResult`, solo con tipos simples (ARCH-04).
+- **Pantallas.** En `/app/jobs/{id}/manage` se añaden, activan, desactivan y quitan reglas, con un formulario por tipo. Al postular, cada regla incumplida dice qué completar y dónde. La re-invitación de `ats` no salta las reglas: solo lo hace la invitación directa (§4.2).
+- **Tablas.** Se crea `candidate_invitations`, por cuenta del candidato, no por `candidate_profile_id`. Es lo que conoce la sesión, y el perfil puede no existir todavía. La usa el filtro de visibilidad; su gestión llega con `invitecandidate`.
+
+### 10.7 Invitación directa (4-dic-2026, Ola 2)
+
+- **Quién se puede invitar.** Un perfil que se le mostró al reclutador como sugerido para esa vacante y que sigue descubrible: la misma comprobación que «solicitar contacto» (BR-VIS-12). Por eso invitar empieza en `ats` (`grantdirectinvitation`). `ats` resuelve al candidato con `matching` (`resolvesuggestedcandidate`) y llama a `invitecandidate` de `job`, que no puede depender de `matching` (ciclo de módulos). `job` comprueba que la vacante es del reclutador (BR-ELIG-11) y que está publicada: en otro estado nadie postula.
+- **La tabla guarda la cuenta y el perfil.** La cuenta es la que postula y la que filtra el listado. El perfil es lo que conoce el reclutador: con él lista y revoca sin depender de que siga «mostrado», que caduca a los 90 días.
+- **Idempotente.** Invitar dos veces devuelve la vigente sin avisar de nuevo. Revocar marca `revoked_at`, y después se puede volver a invitar.
+- **Aviso y correo.** `ELIGIBILITY_INVITATION`, categoría `INVITATIONS` de ADR-0022, por `notifyaccount` de `auth`. Revocar no avisa. Invitar y revocar quedan en la auditoría (`ELIGIBILITY_INVITATION_GRANTED`/`REVOKED`).
+- **Sin evento `CandidateInvited`.** Nadie lo consume y el score no cambia (BR-ELIG-06), igual que las reglas (§10.6).
+- **BR-ELIG-12.** La lista de sugeridos de `matching` lleva, por candidato mostrado, las reglas que incumple y si ya está invitado. `checkcandidateseligibility` lee las reglas y las invitaciones una vez por página. Nunca reordena ni puntúa. En la pantalla, junto a «Solicitar contacto», aparece «Invitar pese a las reglas» cuando incumple alguna.
+- **Candidato.** La vacante oculta aparece en su listado (BR-VIS-08, §10.6). Además, «Invitaciones» de `tracker` muestra sus invitaciones directas con enlace a la vacante, desde donde postula como siempre.
+- **API.** `POST /api/v1/ats/jobs/{jobId}/eligibility-invitations` (201 nueva, 200 ya existía). `GET /api/v1/job/postings/{id}/invitations`. `DELETE /api/v1/job/postings/{id}/invitations/{candidateProfileId}`. `GET /api/v1/job/invitations/mine`. En la web: el botón de la tarjeta del sugerido, y la sección «Invitaciones directas» de `/app/jobs/{id}/manage`, donde se revoca.
+- **No cubierto.** Invitar a quien ya postuló o a un candidato pasado: la re-invitación de `ats` (BR-VIS-10) sigue sin saltar reglas.
 
 ## 11. Decisiones abiertas
 

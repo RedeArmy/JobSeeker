@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 0.5. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; la Ola 1 completa, sub-pasos 0 a 6 (§10) |
+| **Versión** | 0.6. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; la Ola 1 completa, sub-pasos 0 a 6 (§10); solicitudes de información adicional construidas el 4-dic-2026 (§10.5) |
 | **Fecha** | 26-nov-2026 |
 | **Documentos relacionados** | ADR-0016 (bandeja de salida), ADR-0017 (F6, copia del perfil al postular), ADR-0021 (archivos), ADR-0027 (dueño de tablas), ADR-0031 (puntaje guardado), `domain-model.md` §3 a §6, `data-model.md` §4.8, §4.16 y §4.17, `03-lld.md` §4.1 y §7, `tdd/job-module.md`, `tdd/cv-module.md` §7, `tdd/matching-module.md` §4, BR-TRACK-01 y 02, BR-CAND-01, BR-ACCT-05, BR-JOB-09 y 10, BR-VIS-01 a 03, BR-DATA-04 y 05, REQ-C-03, REQ-C-07, REQ-R-01 y 03, TD-010, TD-017, TD-040 |
 
@@ -113,7 +113,7 @@ Carpetas de `tracker-module/src/main/java/com/usac/jobseeker/tracker/application
 | Módulo | Carpeta | Qué hace |
 |---|---|---|
 | `ats` | `submitapplication` (amplía) | Evalúa la elegibilidad con `validatejobeligibility` de `job` (respeta la invitación) y guarda las respuestas confirmadas (BR-APPQ-05 a 07) |
-| `ats` | `requestfollowup`, `answerfollowup` | Solicitudes de información adicional (BR-FUP-01 a 05) |
+| `ats` | `requestfollowup`, `answerfollowup`, `listfollowups`, `erasefollowupanswers` | Solicitudes de información adicional (BR-FUP-01 a 05) ✅ construidas (§10.5); `listfollowups` las lee para las dos partes y `erasefollowupanswers` vacía las respuestas al anonimizar |
 | `ats` | `managepipelinestages` | Estados internos del reclutador (REQ-R-01), cada uno dentro de una columna pública fija; solo visibles para él (D1, BR-TRACK-03) |
 | `ats` | `addapplicationnote` | Notas internas (REQ-R-02) |
 | `tracker` | `getapplicationform` | El formulario con las preguntas prellenadas desde el perfil, para confirmar (BR-APPQ-05/06) |
@@ -291,6 +291,16 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
 ### 10.4 El pipeline que recibe un respaldo (29-nov-2026, ADR-0024)
 
 La autorización sigue siendo por dueño de la vacante, así que un traspaso mueve el acceso sin tocar `ats`. Una regla nueva: **un reclutador nunca ve en un pipeline su propia postulación** (BR-ACCT-05), tampoco en el listado, el detalle, el CV ni los movimientos, porque un respaldo puede haber postulado a una vacante que luego recibe.
+
+### 10.5 Solicitudes de información adicional (4-dic-2026, TD-061)
+
+- **Dominio:** `FollowUpRequest` (agregado, `PENDING → ANSWERED`, una sola vez) con sus `FollowUpItem` (pregunta y respuesta en la misma fila, `data-model.md` §4.17). De 1 a 10 preguntas; las de opción llevan de 2 a 10 opciones distintas. Las respuestas se normalizan por tipo (`true`/`false`, número sin ceros de más, las opciones en el orden en que se ofrecieron) y una obligatoria no puede quedar vacía.
+- **Tipos:** los de BR-APPQ-01 **salvo la carga de archivo**, que espera al almacén de adjuntos de las preguntas de postulación; añadirla es un valor más del `CHECK` y un adaptador al almacén de ADR-0021.
+- **Quién:** pide el dueño de la vacante de una postulación **en curso** (BR-FUP-03); terminada, `409 INVALID_STATE`. A lo sumo **3 pendientes a la vez** por postulación (`400`, `pending: TOO_MANY`): más sería usar la solicitud como un formulario nuevo. Responde solo el candidato; leen los dos; para cualquier otro no existe (`404`).
+- **Nunca mueve la postulación** (BR-FUP-05): ni la versión, ni el estado, ni la elegibilidad; tampoco emite `ApplicationStatusChanged`. La prueba de integración lo comprueba con la versión de la fila.
+- **Avisos:** `FOLLOW_UP_REQUEST` al candidato y `FOLLOW_UP_ANSWERED` al reclutador, de la categoría `APPLICATIONS` y por tanto también por correo (ADR-0022). Se emiten en la misma transacción con `NotifyAccountUseCase`, como el resto de avisos directos de `ats`. La auditoría guarda solo cuántas preguntas (el texto puede tener datos, BR-DATA-01).
+- **Datos personales:** la exportación incluye `followUps` (pregunta y respuesta, sin quién la pidió); al anonimizar, el consumidor de `profile.anonymized` vacía `answer_value` y conserva preguntas, estado y fechas (BR-DATA-05).
+- **API:** `POST`/`GET /api/v1/ats/applications/{id}/follow-ups`, `POST /api/v1/ats/follow-ups/{id}/answers` (`204`). **Pantallas:** una sección del detalle de la postulación para cada parte (`/app/pipeline/applications/{id}/follow-ups` en `ats`, `/app/applications/{id}/follow-ups` en `tracker`), cargada con `hx-get` y con su propio controlador para que sus errores no usen los textos del pipeline. El formulario del reclutador ofrece tres preguntas; la API admite diez.
 
 ## 11. Decisiones abiertas
 
