@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.Invitation;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.MyEligibilityInvitation;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,7 +49,14 @@ class InvitationControllersTest {
 
   @Test
   void theScreenRedirectsToTheNewApplicationAndExplainsEveryRefusal() {
-    var screen = new InvitationScreenController(candidate -> pending, this::answer);
+    var screen =
+        new InvitationScreenController(
+            candidate -> pending,
+            this::answer,
+            query ->
+                List.of(
+                    new MyEligibilityInvitation(
+                        job, "Backend", java.time.Instant.parse("2026-12-04T10:00:00Z"), false)));
     var model = new ExtendedModelMap();
 
     assertThat(screen.show(principal, "missing", model)).isEqualTo("tracker/invitations");
@@ -56,6 +64,11 @@ class InvitationControllersTest {
     @SuppressWarnings("unchecked")
     var rows = (List<InvitationScreenController.Row>) model.get("invitations");
     assertThat(rows).singleElement().satisfies(r -> assertThat(r.sentOn()).isEqualTo("2026-11-29"));
+    // BR-ELIG-09: las invitaciones directas se listan aparte y se postula desde la vacante.
+    assertThat(model.get("directInvitations"))
+        .isEqualTo(
+            List.of(new InvitationScreenController.DirectRow(job, "Backend", "2026-12-04", false)));
+    assertThat(screen.notEligible()).isEqualTo("redirect:/app/invitations?message=not_eligible");
     var plain = new ExtendedModelMap();
     screen.show(principal, null, plain);
     assertThat(plain.get("message")).isNull();

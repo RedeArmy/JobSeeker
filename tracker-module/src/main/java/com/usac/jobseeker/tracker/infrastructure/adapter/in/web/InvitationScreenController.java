@@ -4,12 +4,15 @@ import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvita
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.rules.IdentifierRules;
+import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsQuery;
+import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
@@ -33,17 +36,23 @@ public class InvitationScreenController {
       Map.of(
           "declined", "Invitación rechazada.",
           "missing", "Para aceptar completa tu nombre, tu correo de contacto y sube tu CV.",
+          "not_eligible",
+              "No cumples los requisitos de elegibilidad de esa vacante; ábrela para ver cuáles.",
           "closed", "Esa vacante ya no recibe postulaciones.",
           "already", "Ya habías postulado a esa vacante.",
           "gone", "Esa invitación ya no está disponible.");
 
   private final ListMyInvitationsUseCase list;
   private final RespondInvitationUseCase respond;
+  private final ListMyEligibilityInvitationsUseCase direct;
 
   public InvitationScreenController(
-      ListMyInvitationsUseCase list, RespondInvitationUseCase respond) {
+      ListMyInvitationsUseCase list,
+      RespondInvitationUseCase respond,
+      ListMyEligibilityInvitationsUseCase direct) {
     this.list = list;
     this.respond = respond;
+    this.direct = direct;
   }
 
   @GetMapping(PATH)
@@ -62,9 +71,27 @@ public class InvitationScreenController {
                         ApplicationLabels.day(i.createdAt()),
                         "SUGGESTION".equals(i.origin())))
             .toList());
+    // BR-ELIG-09 y BR-VIS-08: las de `job` no se aceptan aquí; se postula desde la vacante.
+    model.addAttribute(
+        "directInvitations",
+        direct
+            .execute(
+                new ListMyEligibilityInvitationsQuery(AccountId.fromSubject(principal.getName())))
+            .stream()
+            .map(
+                i ->
+                    new DirectRow(
+                        i.jobPostingId(),
+                        i.title(),
+                        ApplicationLabels.day(i.invitedAt()),
+                        i.acceptingApplications()))
+            .toList());
     model.addAttribute("message", message == null ? null : MESSAGES.get(message));
     return "tracker/invitations";
   }
+
+  /** Una invitación directa: la vacante, su título y si hoy recibe postulaciones. */
+  record DirectRow(UUID jobPostingId, String title, String invitedOn, boolean accepting) {}
 
   @PostMapping(PATH + "/{id}/acceptance")
   String accept(Principal principal, @PathVariable("id") String id) {
@@ -88,6 +115,12 @@ public class InvitationScreenController {
   @ExceptionHandler(ApplicationRequirementsMissingException.class)
   String missing() {
     return BACK + "?message=missing";
+  }
+
+  // BR-ELIG-02: la re-invitación no salta las reglas; solo la invitación directa lo hace.
+  @ExceptionHandler(ApplicationNotEligibleException.class)
+  String notEligible() {
+    return BACK + "?message=not_eligible";
   }
 
   @ExceptionHandler(InvalidStateException.class)

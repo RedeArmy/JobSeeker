@@ -4,6 +4,7 @@ import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplic
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
@@ -83,6 +84,21 @@ public class ApplyScreenController {
         LINKS,
         missing.missing().stream()
             .map(code -> WHERE_TO_COMPLETE.getOrDefault(code, new Link(code, "/app/home")))
+            .toList());
+    return ERRORS_FRAGMENT;
+  }
+
+  // BR-ELIG-03: qué regla incumple y, si le falta el dato, dónde completarlo.
+  @ExceptionHandler(ApplicationNotEligibleException.class)
+  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+  String notEligible(ApplicationNotEligibleException denied, Model model) {
+    model.addAttribute(ERRORS, List.of("No cumples los requisitos para postular a esta vacante:"));
+    model.addAttribute(
+        LINKS,
+        denied.unmet().stream()
+            .map(
+                rule ->
+                    new Link(EligibilityMessages.describe(rule), EligibilityMessages.where(rule)))
             .toList());
     return ERRORS_FRAGMENT;
   }

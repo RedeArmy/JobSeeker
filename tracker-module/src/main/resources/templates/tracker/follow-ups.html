@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- BR-FUP-04 y 05: se carga dentro del detalle de la postulación. -->
+<section id="follow-ups" th:fragment="section" th:unless="${followUps.isEmpty() and notice == null}">
+  <h2>Información que te piden</h2>
+  <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+  <p>Responder es voluntario: no responder no detiene ni cambia tu proceso.</p>
+  <article th:each="f : ${followUps}">
+    <p>Pedida el <span th:text="${f.askedOn()}">2026-12-04</span>
+      <strong th:unless="${f.pending()}">· respondida</strong></p>
+
+    <dl th:unless="${f.pending()}">
+      <th:block th:each="q : ${f.items()}">
+        <dt th:text="${q.prompt()}">¿Pregunta?</dt>
+        <dd th:text="${q.answer().isEmpty() ? '—' : (q.type() == 'YES_NO' ? (q.answer()[0] == 'true' ? 'Sí' : 'No') : #strings.listJoin(q.answer(), ', '))}">—</dd>
+      </th:block>
+    </dl>
+
+    <form th:if="${f.pending()}"
+          th:attr="hx-post=@{/app/applications/{id}/follow-ups/{f}/answers(id=${applicationId},f=${f.id()})}"
+          hx-target="#follow-ups" hx-swap="outerHTML">
+      <fieldset th:each="q : ${f.items()}">
+        <legend><span th:text="${q.prompt()}">¿Pregunta?</span>
+          <span th:if="${q.required()}">(obligatoria)</span></legend>
+        <textarea th:if="${q.type() == 'TEXT'}" th:name="|answer-${q.position()}|" maxlength="2000"></textarea>
+        <th:block th:if="${q.type() == 'YES_NO'}">
+          <label><input type="radio" th:name="|answer-${q.position()}|" value="true"/> Sí</label>
+          <label><input type="radio" th:name="|answer-${q.position()}|" value="false"/> No</label>
+        </th:block>
+        <input th:if="${q.type() == 'NUMBER'}" type="number" step="any" th:name="|answer-${q.position()}|"/>
+        <th:block th:if="${q.type() == 'SINGLE_CHOICE'}">
+          <label th:each="o : ${q.options()}"><input type="radio" th:name="|answer-${q.position()}|" th:value="${o}"/>
+            <span th:text="${o}">opción</span></label>
+        </th:block>
+        <th:block th:if="${q.type() == 'MULTIPLE_CHOICE'}">
+          <label th:each="o : ${q.options()}"><input type="checkbox" th:name="|answer-${q.position()}|" th:value="${o}"/>
+            <span th:text="${o}">opción</span></label>
+        </th:block>
+      </fieldset>
+      <button type="submit">Enviar respuesta</button>
+    </form>
+  </article>
+</section>
+
+<div id="application-errors" th:fragment="errors" role="alert" aria-live="polite">
+  <ul class="errors"><li th:each="message : ${errors}" th:text="${message}">error</li></ul>
+</div>
+</body>
+</html>
