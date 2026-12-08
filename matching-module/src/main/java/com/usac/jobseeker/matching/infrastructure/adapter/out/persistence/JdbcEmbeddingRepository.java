@@ -55,6 +55,9 @@ public class JdbcEmbeddingRepository
   private static final String REVIEWING = "REVIEWING";
   private static final String FLAG = "flag";
   private static final String MODEL_PARAM = "model";
+  private static final String VECTOR = "vector";
+  private static final String PROFILE = "profile";
+  private static final String PROFILES = "profiles";
   // Tope de `hnsw.ef_search` en pgvector.
   private static final int MAX_EF_SEARCH = 1000;
 
@@ -289,7 +292,7 @@ public class JdbcEmbeddingRepository
                     + " computed_at = excluded.computed_at")
             .param("id", id.value())
             .param("hash", contentHash)
-            .param("vector", toLiteral(vector))
+            .param(VECTOR, toLiteral(vector))
             .param(MODEL_PARAM, model)
             .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
             .update()
@@ -329,7 +332,7 @@ public class JdbcEmbeddingRepository
             AFFINITIES
                 + " where j.job_posting_id = :job and e.candidate_profile_id = any(:profiles)")
         .param("job", job.value())
-        .param("profiles", profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
+        .param(PROFILES, profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
         .query(
             (rows, n) ->
                 found
@@ -352,7 +355,7 @@ public class JdbcEmbeddingRepository
     jdbc.sql(
             AFFINITIES
                 + " where e.candidate_profile_id = :profile and j.job_posting_id = any(:jobs)")
-        .param("profile", profile.value())
+        .param(PROFILE, profile.value())
         .param("jobs", jobs.stream().map(JobPostingId::value).toArray(UUID[]::new))
         .query(
             (rows, n) ->
@@ -533,7 +536,7 @@ public class JdbcEmbeddingRepository
                 + " join job_embeddings j on j.embedding_model = p.embedding_model"
                 + " where p.candidate_profile_id = :profile and j.job_posting_id = :job"
                 + " and p.embedding is not null and j.embedding is not null")
-        .param("profile", profile.value())
+        .param(PROFILE, profile.value())
         .param("job", job.value())
         .query(Double.class)
         .optional();
@@ -553,7 +556,7 @@ public class JdbcEmbeddingRepository
                 + " where p.candidate_profile_id = any(:profiles) and p.embedding is not null"
                 + " and j.embedding is not null")
         .param("job", job.value())
-        .param("profiles", profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
+        .param(PROFILES, profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
         .query(
             (rows, n) ->
                 found.put(new CandidateProfileId(rows.getObject(1, UUID.class)), rows.getDouble(2)))
@@ -573,7 +576,7 @@ public class JdbcEmbeddingRepository
                 + " join job_embeddings j on j.embedding_model = p.embedding_model"
                 + " where p.candidate_profile_id = :profile and j.job_posting_id = any(:jobs)"
                 + " and p.embedding is not null and j.embedding is not null")
-        .param("profile", profile.value())
+        .param(PROFILE, profile.value())
         .param("jobs", jobs.stream().map(JobPostingId::value).toArray(UUID[]::new))
         .query(
             (rows, n) ->
@@ -597,7 +600,7 @@ public class JdbcEmbeddingRepository
     jdbc.sql(
             "select candidate_profile_id, account_id from profile_embedding_accounts"
                 + " where candidate_profile_id = any(:profiles) and anonymized_at is null")
-        .param("profiles", profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
+        .param(PROFILES, profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
         .query(
             (rows, n) ->
                 found.put(
@@ -616,7 +619,7 @@ public class JdbcEmbeddingRepository
 
   private static java.util.Map<String, Object> embeddingParams(EntityEmbedding embedding) {
     return java.util.Map.of(
-        "vector",
+        VECTOR,
         toLiteral(embedding.vector()),
         MODEL_PARAM,
         embedding.model(),
@@ -645,7 +648,7 @@ public class JdbcEmbeddingRepository
 
   private static EntityEmbedding embeddingOf(ResultSet rows) throws SQLException {
     return new EntityEmbedding(
-        fromLiteral(rows.getString("vector")),
+        fromLiteral(rows.getString(VECTOR)),
         rows.getString("embedding_model"),
         rows.getString("embedding_content_hash"),
         rows.getBoolean("embedding_truncated"),

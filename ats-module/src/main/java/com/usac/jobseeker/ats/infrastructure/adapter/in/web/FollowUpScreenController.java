@@ -147,10 +147,10 @@ public class FollowUpScreenController {
     if (item.answer().isEmpty()) {
       return "—";
     }
-    boolean yesNo = FollowUpQuestionType.YES_NO.name().equals(item.type());
-    return yesNo
-        ? (Boolean.parseBoolean(item.answer().get(0)) ? "Sí" : "No")
-        : String.join(", ", item.answer());
+    if (!FollowUpQuestionType.YES_NO.name().equals(item.type())) {
+      return String.join(", ", item.answer());
+    }
+    return Boolean.parseBoolean(item.answer().get(0)) ? "Sí" : "No";
   }
 
   // ---- errores: HTML en la zona de errores de la página ----

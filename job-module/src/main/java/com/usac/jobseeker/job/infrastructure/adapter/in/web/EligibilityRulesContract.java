@@ -100,9 +100,11 @@ interface EligibilityRulesContract {
       @Schema(description = ApiDocs.VERSION_DESCRIPTION, example = "2") Long version) {
 
     List<EligibilityRuleDraft> drafts() {
-      return rules == null
-          ? List.of()
-          : rules.stream().map(r -> r == null ? null : r.draft()).toList();
+      if (rules == null) {
+        return List.of();
+      }
+      // Una regla nula llega al dominio como nula, que la rechaza con su campo.
+      return rules.stream().map(r -> r == null ? null : r.draft()).toList();
     }
   }
 

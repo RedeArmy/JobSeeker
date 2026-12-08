@@ -94,14 +94,12 @@ class InvitationUseCasesTest {
     UUID id = published.posting().id().value();
 
     assertThatThrownBy(() -> invite(draft)).isInstanceOf(InvalidStateException.class);
-    assertThatThrownBy(
-            () -> invite.execute(new InviteCandidateCommand(f.stranger, id, candidate, profile)))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> invite.execute(new InviteCandidateCommand(f.owner, id, f.owner, profile)))
-        .isInstanceOf(InvalidStateException.class);
-    assertThatThrownBy(
-            () -> invite.execute(new InviteCandidateCommand(candidate, id, candidate, profile)))
+    var command = new InviteCandidateCommand(f.stranger, id, candidate, profile);
+    assertThatThrownBy(() -> invite.execute(command)).isInstanceOf(NotFoundException.class);
+    var command2 = new InviteCandidateCommand(f.owner, id, f.owner, profile);
+    assertThatThrownBy(() -> invite.execute(command2)).isInstanceOf(InvalidStateException.class);
+    var command3 = new InviteCandidateCommand(candidate, id, candidate, profile);
+    assertThatThrownBy(() -> invite.execute(command3))
         .isInstanceOf(ForbiddenCapabilityException.class);
     assertThat(notices).isEmpty();
   }
@@ -118,11 +116,8 @@ class InvitationUseCasesTest {
     assertThat(audit)
         .extracting(AuditEntry::action)
         .containsExactly("ELIGIBILITY_INVITATION_GRANTED", "ELIGIBILITY_INVITATION_REVOKED");
-    assertThatThrownBy(
-            () ->
-                revoke.execute(
-                    new RevokeInvitationCommand(f.owner, published.posting().id(), profile)))
-        .isInstanceOf(NotFoundException.class);
+    var command = new RevokeInvitationCommand(f.owner, published.posting().id(), profile);
+    assertThatThrownBy(() -> revoke.execute(command)).isInstanceOf(NotFoundException.class);
     assertThat(invite(published).created()).isTrue();
     assertThat(notices).hasSize(2);
   }
@@ -146,9 +141,8 @@ class InvitationUseCasesTest {
     JobStates.transition(f, published, JobStatus.CLOSED);
     assertThat(mine.execute(new ListMyEligibilityInvitationsQuery(candidate))).isEmpty();
     assertThat(f.metrics).contains("list_my_eligibility_invitations:found");
-    assertThatThrownBy(
-            () -> list.execute(new ListJobInvitationsQuery(f.stranger, published.posting().id())))
-        .isInstanceOf(NotFoundException.class);
+    var query = new ListJobInvitationsQuery(f.stranger, published.posting().id());
+    assertThatThrownBy(() -> list.execute(query)).isInstanceOf(NotFoundException.class);
   }
 
   // BR-ELIG-12: el desglose por candidato, con las reglas leídas una vez y la invitación al día.
@@ -173,12 +167,10 @@ class InvitationUseCasesTest {
     assertThat(results.get(missing).unmet())
         .extracting(JobEligibilityResult.Unmet::ruleType)
         .containsExactly("RELOCATION_WILLINGNESS");
-    assertThatThrownBy(
-            () ->
-                check.execute(
-                    new CheckCandidatesEligibilityQuery(
-                        f.stranger, published.posting().id().value(), List.of(fits))))
-        .isInstanceOf(NotFoundException.class);
+    var query =
+        new CheckCandidatesEligibilityQuery(
+            f.stranger, published.posting().id().value(), List.of(fits));
+    assertThatThrownBy(() -> check.execute(query)).isInstanceOf(NotFoundException.class);
   }
 
   @Test

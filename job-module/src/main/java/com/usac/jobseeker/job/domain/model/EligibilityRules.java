@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.rules.FormatRules;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -186,19 +187,25 @@ public final class EligibilityRules {
 
   // Un criterio ajeno al tipo es un error del cliente: se rechaza en vez de ignorarlo en silencio.
   private static void stray(String field, EligibilityRuleDraft d, List<FieldViolation> violations) {
-    EligibilityRuleType t = d.type();
-    boolean stray =
-        (t != EligibilityRuleType.COUNTRY_OF_RESIDENCE && present(d.countries()))
-            || (t != EligibilityRuleType.WORK_AUTHORIZATION && d.country() != null)
-            || (t != EligibilityRuleType.ACADEMIC_LEVEL && d.minLevel() != null)
-            || (t != EligibilityRuleType.YEARS_OF_EXPERIENCE && d.minYears() != null)
-            || (t != EligibilityRuleType.MODALITY && present(d.modalities()))
-            || (t != EligibilityRuleType.AVAILABILITY_SCHEDULE && d.schedule() != null)
-            || (t != EligibilityRuleType.LANGUAGE_PROFICIENCY
-                && (d.language() != null || d.minProficiency() != null))
-            || (t != EligibilityRuleType.SALARY_EXPECTATION
-                && (d.maxAmount() != null || d.currency() != null || d.period() != null));
-    if (stray) {
+    Set<EligibilityRuleType> carried = EnumSet.noneOf(EligibilityRuleType.class);
+    EligibilityRule.carryIf(
+        carried, present(d.countries()), EligibilityRuleType.COUNTRY_OF_RESIDENCE);
+    EligibilityRule.carryIf(carried, d.country() != null, EligibilityRuleType.WORK_AUTHORIZATION);
+    EligibilityRule.carryIf(carried, d.minLevel() != null, EligibilityRuleType.ACADEMIC_LEVEL);
+    EligibilityRule.carryIf(carried, d.minYears() != null, EligibilityRuleType.YEARS_OF_EXPERIENCE);
+    EligibilityRule.carryIf(carried, present(d.modalities()), EligibilityRuleType.MODALITY);
+    EligibilityRule.carryIf(
+        carried, d.schedule() != null, EligibilityRuleType.AVAILABILITY_SCHEDULE);
+    EligibilityRule.carryIf(
+        carried,
+        d.language() != null || d.minProficiency() != null,
+        EligibilityRuleType.LANGUAGE_PROFICIENCY);
+    EligibilityRule.carryIf(
+        carried,
+        d.maxAmount() != null || d.currency() != null || d.period() != null,
+        EligibilityRuleType.SALARY_EXPECTATION);
+    carried.remove(d.type());
+    if (!carried.isEmpty()) {
       violations.add(new FieldViolation(field + ".type", FIELD_NOT_FOR_TYPE));
     }
   }

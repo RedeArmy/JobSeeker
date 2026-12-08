@@ -60,9 +60,9 @@ public class CheckCandidatesEligibilityService implements CheckCandidatesEligibi
       CandidateFacts known = !anyActive || isInvited ? CandidateFacts.NONE : facts.of(candidate);
       results.put(
           candidate,
-          !anyActive
-              ? new JobEligibilityResult(isInvited, List.of())
-              : JobEligibilityResult.of(EligibilityEvaluator.evaluate(all, known, isInvited)));
+          anyActive
+              ? JobEligibilityResult.of(EligibilityEvaluator.evaluate(all, known, isInvited))
+              : new JobEligibilityResult(isInvited, List.of()));
     }
     change.done(USE_CASE, "checked");
     return results;

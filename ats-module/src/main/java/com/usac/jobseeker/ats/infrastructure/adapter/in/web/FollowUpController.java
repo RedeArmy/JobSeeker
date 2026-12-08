@@ -87,15 +87,15 @@ public class FollowUpController {
     List<FollowUpRequest.ItemDraft> drafts =
         body == null || body.items() == null
             ? List.of()
-            : body.items().stream()
-                .map(
-                    q ->
-                        q == null
-                            ? null
-                            : new FollowUpRequest.ItemDraft(
-                                q.prompt(), q.type(), q.required(), q.options()))
-                .toList();
+            : body.items().stream().map(FollowUpController::draft).toList();
     return new Created(request.execute(new RequestFollowUpCommand(caller(principal), id, drafts)));
+  }
+
+  // Una pregunta nula llega al dominio como nula, que la rechaza con su campo (`items[i]`).
+  private static FollowUpRequest.ItemDraft draft(Question q) {
+    return q == null
+        ? null
+        : new FollowUpRequest.ItemDraft(q.prompt(), q.type(), q.required(), q.options());
   }
 
   @GetMapping(BY_APPLICATION)

@@ -26,7 +26,9 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
   private static final String COLUMNS =
       "id, job_posting_id, candidate_account_id, candidate_profile_id, invited_by_account_id,"
           + " created_at";
+  private static final String SELECT = "select " + COLUMNS;
   private static final String POSTING = "posting";
+  private static final String CANDIDATE = "candidate";
 
   private final JdbcClient jdbc;
 
@@ -40,7 +42,7 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
             "select exists (select 1 from candidate_invitations where job_posting_id = :posting"
                 + " and candidate_account_id = :candidate and revoked_at is null)")
         .param(POSTING, posting.value())
-        .param("candidate", candidate.value())
+        .param(CANDIDATE, candidate.value())
         .query(Boolean.class)
         .single();
   }
@@ -48,8 +50,7 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
   @Override
   public Optional<CandidateInvitation> findActive(JobPostingId posting, UUID candidateProfileId) {
     return jdbc.sql(
-            "select "
-                + COLUMNS
+            SELECT
                 + " from candidate_invitations where job_posting_id = :posting"
                 + " and candidate_profile_id = :profile and revoked_at is null")
         .param(POSTING, posting.value())
@@ -67,7 +68,7 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
                     + " on conflict do nothing")
             .param("id", invitation.id())
             .param(POSTING, invitation.posting().value())
-            .param("candidate", invitation.candidate().value())
+            .param(CANDIDATE, invitation.candidate().value())
             .param("profile", invitation.candidateProfileId())
             .param("by", invitation.invitedBy().value())
             .param("at", Timestamp.from(invitation.createdAt()))
@@ -89,8 +90,7 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
   @Override
   public List<CandidateInvitation> findActiveByPosting(JobPostingId posting) {
     return jdbc.sql(
-            "select "
-                + COLUMNS
+            SELECT
                 + " from candidate_invitations where job_posting_id = :posting"
                 + " and revoked_at is null order by created_at desc, id")
         .param(POSTING, posting.value())
@@ -101,11 +101,10 @@ public class JdbcCandidateInvitationRepository implements CandidateInvitationSto
   @Override
   public List<CandidateInvitation> findActiveByCandidate(AccountId candidate) {
     return jdbc.sql(
-            "select "
-                + COLUMNS
+            SELECT
                 + " from candidate_invitations where candidate_account_id = :candidate"
                 + " and revoked_at is null order by created_at desc, id")
-        .param("candidate", candidate.value())
+        .param(CANDIDATE, candidate.value())
         .query(JdbcCandidateInvitationRepository::row)
         .list();
   }

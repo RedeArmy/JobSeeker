@@ -170,29 +170,20 @@ class FollowUpUseCasesTest {
 
     assertThat(store.rows.get(id).status()).isEqualTo(FollowUpRequest.Status.ANSWERED);
     assertThat(notices).containsExactly("FOLLOW_UP_ANSWERED:" + recruiter.value());
-    assertThatThrownBy(
-            () ->
-                answer.execute(
-                    new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of("false")))))
-        .isInstanceOf(InvalidStateException.class);
+    var command = new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of("false")));
+    assertThatThrownBy(() -> answer.execute(command)).isInstanceOf(InvalidStateException.class);
   }
 
   @Test
   void nobodyButTheCandidateAnswersAndALostRaceIsAlreadyAnswered() {
     Application application = applied();
     UUID id = ask(recruiter, application);
-    assertThatThrownBy(
-            () ->
-                answer.execute(
-                    new AnswerFollowUpCommand(recruiter, id, Map.of(0, List.of("true")))))
-        .isInstanceOf(NotFoundException.class);
+    var command = new AnswerFollowUpCommand(recruiter, id, Map.of(0, List.of("true")));
+    assertThatThrownBy(() -> answer.execute(command)).isInstanceOf(NotFoundException.class);
 
     store.loseTheRace = true;
-    assertThatThrownBy(
-            () ->
-                answer.execute(
-                    new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of("true")))))
-        .isInstanceOf(InvalidStateException.class);
+    var command2 = new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of("true")));
+    assertThatThrownBy(() -> answer.execute(command2)).isInstanceOf(InvalidStateException.class);
     assertThat(notices).hasSize(1);
   }
 
@@ -214,9 +205,8 @@ class FollowUpUseCasesTest {
             });
     assertThat(list.execute(new ListFollowUpsQuery(recruiter, application.id().value())))
         .hasSize(1);
-    assertThatThrownBy(
-            () -> list.execute(new ListFollowUpsQuery(stranger, application.id().value())))
-        .isInstanceOf(NotFoundException.class);
+    var query = new ListFollowUpsQuery(stranger, application.id().value());
+    assertThatThrownBy(() -> list.execute(query)).isInstanceOf(NotFoundException.class);
     assertThat(metrics).contains("found", "not_found");
   }
 

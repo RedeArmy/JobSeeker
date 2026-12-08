@@ -29,6 +29,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
 
   private static final String ID = "id";
   private static final String REQUEST = "request";
+  private static final String APPLICATION = "application";
   private static final String SELECT =
       "select r.id, r.application_id, r.requested_by_account_id, r.status, r.created_at,"
           + " r.responded_at, i.position, i.type, i.prompt, i.required,"
@@ -51,7 +52,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
                 + " requested_by_account_id, status, created_at) values (:id, :application,"
                 + " :by, :status, :at)")
         .param(ID, request.id())
-        .param("application", request.application().value())
+        .param(APPLICATION, request.application().value())
         .param("by", request.requestedBy().value())
         .param("status", request.status().name())
         .param("at", utc(request.createdAt()))
@@ -124,7 +125,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
                 SELECT
                     + " where r.application_id = :application"
                     + " order by r.created_at, r.id, i.position")
-            .param("application", application.value())
+            .param(APPLICATION, application.value())
             .query(Row::of)
             .list());
   }
@@ -134,7 +135,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
     return jdbc.sql(
             "select count(*) from application_follow_up_requests"
                 + " where application_id = :application and status = 'PENDING'")
-        .param("application", application.value())
+        .param(APPLICATION, application.value())
         .query(Long.class)
         .single();
   }
@@ -196,15 +197,15 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
               strings(rows.getArray("answer")),
               instant(rows, "answered_at")));
     }
-  }
 
-  private static List<String> strings(Array array) throws SQLException {
-    return array == null ? List.of() : List.of((String[]) array.getArray());
-  }
+    private static List<String> strings(Array array) throws SQLException {
+      return array == null ? List.of() : List.of((String[]) array.getArray());
+    }
 
-  private static Instant instant(ResultSet rows, String column) throws SQLException {
-    OffsetDateTime value = rows.getObject(column, OffsetDateTime.class);
-    return value == null ? null : value.toInstant();
+    private static Instant instant(ResultSet rows, String column) throws SQLException {
+      OffsetDateTime value = rows.getObject(column, OffsetDateTime.class);
+      return value == null ? null : value.toInstant();
+    }
   }
 
   private static OffsetDateTime utc(Instant instant) {

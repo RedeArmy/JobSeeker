@@ -6,6 +6,7 @@ import com.usac.jobseeker.matching.application.usecase.calculatecompatibilitysco
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoringSources;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.CompatibilityScore;
 import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
@@ -100,12 +101,13 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       if (signalsOfJob != null && cosine != null) {
         fresh.add(
             recomputed(
-                signals.get(),
+                calculator.score(
+                    signals.get(),
+                    signalsOfJob,
+                    cosine,
+                    affinities.getOrDefault(job, ExperienceAffinities.NONE)),
                 profile.get(),
                 job,
-                signalsOfJob,
-                cosine,
-                affinities.getOrDefault(job, ExperienceAffinities.NONE),
                 applied.contains(job),
                 now));
       }
@@ -140,12 +142,13 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       if (signals != null && cosine != null) {
         fresh.add(
             recomputed(
-                signals,
+                calculator.score(
+                    signals,
+                    jobSignals.get(),
+                    cosine,
+                    affinities.getOrDefault(profile, ExperienceAffinities.NONE)),
                 profile,
                 job,
-                jobSignals.get(),
-                cosine,
-                affinities.getOrDefault(profile, ExperienceAffinities.NONE),
                 applied.contains(profile),
                 now));
       }
@@ -157,21 +160,14 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
   // (un postulado sigue postulado, un par visto por el candidato sigue visto). La excepción es un
   // par postulado: puede no tener fila todavía, si al postular faltaba el vector, y debe nacer como
   // APPLIED (ADR-0031), no como sugerido.
-  private StoredScore recomputed(
-      CandidateSignals signals,
+  private static StoredScore recomputed(
+      CompatibilityScore score,
       CandidateProfileId profile,
       JobPostingId job,
-      JobSignals jobSignals,
-      double cosine,
-      ExperienceAffinities experiences,
       boolean applied,
       Instant now) {
     return new StoredScore(
-        profile,
-        job,
-        calculator.score(signals, jobSignals, cosine, experiences),
-        applied ? ScoreReason.APPLIED : ScoreReason.SUGGESTED,
-        now);
+        profile, job, score, applied ? ScoreReason.APPLIED : ScoreReason.SUGGESTED, now);
   }
 
   // Los pares con puntaje vigente más los postulados, sin repetir y en un orden estable.

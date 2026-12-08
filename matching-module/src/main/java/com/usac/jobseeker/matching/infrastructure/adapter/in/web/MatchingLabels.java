@@ -45,7 +45,6 @@ final class MatchingLabels {
     return level == null ? null : EDUCATION_LEVELS.getOrDefault(level, level);
   }
 
-  /** `UNSET` no se pinta: es también lo que ve quien el candidato excluyó (BR-VIS-06). */
   /** BR-ELIG-12: la regla incumplida en palabras del reclutador. */
   static String eligibilityRule(String ruleType) {
     return switch (ruleType) {
@@ -62,6 +61,7 @@ final class MatchingLabels {
     };
   }
 
+  /** `UNSET` no se pinta: es también lo que ve quien el candidato excluyó (BR-VIS-06). */
   static String availability(Availability availability) {
     return switch (availability) {
       case OPEN_TO_WORK -> "Abierto a oportunidades";

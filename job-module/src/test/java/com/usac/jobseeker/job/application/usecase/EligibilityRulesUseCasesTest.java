@@ -109,14 +109,12 @@ class EligibilityRulesUseCasesTest {
             f.stranger, draft.posting().id(), draft.posting().version(), List.of());
 
     assertThatThrownBy(() -> manage.execute(byStranger)).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> get.execute(new GetEligibilityRulesQuery(f.stranger, draft.posting().id())))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageEligibilityRulesCommand(
-                        candidate, draft.posting().id(), draft.posting().version(), List.of())))
+    var query = new GetEligibilityRulesQuery(f.stranger, draft.posting().id());
+    assertThatThrownBy(() -> get.execute(query)).isInstanceOf(NotFoundException.class);
+    var command =
+        new ManageEligibilityRulesCommand(
+            candidate, draft.posting().id(), draft.posting().version(), List.of());
+    assertThatThrownBy(() -> manage.execute(command))
         .isInstanceOf(ForbiddenCapabilityException.class);
   }
 
@@ -125,37 +123,34 @@ class EligibilityRulesUseCasesTest {
     JobPostingView draft = f.draft();
     JobPostingView archived = JobStates.archived(f);
 
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageEligibilityRulesCommand(
-                        f.owner, draft.posting().id(), draft.posting().version() + 1, List.of())))
-        .isInstanceOf(StaleStateException.class);
+    var command =
+        new ManageEligibilityRulesCommand(
+            f.owner, draft.posting().id(), draft.posting().version() + 1, List.of());
+    assertThatThrownBy(() -> manage.execute(command)).isInstanceOf(StaleStateException.class);
     assertThatThrownBy(() -> replace(archived, RELOCATION))
         .isInstanceOf(InvalidStateException.class);
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageEligibilityRulesCommand(
-                        f.owner,
-                        draft.posting().id(),
-                        draft.posting().version(),
-                        List.of(
-                            new EligibilityRuleDraft(
-                                EligibilityRuleType.MODALITY,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null)))))
+    var command2 =
+        new ManageEligibilityRulesCommand(
+            f.owner,
+            draft.posting().id(),
+            draft.posting().version(),
+            List.of(
+                new EligibilityRuleDraft(
+                    EligibilityRuleType.MODALITY,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null)));
+    assertThatThrownBy(() -> manage.execute(command2))
         .isInstanceOf(ValidationFailedException.class);
   }
 
@@ -213,9 +208,8 @@ class EligibilityRulesUseCasesTest {
                 .content())
         .extracting(JobPosting::id)
         .containsExactly(open.posting().id());
-    assertThatThrownBy(
-            () -> detail.execute(new GetJobPostingQuery(candidate, hidden.posting().id())))
-        .isInstanceOf(NotFoundException.class);
+    var query = new GetJobPostingQuery(candidate, hidden.posting().id());
+    assertThatThrownBy(() -> detail.execute(query)).isInstanceOf(NotFoundException.class);
 
     f.store.eligibility.facts.put(candidate, EligibilityCases.fits());
     assertThat(

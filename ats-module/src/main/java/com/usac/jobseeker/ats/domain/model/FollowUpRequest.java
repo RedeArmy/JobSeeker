@@ -41,6 +41,7 @@ public record FollowUpRequest(
   public static final int MAX_OPTIONS = 10;
   public static final int MAX_OPTION = 100;
   public static final int MAX_TEXT_ANSWER = 2000;
+  private static final String OPTIONS = ".options";
   private static final BigDecimal NUMBER_LIMIT = new BigDecimal("1000000000000");
 
   public FollowUpRequest {
@@ -103,7 +104,7 @@ public record FollowUpRequest(
     List<String> raw = draft.options() == null ? List.of() : draft.options();
     if (!draft.type().hasOptions()) {
       if (!raw.isEmpty()) {
-        violations.add(new FieldViolation(field + ".options", "FIELD_NOT_FOR_TYPE"));
+        violations.add(new FieldViolation(field + OPTIONS, "FIELD_NOT_FOR_TYPE"));
       }
       return List.of();
     }
@@ -111,15 +112,15 @@ public record FollowUpRequest(
     for (int j = 0; j < raw.size(); j++) {
       String option =
           FormatRules.singleLine(
-              field + ".options[" + j + "]", raw.get(j), MAX_OPTION, true, violations);
+              field + OPTIONS + "[" + j + "]", raw.get(j), MAX_OPTION, true, violations);
       if (option != null && !kept.add(option)) {
-        violations.add(new FieldViolation(field + ".options[" + j + "]", FormatRules.DUPLICATE));
+        violations.add(new FieldViolation(field + OPTIONS + "[" + j + "]", FormatRules.DUPLICATE));
       }
     }
     if (kept.size() < MIN_OPTIONS) {
-      violations.add(new FieldViolation(field + ".options", FormatRules.REQUIRED));
+      violations.add(new FieldViolation(field + OPTIONS, FormatRules.REQUIRED));
     } else if (kept.size() > MAX_OPTIONS) {
-      violations.add(new FieldViolation(field + ".options", FormatRules.TOO_MANY));
+      violations.add(new FieldViolation(field + OPTIONS, FormatRules.TOO_MANY));
     }
     return List.copyOf(kept);
   }

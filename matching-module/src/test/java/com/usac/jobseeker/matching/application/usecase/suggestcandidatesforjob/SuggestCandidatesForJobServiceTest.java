@@ -161,7 +161,7 @@ class SuggestCandidatesForJobServiceTest {
               }
             },
             scoreStore,
-            (recruiter, id, candidates) -> {
+            (asker, id, candidates) -> {
               eligibilityAsked.add(List.copyOf(candidates));
               Map<AccountId, SuggestedEligibility> found = new HashMap<>();
               candidates.forEach(c -> found.put(c, eligibilityOf.get(c)));

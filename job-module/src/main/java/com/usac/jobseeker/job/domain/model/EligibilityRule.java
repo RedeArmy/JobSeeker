@@ -1,8 +1,10 @@
 package com.usac.jobseeker.job.domain.model;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Una regla de elegibilidad de la vacante (BR-ELIG-01 a 08): un filtro binario, evaluado antes y
@@ -44,54 +46,24 @@ public record EligibilityRule(
     Objects.requireNonNull(type, "type");
     countries = countries == null ? List.of() : List.copyOf(countries);
     modalities = modalities == null ? List.of() : List.copyOf(modalities);
-    boolean salaryAbsent = maxAmount == null && currency == null && period == null;
-    boolean languageAbsent = language == null && minProficiency == null;
-    boolean othersAbsent =
-        switch (type) {
-          case COUNTRY_OF_RESIDENCE ->
-              country == null
-                  && minLevel == null
-                  && minYears == null
-                  && modalities.isEmpty()
-                  && schedule == null;
-          case WORK_AUTHORIZATION ->
-              countries.isEmpty()
-                  && minLevel == null
-                  && minYears == null
-                  && modalities.isEmpty()
-                  && schedule == null;
-          case ACADEMIC_LEVEL ->
-              countries.isEmpty()
-                  && country == null
-                  && minYears == null
-                  && modalities.isEmpty()
-                  && schedule == null;
-          case YEARS_OF_EXPERIENCE ->
-              countries.isEmpty()
-                  && country == null
-                  && minLevel == null
-                  && modalities.isEmpty()
-                  && schedule == null;
-          case MODALITY ->
-              countries.isEmpty()
-                  && country == null
-                  && minLevel == null
-                  && minYears == null
-                  && schedule == null;
-          case AVAILABILITY_SCHEDULE ->
-              countries.isEmpty()
-                  && country == null
-                  && minLevel == null
-                  && minYears == null
-                  && modalities.isEmpty();
-          case LANGUAGE_PROFICIENCY, RELOCATION_WILLINGNESS, SALARY_EXPECTATION ->
-              countries.isEmpty()
-                  && country == null
-                  && minLevel == null
-                  && minYears == null
-                  && modalities.isEmpty()
-                  && schedule == null;
-        };
+    // Los tipos cuyos criterios trae la regla: solo puede traer los suyos, porque un criterio ajeno
+    // sería ignorado en silencio al evaluar.
+    Set<EligibilityRuleType> carried = EnumSet.noneOf(EligibilityRuleType.class);
+    carryIf(carried, !countries.isEmpty(), EligibilityRuleType.COUNTRY_OF_RESIDENCE);
+    carryIf(carried, country != null, EligibilityRuleType.WORK_AUTHORIZATION);
+    carryIf(carried, minLevel != null, EligibilityRuleType.ACADEMIC_LEVEL);
+    carryIf(carried, minYears != null, EligibilityRuleType.YEARS_OF_EXPERIENCE);
+    carryIf(carried, !modalities.isEmpty(), EligibilityRuleType.MODALITY);
+    carryIf(carried, schedule != null, EligibilityRuleType.AVAILABILITY_SCHEDULE);
+    carryIf(
+        carried,
+        language != null || minProficiency != null,
+        EligibilityRuleType.LANGUAGE_PROFICIENCY);
+    carryIf(
+        carried,
+        maxAmount != null || currency != null || period != null,
+        EligibilityRuleType.SALARY_EXPECTATION);
+    carried.remove(type);
     boolean ownPresent =
         switch (type) {
           case COUNTRY_OF_RESIDENCE -> !countries.isEmpty();
@@ -105,11 +77,14 @@ public record EligibilityRule(
           case SALARY_EXPECTATION ->
               maxAmount != null && maxAmount.signum() > 0 && currency != null && period != null;
         };
-    boolean languageOk = type == EligibilityRuleType.LANGUAGE_PROFICIENCY || languageAbsent;
-    boolean salaryOk = type == EligibilityRuleType.SALARY_EXPECTATION || salaryAbsent;
-    // Lo que cada tipo exige y lo que no puede traer: un criterio ajeno sería ignorado en silencio.
-    if (!(othersAbsent && ownPresent && languageOk && salaryOk)) {
+    if (!carried.isEmpty() || !ownPresent) {
       throw new IllegalArgumentException("la regla no es coherente con su tipo");
+    }
+  }
+
+  static void carryIf(Set<EligibilityRuleType> carried, boolean present, EligibilityRuleType type) {
+    if (present) {
+      carried.add(type);
     }
   }
 }

@@ -19,8 +19,4 @@ public record SuggestedEligibility(boolean invited, List<String> unmetRules) {
   public SuggestedEligibility {
     unmetRules = List.copyOf(unmetRules);
   }
-
-  public boolean eligible() {
-    return unmetRules.isEmpty();
-  }
 }

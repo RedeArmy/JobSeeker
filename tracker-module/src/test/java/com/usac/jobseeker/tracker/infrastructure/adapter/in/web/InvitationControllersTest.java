@@ -65,8 +65,9 @@ class InvitationControllersTest {
     var rows = (List<InvitationScreenController.Row>) model.get("invitations");
     assertThat(rows).singleElement().satisfies(r -> assertThat(r.sentOn()).isEqualTo("2026-11-29"));
     // BR-ELIG-09: las invitaciones directas se listan aparte y se postula desde la vacante.
-    assertThat(model.get("directInvitations"))
-        .isEqualTo(
+    assertThat(model)
+        .containsEntry(
+            "directInvitations",
             List.of(new InvitationScreenController.DirectRow(job, "Backend", "2026-12-04", false)));
     assertThat(screen.notEligible()).isEqualTo("redirect:/app/invitations?message=not_eligible");
     var plain = new ExtendedModelMap();
