@@ -1,0 +1,45 @@
+package com.usac.jobseeker.ats.infrastructure.adapter.in.event;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersCommand;
+import com.usac.jobseeker.common.application.outbox.OutboxEvent;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** BR-DATA-05: anonimizar un perfil vacía sus respuestas; un evento roto no borra nada. */
+class FollowUpAnswersErasureConsumerTest {
+
+  private final List<EraseFollowUpAnswersCommand> erased = new ArrayList<>();
+  private final FollowUpAnswersErasureConsumer consumer =
+      new FollowUpAnswersErasureConsumer(erased::add);
+
+  @Test
+  void itHandlesOnlyTheAnonymizationEvent() {
+    assertThat(consumer.name()).isEqualTo("ats-follow-up-erasure");
+    assertThat(consumer.handles("profile.anonymized")).isTrue();
+    assertThat(consumer.handles("profile.updated")).isFalse();
+  }
+
+  @Test
+  void itErasesTheAnswersOfTheAnonymizedAccount() {
+    UUID account = UUID.randomUUID();
+    consumer.consume(event("{\"accountId\":\"" + account + "\"}"));
+    assertThat(erased).containsExactly(new EraseFollowUpAnswersCommand(new AccountId(account)));
+  }
+
+  @Test
+  void anInvalidPayloadErasesNothing() {
+    consumer.consume(event("{\"accountId\":\"no-es-uuid\"}"));
+    consumer.consume(event("{no es json"));
+    assertThat(erased).isEmpty();
+  }
+
+  private static OutboxEvent event(String payload) {
+    return new OutboxEvent(
+        UUID.randomUUID(), "profile", UUID.randomUUID(), 1, "profile.anonymized", 1, payload, "t");
+  }
+}
