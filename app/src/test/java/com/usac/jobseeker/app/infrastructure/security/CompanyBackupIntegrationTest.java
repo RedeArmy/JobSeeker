@@ -14,9 +14,11 @@ import com.jayway.jsonpath.JsonPath;
 import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelAccountDeletionCommand;
 import com.usac.jobseeker.auth.application.usecase.cancelaccountdeletion.CancelAccountDeletionUseCase;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
+import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -140,25 +142,42 @@ class CompanyBackupIntegrationTest extends SharedIssuerIntegrationTest {
   }
 
   // Entrega a `job` los eventos de la cuenta como lo haría la bandeja (quizá ya lo hizo: es
-  // idempotente).
+  // idempotente). El sondeo real corre en este contexto y puede entregar el mismo evento a la vez:
+  // la escritura que pierde la carrera falla con StaleState y, como hace la bandeja (ADR-0016), se
+  // reintenta y encuentra el trabajo hecho.
   private void deliver(UUID account, String type) {
-    jdbc.query(
-        "select id, payload::text, aggregate_version from outbox_events where event_type = ?"
-            + " and aggregate_id = ? order by aggregate_version",
-        row -> {
-          jobConsumer.consume(
-              new OutboxEvent(
-                  row.getObject(1, UUID.class),
-                  "account",
-                  account,
-                  row.getLong(3),
-                  type,
-                  1,
-                  row.getString(2),
-                  null));
-        },
-        type,
-        account);
+    List<OutboxEvent> events =
+        jdbc.query(
+            "select id, payload::text, aggregate_version from outbox_events where event_type = ?"
+                + " and aggregate_id = ? order by aggregate_version",
+            (row, n) ->
+                new OutboxEvent(
+                    row.getObject(1, UUID.class),
+                    "account",
+                    account,
+                    row.getLong(3),
+                    type,
+                    1,
+                    row.getString(2),
+                    null),
+            type,
+            account);
+    for (OutboxEvent event : events) {
+      consumeRetrying(event);
+    }
+  }
+
+  private void consumeRetrying(OutboxEvent event) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        jobConsumer.consume(event);
+        return;
+      } catch (StaleStateException raced) {
+        if (attempt == 3) {
+          throw raced;
+        }
+      }
+    }
   }
 
   private UUID ownerOf(String job) {
