@@ -9,20 +9,27 @@ import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsQuery;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsCommand;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.RemoveSavedQuestionCommand;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.SaveQuestionCommand;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.SavedQuestion;
 import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -53,19 +60,27 @@ public class ApplicationQuestionScreenController {
 
   private final GetApplicationQuestionsUseCase get;
   private final ManageApplicationQuestionsUseCase manage;
-  private final ListStandardQuestionsUseCase bank;
+  private final Banks banks;
   private final ManagePage page;
 
   public ApplicationQuestionScreenController(
       GetApplicationQuestionsUseCase get,
       ManageApplicationQuestionsUseCase manage,
-      ListStandardQuestionsUseCase bank,
+      ListStandardQuestionsUseCase standard,
+      ListSavedQuestionsUseCase saved,
+      ManageSavedQuestionsUseCase manageSaved,
       ManagePage page) {
     this.get = get;
     this.manage = manage;
-    this.bank = bank;
+    this.banks = new Banks(standard, saved, manageSaved);
     this.page = page;
   }
+
+  /** Las bolsas de las que se copia y en las que se guarda (BR-APPQ-10 y 12). */
+  private record Banks(
+      ListStandardQuestionsUseCase standard,
+      ListSavedQuestionsUseCase saved,
+      ManageSavedQuestionsUseCase manageSaved) {}
 
   /**
    * Una pregunta nueva. Libre: tipo, texto y, si es de opción, una opción por línea. Vinculada: el
@@ -116,10 +131,13 @@ public class ApplicationQuestionScreenController {
   }
 
   /**
-   * Una copia de la bolsa estándar (BR-APPQ-11): el reclutador elige la pregunta, si es obligatoria
-   * y lo que pida su campo (la habilidad, el idioma o el país). La copia es de la vacante.
+   * Una copia de una bolsa (BR-APPQ-11). De la estándar, el reclutador elige si es obligatoria y lo
+   * que pida su campo (la habilidad, el idioma o el país); una guardada se copia como se guardó. La
+   * copia es de la vacante.
+   *
+   * @param choice `standard:<id>` o `saved:<id>`
    */
-  record CopyForm(String standardId, Boolean required, String fieldParameter, Long version) {}
+  record CopyForm(String choice, Boolean required, String fieldParameter, Long version) {}
 
   @PostMapping(ONE + "/standard")
   String copy(
@@ -127,19 +145,7 @@ public class ApplicationQuestionScreenController {
       @PathVariable(ID) String id,
       @ModelAttribute CopyForm form,
       Model model) {
-    StandardQuestion chosen =
-        bank.execute(caller(principal)).stream()
-            .filter(q -> q.id().toString().equals(form.standardId()))
-            .findFirst()
-            .orElseThrow(
-                () ->
-                    new ValidationFailedException(
-                        List.of(new FieldViolation("standardId", "UNKNOWN"))));
-    String parameter =
-        form.fieldParameter() == null || form.fieldParameter().isBlank()
-            ? null
-            : form.fieldParameter().strip();
-    ApplicationQuestionDraft added = chosen.content().copy(chosen.id(), form.required(), parameter);
+    ApplicationQuestionDraft added = chosen(caller(principal), form);
     return replace(
         principal,
         id,
@@ -150,6 +156,76 @@ public class ApplicationQuestionScreenController {
         },
         model,
         "Pregunta añadida de la bolsa.");
+  }
+
+  // Solo se ofrece lo que hoy está en la bolsa; lo demás se rechaza sin tocar la vacante.
+  private ApplicationQuestionDraft chosen(AccountId recruiter, CopyForm form) {
+    String choice = form.choice() == null ? "" : form.choice();
+    if (choice.startsWith(ManagePage.BankOption.SAVED)) {
+      String id = choice.substring(ManagePage.BankOption.SAVED.length());
+      return banks.saved().execute(recruiter).questions().stream()
+          .filter(q -> q.id().toString().equals(id))
+          .findFirst()
+          .map(SavedQuestion::copy)
+          .orElseThrow(ApplicationQuestionScreenController::notInBank);
+    }
+    String id = choice.replaceFirst("^" + ManagePage.BankOption.STANDARD, "");
+    StandardQuestion standard =
+        banks.standard().execute(recruiter).stream()
+            .filter(q -> q.id().toString().equals(id))
+            .findFirst()
+            .orElseThrow(ApplicationQuestionScreenController::notInBank);
+    String parameter =
+        form.fieldParameter() == null || form.fieldParameter().isBlank()
+            ? null
+            : form.fieldParameter().strip();
+    return standard.content().copy(standard.id(), form.required(), parameter);
+  }
+
+  private static ValidationFailedException notInBank() {
+    return new ValidationFailedException(List.of(new FieldViolation("standardId", "UNKNOWN")));
+  }
+
+  /** BR-APPQ-12: guardar una pregunta de la vacante en la bolsa que hoy se ve; no la cambia. */
+  @PostMapping(ONE + "/{position}/saved")
+  String save(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable(POSITION) int position,
+      Model model) {
+    ApplicationQuestionsView current =
+        get.execute(new GetApplicationQuestionsQuery(caller(principal), postingId(id)));
+    checkPosition(current.questions(), position);
+    banks
+        .manageSaved()
+        .save(
+            new SaveQuestionCommand(
+                caller(principal),
+                ApplicationQuestionsContract.Question.from(current.questions().get(position))
+                    .draft()));
+    return page.content(
+        principal, model, page.owned(principal, id), "Pregunta guardada en la bolsa.");
+  }
+
+  /** Quitar una guardada de la bolsa; las vacantes que la copiaron la conservan. */
+  @DeleteMapping("/app/jobs/{id}/saved-questions/{saved}")
+  String unsave(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable("saved") String saved,
+      @RequestParam(name = VERSION, required = false) Long expected,
+      Model model) {
+    UUID savedId;
+    try {
+      savedId = UUID.fromString(saved);
+    } catch (IllegalArgumentException _) {
+      throw new NotFoundException();
+    }
+    banks
+        .manageSaved()
+        .remove(new RemoveSavedQuestionCommand(caller(principal), savedId, version(expected)));
+    return page.content(
+        principal, model, page.owned(principal, id), "Pregunta quitada de la bolsa.");
   }
 
   @DeleteMapping(ONE + "/{position}")

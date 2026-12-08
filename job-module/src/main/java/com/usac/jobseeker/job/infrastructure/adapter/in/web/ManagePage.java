@@ -16,6 +16,8 @@ import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQue
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsQuery;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsUseCase;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.SavedQuestionsView;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestions;
@@ -23,6 +25,7 @@ import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionCategory;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.SavedQuestion;
 import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
 import java.util.ArrayList;
@@ -49,18 +52,21 @@ class ManagePage {
   private final ListJobInvitationsUseCase invitations;
   private final GetApplicationQuestionsUseCase questions;
   private final ListStandardQuestionsUseCase bank;
+  private final ListSavedQuestionsUseCase saved;
 
   ManagePage(
       GetJobPostingUseCase get,
       GetEligibilityRulesUseCase eligibility,
       ListJobInvitationsUseCase invitations,
       GetApplicationQuestionsUseCase questions,
-      ListStandardQuestionsUseCase bank) {
+      ListStandardQuestionsUseCase bank,
+      ListSavedQuestionsUseCase saved) {
     this.get = get;
     this.eligibility = eligibility;
     this.invitations = invitations;
     this.questions = questions;
     this.bank = bank;
+    this.saved = saved;
   }
 
   // Gestionar es solo de quien la gestiona; para los demás la pantalla no existe (BR-JOB-01).
@@ -106,28 +112,46 @@ class ManagePage {
     model.addAttribute("questionsFull", asked.questions().size() >= questionLimit());
     model.addAttribute("questionTypes", labelled(QuestionType.values(), JobLabels::questionType));
     model.addAttribute("profileFields", labelled(ProfileField.values(), JobLabels::fieldName));
-    // La bolsa solo se lee cuando se puede añadir de ella.
+    // Las bolsas solo se leen cuando se puede cambiar algo.
     boolean adding =
         asked.configurable()
             && p.status().isEditable()
             && asked.questions().size() < questionLimit();
-    model.addAttribute("bank", adding ? bankGroups(caller(principal)) : Map.of());
+    SavedQuestionsView mine = asked.configurable() ? saved.execute(caller(principal)) : null;
+    model.addAttribute(
+        "bank", adding ? bankGroups(caller(principal), mine) : Map.<String, List<BankOption>>of());
+    model.addAttribute(
+        "saved", mine == null ? List.of() : mine.questions().stream().map(SavedLine::of).toList());
+    model.addAttribute("savedCompany", mine != null && mine.company());
+    model.addAttribute("savedFull", mine != null && mine.full());
   }
 
-  // BR-APPQ-10: agrupada por categoría, en el orden del catálogo de categorías.
-  private Map<String, List<BankOption>> bankGroups(AccountId recruiter) {
+  // BR-APPQ-12 y 10: primero las guardadas de la bolsa que se ve; después la estándar, por
+  // categoría y en el orden del catálogo.
+  private Map<String, List<BankOption>> bankGroups(AccountId recruiter, SavedQuestionsView mine) {
+    Map<String, List<BankOption>> labelled = new LinkedHashMap<>();
+    if (mine != null && !mine.questions().isEmpty()) {
+      labelled.put(
+          mine.company() ? "Guardadas en tu empresa" : "Tus preguntas guardadas",
+          mine.questions().stream().map(BankOption::of).toList());
+    }
     Map<QuestionCategory, List<BankOption>> grouped = new EnumMap<>(QuestionCategory.class);
     for (StandardQuestion q : bank.execute(recruiter)) {
       grouped.computeIfAbsent(q.content().category(), c -> new ArrayList<>()).add(BankOption.of(q));
     }
-    Map<String, List<BankOption>> labelled = new LinkedHashMap<>();
     grouped.forEach(
         (category, options) -> labelled.put(JobLabels.questionCategory(category), options));
     return labelled;
   }
 
-  /** Una pregunta de la bolsa en el selector, con lo que pide al copiarla. */
+  /**
+   * Una pregunta de una bolsa en el selector. El valor dice de qué bolsa es (`standard:` o
+   * `saved:`), para que el formulario sea uno solo.
+   */
   record BankOption(String id, String label) {
+
+    static final String STANDARD = "standard:";
+    static final String SAVED = "saved:";
 
     static BankOption of(StandardQuestion q) {
       var c = q.content();
@@ -135,7 +159,26 @@ class ManagePage {
           c.field() == null
               ? c.prompt()
               : c.prompt() + " — se prellena con: " + JobLabels.fieldName(c.field());
-      return new BankOption(q.id().toString(), label);
+      return new BankOption(STANDARD + q.id(), label);
+    }
+
+    static BankOption of(SavedQuestion q) {
+      return new BankOption(SAVED + q.id(), SavedLine.of(q).label());
+    }
+  }
+
+  /** Una guardada en la lista de la bolsa, para quitarla. */
+  record SavedLine(String id, String label, long version) {
+
+    static SavedLine of(SavedQuestion q) {
+      var question = q.question();
+      String label =
+          question.linked()
+              ? question.prompt()
+                  + " — se prellena con "
+                  + JobLabels.profileField(question.field(), question.fieldParameter())
+              : question.prompt();
+      return new SavedLine(q.id().toString(), label, q.version());
     }
   }
 

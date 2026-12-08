@@ -13,6 +13,7 @@ import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.JobInvitation;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.SavedQuestionsView;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesCommand;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationCommand;
@@ -102,7 +103,8 @@ class JobManagementScreenControllerTest {
               query -> new EligibilityRulesView(posting(), rules),
               query -> invitations,
               query -> new ApplicationQuestionsView(posting(), List.of(), true),
-              recruiter -> List.of()));
+              recruiter -> List.of(),
+              recruiter -> new SavedQuestionsView(List.of(), false, true, false)));
 
   private static JobManagementScreenController.DetailsForm details(String description) {
     return new JobManagementScreenController.DetailsForm(

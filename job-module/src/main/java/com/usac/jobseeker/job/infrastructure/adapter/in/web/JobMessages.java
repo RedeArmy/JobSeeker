@@ -24,6 +24,7 @@ final class JobMessages {
   private static final String REPEATED = "DUPLICATE";
   private static final String SEARCH_TEXT = "q";
   private static final String STANDARD_ID = "standardId";
+  private static final String SAVED_BANK = "question";
   // BR-APPQ-11: la pregunta de la bolsa que se quiso copiar ya no se ofrece.
   private static final String NOT_IN_BANK =
       "Esa pregunta ya no está en la bolsa. Recarga la página y elige otra.";
@@ -151,6 +152,10 @@ final class JobMessages {
     var question = QUESTION_FIELD.matcher(v.field());
     if (question.matches()) {
       return question(question.group(1), v.code());
+    }
+    // BR-APPQ-12: la bolsa de guardadas tiene un máximo.
+    if (SAVED_BANK.equals(v.field()) && TOO_MANY.equals(v.code())) {
+      return "La bolsa de preguntas guardadas está llena. Quita alguna para guardar otra.";
     }
     if (STANDARD_ID.equals(v.field())) {
       return NOT_IN_BANK;

@@ -4,13 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.common.domain.error.FieldViolation;
+import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.SavedQuestionsView;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsCommand;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.RemoveSavedQuestionCommand;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.SaveQuestionCommand;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.UpdateSavedQuestionCommand;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestions;
@@ -21,12 +27,14 @@ import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionCategory;
 import com.usac.jobseeker.job.domain.model.QuestionOrigin;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.SavedQuestion;
 import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
@@ -86,13 +94,44 @@ class ApplicationQuestionScreenControllerTest {
     return new ApplicationQuestionsView(posting(), stored, configurable);
   }
 
+  private final List<SavedQuestion> savedBank = new ArrayList<>();
+  private final List<Object> savedChanges = new ArrayList<>();
+  private final ManageSavedQuestionsUseCase manageSaved =
+      new ManageSavedQuestionsUseCase() {
+        @Override
+        public SavedQuestion save(SaveQuestionCommand command) {
+          savedChanges.add(command);
+          SavedQuestion q =
+              new SavedQuestion(
+                  UUID.randomUUID(),
+                  Optional.empty(),
+                  command.recruiter(),
+                  ApplicationQuestions.single(command.question()),
+                  0);
+          savedBank.add(q);
+          return q;
+        }
+
+        @Override
+        public SavedQuestion update(UpdateSavedQuestionCommand command) {
+          throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void remove(RemoveSavedQuestionCommand command) {
+          savedChanges.add(command);
+          savedBank.removeIf(q -> q.id().equals(command.id()));
+        }
+      };
+
   private final ManagePage page =
       new ManagePage(
           query -> new JobPostingView(posting(), List.of(), true),
           query -> new EligibilityRulesView(posting(), List.of()),
           query -> List.of(),
           query -> view(),
-          recruiter -> List.of(start, language));
+          recruiter -> List.of(start, language),
+          recruiter -> new SavedQuestionsView(savedBank, true, true, false));
 
   private final ApplicationQuestionScreenController controller =
       new ApplicationQuestionScreenController(
@@ -103,6 +142,8 @@ class ApplicationQuestionScreenControllerTest {
             return view();
           },
           recruiter -> List.of(start, language),
+          recruiter -> new SavedQuestionsView(savedBank, true, true, false),
+          manageSaved,
           page);
 
   private static ApplicationQuestionScreenController.QuestionForm free(
@@ -160,7 +201,7 @@ class ApplicationQuestionScreenControllerTest {
         principal,
         id,
         new ApplicationQuestionScreenController.CopyForm(
-            language.id().toString(), true, " en ", 1L),
+            "standard:" + language.id(), true, " en ", 1L),
         model);
 
     ApplicationQuestionDraft added = changes.getFirst().questions().get(2);
@@ -180,6 +221,48 @@ class ApplicationQuestionScreenControllerTest {
     var lines = (List<ManagePage.QuestionLine>) model.get("questions");
     assertThat(lines.get(2).copied()).isTrue();
     assertThat(lines.getFirst().copied()).isFalse();
+  }
+
+  // BR-APPQ-12: guardar no cambia la vacante; la guardada se ofrece primero y se copia como se
+  // guardó, recordando su origen.
+  @Test
+  void aPostingQuestionIsSavedOfferedFirstCopiedAsSavedAndRemoved() {
+    var model = new ExtendedModelMap();
+
+    controller.save(principal, id, 1, model);
+
+    assertThat(changes).isEmpty();
+    assertThat(model.get("notice")).isEqualTo("Pregunta guardada en la bolsa.");
+    SavedQuestion java = savedBank.getFirst();
+    assertThat(java.question().fieldParameter()).isEqualTo("Java");
+    @SuppressWarnings("unchecked")
+    var bank = (Map<String, List<ManagePage.BankOption>>) model.get("bank");
+    assertThat(bank.keySet().iterator().next()).isEqualTo("Guardadas en tu empresa");
+    assertThat(bank.get("Guardadas en tu empresa").getFirst().id()).isEqualTo("saved:" + java.id());
+    @SuppressWarnings("unchecked")
+    var lines = (List<ManagePage.SavedLine>) model.get("saved");
+    assertThat(lines.getFirst().label())
+        .isEqualTo("¿Has usado Java? — se prellena con la habilidad Java");
+
+    // La vacante ya no la tiene: volver a añadirla desde la bolsa no la repite.
+    stored = stored.subList(0, 1);
+    controller.copy(
+        principal,
+        id,
+        new ApplicationQuestionScreenController.CopyForm(
+            "saved:" + java.id(), null, "ignorado", 1L),
+        new ExtendedModelMap());
+    ApplicationQuestionDraft added = changes.getFirst().questions().get(1);
+    assertThat(added.origin()).isEqualTo(QuestionOrigin.SAVED);
+    assertThat(added.fieldParameter()).isEqualTo("Java");
+
+    controller.unsave(principal, id, java.id().toString(), 0L, model);
+    assertThat(savedBank).isEmpty();
+    assertThat(model.get("notice")).isEqualTo("Pregunta quitada de la bolsa.");
+    assertThatThrownBy(() -> controller.save(principal, id, 5, model))
+        .isInstanceOf(StaleStateException.class);
+    assertThatThrownBy(() -> controller.unsave(principal, id, "x", 0L, model))
+        .isInstanceOf(NotFoundException.class);
   }
 
   @Test

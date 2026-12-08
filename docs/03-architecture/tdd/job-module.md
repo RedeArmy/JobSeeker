@@ -381,7 +381,7 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 |---|---|
 | 1 | ✅ Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera (08-dic-2026, ver abajo) |
 | 2 | ✅ Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador (08-dic-2026, ver abajo) |
-| 3 | Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor |
+| 3 | ✅ Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor (08-dic-2026, ver abajo) |
 | 4 | `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6) |
 | 5 | La sugerencia del vínculo (`matching` implementa el puerto) |
 | 6 | Carga de archivo para preguntas y follow-ups (ADR-0021), que hoy ninguno de los dos admite |
@@ -405,6 +405,17 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 - **La bandera también controla a los operadores.** Sin ella, los operadores ven la bolsa (`GET /api/v1/admin/standard-questions` responde `configurable: false`) pero escribir es `404`. Leer la bolsa del reclutador no depende de la bandera; copiar sí, porque es guardar el conjunto.
 - **Pantallas.** En `/app/jobs/{id}/manage`, «Añadir de la bolsa» ofrece las activas agrupadas por categoría (`POST /app/jobs/{id}/questions/standard`, con si es obligatoria y el parámetro del campo); cada copia se marca «de la bolsa». `/app/operator/standard-questions` (enlazada desde el inicio del operador) añade, corrige, retira y devuelve, con formularios clásicos y redirección; en su formulario, elegir un dato del perfil ignora el selector de tipo (BR-APPQ-14).
 - **Exportación de datos.** `standard_questions` queda excluida: es contenido de la plataforma, y quién la cambió está en la auditoría.
+
+**Sub-paso 3, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Una guardada es la pregunta completa.** Lleva si es obligatoria y el parámetro del campo, y se copia tal como se guardó; solo la estándar pide esos dos datos al copiarla. No guarda origen: guardar una copia de la bolsa estándar crea una pregunta nueva.
+- **Quitar una guardada la borra.** No hay `active` como en la estándar: son datos del reclutador o de su empresa, y las copias no dependen de ellas.
+- **Las copias que la vacante ya tenía se aceptan siempre.** `QuestionOrigins` compara con las preguntas guardadas en la vacante: una copia que ya estaba se conserva aunque su pregunta se haya retirado, borrado o ya no sea visible (por ejemplo, tras dejar la empresa). Solo una copia **nueva** tiene que venir de una estándar que exista o de una guardada de la bolsa visible; si no, `400 UNKNOWN`.
+- **El máximo por bolsa** (`jobseeker.job.questions.saved-limit`, 200) se comprueba en la misma sentencia que inserta. Dos guardados a la vez pueden pasarlo por uno: es una defensa contra el abuso, no una regla de negocio. Mover a la empresa no lo aplica; una bolsa que lo supera solo deja de admitir nuevas.
+- **Los eventos.** `auth` publica `company.member_joined` al aprobar una pertenencia, en la misma transacción. En `job`, el consumidor `job-saved-questions` llama a `movesavedquestionstocompany` y, con `account.anonymized`, a `erasepersonalsavedquestions` (caso de uso nuevo, no nombrado arriba). Los dos son idempotentes.
+- **Exportación de datos.** La sección `savedQuestions` lleva lo que guardó la cuenta, personal o de empresa, sin el identificador de la empresa.
+- **API.** `PUT`/`DELETE` llevan la versión vista (`DELETE …/{id}?version=`); las de otra bolsa son `404`.
+- **Pantalla.** En `/app/jobs/{id}/manage`, cada pregunta tiene «Guardar en la bolsa» (`POST /app/jobs/{id}/questions/{posición}/saved`, no cambia la vacante). «Añadir de una bolsa» ofrece primero las guardadas y después la estándar, en un solo selector (`choice` con `saved:` o `standard:`). Una lista plegable muestra las guardadas con «Quitar de la bolsa» (`DELETE /app/jobs/{id}/saved-questions/{id}`). Corregir una guardada solo se puede por la API.
 
 ## 11. Decisiones abiertas
 

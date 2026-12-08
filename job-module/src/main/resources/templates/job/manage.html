@@ -291,29 +291,46 @@
                       th:attr="hx-delete=@{/app/jobs/{id}/questions/{position}(id=${job.id()}, position=${i.index}, version=${job.version()})}"
                       hx-target="#job-content" hx-swap="outerHTML">Quitar</button>
             </th:block>
+            <!-- BR-APPQ-12: guardarla en la bolsa no cambia la vacante. -->
+            <button type="button" th:if="${questionsConfigurable and !savedFull}"
+                    th:attr="hx-post=@{/app/jobs/{id}/questions/{position}/saved(id=${job.id()}, position=${i.index})}"
+                    hx-target="#job-content" hx-swap="outerHTML">Guardar en la bolsa</button>
           </li>
         </ol>
+        <!-- BR-APPQ-12: la bolsa de la empresa activa o, sin empresa, la personal. -->
+        <details th:if="${questionsConfigurable and !saved.isEmpty()}">
+          <summary th:text="${savedCompany} ? 'Preguntas guardadas en tu empresa' : 'Tus preguntas guardadas'">Tus preguntas guardadas</summary>
+          <ul>
+            <li th:each="s : ${saved}">
+              <span th:text="${s.label()}">¿Por qué te interesa?</span>
+              <button type="button"
+                      th:attr="hx-delete=@{/app/jobs/{id}/saved-questions/{saved}(id=${job.id()}, saved=${s.id()}, version=${s.version()})}"
+                      hx-target="#job-content" hx-swap="outerHTML">Quitar de la bolsa</button>
+            </li>
+          </ul>
+          <p class="hint" th:if="${savedFull}">La bolsa está llena: quita alguna para guardar otra.</p>
+        </details>
         <!-- ADR-0033: mientras la bandera esté apagada para la cuenta, se ven pero no se cambian. -->
         <p class="hint" th:unless="${questionsConfigurable}">Configurar preguntas todavía no está disponible para tu cuenta.</p>
         <p class="hint" th:if="${questionsConfigurable and questionsFull}">La vacante ya tiene el máximo de 20 preguntas.</p>
         <th:block th:if="${questionsConfigurable and job.editable() and !questionsFull}">
           <!-- BR-APPQ-10/11: la bolsa estándar de la plataforma; la copia es de la vacante y no cambia con la bolsa. -->
           <details th:unless="${bank.isEmpty()}">
-            <summary>Añadir de la bolsa</summary>
+            <summary>Añadir de una bolsa</summary>
             <form th:attr="hx-post=@{/app/jobs/{id}/questions/standard(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
               <input type="hidden" name="version" th:value="${job.version()}"/>
               <label>Pregunta
-                <select name="standardId" required>
+                <select name="choice" required>
                   <optgroup th:each="g : ${bank}" th:label="${g.key}">
                     <option th:each="o : ${g.value}" th:value="${o.id()}" th:text="${o.label()}">¿Cuándo podrías empezar?</option>
                   </optgroup>
                 </select>
               </label>
-              <label>Habilidad, idioma o país, si la pregunta lo pide <input type="text" name="fieldParameter" maxlength="100"/></label>
-              <label><input type="checkbox" name="required" value="true"/> Obligatoria</label>
+              <label>Habilidad, idioma o país, si la pregunta estándar lo pide <input type="text" name="fieldParameter" maxlength="100"/></label>
+              <label><input type="checkbox" name="required" value="true"/> Obligatoria (para una estándar)</label>
               <button type="submit">Añadir pregunta</button>
             </form>
-            <p class="hint">Después puedes quitarla o cambiar su orden; la bolsa no se modifica.</p>
+            <p class="hint">Una guardada se añade tal como se guardó. Después puedes quitarla o cambiar su orden; la bolsa no se modifica.</p>
           </details>
           <details>
             <summary>Pregunta propia</summary>

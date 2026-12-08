@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -202,6 +204,79 @@ class ApplicationQuestionsIntegrationTest extends SharedIssuerIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(content().string(Matchers.containsString("¿Tienes vehículo?")))
         .andExpect(content().string(Matchers.containsString("Devolver a la bolsa")));
+  }
+
+  private void joins(UUID account, String company) throws Exception {
+    mvc.perform(json(post("/api/v1/me/company"), account, "{\"companyName\":\"" + company + "\"}"))
+        .andExpect(status().isAccepted());
+    mvc.perform(
+            authed(post("/api/v1/admin/company-memberships/" + account + "/approval"), OPERATOR))
+        .andExpect(status().isNoContent());
+  }
+
+  // BR-APPQ-12: sin empresa la bolsa es personal; al aprobarse la pertenencia, `auth` publica
+  // `company.member_joined` y la bandeja real la pasa a la empresa, donde la usan sus miembros.
+  @Test
+  void personalSavedQuestionsMoveToTheCompanyAndItsMembersCopyThem() throws Exception {
+    UUID ana = recruiter();
+    UUID beto = recruiter();
+    pilotFor(ana);
+    pilotFor(beto);
+    String saved =
+        mvc.perform(
+                json(
+                    post("/api/v1/job/saved-questions"),
+                    ana,
+                    "{\"question\":{\"type\":\"TEXT\",\"prompt\":\"¿Qué te motiva?\"}}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(saved, "$.id");
+    mvc.perform(authed(get("/api/v1/job/saved-questions"), ana))
+        .andExpect(jsonPath("$.company").value(false))
+        .andExpect(jsonPath("$.questions[0].question.prompt").value("¿Qué te motiva?"));
+    mvc.perform(authed(get("/api/v1/job/saved-questions"), beto))
+        .andExpect(jsonPath("$.questions").isEmpty());
+
+    String company = "Acme " + UUID.randomUUID();
+    joins(ana, company);
+    joins(beto, company);
+    await()
+        .atMost(Duration.ofSeconds(15))
+        .untilAsserted(
+            () ->
+                assertThat(
+                        jdbc.queryForObject(
+                            "select company_id is not null from saved_questions where id = ?::uuid",
+                            Boolean.class,
+                            id))
+                    .isTrue());
+
+    mvc.perform(authed(get("/api/v1/job/saved-questions"), beto))
+        .andExpect(jsonPath("$.company").value(true))
+        .andExpect(jsonPath("$.questions[0].id").value(id));
+    String job = draft(beto);
+    mvc.perform(
+            json(
+                put(POSTINGS + "/" + job + "/questions"),
+                beto,
+                "{\"questions\":[{\"type\":\"TEXT\",\"prompt\":\"¿Qué te motiva?\","
+                    + "\"origin\":\"SAVED\",\"originId\":\""
+                    + id
+                    + "\"}],\"version\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.questions[0].origin").value("SAVED"));
+    mvc.perform(
+            delete("/api/v1/job/saved-questions/" + id + "?version=0").header("Authorization", "x"))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(authed(delete("/api/v1/job/saved-questions/" + id + "?version=0"), beto))
+        .andExpect(status().isConflict());
+    mvc.perform(authed(delete("/api/v1/job/saved-questions/" + id + "?version=1"), beto))
+        .andExpect(status().isNoContent());
+    // La vacante conserva su copia aunque la guardada ya no exista (BR-APPQ-11).
+    mvc.perform(authed(get(POSTINGS + "/" + job + "/questions"), beto))
+        .andExpect(jsonPath("$.questions[0].originId").value(id));
   }
 
   // La pantalla usa los mismos casos de uso: añadir, subir y quitar repintan la gestión entera.
