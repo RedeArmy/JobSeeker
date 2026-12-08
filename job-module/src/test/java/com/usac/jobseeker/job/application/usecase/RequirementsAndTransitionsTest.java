@@ -25,7 +25,7 @@ class RequirementsAndTransitionsTest {
 
   private final JobFixture f = new JobFixture();
   private final ManageJobRequirementsService requirements =
-      new ManageJobRequirementsService(f.store, f.change, f.clock());
+      new ManageJobRequirementsService(f.store, f.change, names -> java.util.Map.of(), f.clock());
   private final TransitionJobPostingService transitions =
       new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {});
 
@@ -56,6 +56,32 @@ class RequirementsAndTransitionsTest {
     assertThat(result.posting().version()).isEqualTo(draft.posting().version() + 1);
     assertThat(f.store.findByPosting(draft.posting().id())).hasSize(2);
     assertThat(f.events).isEmpty();
+  }
+
+  // ADR-0019: solo los nombres de habilidad se mandan a enlazar, y el enlace se guarda con el
+  // requisito en el mismo reemplazo.
+  @Test
+  void skillNamesAreLinkedAndTheLinkIsStoredWithTheSet() {
+    JobPostingView draft = f.draft();
+    var asked = new java.util.ArrayList<String>();
+    var link =
+        new com.usac.jobseeker.job.application.support.RequirementSkillLink(
+            java.util.UUID.randomUUID(), "EXACT_LABEL", "v1.2.1");
+    var linking =
+        new ManageJobRequirementsService(
+            f.store,
+            f.change,
+            names -> {
+              asked.addAll(names);
+              return java.util.Map.of("Java", link);
+            },
+            f.clock());
+
+    linking.execute(setOf(draft, JobStates.javaSkill(), education()));
+
+    assertThat(asked).containsExactly("Java");
+    assertThat(f.store.skillLinks.get(draft.posting().id()))
+        .containsExactly(java.util.Map.entry("Java", link));
   }
 
   @Test

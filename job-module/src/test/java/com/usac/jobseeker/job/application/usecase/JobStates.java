@@ -23,7 +23,8 @@ final class JobStates {
 
   /** Le pone la habilidad mínima a un borrador, sin publicarlo (BR-JOB-02). */
   static JobPostingView withSkill(JobFixture f, JobPostingView draft) {
-    return new ManageJobRequirementsService(f.store, f.change, f.clock())
+    return new ManageJobRequirementsService(
+            f.store, f.change, names -> java.util.Map.of(), f.clock())
         .execute(
             new ManageJobRequirementsCommand(
                 f.owner, draft.posting().id(), draft.posting().version(), List.of(javaSkill())));
@@ -33,7 +34,7 @@ final class JobStates {
   static JobPostingView published(JobFixture f) {
     JobPostingView draft = f.draft();
     var requirements =
-        new ManageJobRequirementsService(f.store, f.change, f.clock())
+        new ManageJobRequirementsService(f.store, f.change, names -> java.util.Map.of(), f.clock())
             .execute(
                 new ManageJobRequirementsCommand(
                     f.owner,

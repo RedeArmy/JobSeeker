@@ -252,7 +252,7 @@ class FlagsAndReadsTest {
                 f.store, f.change, f.clock(), UUID::randomUUID, f.successions, f.successions)
             .execute(new CreateJobPostingCommand(f.owner, input));
     JobPostingView withRequirements =
-        new ManageJobRequirementsService(f.store, f.change, f.clock())
+        new ManageJobRequirementsService(f.store, f.change, names -> java.util.Map.of(), f.clock())
             .execute(
                 new ManageJobRequirementsCommand(
                     f.owner,
@@ -316,7 +316,7 @@ class FlagsAndReadsTest {
                 f.store, f.change, f.clock(), UUID::randomUUID, f.successions, f.successions)
             .execute(new CreateJobPostingCommand(f.owner, bare));
     JobPostingView withSkill =
-        new ManageJobRequirementsService(f.store, f.change, f.clock())
+        new ManageJobRequirementsService(f.store, f.change, names -> java.util.Map.of(), f.clock())
             .execute(
                 new ManageJobRequirementsCommand(
                     f.owner,

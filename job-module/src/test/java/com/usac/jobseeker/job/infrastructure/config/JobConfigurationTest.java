@@ -72,7 +72,12 @@ class JobConfigurationTest {
             config.getJobPostingUseCase(
                 postings, requirements, new AllowAll(), (u, o) -> {}, access, eligibility))
         .isNotNull();
-    assertThat(config.manageJobRequirementsUseCase(requirements, change)).isNotNull();
+    com.usac.jobseeker.job.application.support.SkillLinkPort skillLinks =
+        names -> java.util.Map.of();
+    assertThat(config.manageJobRequirementsUseCase(requirements, change, skillLinks)).isNotNull();
+    var relink = config.relinkJobRequirementsUseCase(requirements, skillLinks, (u, o) -> {});
+    assertThat(config.jobSkillTaxonomyRelinkConsumer(relink, 500).name())
+        .isEqualTo("job-relink-requirements");
     var gate =
         config.publishingGate(
             account -> RecruiterVerification.VERIFIED,

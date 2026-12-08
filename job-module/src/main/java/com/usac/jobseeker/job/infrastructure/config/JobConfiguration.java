@@ -13,6 +13,7 @@ import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
+import com.usac.jobseeker.job.application.support.SkillLinkPort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingService;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
@@ -49,6 +50,8 @@ import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJo
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsService;
+import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationService;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationUseCase;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSemanticRankingPort;
@@ -65,6 +68,7 @@ import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPost
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityService;
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
@@ -304,8 +308,23 @@ class JobConfiguration {
 
   @Bean
   ManageJobRequirementsUseCase manageJobRequirementsUseCase(
-      JdbcJobRequirementsRepository requirements, JobChange change) {
-    return new ManageJobRequirementsService(requirements, change, Clock.systemUTC());
+      JdbcJobRequirementsRepository requirements, JobChange change, SkillLinkPort skills) {
+    return new ManageJobRequirementsService(requirements, change, skills, Clock.systemUTC());
+  }
+
+  @Bean
+  RelinkJobRequirementsUseCase relinkJobRequirementsUseCase(
+      JdbcJobRequirementsRepository requirements,
+      SkillLinkPort skills,
+      UseCaseMetricsPort metrics) {
+    return new RelinkJobRequirementsService(requirements, skills, metrics);
+  }
+
+  @Bean
+  SkillTaxonomyRelinkConsumer jobSkillTaxonomyRelinkConsumer(
+      RelinkJobRequirementsUseCase relink,
+      @Value("${jobseeker.job.taxonomy.relink-batch-size:500}") int batchSize) {
+    return new SkillTaxonomyRelinkConsumer(relink, batchSize);
   }
 
   @Bean
