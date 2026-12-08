@@ -235,8 +235,9 @@ class SecurityConfiguration {
                   .permitAll()
                   .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error")
                   .permitAll()
-                  // La portada y el salto al registro son para quien aún no tiene sesión.
-                  .requestMatchers("/", "/registro")
+                  // La portada y el salto al registro son para quien aún no tiene sesión; los
+                  // créditos (atribución de ESCO, ADR-0019 D1) son públicos como la portada.
+                  .requestMatchers("/", "/registro", "/creditos")
                   .permitAll()
                   // La baja de un clic del correo (ADR-0022): la ficha firmada es la autorización.
                   .requestMatchers("/notificaciones/baja")
