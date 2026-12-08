@@ -53,6 +53,8 @@ class CandidateServicesTest {
           WorkAuthorizationsStorePort {
     CandidateProfile profile;
     CandidateCollections sets = CandidateCollections.empty();
+    java.util.Map<String, com.usac.jobseeker.cv.application.usecase.resolveskills.SkillLink>
+        skillLinks = java.util.Map.of();
 
     @Override
     public Optional<CandidateProfile> findByAccountId(AccountId accountId) {
@@ -83,7 +85,12 @@ class CandidateServicesTest {
     }
 
     @Override
-    public void replaceSkills(CandidateProfileId profileId, List<CandidateSkill> items) {
+    public void replaceSkills(
+        CandidateProfileId profileId,
+        List<CandidateSkill> items,
+        java.util.Map<String, com.usac.jobseeker.cv.application.usecase.resolveskills.SkillLink>
+            links) {
+      skillLinks = links;
       sets = new CandidateCollections(items, sets.languages(), sets.workAuthorizations());
     }
 
@@ -131,7 +138,7 @@ class CandidateServicesTest {
       new GetMyCandidateProfileService(
           db, db, a -> isCandidate, (useCase, outcome) -> metrics.add(useCase + ":" + outcome));
   private final ReplaceCandidateSkillsService skills =
-      new ReplaceCandidateSkillsService(db, change);
+      new ReplaceCandidateSkillsService(db, change, query -> java.util.Map.of());
   private final ReplaceCandidateLanguagesService languages =
       new ReplaceCandidateLanguagesService(db, change);
   private final ReplaceWorkAuthorizationsService authorizations =

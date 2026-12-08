@@ -45,6 +45,23 @@ class CvConfigurationTest {
     assertThat(config.getVisibleAvailabilityService(profiles, exclusions)).isNotNull();
   }
 
+  // ADR-0019: la taxonomía se arma con los idiomas configurados y el re-enlace con su tamaño de
+  // tanda.
+  @Test
+  void theTaxonomyUseCasesAreBuiltFromTheirAdapters() {
+    var properties = new SkillTaxonomyProperties(List.of("es", "en"), 250);
+    var repository = config.jdbcSkillTaxonomyRepository(jdbc);
+    var resolve = config.resolveSkillsUseCase(repository, (useCase, outcome) -> {});
+    var source = config.escoZipTaxonomySource(properties);
+
+    assertThat(source.localSeed().concepts()).isNotEmpty();
+    assertThat(config.importSkillTaxonomyUseCase(source, repository, event -> {}, (u, o) -> {}))
+        .isNotNull();
+    var relink = config.relinkCandidateSkillsUseCase(jdbc, resolve, (u, o) -> {});
+    assertThat(config.skillTaxonomyRelinkConsumer(relink, properties).name())
+        .isEqualTo("cv-relink-candidate-skills");
+  }
+
   @Test
   void theSnapshotUseCaseIsBuiltFromTheReadAdapters() {
     assertThat(

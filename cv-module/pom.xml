@@ -69,6 +69,12 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- Lector de los CSV de ESCO en la importación de la taxonomía (ADR-0019): sus etiquetas alternativas
+             llevan saltos de línea dentro de campos entrecomillados. La versión la fija el BOM de Spring Boot. -->
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-csv</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>

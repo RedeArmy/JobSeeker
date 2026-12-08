@@ -2,6 +2,8 @@ package com.usac.jobseeker.cv.application.usecase.replacecandidateskills;
 
 import com.usac.jobseeker.cv.application.support.CandidateChange;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.CandidateProfileView;
+import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsQuery;
+import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsUseCase;
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
 import com.usac.jobseeker.cv.domain.model.CandidateSkill;
 import java.util.HashSet;
@@ -20,10 +22,13 @@ public class ReplaceCandidateSkillsService implements ReplaceCandidateSkillsUseC
 
   private final CandidateSkillsStorePort items;
   private final CandidateChange change;
+  private final ResolveSkillsUseCase taxonomy;
 
-  public ReplaceCandidateSkillsService(CandidateSkillsStorePort items, CandidateChange change) {
+  public ReplaceCandidateSkillsService(
+      CandidateSkillsStorePort items, CandidateChange change, ResolveSkillsUseCase taxonomy) {
     this.items = Objects.requireNonNull(items, "items");
     this.change = Objects.requireNonNull(change, "change");
+    this.taxonomy = Objects.requireNonNull(taxonomy, "taxonomy");
   }
 
   @Override
@@ -39,6 +44,12 @@ public class ReplaceCandidateSkillsService implements ReplaceCandidateSkillsUseC
         c.expectedVersion(),
         ProfileUpdated.CHANGE_SKILLS,
         stored -> new HashSet<>(stored.skills()).equals(new HashSet<>(clean)),
-        profile -> items.replaceSkills(profile, clean));
+        // ADR-0019: el enlace se guarda junto al texto en la misma transacción; el texto no cambia.
+        profile ->
+            items.replaceSkills(
+                profile,
+                clean,
+                taxonomy.execute(
+                    new ResolveSkillsQuery(clean.stream().map(CandidateSkill::name).toList()))));
   }
 }

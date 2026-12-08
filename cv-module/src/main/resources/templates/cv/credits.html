@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Créditos · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+  <main>
+    <h1>Créditos</h1>
+    <h2>Clasificación de habilidades</h2>
+    <!-- Texto de atribución exigido por la Decisión 2011/833/UE (ADR-0019, control D1); va en inglés, tal cual. -->
+    <p lang="en">This service uses the ESCO classification of the European Commission.</p>
+    <p>
+      JobSeeker usa una <strong>versión modificada</strong> de ESCO: añade habilidades y etiquetas
+      propias (por ejemplo, nombres de herramientas que ESCO no incluye) y deja de usar algunas
+      etiquetas que llevarían a una habilidad equivocada. Esas adiciones y cambios son de JobSeeker,
+      no de la Comisión Europea.
+    </p>
+    <p th:if="${escoVersion != null}">
+      Versión de ESCO: <span th:text="${escoVersion}">v1.2.1</span>, importada el
+      <span th:text="${escoImportedOn}">01/01/2026</span>.
+    </p>
+    <p th:if="${escoVersion == null}">La clasificación aún no se ha importado en este entorno.</p>
+    <p><a href="/" th:href="@{/}">Volver al inicio</a></p>
+  </main>
+</body>
+</html>

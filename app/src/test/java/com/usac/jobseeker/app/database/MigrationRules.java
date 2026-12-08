@@ -241,6 +241,10 @@ final class MigrationRules {
         "candidate_work_authorizations",
         "candidate_skills",
         "candidate_languages",
+        "skills",
+        "skill_labels",
+        "skill_link_blocklist",
+        "skill_taxonomy_imports",
         "recruiter_templates",
         "branded_cv_exports");
     put(
