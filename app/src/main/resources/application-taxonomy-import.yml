@@ -1,0 +1,11 @@
+# Perfil del comando de importación de ESCO (ADR-0019, tdd/cv-module.md §10.9): importa, registra la
+# versión y sale; sin tareas planificadas (SchedulingConfiguration). El contexto web se arma igual,
+# porque la seguridad y los controladores dependen de él, pero escucha solo en el bucle local y en un
+# puerto libre, así que no compite con un servidor en marcha ni recibe tráfico.
+# Se lanza con scripts/import-esco.sh.
+server:
+  address: 127.0.0.1
+  port: 0
+spring:
+  main:
+    banner-mode: "off"
