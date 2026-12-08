@@ -1,12 +1,11 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.event;
 
+import com.usac.jobseeker.common.application.outbox.KeysetBatches;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
 import com.usac.jobseeker.cv.domain.event.SkillTaxonomyImported;
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsUseCase;
-import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkedRequirements;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,19 +38,17 @@ public class SkillTaxonomyRelinkConsumer implements OutboxEventConsumer {
 
   @Override
   public void consume(OutboxEvent event) {
-    UUID after = null;
-    int scanned = 0;
-    int changed = 0;
-    RelinkedRequirements batch;
-    do {
-      batch = relink.execute(new RelinkJobRequirementsCommand(after, batchSize));
-      after = batch.last();
-      scanned += batch.scanned();
-      changed += batch.changed();
-    } while (batch.scanned() == batchSize);
+    KeysetBatches.Batch total =
+        KeysetBatches.walk(
+            batchSize,
+            previous -> {
+              var done =
+                  relink.execute(new RelinkJobRequirementsCommand(previous.last(), batchSize));
+              return new KeysetBatches.Batch(done.last(), done.scanned(), done.changed());
+            });
     LOG.info(
         "event=job_requirements_relinked scanned={} changed={} Requisitos re-enlazados",
-        scanned,
-        changed);
+        total.scanned(),
+        total.changed());
   }
 }
