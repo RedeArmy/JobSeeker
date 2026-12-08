@@ -10,7 +10,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param publishing los topes de vacantes publicadas a la vez según la confianza (REQ-R-10)
  */
 @ConfigurationProperties("jobseeker.job")
-public record JobProperties(@DefaultValue Publishing publishing) {
+public record JobProperties(
+    @DefaultValue Publishing publishing, @DefaultValue Questions questions) {
 
   /**
    * @param unverifiedMaxPublished vacantes que puede tener publicadas una cuenta sin verificar: lo
@@ -20,4 +21,10 @@ public record JobProperties(@DefaultValue Publishing publishing) {
   public record Publishing(
       @DefaultValue("2") int unverifiedMaxPublished,
       @DefaultValue("100") int verifiedMaxPublished) {}
+
+  /**
+   * @param savedLimit preguntas guardadas por bolsa (BR-APPQ-12): una defensa contra el abuso, no
+   *     una regla de negocio
+   */
+  public record Questions(@DefaultValue("200") int savedLimit) {}
 }

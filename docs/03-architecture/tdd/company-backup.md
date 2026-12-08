@@ -47,7 +47,7 @@
 | `account.deletion_cancelled` | Devuelve lo traspasado por eliminación |
 | `account.anonymized` | Traspasa lo que quede por traspasar y cierra las publicadas restantes |
 | `company.member_left` (cuenta, empresa y quién era el respaldo) | Traspasa al respaldo si sigue siendo válido; si no, cierra las publicadas de esa empresa |
-| `company.member_joined` (cuenta y empresa; **diseño** del 08-dic-2026) | Pasa a la empresa las preguntas guardadas personales de la cuenta (BR-APPQ-12, `tdd/job-module.md` §10.9). Al anonimizar, `job` borra además las personales que queden |
+| `company.member_joined` (cuenta y empresa; construido el 08-dic-2026, al aprobar una pertenencia) | Pasa a la empresa las preguntas guardadas personales de la cuenta (BR-APPQ-12, `tdd/job-module.md` §10.9). Al anonimizar, `job` borra además las personales que queden |
 
 El consumidor es **de nivel disparado** (ADR-0016): para los tres primeros relee el estado de la cuenta en vez de fiarse del orden de llegada, así que un «pidió» que llega después de un «canceló» no traspasa nada. Cada paso es idempotente.
 

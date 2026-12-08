@@ -455,14 +455,16 @@ class AuthConfiguration {
       OperatorPolicyPort operators,
       JdbcCompanyRepository companies,
       CompanyDeparture departure,
+      DomainEventPublisherPort events,
       AuditPort audit,
       UseCaseMetricsPort metrics) {
     return new ReviewCompanyMembershipService(
         operators,
-        new ReviewCompanyMembershipService.Stores(companies, companies, departure),
+        new ReviewCompanyMembershipService.Stores(companies, companies, departure, events),
         audit,
         metrics,
-        Clock.systemUTC());
+        Clock.systemUTC(),
+        UUID::randomUUID);
   }
 
   @Bean

@@ -221,7 +221,7 @@ class AuthConfigurationTest {
             java.util.List.of(
                 configuration.requestCompanyMembershipUseCase(companies, recruiters, metrics),
                 configuration.reviewCompanyMembershipUseCase(
-                    account -> false, companies, departure, entry -> {}, metrics),
+                    account -> false, companies, departure, event -> {}, entry -> {}, metrics),
                 configuration.listPendingMembershipsUseCase(account -> false, companies),
                 configuration.leaveCompanyUseCase(departure, metrics),
                 configuration.getMyCompanyUseCase(companies, recruiters, eligibility),

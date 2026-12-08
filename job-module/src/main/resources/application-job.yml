@@ -8,3 +8,7 @@ jobseeker:
       # el tope. Valores iniciales, a calibrar con el uso real.
       unverified-max-published: 2
       verified-max-published: 100
+    questions:
+      # Preguntas guardadas por bolsa, de empresa o personal (BR-APPQ-12). Es una defensa contra el
+      # abuso, no una regla de negocio: una bolsa llena deja de admitir nuevas hasta que se quiten.
+      saved-limit: 200

@@ -82,7 +82,8 @@ class JobConfigurationTest {
         config.publishingGate(
             account -> RecruiterVerification.VERIFIED,
             postings,
-            new JobProperties(new JobProperties.Publishing(2, 100)));
+            new JobProperties(
+                new JobProperties.Publishing(2, 100), new JobProperties.Questions(200)));
     assertThat(config.transitionJobPostingUseCase(change, gate, entry -> {})).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();

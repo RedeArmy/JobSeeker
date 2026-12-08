@@ -4,6 +4,7 @@ import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.rules.FormatRules;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,6 +30,36 @@ public final class ApplicationQuestions {
   private static final String PARAMETER_SUFFIX = ".fieldParameter";
 
   private ApplicationQuestions() {}
+
+  /**
+   * Valida una pregunta suelta, sin su origen, con las mismas reglas que dentro de una vacante; las
+   * violaciones se nombran por su parte (`prompt`, `options`…), sin la posición.
+   */
+  public static ApplicationQuestion single(ApplicationQuestionDraft d) {
+    ApplicationQuestionDraft bare =
+        d == null
+            ? null
+            : new ApplicationQuestionDraft(
+                d.type(),
+                d.prompt(),
+                d.required(),
+                d.options(),
+                d.field(),
+                d.fieldParameter(),
+                d.mappingSource());
+    try {
+      return of(Collections.singletonList(bare)).getFirst();
+    } catch (ValidationFailedException e) {
+      throw new ValidationFailedException(
+          e.violations().stream()
+              .map(
+                  v ->
+                      new FieldViolation(
+                          v.field().replaceFirst("^questions\\[0\\]\\.?", ""), v.code()))
+              .map(v -> v.field().isEmpty() ? new FieldViolation("question", v.code()) : v)
+              .toList());
+    }
+  }
 
   /**
    * Valida cada pregunta y el conjunto; falla una sola vez con todas las violaciones. Que el origen

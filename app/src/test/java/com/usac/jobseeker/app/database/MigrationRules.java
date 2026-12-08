@@ -257,7 +257,8 @@ final class MigrationRules {
         "candidate_invitations",
         "job_posting_scheduled_transitions",
         "application_questions",
-        "standard_questions");
+        "standard_questions",
+        "saved_questions");
     put(
         owners,
         "matching",

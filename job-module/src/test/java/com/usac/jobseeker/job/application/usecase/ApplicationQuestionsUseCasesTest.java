@@ -14,6 +14,7 @@ import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsStorePort;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.QuestionOrigins;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsQuery;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsCommand;
@@ -40,6 +41,7 @@ class ApplicationQuestionsUseCasesTest {
   private final JobFixture f = new JobFixture();
   private final Questions store = new Questions();
   private final InMemoryStandardQuestions bank = new InMemoryStandardQuestions();
+  private final InMemorySavedQuestions saved = new InMemorySavedQuestions();
   private final Set<AccountId> pilot = new HashSet<>();
   private final FeatureFlagsPort flags =
       new FeatureFlagsPort() {
@@ -54,7 +56,8 @@ class ApplicationQuestionsUseCasesTest {
         }
       };
   private final ManageApplicationQuestionsService manage =
-      new ManageApplicationQuestionsService(store, bank, f.change, flags, f.clock());
+      new ManageApplicationQuestionsService(
+          store, new QuestionOrigins(bank, saved, f.successions), f.change, flags, f.clock());
   private final GetApplicationQuestionsService get =
       new GetApplicationQuestionsService(
           store, f.change, flags, (u, o) -> f.metrics.add(u + ":" + o));

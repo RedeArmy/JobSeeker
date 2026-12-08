@@ -13,6 +13,7 @@ import com.usac.jobseeker.job.application.support.OrphanedPostings;
 import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
+import com.usac.jobseeker.job.application.support.QuestionOrigins;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
 import com.usac.jobseeker.job.application.support.SkillLinkPort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
@@ -22,6 +23,8 @@ import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.Che
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityUseCase;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsService;
+import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
@@ -47,6 +50,8 @@ import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.L
 import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsService;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsService;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsService;
@@ -55,8 +60,12 @@ import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageE
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsService;
+import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsService;
 import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.movesavedquestionstocompany.MoveSavedQuestionsToCompanyService;
+import com.usac.jobseeker.job.application.usecase.movesavedquestionstocompany.MoveSavedQuestionsToCompanyUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsService;
@@ -77,6 +86,7 @@ import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPost
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityService;
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedQuestionsAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
@@ -85,6 +95,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPers
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcStandardQuestionsRepository;
 import java.time.Clock;
 import java.util.Optional;
@@ -274,12 +285,12 @@ class JobConfiguration {
   @Bean
   ManageApplicationQuestionsUseCase manageApplicationQuestionsUseCase(
       JdbcApplicationQuestionsRepository questions,
-      JdbcStandardQuestionsRepository standard,
+      QuestionOrigins origins,
       JobChange change,
       ObjectProvider<FeatureFlagsPort> flags) {
     return new ManageApplicationQuestionsService(
         questions,
-        standard,
+        origins,
         change,
         flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
         Clock.systemUTC());
@@ -293,6 +304,77 @@ class JobConfiguration {
       UseCaseMetricsPort metrics) {
     return new GetApplicationQuestionsService(
         questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), metrics);
+  }
+
+  // De dónde viene cada copia y qué bolsa de guardadas ve cada cuenta (BR-APPQ-11 y 12).
+  @Bean
+  QuestionOrigins questionOrigins(
+      JdbcStandardQuestionsRepository standard,
+      JdbcSavedQuestionsRepository saved,
+      SuccessionPort succession) {
+    return new QuestionOrigins(standard, saved, succession);
+  }
+
+  // Las preguntas guardadas (BR-APPQ-12): de la empresa activa o personales, con el máximo por
+  // bolsa de `jobseeker.job.questions.saved-limit`; siguen a su cuenta por los eventos de `auth`.
+  @Bean
+  JdbcSavedQuestionsRepository jdbcSavedQuestionsRepository(JdbcClient jdbc) {
+    return new JdbcSavedQuestionsRepository(jdbc);
+  }
+
+  @Bean
+  ListSavedQuestionsUseCase listSavedQuestionsUseCase(
+      JdbcSavedQuestionsRepository saved,
+      QuestionOrigins origins,
+      JobChange change,
+      ObjectProvider<FeatureFlagsPort> flags,
+      UseCaseMetricsPort metrics,
+      JobProperties properties) {
+    return new ListSavedQuestionsService(
+        saved,
+        origins,
+        change,
+        flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+        metrics,
+        properties.questions().savedLimit());
+  }
+
+  @Bean
+  ManageSavedQuestionsUseCase manageSavedQuestionsUseCase(
+      JdbcSavedQuestionsRepository saved,
+      QuestionOrigins origins,
+      JobChange change,
+      ObjectProvider<FeatureFlagsPort> flags,
+      AuditPort audit,
+      JobProperties properties) {
+    return new ManageSavedQuestionsService(
+        saved,
+        origins,
+        change,
+        new ManageSavedQuestionsService.Effects(
+            flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+            audit,
+            Clock.systemUTC(),
+            UUID::randomUUID),
+        properties.questions().savedLimit());
+  }
+
+  @Bean
+  MoveSavedQuestionsToCompanyUseCase moveSavedQuestionsToCompanyUseCase(
+      JdbcSavedQuestionsRepository saved, UseCaseMetricsPort metrics) {
+    return new MoveSavedQuestionsToCompanyService(saved, metrics);
+  }
+
+  @Bean
+  ErasePersonalSavedQuestionsUseCase erasePersonalSavedQuestionsUseCase(
+      JdbcSavedQuestionsRepository saved, UseCaseMetricsPort metrics) {
+    return new ErasePersonalSavedQuestionsService(saved, metrics);
+  }
+
+  @Bean
+  SavedQuestionsAccountEventsConsumer savedQuestionsAccountEventsConsumer(
+      MoveSavedQuestionsToCompanyUseCase move, ErasePersonalSavedQuestionsUseCase erase) {
+    return new SavedQuestionsAccountEventsConsumer(move, erase);
   }
 
   // La bolsa estándar (BR-APPQ-10): la leen los reclutadores y la mantienen los operadores, que
