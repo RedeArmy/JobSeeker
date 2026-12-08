@@ -1,9 +1,7 @@
 package com.usac.jobseeker.matching.domain.service;
 
-import java.text.Normalizer;
+import com.usac.jobseeker.common.domain.rules.SkillNames;
 import java.util.List;
-import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Los catálogos cerrados que ordenan los niveles de formación e idioma, y la normalización de
@@ -17,8 +15,6 @@ final class ScoreCatalogs {
           "SECONDARY", "TECHNICAL", "BACHELOR", "POSTGRAD_SPECIALIZATION", "MASTERS", "DOCTORATE");
   private static final List<String> PROFICIENCY =
       List.of("A1", "A2", "B1", "B2", "C1", "C2", "NATIVE");
-  private static final Pattern MARKS = Pattern.compile("\\p{M}+");
-  private static final Pattern NOT_A_NAME_CHARACTER = Pattern.compile("[^a-z0-9+#]+");
 
   private ScoreCatalogs() {}
 
@@ -42,16 +38,10 @@ final class ScoreCatalogs {
   }
 
   /**
-   * La clave con que se comparan nombres escritos por personas: sin mayúsculas, acentos ni
-   * puntuación, para que «Node.js», «node js» y «NODEJS» no sean tres habilidades. Sigue siendo
-   * coincidencia por texto: la normalización por taxonomía es TD-038 (ADR-0019).
+   * La clave con que se comparan nombres escritos por personas. Es la de `common` porque el enlace
+   * a la taxonomía de `cv` usa la misma (ADR-0019): las dos no pueden divergir.
    */
   static String nameKey(String raw) {
-    if (raw == null) {
-      return "";
-    }
-    String lower = Normalizer.normalize(raw.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-    String plain = MARKS.matcher(lower).replaceAll("");
-    return NOT_A_NAME_CHARACTER.matcher(plain).replaceAll("");
+    return SkillNames.key(raw);
   }
 }
