@@ -734,7 +734,9 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 | position | int | NOT NULL DEFAULT 0 | Orden de despliegue del formulario de postulación |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación |
 
-> **Diseño del 08-dic-2026 (TDD de `job` §10.9).** Se añaden `origin_kind` (`STANDARD`, `SAVED` o nulo) y `origin_id` (sin clave foránea: la bolsa se puede retirar y la copia sigue, BR-APPQ-11). Hay un `CHECK` por tipo: las preguntas de opción sin vínculo llevan de 2 a 10 opciones, y una vinculada no lleva opciones, porque las toma del catálogo del campo (BR-APPQ-14). También se añade `uq_aq_position (job_posting_id, position)`; el conjunto se reemplaza entero con la versión de la vacante.
+> **Construida el 08-dic-2026 (TDD de `job` §10.9, sub-paso 1)** con `question_type`, `profile_field` y `field_parameter` como nombres de columna, y `mapping_source` nulo si no hay vínculo (`ck_aq_link` exige que vayan juntos). `FILE_UPLOAD` entra en el `CHECK` con el sub-paso 6.
+
+> **Diseño del 08-dic-2026 (TDD de `job` §10.9), con las bolsas.** Se añaden `origin_kind` (`STANDARD`, `SAVED` o nulo) y `origin_id` (sin clave foránea: la bolsa se puede retirar y la copia sigue, BR-APPQ-11). Hay un `CHECK` por tipo: las preguntas de opción sin vínculo llevan de 2 a 10 opciones, y una vinculada no lleva opciones, porque las toma del catálogo del campo (BR-APPQ-14). También se añade `uq_aq_position (job_posting_id, position)`; el conjunto se reemplaza entero con la versión de la vacante.
 
 ### 4.15.1 `standard_questions` y `saved_questions` (contexto `job`)
 

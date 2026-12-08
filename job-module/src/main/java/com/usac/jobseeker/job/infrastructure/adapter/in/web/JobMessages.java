@@ -13,6 +13,13 @@ final class JobMessages {
   private static final Pattern RULE =
       Pattern.compile("^rules(?:\\[\\d+])?(?:\\.\\w+)?(?:\\[\\d+])?$");
 
+  private static final Pattern QUESTION_FIELD =
+      Pattern.compile("^questions(?:\\[\\d+])?(?:\\.(\\w+))?(?:\\[\\d+])?$");
+
+  private static final String OPTIONS = "options";
+  private static final String TOO_MANY = "TOO_MANY";
+  private static final String FIELD_NOT_FOR_TYPE = "FIELD_NOT_FOR_TYPE";
+  private static final String INVALID = "no es válido.";
   private static final String NEEDED_TO_PUBLISH = "REQUIRED_TO_PUBLISH";
   private static final String REPEATED = "DUPLICATE";
   private static final String SEARCH_TEXT = "q";
@@ -31,16 +38,26 @@ final class JobMessages {
 
   private static final Map<String, String> RULES =
       Map.of(
-          "REQUIRED", "es obligatorio.",
-          "TOO_LONG", "es demasiado largo.",
-          "TOO_MANY", "tiene demasiados elementos.",
-          "OUT_OF_RANGE", "está fuera del rango permitido.",
-          "INVALID_CHARACTERS", "contiene caracteres que no se permiten.",
-          "INVALID_COUNTRY", "no es un código de país válido (por ejemplo GT).",
-          "INVALID_LANGUAGE", "no es un código de idioma válido (por ejemplo es).",
-          "INVALID_CURRENCY", "no es una moneda válida (por ejemplo USD).",
-          "RANGE_INVERTED", "no puede ser menor que el mínimo.",
-          "TOO_MANY_DECIMALS", "admite como mucho dos decimales.");
+          "REQUIRED",
+          "es obligatorio.",
+          "TOO_LONG",
+          "es demasiado largo.",
+          TOO_MANY,
+          "tiene demasiados elementos.",
+          "OUT_OF_RANGE",
+          "está fuera del rango permitido.",
+          "INVALID_CHARACTERS",
+          "contiene caracteres que no se permiten.",
+          "INVALID_COUNTRY",
+          "no es un código de país válido (por ejemplo GT).",
+          "INVALID_LANGUAGE",
+          "no es un código de idioma válido (por ejemplo es).",
+          "INVALID_CURRENCY",
+          "no es una moneda válida (por ejemplo USD).",
+          "RANGE_INVERTED",
+          "no puede ser menor que el mínimo.",
+          "TOO_MANY_DECIMALS",
+          "admite como mucho dos decimales.");
 
   private JobMessages() {}
 
@@ -60,6 +77,48 @@ final class JobMessages {
     };
   }
 
+  // BR-APPQ-01 a 03 y 14: el formulario de postulación, dicho por la parte de la pregunta que
+  // falla.
+  private static String question(String part, String code) {
+    boolean options = OPTIONS.equals(part);
+    return switch (code) {
+      case REPEATED ->
+          options
+              ? "Una pregunta repite una opción."
+              : "Esa pregunta ya está en el formulario, o ya hay otra que se prellena con el mismo"
+                  + " dato.";
+      case "TYPE_NOT_FOR_FIELD" ->
+          "Una pregunta que se prellena desde el perfil toma el tipo de ese dato.";
+      case FIELD_NOT_FOR_TYPE ->
+          options
+              ? "Solo las preguntas de opción sin vínculo llevan opciones propias."
+              : "La pregunta trae un dato que no corresponde a su tipo o al dato del perfil.";
+      case TOO_MANY, "REQUIRED" -> sizeOf(part, code);
+      default -> questionPart(part) + " " + RULES.getOrDefault(code, INVALID);
+    };
+  }
+
+  // Falta o sobra algo: opciones de una pregunta, preguntas de la vacante o una parte concreta.
+  private static String sizeOf(String part, String code) {
+    if (OPTIONS.equals(part)) {
+      return "Una pregunta de opción lleva de 2 a 10 opciones distintas, una por línea.";
+    }
+    if (part == null && TOO_MANY.equals(code)) {
+      return "Una vacante admite como mucho 20 preguntas.";
+    }
+    return questionPart(part) + " " + RULES.getOrDefault(code, INVALID);
+  }
+
+  private static String questionPart(String part) {
+    return switch (part == null ? "" : part) {
+      case "prompt" -> "El texto de la pregunta";
+      case "type" -> "El tipo de la pregunta";
+      case OPTIONS -> "Una opción";
+      case "fieldParameter" -> "Lo que completa el dato del perfil (habilidad, idioma o país)";
+      default -> "La pregunta";
+    };
+  }
+
   private static String one(FieldViolation v) {
     // BR-JOB-02: sin una habilidad o una formación no se puede calcular la compatibilidad.
     if (NEEDED_TO_PUBLISH.equals(v.code())) {
@@ -68,21 +127,23 @@ final class JobMessages {
     if (REQUIREMENT.matcher(v.field()).matches()) {
       return REPEATED.equals(v.code())
           ? "Ese requisito ya está en la lista."
-          : "El requisito " + RULES.getOrDefault(v.code(), "no es válido.");
+          : "El requisito " + RULES.getOrDefault(v.code(), INVALID);
     }
     if (RULE.matcher(v.field()).matches()) {
       return switch (v.code()) {
         case REPEATED -> "Esa regla ya está en la lista (solo una por tipo, o por idioma).";
-        case "TOO_MANY" -> "Una vacante admite como mucho 20 reglas.";
-        case "FIELD_NOT_FOR_TYPE" -> "La regla trae un dato que no corresponde a su tipo.";
+        case TOO_MANY -> "Una vacante admite como mucho 20 reglas.";
+        case FIELD_NOT_FOR_TYPE -> "La regla trae un dato que no corresponde a su tipo.";
         default -> "La regla " + RULES.getOrDefault(v.code(), "no es válida.");
       };
+    }
+    var question = QUESTION_FIELD.matcher(v.field());
+    if (question.matches()) {
+      return question(question.group(1), v.code());
     }
     if (SEARCH_TEXT.equals(v.field())) {
       return "La búsqueda es demasiado larga o tiene caracteres que no se permiten.";
     }
-    return FIELDS.getOrDefault(v.field(), "El dato")
-        + " "
-        + RULES.getOrDefault(v.code(), "no es válido.");
+    return FIELDS.getOrDefault(v.field(), "El dato") + " " + RULES.getOrDefault(v.code(), INVALID);
   }
 }

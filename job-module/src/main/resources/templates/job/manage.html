@@ -271,6 +271,67 @@
       </section>
 
       <section>
+        <h2>Preguntas de postulación</h2>
+        <!-- BR-APPQ-08: informan al reclutador; su contenido nunca impide postular. -->
+        <p class="hint">Se le hacen al candidato al postular. Su respuesta nunca le impide postular; una obligatoria solo debe tener respuesta. Las que se prellenan desde el perfil le llegan ya respondidas para que las confirme.</p>
+        <p th:if="${questions.isEmpty()}">La vacante no hace preguntas: se postula con un clic.</p>
+        <ol class="card-list">
+          <li class="card" th:each="q, i : ${questions}">
+            <span th:text="${q.prompt()}">¿Por qué te interesa?</span>
+            <span class="badge" th:text="${q.type()}">Texto libre</span>
+            <span class="badge" th:if="${q.required()}">obligatoria</span>
+            <span class="hint" th:if="${q.prefilledFrom() != null}" th:text="|Se prellena con ${q.prefilledFrom()}|">Se prellena con años de experiencia</span>
+            <span class="hint" th:unless="${q.options().isEmpty()}" th:text="|Opciones: ${#strings.listJoin(q.options(), ' · ')}|">Opciones: Ya · En un mes</span>
+            <th:block th:if="${questionsConfigurable and job.editable()}">
+              <button type="button" th:if="${i.index > 0}"
+                      th:attr="hx-put=@{/app/jobs/{id}/questions/{position}/up(id=${job.id()}, position=${i.index}, version=${job.version()})}"
+                      hx-target="#job-content" hx-swap="outerHTML">Subir</button>
+              <button type="button"
+                      th:attr="hx-delete=@{/app/jobs/{id}/questions/{position}(id=${job.id()}, position=${i.index}, version=${job.version()})}"
+                      hx-target="#job-content" hx-swap="outerHTML">Quitar</button>
+            </th:block>
+          </li>
+        </ol>
+        <!-- ADR-0033: mientras la bandera esté apagada para la cuenta, se ven pero no se cambian. -->
+        <p class="hint" th:unless="${questionsConfigurable}">Configurar preguntas todavía no está disponible para tu cuenta.</p>
+        <p class="hint" th:if="${questionsConfigurable and questionsFull}">La vacante ya tiene el máximo de 20 preguntas.</p>
+        <th:block th:if="${questionsConfigurable and job.editable() and !questionsFull}">
+          <details>
+            <summary>Pregunta propia</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/questions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Pregunta <textarea name="prompt" maxlength="500" rows="2" required></textarea></label>
+              <label>Tipo de respuesta
+                <select name="type">
+                  <option th:each="t : ${questionTypes}" th:value="${t.key}" th:text="${t.value}">Texto libre</option>
+                </select>
+              </label>
+              <label>Opciones, una por línea (solo para «Una opción» o «Varias opciones», de 2 a 10)
+                <textarea name="options" rows="4"></textarea></label>
+              <label><input type="checkbox" name="required" value="true"/> Obligatoria</label>
+              <button type="submit">Añadir pregunta</button>
+            </form>
+          </details>
+          <details>
+            <summary>Pregunta que se prellena desde el perfil</summary>
+            <!-- BR-APPQ-03/14: el dato del perfil fija el tipo y las opciones de la respuesta. -->
+            <form th:attr="hx-post=@{/app/jobs/{id}/questions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Pregunta <textarea name="prompt" maxlength="500" rows="2" required></textarea></label>
+              <label>Dato del perfil
+                <select name="field">
+                  <option th:each="f : ${profileFields}" th:value="${f.key}" th:text="${f.value}">Años de experiencia</option>
+                </select>
+              </label>
+              <label>Habilidad, idioma o país, si el dato lo pide <input type="text" name="fieldParameter" maxlength="100"/></label>
+              <label><input type="checkbox" name="required" value="true"/> Obligatoria</label>
+              <button type="submit">Añadir pregunta</button>
+            </form>
+          </details>
+        </th:block>
+      </section>
+
+      <section>
         <h2>Invitaciones directas</h2>
         <!-- BR-ELIG-09/10: se invita desde la lista de sugeridos; salta todas las reglas para esa persona. -->
         <p class="hint">Un candidato invitado puede ver y postular a esta vacante aunque no cumpla las reglas. Se invita desde <a th:href="@{/app/jobs/{id}/suggestions(id=${job.id()})}">los candidatos sugeridos</a>.</p>

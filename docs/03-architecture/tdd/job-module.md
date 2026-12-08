@@ -379,12 +379,22 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 
 | Sub-paso | Entrega |
 |---|---|
-| 1 | Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera |
+| 1 | ✅ Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera (08-dic-2026, ver abajo) |
 | 2 | Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador |
 | 3 | Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor |
 | 4 | `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6) |
 | 5 | La sugerencia del vínculo (`matching` implementa el puerto) |
 | 6 | Carga de archivo para preguntas y follow-ups (ADR-0021), que hoy ninguno de los dos admite |
+
+**Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
+
+- **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto.
+- **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común.
+- **`mapping_source` es nulo sin vínculo.** `data-model.md` lo pedía `NOT NULL DEFAULT 'MANUAL'`, pero un origen sin vínculo no significa nada; `ck_aq_link` exige que vayan juntos.
+- **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` no está en el `CHECK` hasta el sub-paso 6.
+- **El tipo de una vinculada se puede omitir.** Lo pone el campo; uno distinto es `400 TYPE_NOT_FOR_FIELD`. También son `400` la misma pregunta dos veces y dos preguntas por el mismo dato del perfil (`DUPLICATE`).
+- **La bandera.** Con ella apagada para la cuenta, `PUT` es `404` y la pantalla muestra las preguntas sin poder cambiarlas. `GET` dice si se pueden cambiar (`configurable`).
+- **Pantalla.** La sección está en `/app/jobs/{id}/manage`, con dos formularios: «Pregunta propia» (una opción por línea) y «Pregunta que se prellena desde el perfil». Cada pregunta tiene «Subir» y «Quitar». Las rutas son `POST /app/jobs/{id}/questions`, `PUT …/{posición}/up` y `DELETE …/{posición}`. El armado de la pantalla pasó a `ManagePage`, que comparten el controlador de gestión y el de preguntas, para que cada cambio repinte la pantalla entera con la versión nueva.
 
 ## 11. Decisiones abiertas
 
