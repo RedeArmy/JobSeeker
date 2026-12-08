@@ -486,24 +486,21 @@ def emit_config(rows, model, folds, seed, min_pairs, min_vacancies, max_ece):
 # Cobertura de ESCO
 # ---------------------------------------------------------------------------
 
-_SYMBOLS = {"+": " plus ", "#": " sharp "}
-
-
 def normalize(text):
-    """Forma normalizada de una habilidad: minúsculas, sin acentos, símbolos con significado
-    deletreados (c++ no puede igualar a c) y sin otra puntuación (ADR-0019, decisión 5)."""
-    decomposed = unicodedata.normalize("NFKD", text)
+    """Clave de una habilidad, la misma que `common.domain.rules.SkillNames.key` de la aplicación:
+    minúsculas, sin acentos (NFD sin marcas) y solo `[a-z0-9+#]`, así que c, c++ y c# no se
+    confunden y «Node.js» vale lo que «nodejs» (tdd/cv-module.md §10.9). Si una cambia, cambian
+    las dos, o la cobertura medida aquí no sería la que enlaza la aplicación."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    lowered = stripped.lower()
-    for symbol, word in _SYMBOLS.items():
-        lowered = lowered.replace(symbol, word)
-    lowered = re.sub(r"[^a-z0-9]+", " ", lowered)
-    return re.sub(r"\s+", " ", lowered).strip()
+    return re.sub(r"[^a-z0-9+#]", "", stripped)
 
 
 def read_esco(path):
-    """Lee un CSV de habilidades de ESCO: conceptUri, preferredLabel, altLabels, hiddenLabels.
-    Devuelve etiqueta normalizada -> conjunto de conceptos que la tienen."""
+    """Lee un CSV de habilidades de ESCO: conceptUri, preferredLabel, altLabels. Devuelve etiqueta
+    normalizada -> conjunto de conceptos que la tienen. Las etiquetas ocultas (hiddenLabels) no
+    cuentan: la aplicación nunca enlaza por ellas, porque incluyen casos más concretos y errores de
+    escritura (control D4)."""
     index = defaultdict(set)
     concepts = set()
     with open(path, newline="", encoding="utf-8") as handle:
@@ -515,8 +512,7 @@ def read_esco(path):
             uri = raw["conceptUri"]
             concepts.add(uri)
             labels = [raw["preferredLabel"]]
-            for column in ("altLabels", "hiddenLabels"):
-                labels.extend(re.split(r"[\n|]", raw.get(column) or ""))
+            labels.extend(re.split(r"[\n|]", raw.get("altLabels") or ""))
             for label in labels:
                 key = normalize(label)
                 if key:
@@ -640,7 +636,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     cov = sub.add_parser("coverage", help="cobertura de ESCO sobre un archivo de habilidades")
-    cov.add_argument("--esco", required=True, help="CSV de habilidades de ESCO (conceptUri, preferredLabel, altLabels, hiddenLabels)")
+    cov.add_argument("--esco", required=True, help="CSV de habilidades de ESCO (conceptUri, preferredLabel, altLabels; hiddenLabels se ignora)")
     cov.add_argument("--skills", required=True, help="CSV con la columna `skill` y, opcional, `source_id`")
     cov.add_argument("--top", type=int, default=30)
     cal = sub.add_parser("calibrate", help="calibración y ranking sobre pares etiquetados")

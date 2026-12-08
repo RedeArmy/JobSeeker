@@ -237,6 +237,7 @@ class CoverageTest(unittest.TestCase):
         ("http://example.test/s/5", "gestionar presupuestos", "proyectos", ""),
         ("http://example.test/s/6", "programar en C", "c", ""),
         ("http://example.test/s/7", "programar en C++", "c++", ""),
+        ("http://example.test/s/8", "marcos de JavaScript", "", "React\nVue.js"),
     ]
 
     def build_index(self):
@@ -249,22 +250,24 @@ class CoverageTest(unittest.TestCase):
                 writer.writerows(self.ESCO)
             return me.read_esco(path)
 
+    # La misma clave que SkillNames.key de la aplicación (common/.../SkillNamesTest).
     def test_normalization_keeps_c_and_cpp_and_csharp_apart(self):
-        self.assertEqual(me.normalize("C++"), "c plus plus")
-        self.assertEqual(me.normalize("C#"), "c sharp")
+        self.assertEqual(me.normalize("C++"), "c++")
+        self.assertEqual(me.normalize("C#"), "c#")
         self.assertEqual(me.normalize("  C "), "c")
         self.assertNotEqual(me.normalize("C"), me.normalize("C++"))
 
     def test_normalization_strips_accents_case_and_punctuation(self):
-        self.assertEqual(me.normalize("Programación  Python"), "programacion python")
-        self.assertEqual(me.normalize("Node.js"), "node js")
-        self.assertEqual(me.normalize("INGLÉS (avanzado)"), "ingles avanzado")
+        self.assertEqual(me.normalize("Programación  Python"), "programacionpython")
+        self.assertEqual(me.normalize("Node.js"), "nodejs")
+        self.assertEqual(me.normalize("INGLÉS (avanzado)"), "inglesavanzado")
 
-    def test_the_index_counts_concepts_and_loads_every_kind_of_label(self):
+    def test_the_index_counts_concepts_and_ignores_hidden_labels(self):
         index, concepts = self.build_index()
-        self.assertEqual(concepts, 7)
-        self.assertIn("programacion en python", index)
-        self.assertIn("usar python", index)
+        self.assertEqual(concepts, 8)
+        self.assertIn("programacionenpython", index)
+        self.assertIn("usarpython", index)
+        self.assertNotIn("react", index)
 
     def test_a_label_of_one_concept_is_unique(self):
         index, _ = self.build_index()
