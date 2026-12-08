@@ -26,8 +26,11 @@ limpiar() {
 }
 trap limpiar EXIT
 
+# La misma imagen y digest que docker-compose.yml (ADR-0028): la etiqueta suelta `pg17` cambió
+# de versión de pgvector sin aviso.
+imagen_db="pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd"
 docker run -d --name "$contenedor" -e POSTGRES_USER=jobseeker -e POSTGRES_PASSWORD=smoke \
-  -e POSTGRES_DB=jobseeker -p "127.0.0.1:${puerto_db}:5432" pgvector/pgvector:pg17 >/dev/null
+  -e POSTGRES_DB=jobseeker -p "127.0.0.1:${puerto_db}:5432" "$imagen_db" >/dev/null
 for _ in $(seq 1 30); do
   docker exec "$contenedor" pg_isready -U jobseeker >/dev/null 2>&1 && break
   sleep 1
