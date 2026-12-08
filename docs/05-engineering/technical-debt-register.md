@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.44 — TD-061 resuelta; experiencia relevante de TD-038 |
+| **Versión** | 1.45 — TD-026 resuelta (taxonomía ESCO enlazada); TD-038 se acota a comparar por concepto |
 | **Fecha** | 4 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -46,17 +46,17 @@ Este registro **no** reemplaza a los ADR (que fijan decisiones) ni a las notas d
 
 ## 4. Tablero
 
-Corte: 4-dic-2026.
+Corte: 8-dic-2026.
 
 | Severidad | Abiertas o planificadas |
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 5 |
-| S3 Media | 8 |
-| S4 Baja | 4 |
-| **Total** | **17** |
+| S3 Media | 7 |
+| S4 Baja | 3 |
+| **Total** | **15** |
 
-- **Abiertas:** 9 · **Planificadas:** 8 · **Resueltas:** 69 · **Aceptadas:** 7.
+- **Abiertas:** 9 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -70,7 +70,6 @@ Corte: 4-dic-2026.
 | TD-027 | Nombres fuera de las listas y decisión sobre las descripciones (los nombres frecuentes ya se redactan, TD-R47) | Privacidad | S4 | M | Medida | Abierta | Protocolo de 300 pares (TD-037) |
 | TD-029 | La latencia de `embedentity` no está medida: la VM de desarrollo no expone AVX2 | Operación | S3 | S | Leída | Abierta | Hardware con AVX2 disponible (ADR-0026); el instrumento ya existe |
 | TD-048 | El pipeline ordena en memoria con un tope de 1 000 postulaciones por vacante | Rendimiento | S4 | M | Leída | Abierta | Una vacante con más de 1 000 postulaciones, o el pipeline medido por encima de 1 s |
-| TD-026 | Habilidades sin enlace a la taxonomía | Dominio | S4 | L | Medida | Planificada | Sub-paso de enlazado de ADR-0019 |
 | TD-052 | Textos legales sin revisar: la aceptación está construida pero no se exige | Cumplimiento | S2 | S | Leída | Planificada | Revisión legal de `docs/06-operational/`; antes de usuarios reales |
 | TD-057 | La Secret Key de borrado no está creada en ningún entorno real | Operación | S2 | S | Leída | Planificada | Al crear *staging* y producción (ADR-0026) |
 | TD-058 | La parte semántica de la búsqueda no está calibrada ni medida con Ollama | Rendimiento | S3 | M | Leída | Abierta | Hardware con AVX2 y el protocolo de 300 pares |
@@ -78,7 +77,7 @@ Corte: 4-dic-2026.
 | TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
 | TD-063 | NFR-SCAL-01 (100 personas a la vez) sin verificar fuera de la VM de desarrollo | Rendimiento | S3 | S | Medida | Abierta | El servidor real (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
-| TD-038 | Taxonomía de habilidades (los aliases y la experiencia relevante ya están) | Dominio | S3 | M | Leída | Planificada | ADR-0019 implementado en `cv` |
+| TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
 
 ### Fichas
@@ -159,17 +158,6 @@ Corte: 4-dic-2026.
 - **Criterio de cierre:** textos revisados publicados y sus versiones configuradas en producción.
 - **Referencias:** `docs/06-operational/`, `docs/03-architecture/tdd/account-lifecycle.md` §9
 
-#### TD-026 — Habilidades sin enlace a la taxonomía
-
-**Dominio** · **S4 Baja** · esfuerzo **L** · confianza **Medida** · **Planificada**
-
-- **Evidencia:** `candidate_skills` guarda solo el texto escrito. La columna `skill_id` existe desde `V20261123130000`, pero siempre está vacía: nada la escribe hasta el enlazado de ADR-0019 (corregido el 27-nov-2026; antes decía que la columna no existía).
-- **Interés (qué cuesta no pagarla):** La dimensión de habilidades de `matching` compara por embedding en lugar de por identificador.
-- **Disparador:** Sub-paso de enlazado de ADR-0019.
-- **Remediación propuesta:** Enlazado en tres pasos de ADR-0019 con sus controles D1–D4.
-- **Criterio de cierre:** Controles D1–D4 verificados.
-- **Referencias:** `docs/03-architecture/adr/0019-skills-taxonomy-and-normalization.md`
-
 #### TD-063 — NFR-SCAL-01 sin verificar fuera de la VM de desarrollo
 
 **Rendimiento** · **S3 Media** · esfuerzo **S** · confianza **Medida** · **Abierta**
@@ -237,16 +225,16 @@ Corte: 4-dic-2026.
 - **Criterio de cierre:** Parámetros ajustados y archivados, precisión con intervalo de confianza sobre la reserva, y `calibrated: true` en producción.
 - **Referencias:** ADR-0017 decisiones 5 y 12; ADR-0030; `12-lectura-por-lotes-y-persistencia-del-puntaje.md` §5; `scripts/eval/README.md`
 
-#### TD-038 — Taxonomía de habilidades (los aliases y la experiencia relevante ya están)
+#### TD-038 — El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía
 
 **Dominio** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Planificada**
 
-- **Evidencia:** Los **aliases** de habilidades inequívocos ya se comparan como la misma (36 grupos: «JS» y «JavaScript», «k8s» y «Kubernetes»; TD-R32). Falta la taxonomía del ADR-0019: enlazar cada habilidad a un concepto (ESCO, con atribución obligatoria) y el escalón de embeddings calibrado. La **experiencia relevante** ya está (`tdd/matching-module.md` §15, código del algoritmo 3): cada experiencia se embebe aparte y su coseno con la vacante pondera sus años entre dos umbrales provisionales por modelo (0,40 y 0,65 para `qwen3-embedding:0.6b`), que entran en el *hash* de la calibración; los umbrales se fijan con el protocolo de 300 pares (TD-037). Falta comprobar en la ejecución nocturna con el modelo real que no empeora el orden del conjunto dorado (la prueba ya lo exige).
-- **Interés (qué cuesta no pagarla):** Sinónimos fuera de los grupos siguen sin coincidir.
-- **Disparador:** ADR-0019 implementado en `cv` (descarga del *dataset* con su licencia e importación).
-- **Remediación propuesta:** Enlazar habilidades a conceptos y comparar por identificador (los aliases pasan a ser las habilidades locales sembradas).
-- **Criterio de cierre:** Sinónimos conocidos cubren el mismo requisito, y la ejecución nocturna con el modelo real pasa con la experiencia ponderada.
-- **Referencias:** ADR-0019; `12-lectura-por-lotes-y-persistencia-del-puntaje.md` §4
+- **Evidencia:** Desde TD-R71 cada habilidad del candidato y cada requisito de habilidad guardan su enlace a un concepto de ESCO (o local) cuando la etiqueta es exacta e inequívoca, pero el puntaje lo ignora a propósito (decisión del responsable, 08-dic-2026): sigue comparando por `SkillNames.key` más los 36 grupos de alias (TD-R32). Algunas etiquetas de ESCO llevan a conceptos más amplios (hallazgo de la importación real, `tdd/cv-module.md` §10.9), así que comparar por concepto sin medirlo podría juntar lo que no es igual. Tampoco existe el escalón de embeddings del ADR-0019 (control D3), que necesita umbrales calibrados. La **experiencia relevante** ya está (`tdd/matching-module.md` §15, código del algoritmo 3), con umbrales provisionales que se fijan con TD-037.
+- **Interés (qué cuesta no pagarla):** Sinónimos fuera de los grupos de alias siguen sin coincidir en el puntaje aunque ya estén enlazados al mismo concepto.
+- **Disparador:** Pares etiquetados de TD-037 disponibles para medir el efecto.
+- **Remediación propuesta:** Comparar por concepto cuando ambos lados están enlazados (con la semilla local en lugar de `SkillAliases`), medir con el conjunto dorado y la ejecución nocturna que no empeora el orden, y construir el escalón 2 con su control D3.
+- **Criterio de cierre:** Sinónimos conocidos cubren el mismo requisito, el orden del conjunto dorado no empeora, y la ejecución nocturna con el modelo real pasa con la experiencia ponderada.
+- **Referencias:** ADR-0019; `tdd/cv-module.md` §10.9; `12-lectura-por-lotes-y-persistencia-del-puntaje.md` §4
 
 #### TD-049 — Fin de soporte de Spring Boot 4.2 (31-dic-2027)
 
@@ -333,14 +321,15 @@ Corte: 4-dic-2026.
 | TD-R68 | Los sugeridos no usaban el índice HNSW con 10 000 perfiles y la búsqueda semántica podía perder resultados (TD-062) | Rendimiento | S3 | 2026-12-03 | Rama `feat/load-tests` | Hallado por la primera prueba de carga: la estimación de costo de pgvector no es monótona en `ef_search` (con 10 000 perfiles, 150–201 y 1 000 recorrían la tabla). `nearestDiscoverable` y `nearestPublished` toman siempre el índice con `enable_sort = off` local a la transacción (se restaura tras la consulta) y abren una transacción propia si el llamador no la tiene; la búsqueda gana además el escaneo iterativo y `ef_search` no menor que lo pedido, sin los cuales por el índice devolvía 40 de 100 vacantes. Pruebas con `EXPLAIN` de la consulta real para `ef_search` de 1 a 1 000, control negativo y página completa. Recall@200 con 10 000 perfiles: 0,969 (antes exacto por el recorrido); a 100 personas, sugeridos p95 3,73 → 1,61 s y búsqueda 2,26 → 1,01 s (`load-testing.md` §4.2). |
 | TD-R69 | Suite de pruebas con demasiados contextos de Spring (TD-017) | Pruebas | S3 | 2026-12-04 | Rama `test/reduce-spring-contexts` | De 21 contextos a 11, contados por los arranques en un `mvn verify` completo (3 083 pruebas, todas en verde). Tres bases nuevas sobre `SharedIssuerIntegrationTest`, cada una con la unión de configuraciones inocuas para su grupo: `RateLimitedIntegrationTest` (todas las políticas acotadas a la vez; cada prueba usa sus propias cuentas e IP), `ManualOutboxIntegrationTest` (sin planificador de la bandeja, con Mailpit, un Ollama falso y el receptor de webhooks configurado; une bandeja, migraciones, avisos, embeddings, eventos de `cv` y webhook) y `ApiChainIntegrationTest` (rutas de prueba y origen CORS). El espía de la resolución del actor pasa a la base común; la seguridad web y las preferencias usan el emisor compartido; el secreto vacío del webhook pasa a las propiedades de prueba. Quedan aparte solo configuraciones incompatibles: audiencias propias (dejan de aceptar el `client_id`), Redis caído, proveedor caído, proxy de confianza con servidor real, OpenAPI activado y almacén S3. Módulo `app` en local 7:31 → 6:33 (VM con saltos de reloj, no comparable al minuto); `verify` completo en CI de `main` antes del cambio: 4:42 a 5:47 en las tres últimas ejecuciones. La paralelización de pruebas puras queda sin medir: con 11 contextos el arranque ya no domina. |
 | TD-R70 | Las solicitudes de información y la invitación directa no salían por correo; los cambios de estado no se agrupaban (TD-061) | Producto | S3 | 2026-12-04 | Rama `feat/eligibility-rules` | Invitación directa de elegibilidad (BR-ELIG-09..13) y solicitudes de información (BR-FUP-01..05) con sus avisos `ELIGIBILITY_INVITATION`, `FOLLOW_UP_REQUEST` y `FOLLOW_UP_ANSWERED`, que salen por correo por el mismo mecanismo; el aviso de cambio de estado no se repite mientras otro igual siga sin leer dentro de una ventana configurable (1 h por defecto, `tdd/notifications.md` §12). |
+| TD-R71 | Habilidades sin enlace a la taxonomía (TD-026) | Dominio | S4 | 2026-12-08 | Rama `feat/esco-taxonomy` | ADR-0019 con la opción que eligió el responsable (guardar el enlace, comparar después): ESCO v1.2.1 (es + en) y la semilla local se importan por entorno con `scripts/import-esco.sh` (perfil `taxonomy-import`), en una transacción que registra versión y *hashes* y no repite lo mismo (D2); `cv` enlaza las habilidades del candidato y `job` sus requisitos solo por etiqueta exacta de un concepto, nunca oculta, ambigua ni bloqueada (D4, probado contra Postgres real); una importación re-enlaza lo guardado por la bandeja sin recalcular puntajes; `/creditos` es pública con la atribución y la nota de versión modificada (D1, `WebSecurityIntegrationTest`). D3 pertenece al escalón de embeddings, que no se construye, y pasa a TD-038. |
 
 ## 7. Deuda aceptada
 
 | ID | Título | Decisión | Motivo | Se revisa | Condición de salida |
 |---|---|---|---|---|---|
 | TD-A01 | El limitador de tasa deja pasar las peticiones si Redis no responde | ADR-0011, ADR-0020 | Es la decisión inversa a un control de acceso y se eligió para que el límite no sea lo que tumbe el servicio. Mitigación: métrica `jobseeker_ratelimit_total{outcome="unavailable"}` y aviso cada 30 s. | 2027-02-01 | Alertar sobre esa métrica en Alertmanager. |
-| TD-A02 | Excepciones de squawk que solo son seguras porque aún no hay despliegue: `constraint-missing-not-valid` (9, en `auth` `V20261122100000` y `V20261124150000`, `cv` `V20261124110000` y `V20261126130000`, `matching` `V20261125100000`) y borrados de restricciones o columnas (`ban-drop-constraint`, `ban-drop-column`, `ban-drop-not-null`: 4, en `cv` `V20261124110000` y `V20261126130000`, `matching` `V20261125100000`) | ADR-0027 | Las tablas no existen en ningún entorno desplegado: no hay filas que escanear, escrituras que bloquear ni lectores de lo que se borra. Lista completada el 27-nov-2026: antes solo nombraba dos migraciones. Las otras excepciones (`ban-char-field` para los SHA-256 y los índices concurrentes) tienen motivos permanentes, escritos en cada migración. | Primer despliegue (ADR-0026) | Desde entonces, `NOT VALID` y `VALIDATE` en migraciones separadas, y borrar solo lo que ya no lee ninguna versión desplegada (expandir y contraer). |
-| TD-A03 | Habilidades como texto libre | ADR-0019 | Hasta el enlazado a la taxonomía no hay identificador que guardar. | Sub-paso de enlazado | Ver TD-026. |
+| TD-A02 | Excepciones de squawk que solo son seguras porque aún no hay despliegue: `constraint-missing-not-valid` (12, en `auth` `V20261122100000` y `V20261124150000`, `cv` `V20261124110000`, `V20261126130000` y `V20261208100000`, `job` `V20261208100100`, `matching` `V20261125100000`), `adding-foreign-key-constraint` (1, `cv` `V20261208100000`, la clave de `candidate_skills.skill_id`) y borrados de restricciones o columnas (`ban-drop-constraint`, `ban-drop-column`, `ban-drop-not-null`: 4, en `cv` `V20261124110000` y `V20261126130000`, `matching` `V20261125100000`) | ADR-0027 | Las tablas no existen en ningún entorno desplegado: no hay filas que escanear, escrituras que bloquear ni lectores de lo que se borra. Lista completada el 27-nov-2026: antes solo nombraba dos migraciones. Las otras excepciones (`ban-char-field` para los SHA-256 y los índices concurrentes) tienen motivos permanentes, escritos en cada migración. | Primer despliegue (ADR-0026) | Desde entonces, `NOT VALID` y `VALIDATE` en migraciones separadas, y borrar solo lo que ya no lee ninguna versión desplegada (expandir y contraer). |
+| TD-A03 | El puntaje compara habilidades por texto aunque estén enlazadas a la taxonomía | ADR-0019 | Decisión del responsable (08-dic-2026): el enlace se guarda pero no puntúa hasta medir su efecto, porque algunas etiquetas de ESCO llevan a conceptos más amplios. | Pares etiquetados de TD-037 | Ver TD-038. |
 | TD-A04 | Un `404` al excluir una cuenta revela si ese UUID existe | `docs/03-architecture/tdd/cv-module.md` §10.4 | Los identificadores son UUID aleatorios de 122 bits, no enumerables; «nunca existió» y «ya no vuelve» responden igual. | 2027-02-01 | Revisar si algún identificador deja de ser aleatorio. |
 | TD-A05 | Tope de 500 exclusiones como límite blando | `docs/03-architecture/tdd/cv-module.md` §10.4 | Contar e insertar no es atómico; bajo concurrencia podría pasarse por pocas filas sin consecuencia. | Sin vencimiento | Hacerlo estricto solo si el tope pasa a ser un límite de negocio. |
 | TD-A06 | El reclamo de la bandeja está serializado por un bloqueo de aviso global y una fila en vuelo se reentrega al vencer el arrendamiento | ADR-0016 (enmienda 24-nov-2026) | El bloqueo dura milisegundos y hace correcto el orden por agregado; la reentrega tras un fallo del marcado es redundancia, no pérdida, porque los consumidores son idempotentes. Desde TD-R34 el dueño anterior no puede escribir sobre una fila que perdió, y nada se empieza fuera del margen del 80 % del arrendamiento. Desde TD-R54 los eventos despachados se marcan juntos al final de la pasada: si el proceso muere antes, se reentrega la pasada entera (hasta 50 eventos), que los consumidores idempotentes toleran. | 2027-02-01 | Si el volumen hace del bloqueo un cuello de botella, particionar su clave por rango de agregado. |
@@ -395,6 +384,7 @@ Corte: 4-dic-2026.
 | 1.42 | 2026-12-03 | Primera prueba de carga (`load-testing.md`): TD-062 (los sugeridos no usaban el índice HNSW con 10 000 perfiles) se registra y se resuelve en el mismo cambio (TD-R68); entra TD-063 (NFR-SCAL-01 sin verificar fuera de la VM de desarrollo). Se recuenta el tablero. |
 | 1.43 | 2026-12-04 | Se paga TD-017 (TD-R69): de 21 contextos de Spring a 11 con tres bases de prueba por grupo de configuración. Quedan 17 abiertas o planificadas (5 S2, 8 S3, 4 S4), 69 resueltas y 7 aceptadas. |
 | 1.44 | 2026-12-04 | Se paga TD-061 (TD-R70). TD-038 se acota a la taxonomía: la experiencia relevante ya pondera los años por afinidad con la vacante (`tdd/matching-module.md` §15). TD-026 sigue a la espera de la descarga de ESCO. Quedan 16 abiertas o planificadas, 70 resueltas y 7 aceptadas. |
+| 1.45 | 2026-12-08 | Se paga TD-026 (TD-R71): taxonomía ESCO importada por entorno y enlace guardado en `cv` y `job`, con los controles D1, D2 y D4. TD-038 se acota a comparar por concepto y al escalón de embeddings (D3); TD-A03 se reescribe en ese sentido, y TD-A02 suma las 4 excepciones de squawk de sus dos migraciones. El tablero se recuenta contra las fichas (en la 1.44 decía 17 abiertas y 69 resueltas; eran 16 y 70). Quedan 15 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 
 ## 9. Plantilla de ficha
 

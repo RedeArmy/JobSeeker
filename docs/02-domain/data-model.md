@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.4 — reglas de elegibilidad e invitaciones construidas (TDD de `job` §10.6): §4.11, §4.13 y preguntas abiertas de §6; 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
+| **Versión** | 1.5 — taxonomía de habilidades (ADR-0019, TDD de `cv` §10.9): nueva §4.12.1, enlace en `candidate_skills` y `job_requirements`; 1.4 — reglas de elegibilidad e invitaciones construidas (TDD de `job` §10.6): §4.11, §4.13 y preguntas abiertas de §6; 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
 | **Fecha** | Agosto 2026 · actualizado en noviembre 2026 |
 | **Documentos relacionados** | Domain Model, Business Rules, Integration Design, ADR-0018 |
 
@@ -166,7 +166,9 @@ erDiagram
     CANDIDATE_SKILLS {
         uuid id PK
         uuid candidate_profile_id FK
-        uuid skill_id "sin FK hasta el ADR-0019"
+        uuid skill_id FK "enlace a skills (ADR-0019)"
+        string skill_link_method
+        string skill_taxonomy_version
         string raw_name
         int proficiency
         string source
@@ -490,8 +492,10 @@ Requisitos estructurados de la vacante (BR-JOB-02), hijos del agregado `JobPosti
 | requirement_type | text | NOT NULL, CHECK IN ('SKILL','EDUCATION','EXPERIENCE_YEARS','LANGUAGE') | Tipo |
 | is_mandatory | boolean | NOT NULL DEFAULT false | Obligatorio o deseable |
 | position | integer | NOT NULL, ≥ 0, UNIQUE con `job_posting_id` | Orden en que el reclutador los escribió |
-| skill_name | text | SKILL: NOT NULL, ≤ 100 | Nombre en texto libre hasta la taxonomía (ADR-0019) |
-| skill_id | uuid | NULL, sin FK todavía | Espera la tabla `skills` de ADR-0019 |
+| skill_name | text | SKILL: NOT NULL, ≤ 100 | Nombre tal como lo escribió el reclutador; es lo que compara el puntaje (TD-038) |
+| skill_id | uuid | NULL, **sin FK** (`skills` es de `cv`, ADR-0027) | Concepto de la taxonomía enlazado por `cv` (ADR-0019); los conceptos nunca se borran |
+| skill_link_method | text | NULL; CHECK `ck_jr_skill_link` | `EXACT_LABEL`; va junto con `skill_id` y la versión, solo en requisitos `SKILL` |
+| skill_taxonomy_version | text | NULL; CHECK `ck_jr_skill_link` | Versión de ESCO con que se enlazó |
 | min_level | integer | SKILL: NULL o 1 a 4 | Nivel mínimo de la habilidad |
 | education_level | text | EDUCATION: NOT NULL | Nivel académico mínimo (misma escala que `cv`) |
 | min_years | integer | EXPERIENCE_YEARS: 1 a 60 | Años mínimos |
@@ -622,14 +626,35 @@ Restricción de unicidad `(candidate_profile_id, country)` en `candidate_work_au
 | candidate_skills.id | uuid | PK | Identificador |
 | candidate_skills.candidate_profile_id | uuid | FK → candidate_profiles.id | Candidato |
 | candidate_skills.raw_name | text | NOT NULL | Nombre de la habilidad tal como la declara el candidato (texto libre en la Ola 1; ADR-0019 sigue sin escribirse) |
-| candidate_skills.skill_id | uuid | NULL, **sin FK por ahora** | Habilidad normalizada contra la taxonomía. Existe desde el principio para que el ADR-0019 no tenga que reescribir la tabla: cuando se cree `skills`, una migración de expansión añade la FK y rellena la columna |
+| candidate_skills.skill_id | uuid | NULL, FK → skills.id | Concepto de la taxonomía al que enlaza el nombre (ADR-0019, §4.12.1). Solo registro: el puntaje sigue comparando por `raw_name` (TD-038) |
+| candidate_skills.skill_link_method | text | NULL; CHECK `ck_cs_skill_link` | `EXACT_LABEL`; los tres campos del enlace van juntos o faltan juntos |
+| candidate_skills.skill_taxonomy_version | text | NULL; CHECK `ck_cs_skill_link` | Versión de ESCO con que se enlazó; el re-enlace tras una importación la actualiza |
 | candidate_skills.proficiency | smallint | NULL, CHECK BETWEEN 1 AND 4 | Nivel declarado: 1 básico, 2 intermedio, 3 avanzado, 4 experto (el significado vive en la aplicación, no en el esquema) |
 | candidate_skills.source | varchar | NOT NULL DEFAULT 'DECLARED', CHECK IN ('DECLARED','PARSED_CONFIRMED') | Origen: escrita por el candidato, o extraída de un CV y confirmada por él. Nunca se guarda una habilidad extraída sin confirmar (el análisis de CV llega con el ADR-0021) |
 
-Restricción de unicidad: índice único sobre `(candidate_profile_id, lower(btrim(raw_name)))`, para que «Java» y « java » no sean dos habilidades; cuando exista la taxonomía se añade `(candidate_profile_id, skill_id)` parcial `WHERE skill_id IS NOT NULL`. Definición tomada de `03-lld.md` §4, que ya la había diseñado (hallazgo F4 de la revisión de noviembre) pero nunca llegó a este documento.
+Restricción de unicidad: índice único sobre `(candidate_profile_id, lower(btrim(raw_name)))`, para que «Java» y « java » no sean dos habilidades; **no** se añade un índice único sobre `(candidate_profile_id, skill_id)` (revisión 08-dic-2026, a diferencia de lo previsto aquí): «JS» y «JavaScript» enlazan al mismo concepto y ese índice haría fallar el guardado de quien escribe ambas. Definición tomada de `03-lld.md` §4, que ya la había diseñado (hallazgo F4 de la revisión de noviembre) pero nunca llegó a este documento.
 
 **Anonimización (BR-DATA-05):** las habilidades **se eliminan** (revisión 24-nov-2026; antes se conservaban). Mientras son texto libre sin enlace a la taxonomía pueden contener lo que la persona escribió, y conservarlas no sirve a nadie: el perfil anonimizado ya no es descubrible, no tiene embedding y ningún cálculo las lee. El motivo de fondo no es solo el texto libre: un conjunto de habilidades específicas es casi único y, junto con el `account_id` que se conserva para enlazar las postulaciones, funciona como una huella que reidentifica; y conservar un dato que nadie lee carece de finalidad. Si más adelante están enlazadas a la taxonomía (ADR-0019), una estadística agregada se calcularía al anonimizar, no conservando filas por persona.
 
+
+### 4.12.1 Taxonomía de habilidades: `skills`, `skill_labels`, `skill_link_blocklist` y `skill_taxonomy_imports` (contexto `cv`)
+
+Datos de referencia de ESCO más la semilla local (ADR-0019, TDD de `cv` §10.9). Los carga el comando de importación por entorno; nunca se editan a mano. No tienen datos personales y la exportación de datos de una persona los excluye.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| skills.id | uuid | PK | Concepto |
+| skills.esco_uri | text | UNIQUE, `http://data.europa.eu/esco/skill/%` | URI de ESCO (`source = 'ESCO'`) |
+| skills.local_key | text | UNIQUE, `^[a-z0-9+#-]{1,60}$` | Clave estable de una habilidad local (`source = 'LOCAL'`) |
+| skills.source | text | CHECK IN ('ESCO','LOCAL'), con su URI o su clave | Origen; lo local es «versión modificada» y se declara en `/creditos` |
+| skills.status | text | CHECK IN ('ACTIVE','OBSOLETE') DEFAULT 'ACTIVE' | Un concepto que ya no viene se retira, nunca se borra |
+| skills.replaced_by | uuid | NULL, FK → skills.id | Sucesor, si ESCO lo indica |
+| skill_labels.skill_id | uuid | FK → skills.id | Concepto |
+| skill_labels.language | text | `^[a-z]{2}$` | Idioma (se importan `es` y `en`) |
+| skill_labels.label / label_norm | text | ≤ 200; clave de `SkillNames.key` | Etiqueta y su clave; índice por `label_norm` |
+| skill_labels.kind | text | CHECK IN ('PREFERRED','ALTERNATIVE','HIDDEN','LOCAL') | `HIDDEN` nunca enlaza (control D4) |
+| skill_link_blocklist.label_norm | text | PK | Clave que nunca enlaza, con `reason` |
+| skill_taxonomy_imports | — | `version` `^v\d+.\d+(.\d+)?$`, `files` jsonb (nombre, SHA-256, filas por idioma), `local_seed_sha256`, `concepts`, `labels`, `imported_at` | Una fila por importación aplicada (control D2) |
 
 ### 4.13 `candidate_invitations` (contexto `job`)
 
