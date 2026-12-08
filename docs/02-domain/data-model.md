@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.5 — taxonomía de habilidades (ADR-0019, TDD de `cv` §10.9): nueva §4.12.1, enlace en `candidate_skills` y `job_requirements`; 1.4 — reglas de elegibilidad e invitaciones construidas (TDD de `job` §10.6): §4.11, §4.13 y preguntas abiertas de §6; 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
+| **Versión** | 1.6 — preguntas de postulación y sus bolsas (TDD de `job` §10.9, diseño): §4.15, nueva §4.15.1, §4.16 y §6; 1.5 — taxonomía de habilidades (ADR-0019, TDD de `cv` §10.9): nueva §4.12.1, enlace en `candidate_skills` y `job_requirements`; 1.4 — reglas de elegibilidad e invitaciones construidas (TDD de `job` §10.6): §4.11, §4.13 y preguntas abiertas de §6; 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
 | **Fecha** | Agosto 2026 · actualizado en noviembre 2026 |
 | **Documentos relacionados** | Domain Model, Business Rules, Integration Design, ADR-0018 |
 
@@ -55,6 +55,8 @@ erDiagram
     JOB_POSTINGS ||--o{ APPLICATION_QUESTIONS : configura
     APPLICATIONS ||--o{ APPLICATION_ANSWERS : responde
     APPLICATION_QUESTIONS ||--o{ APPLICATION_ANSWERS : es_respondida_en
+    STANDARD_QUESTIONS |o--o{ APPLICATION_QUESTIONS : se_copia_a
+    SAVED_QUESTIONS |o--o{ APPLICATION_QUESTIONS : se_copia_a
     APPLICATIONS ||--o{ APPLICATION_FOLLOW_UP_REQUESTS : recibe_solicitud_de
     ACCOUNTS ||--o{ APPLICATION_FOLLOW_UP_REQUESTS : "solicita (reclutador propietario)"
     APPLICATION_FOLLOW_UP_REQUESTS ||--o{ APPLICATION_FOLLOW_UP_ITEMS : contiene
@@ -289,13 +291,44 @@ erDiagram
         string profile_field_mapping
         string mapping_parameter
         string mapping_source
+        string origin_kind
+        uuid origin_id
         int position
         timestamptz created_at
+    }
+    STANDARD_QUESTIONS {
+        uuid id PK
+        string key
+        string category
+        string type
+        text prompt
+        jsonb options
+        string profile_field_mapping
+        boolean active
+        string origin
+        bigint version
+    }
+    SAVED_QUESTIONS {
+        uuid id PK
+        uuid company_id
+        uuid owner_account_id
+        string type
+        text prompt
+        boolean required
+        jsonb options
+        string profile_field_mapping
+        string mapping_parameter
+        bigint version
     }
     APPLICATION_ANSWERS {
         uuid id PK
         uuid application_id FK
-        uuid application_question_id FK
+        uuid application_question_id
+        text question_prompt
+        string question_type
+        jsonb question_options
+        string profile_field_mapping
+        int position
         jsonb answer_value
         string source
         boolean confirmed_by_candidate
@@ -695,11 +728,31 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 | prompt | text | NOT NULL | Texto de la pregunta tal como lo escribe el reclutador |
 | required | boolean | NOT NULL DEFAULT false | Si es obligatoria para poder enviar la postulación (BR-APPQ-02) |
 | options | jsonb | NULL | Lista de opciones — solo aplica a `SINGLE_CHOICE`/`MULTIPLE_CHOICE`, validado en la capa de aplicación |
-| profile_field_mapping | varchar | NULL, CHECK IN ('YEARS_OF_EXPERIENCE','SKILL','LANGUAGE_PROFICIENCY','ACADEMIC_LEVEL','DESIRED_MODALITY','PREFERRED_WORK_SCHEDULE','RELOCATION_WILLINGNESS','SALARY_EXPECTATION','COUNTRY_OF_RESIDENCE','WORK_AUTHORIZATION') | Vínculo opcional a un campo cerrado del perfil (BR-APPQ-03), mismo catálogo conceptual que `eligibility_rules.rule_type` |
+| profile_field_mapping | varchar | NULL, CHECK IN ('YEARS_OF_EXPERIENCE','SKILL','LANGUAGE_PROFICIENCY','ACADEMIC_LEVEL','DESIRED_MODALITY','PREFERRED_WORK_SCHEDULE','RELOCATION_WILLINGNESS','SALARY_EXPECTATION','COUNTRY_OF_RESIDENCE','WORK_AUTHORIZATION') | Vínculo opcional a un campo cerrado del perfil (BR-APPQ-03), mismo catálogo conceptual que `eligibility_rules.rule_type`; fija el tipo de la pregunta (BR-APPQ-14) |
 | mapping_parameter | varchar | NULL | Parámetro adicional cuando el mapeo lo requiere — p. ej. nombre del skill ("Java") o código de idioma ("en") |
 | mapping_source | varchar | NOT NULL DEFAULT 'MANUAL', CHECK IN ('MANUAL','AI_SUGGESTED_ACCEPTED') | Audita si el vínculo lo declaró el reclutador directamente o aceptó una sugerencia por similitud semántica (BR-APPQ-04) |
 | position | int | NOT NULL DEFAULT 0 | Orden de despliegue del formulario de postulación |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación |
+
+> **Diseño del 08-dic-2026 (TDD de `job` §10.9).** Se añaden `origin_kind` (`STANDARD`, `SAVED` o nulo) y `origin_id` (sin clave foránea: la bolsa se puede retirar y la copia sigue, BR-APPQ-11). Hay un `CHECK` por tipo: las preguntas de opción sin vínculo llevan de 2 a 10 opciones, y una vinculada no lleva opciones, porque las toma del catálogo del campo (BR-APPQ-14). También se añade `uq_aq_position (job_posting_id, position)`; el conjunto se reemplaza entero con la versión de la vacante.
+
+### 4.15.1 `standard_questions` y `saved_questions` (contexto `job`)
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| standard_questions.id | uuid | PK | |
+| standard_questions.key | varchar | NOT NULL, UNIQUE | Clave estable de la semilla; las migraciones de semilla insertan con `on conflict (key) do nothing` para no pisar lo que editó un operador (BR-APPQ-10) |
+| standard_questions.category / type / prompt / options / profile_field_mapping | — | mismo dominio que `application_questions` | Sin `mapping_parameter`: el reclutador lo completa al copiarla |
+| standard_questions.active | boolean | NOT NULL DEFAULT true | Retirar es `false`; nunca se borra |
+| standard_questions.origin | varchar | NOT NULL, CHECK IN ('SEED','OPERATOR') | |
+| standard_questions.version | bigint | NOT NULL | *Compare-and-set* de los operadores |
+| saved_questions.id | uuid | PK | |
+| saved_questions.company_id | uuid | NULL | Empresa dueña (ADR-0024); nulo = bolsa personal de `owner_account_id` (BR-APPQ-12). Sin clave foránea: `companies` es de `auth` |
+| saved_questions.owner_account_id | uuid | NOT NULL | Quien la guardó |
+| saved_questions.type / prompt / required / options / profile_field_mapping / mapping_parameter | — | mismo dominio que `application_questions` | |
+| saved_questions.version | bigint | NOT NULL | |
+
+Índices: `saved_questions (company_id)` y `saved_questions (owner_account_id) WHERE company_id IS NULL`. **Anonimización:** se borran las personales de la cuenta; las de una empresa se conservan.
 
 ### 4.16 `application_answers` (contexto `ats`)
 
@@ -707,11 +760,14 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 |---|---|---|---|
 | id | uuid | PK | Identificador de la respuesta |
 | application_id | uuid | FK → applications.id | Postulación a la que pertenece; vive junto a `Application`, no junto a `ApplicationQuestion` (distinto bounded context) |
-| application_question_id | uuid | FK → application_questions.id | Pregunta respondida — referencia cross-contexto por id, física a nivel de base de datos (monolito modular, una sola instancia de Postgres) pero nunca vía entidad JPA compartida entre módulos |
-| answer_value | jsonb | NOT NULL | Valor de la respuesta, cuya forma depende de `application_questions.type` (string, booleano, numérico, string/array de strings, o `{"fileUrl": "...", "fileName": "..."}` para `FILE_UPLOAD`) |
+| application_question_id | uuid | NOT NULL, **sin FK** | Pregunta respondida. Referencia entre contextos solo por id (ADR-0027); la pregunta puede cambiar o borrarse después y la respuesta conserva su copia (BR-APPQ-13) |
+| question_prompt / question_type / question_options / profile_field_mapping / position | — | NOT NULL salvo opciones y vínculo | La pregunta tal como se le hizo al candidato (BR-APPQ-13; diseño del 08-dic-2026, `tdd/ats-tracker-modules.md` §10.6) |
+| answer_value | jsonb | NULL | Valor de la respuesta, cuya forma depende de `question_type` (texto, booleano, número, arreglo de textos, o `{"objectKey": "...", "fileName": "..."}` para `FILE_UPLOAD`: la clave del almacén de ADR-0021, nunca una URL); nulo para una opcional sin responder y tras anonimizar (BR-DATA-05) |
 | source | varchar | NOT NULL, CHECK IN ('CANDIDATE_PROVIDED','AUTO_FILLED_FROM_PROFILE') | Origen de la respuesta (BR-APPQ-05/07) |
 | confirmed_by_candidate | boolean | NOT NULL DEFAULT false | El candidato vio y confirmó esta respuesta antes de enviar la postulación (BR-APPQ-06); obligatorio `true` para cualquier respuesta, sea cual sea su `source`, antes de que la `Application` pueda enviarse |
 | answered_at | timestamptz | NOT NULL DEFAULT now() | Momento de la confirmación |
+
+`source` lo decide el servidor comparando con el prellenado, nunca el cliente (`tdd/ats-tracker-modules.md` §10.6).
 
 Restricción de unicidad `(application_id, application_question_id)` — una respuesta por pregunta y postulación.
 
@@ -835,8 +891,8 @@ Tamaños: tabla ≈ 110 MB en total (los vectores van a TOAST) y índice HNSW de
 - ¿`archivalDelayDays` (BR-JOB-06) se lee de `application.yml`/variables de entorno (constante de sistema, sin tabla propia) o se modela como tabla de configuración editable en runtime? Determina si `job_postings` es la única tabla nueva de este cambio o si se requiere una tabla `system_configuration` de propósito general.
 - ¿El batch de archivado (`ArchiveExpiredClosedJobPostingsUseCase`) corre como `@Scheduled` dentro del propio proceso Spring Boot, o requiere un mecanismo de cron/job runner externo? Afecta si se necesita una tabla de auditoría de ejecuciones del batch (`job_archival_runs`) para observabilidad (NFR-OBS-01).
 - ¿El batch de transiciones programadas (`ExecuteScheduledJobPostingTransitionsUseCase`) se unifica con el batch de archivado en un mismo proceso periódico, dado que ambos recorren `job_postings`/entidades hijas por tiempo vencido, o se mantienen como dos casos de uso independientes en `application/usecase/` de `job-module`?
-- ¿Dónde se almacenan físicamente los archivos de `answer_value` para preguntas `FILE_UPLOAD` (cover letter, etc.) — sistema de archivos local, bucket compatible S3, o el mismo mecanismo que use `cv-module` para el CV cargado del candidato (BR-CAND-01)? `answer_value` solo guarda la referencia (`fileUrl`/`fileName`), no el binario.
-- ¿`application_questions.options` (jsonb) se valida con una constraint `CHECK` que exija no-vacío cuando `type` sea `SINGLE_CHOICE`/`MULTIPLE_CHOICE`, o esa validación queda exclusivamente en la capa de aplicación (mismo criterio que `eligibility_rules.criteria`, ADR-0007)?
+- **[Resuelta 08-dic-2026: el almacén de ADR-0021, con el propósito `APPLICATION_ATTACHMENT`; `answer_value` guarda la clave del objeto, TDD de `job` §10.9]** ¿Dónde se almacenan físicamente los archivos de `answer_value` para preguntas `FILE_UPLOAD`?
+- **[Resuelta 08-dic-2026: con un `CHECK` por tipo, como `application_follow_up_items`, §4.15]** ¿`application_questions.options` (jsonb) se valida con una constraint `CHECK` o solo en la capa de aplicación?
 - **[Resuelta 23-nov-2026: la fila se conserva y deja de ser descubrible; `tdd/cv-module.md` §5]** ¿Qué ocurre con `candidate_profiles`/`recruiter_profiles` si la cuenta deshabilita esa capacidad — se conservan (`is_candidate_enabled`/`is_recruiter_enabled` en `false` pero la fila permanece, permitiendo reactivar sin perder datos) o requieren su propio soft-delete, análogo a `job_postings.deleted_at` (BR-JOB-09)? `professional_profiles` en cualquier caso permanece mientras exista al menos una capacidad habilitada (CHECK de `accounts`).
 - **[Resuelta 23-nov-2026: el disparo es el evento, condicionado a la capacidad de candidato; §4.2]** ¿`professional_profiles.updated_at` dispara `ProfileUpdatedEvent` incluso cuando la cuenta **no** tiene `is_candidate_enabled` (p. ej. solo tiene capacidad de reclutador)? La emisión debería quedar condicionada a esa capacidad para no generar recálculos de score inexistentes (ver fila del evento en `domain-model.md` §6).
 - ¿`applications.candidate_profile_id` necesita distinguir, en algún reporte o vista, si el candidato postulante también tiene capacidad de reclutador (BR-ACCT-01), o es una distinción puramente interna sin relevancia para el pipeline del reclutador receptor?
