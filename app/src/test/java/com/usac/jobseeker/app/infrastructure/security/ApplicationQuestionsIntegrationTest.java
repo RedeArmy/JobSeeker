@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -128,6 +129,79 @@ class ApplicationQuestionsIntegrationTest extends SharedIssuerIntegrationTest {
     pilotFor(stranger);
     mvc.perform(authed(get(POSTINGS + "/" + job + "/questions"), stranger))
         .andExpect(status().isNotFound());
+  }
+
+  // BR-APPQ-10/11: la semilla está en la bolsa, una copia recuerda su origen y el operador mantiene
+  // la bolsa sin que cambien las copias.
+  @Test
+  void aRecruiterCopiesFromTheSeededBankAndAnOperatorMaintainsIt() throws Exception {
+    UUID owner = recruiter();
+    String job = draft(owner);
+    pilotFor(owner);
+    String bank =
+        mvc.perform(authed(get("/api/v1/job/standard-questions"), owner))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String motivation =
+        JsonPath.<List<String>>read(
+                bank, "$[?(@.prompt == '¿Por qué te interesa este puesto?')].id")
+            .getFirst();
+
+    mvc.perform(
+            json(
+                put(POSTINGS + "/" + job + "/questions"),
+                owner,
+                "{\"questions\":[{\"type\":\"TEXT\",\"prompt\":\"¿Por qué esta vacante?\","
+                    + "\"origin\":\"STANDARD\",\"originId\":\""
+                    + motivation
+                    + "\"}],\"version\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.questions[0].origin").value("STANDARD"))
+        .andExpect(jsonPath("$.questions[0].originId").value(motivation));
+
+    String admin = "/api/v1/admin/standard-questions";
+    mvc.perform(
+            json(
+                post(admin),
+                OPERATOR,
+                "{\"category\":\"OTHER\",\"type\":\"YES_NO\",\"prompt\":\"¿Tienes"
+                    + " vehículo?\"}"))
+        .andExpect(status().isNotFound());
+    pilotFor(OPERATOR);
+    String created =
+        mvc.perform(
+                json(
+                    post(admin),
+                    OPERATOR,
+                    "{\"category\":\"OTHER\",\"type\":\"YES_NO\",\"prompt\":\"¿Tienes"
+                        + " vehículo?\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.source").value("OPERATOR"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(created, "$.id");
+    mvc.perform(json(post(admin + "/" + id + "/retirement"), OPERATOR, "{\"version\":0}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.active").value(false));
+    mvc.perform(authed(get("/api/v1/job/standard-questions"), owner))
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty());
+    mvc.perform(authed(get(admin), owner)).andExpect(status().isNotFound());
+    mvc.perform(authed(get(admin), OPERATOR))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.configurable").value(true))
+        .andExpect(jsonPath("$.questions[?(@.id == '" + id + "')].active").value(false));
+    assertThat(
+            jdbc.queryForList(
+                "select action from audit_log where target_id = ?::uuid", String.class, id))
+        .containsExactlyInAnyOrder("STANDARD_QUESTION_CREATED", "STANDARD_QUESTION_RETIRED");
+    var session = oidcLogin().idToken(t -> t.subject(OPERATOR.toString()));
+    mvc.perform(get("/app/operator/standard-questions").with(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(Matchers.containsString("¿Tienes vehículo?")))
+        .andExpect(content().string(Matchers.containsString("Devolver a la bolsa")));
   }
 
   // La pantalla usa los mismos casos de uso: añadir, subir y quitar repintan la gestión entera.

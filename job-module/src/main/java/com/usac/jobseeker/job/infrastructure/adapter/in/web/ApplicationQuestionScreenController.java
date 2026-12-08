@@ -4,6 +4,7 @@ import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.cal
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.postingId;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.version;
 
+import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
@@ -11,11 +12,13 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsQuery;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsCommand;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsUseCase;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,14 +53,17 @@ public class ApplicationQuestionScreenController {
 
   private final GetApplicationQuestionsUseCase get;
   private final ManageApplicationQuestionsUseCase manage;
+  private final ListStandardQuestionsUseCase bank;
   private final ManagePage page;
 
   public ApplicationQuestionScreenController(
       GetApplicationQuestionsUseCase get,
       ManageApplicationQuestionsUseCase manage,
+      ListStandardQuestionsUseCase bank,
       ManagePage page) {
     this.get = get;
     this.manage = manage;
+    this.bank = bank;
     this.page = page;
   }
 
@@ -107,6 +113,43 @@ public class ApplicationQuestionScreenController {
         },
         model,
         "Pregunta añadida.");
+  }
+
+  /**
+   * Una copia de la bolsa estándar (BR-APPQ-11): el reclutador elige la pregunta, si es obligatoria
+   * y lo que pida su campo (la habilidad, el idioma o el país). La copia es de la vacante.
+   */
+  record CopyForm(String standardId, Boolean required, String fieldParameter, Long version) {}
+
+  @PostMapping(ONE + "/standard")
+  String copy(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @ModelAttribute CopyForm form,
+      Model model) {
+    StandardQuestion chosen =
+        bank.execute(caller(principal)).stream()
+            .filter(q -> q.id().toString().equals(form.standardId()))
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new ValidationFailedException(
+                        List.of(new FieldViolation("standardId", "UNKNOWN"))));
+    String parameter =
+        form.fieldParameter() == null || form.fieldParameter().isBlank()
+            ? null
+            : form.fieldParameter().strip();
+    ApplicationQuestionDraft added = chosen.content().copy(chosen.id(), form.required(), parameter);
+    return replace(
+        principal,
+        id,
+        version(form.version()),
+        current -> {
+          current.add(added);
+          return current;
+        },
+        model,
+        "Pregunta añadida de la bolsa.");
   }
 
   @DeleteMapping(ONE + "/{position}")

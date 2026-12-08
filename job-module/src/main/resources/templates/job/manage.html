@@ -280,6 +280,7 @@
             <span th:text="${q.prompt()}">¿Por qué te interesa?</span>
             <span class="badge" th:text="${q.type()}">Texto libre</span>
             <span class="badge" th:if="${q.required()}">obligatoria</span>
+            <span class="badge" th:if="${q.copied()}">de la bolsa</span>
             <span class="hint" th:if="${q.prefilledFrom() != null}" th:text="|Se prellena con ${q.prefilledFrom()}|">Se prellena con años de experiencia</span>
             <span class="hint" th:unless="${q.options().isEmpty()}" th:text="|Opciones: ${#strings.listJoin(q.options(), ' · ')}|">Opciones: Ya · En un mes</span>
             <th:block th:if="${questionsConfigurable and job.editable()}">
@@ -296,6 +297,24 @@
         <p class="hint" th:unless="${questionsConfigurable}">Configurar preguntas todavía no está disponible para tu cuenta.</p>
         <p class="hint" th:if="${questionsConfigurable and questionsFull}">La vacante ya tiene el máximo de 20 preguntas.</p>
         <th:block th:if="${questionsConfigurable and job.editable() and !questionsFull}">
+          <!-- BR-APPQ-10/11: la bolsa estándar de la plataforma; la copia es de la vacante y no cambia con la bolsa. -->
+          <details th:unless="${bank.isEmpty()}">
+            <summary>Añadir de la bolsa</summary>
+            <form th:attr="hx-post=@{/app/jobs/{id}/questions/standard(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">
+              <input type="hidden" name="version" th:value="${job.version()}"/>
+              <label>Pregunta
+                <select name="standardId" required>
+                  <optgroup th:each="g : ${bank}" th:label="${g.key}">
+                    <option th:each="o : ${g.value}" th:value="${o.id()}" th:text="${o.label()}">¿Cuándo podrías empezar?</option>
+                  </optgroup>
+                </select>
+              </label>
+              <label>Habilidad, idioma o país, si la pregunta lo pide <input type="text" name="fieldParameter" maxlength="100"/></label>
+              <label><input type="checkbox" name="required" value="true"/> Obligatoria</label>
+              <button type="submit">Añadir pregunta</button>
+            </form>
+            <p class="hint">Después puedes quitarla o cambiar su orden; la bolsa no se modifica.</p>
+          </details>
           <details>
             <summary>Pregunta propia</summary>
             <form th:attr="hx-post=@{/app/jobs/{id}/questions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">

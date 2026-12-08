@@ -101,7 +101,8 @@ class JobManagementScreenControllerTest {
               query -> view(),
               query -> new EligibilityRulesView(posting(), rules),
               query -> invitations,
-              query -> new ApplicationQuestionsView(posting(), List.of(), true)));
+              query -> new ApplicationQuestionsView(posting(), List.of(), true),
+              recruiter -> List.of()));
 
   private static JobManagementScreenController.DetailsForm details(String description) {
     return new JobManagementScreenController.DetailsForm(

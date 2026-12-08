@@ -740,6 +740,8 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 
 ### 4.15.1 `standard_questions` y `saved_questions` (contexto `job`)
 
+> **`standard_questions` construida el 08-dic-2026 (TDD de `job` §10.9, sub-paso 2)**, con la semilla inicial de 13 preguntas en la misma migración, que también añade `origin_kind` y `origin_id` a `application_questions` (`ck_aq_origin`: van juntos). Las columnas se llaman como en `application_questions` (`question_type`, `profile_field`); el origen de la fila es `source` para no confundirlo con el origen de una copia. Lleva `created_at`/`updated_at` y un `CHECK` de opciones igual al de `application_questions`. `saved_questions` llega con el sub-paso 3.
+
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | standard_questions.id | uuid | PK | |

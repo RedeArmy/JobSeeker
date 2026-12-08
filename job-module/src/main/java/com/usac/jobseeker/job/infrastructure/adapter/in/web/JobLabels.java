@@ -5,6 +5,7 @@ import com.usac.jobseeker.job.domain.model.EligibilityRule;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
 import com.usac.jobseeker.job.domain.model.JobStatus;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionCategory;
 import com.usac.jobseeker.job.domain.model.QuestionType;
 import com.usac.jobseeker.job.domain.model.SalaryPeriod;
 import com.usac.jobseeker.job.domain.model.SalaryRange;
@@ -140,6 +141,20 @@ final class JobLabels {
       case NUMBER -> "Número";
       case SINGLE_CHOICE -> "Una opción";
       case MULTIPLE_CHOICE -> "Varias opciones";
+    };
+  }
+
+  /** El grupo de la bolsa estándar en la pantalla (BR-APPQ-10). */
+  static String questionCategory(QuestionCategory category) {
+    return switch (category) {
+      case EXPERIENCE -> "Experiencia";
+      case EDUCATION -> "Formación";
+      case LANGUAGES -> "Idiomas";
+      case LOCATION -> "Ubicación y modalidad";
+      case AVAILABILITY -> "Disponibilidad";
+      case COMPENSATION -> "Salario";
+      case MOTIVATION -> "Motivación";
+      case OTHER -> "Otras";
     };
   }
 

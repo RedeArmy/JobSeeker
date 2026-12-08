@@ -18,11 +18,15 @@ import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionCategory;
+import com.usac.jobseeker.job.domain.model.QuestionOrigin;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
@@ -51,6 +55,33 @@ class ApplicationQuestionScreenControllerTest {
         Instant.parse("2026-12-08T10:00:00Z"));
   }
 
+  private final StandardQuestion start =
+      new StandardQuestion(
+          UUID.randomUUID(),
+          "start-date",
+          new StandardQuestion.Content(
+              QuestionCategory.AVAILABILITY,
+              QuestionType.SINGLE_CHOICE,
+              "¿Cuándo podrías empezar?",
+              List.of("Ya", "En un mes"),
+              null),
+          true,
+          StandardQuestion.Source.SEED,
+          0);
+  private final StandardQuestion language =
+      new StandardQuestion(
+          UUID.randomUUID(),
+          "language-level",
+          new StandardQuestion.Content(
+              QuestionCategory.LANGUAGES,
+              QuestionType.SINGLE_CHOICE,
+              "¿Qué nivel tienes en el idioma?",
+              null,
+              ProfileField.LANGUAGE_PROFICIENCY),
+          true,
+          StandardQuestion.Source.SEED,
+          0);
+
   private ApplicationQuestionsView view() {
     return new ApplicationQuestionsView(posting(), stored, configurable);
   }
@@ -60,7 +91,8 @@ class ApplicationQuestionScreenControllerTest {
           query -> new JobPostingView(posting(), List.of(), true),
           query -> new EligibilityRulesView(posting(), List.of()),
           query -> List.of(),
-          query -> view());
+          query -> view(),
+          recruiter -> List.of(start, language));
 
   private final ApplicationQuestionScreenController controller =
       new ApplicationQuestionScreenController(
@@ -70,6 +102,7 @@ class ApplicationQuestionScreenControllerTest {
             stored = ApplicationQuestions.of(command.questions());
             return view();
           },
+          recruiter -> List.of(start, language),
           page);
 
   private static ApplicationQuestionScreenController.QuestionForm free(
@@ -116,6 +149,56 @@ class ApplicationQuestionScreenControllerTest {
     assertThat(added.type()).isNull();
     assertThat(added.fieldParameter()).isNull();
     assertThat(added.options()).isNull();
+  }
+
+  // BR-APPQ-10/11: la bolsa se ofrece agrupada y la copia recuerda de dónde vino.
+  @Test
+  void aBankQuestionIsCopiedWithWhatTheRecruiterChoseAndItsOrigin() {
+    var model = new ExtendedModelMap();
+
+    controller.copy(
+        principal,
+        id,
+        new ApplicationQuestionScreenController.CopyForm(
+            language.id().toString(), true, " en ", 1L),
+        model);
+
+    ApplicationQuestionDraft added = changes.getFirst().questions().get(2);
+    assertThat(added.field()).isEqualTo(ProfileField.LANGUAGE_PROFICIENCY);
+    assertThat(added.fieldParameter()).isEqualTo("en");
+    assertThat(added.required()).isTrue();
+    assertThat(added.origin()).isEqualTo(QuestionOrigin.STANDARD);
+    assertThat(added.originId()).isEqualTo(language.id());
+    assertThat(model.get("notice")).isEqualTo("Pregunta añadida de la bolsa.");
+    @SuppressWarnings("unchecked")
+    var bank = (Map<String, List<ManagePage.BankOption>>) model.get("bank");
+    assertThat(bank.keySet()).containsExactly("Idiomas", "Disponibilidad");
+    assertThat(bank.get("Idiomas").getFirst().label())
+        .isEqualTo(
+            "¿Qué nivel tienes en el idioma? — se prellena con: Nivel de un idioma (código, p. ej. en)");
+    @SuppressWarnings("unchecked")
+    var lines = (List<ManagePage.QuestionLine>) model.get("questions");
+    assertThat(lines.get(2).copied()).isTrue();
+    assertThat(lines.getFirst().copied()).isFalse();
+  }
+
+  @Test
+  void aQuestionNoLongerInTheBankIsRejectedWithoutChangingAnything() {
+    var form =
+        new ApplicationQuestionScreenController.CopyForm(
+            UUID.randomUUID().toString(), null, null, 1L);
+    var model = new ExtendedModelMap();
+
+    assertThatThrownBy(() -> controller.copy(principal, id, form, model))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThat(changes).isEmpty();
+    assertThat(
+            controller.invalid(
+                new ValidationFailedException(List.of(new FieldViolation("standardId", "UNKNOWN"))),
+                model))
+        .isEqualTo("job/manage :: errors");
+    assertThat(model.get("errors"))
+        .isEqualTo(List.of("Esa pregunta ya no está en la bolsa. Recarga la página y elige otra."));
   }
 
   @Test

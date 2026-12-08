@@ -380,7 +380,7 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 | Sub-paso | Entrega |
 |---|---|
 | 1 | ✅ Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera (08-dic-2026, ver abajo) |
-| 2 | Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador |
+| 2 | ✅ Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador (08-dic-2026, ver abajo) |
 | 3 | Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor |
 | 4 | `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6) |
 | 5 | La sugerencia del vínculo (`matching` implementa el puerto) |
@@ -388,13 +388,23 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 
 **Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
 
-- **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto.
+- **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto. (Llegaron con el sub-paso 2.)
 - **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común.
 - **`mapping_source` es nulo sin vínculo.** `data-model.md` lo pedía `NOT NULL DEFAULT 'MANUAL'`, pero un origen sin vínculo no significa nada; `ck_aq_link` exige que vayan juntos.
 - **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` no está en el `CHECK` hasta el sub-paso 6.
 - **El tipo de una vinculada se puede omitir.** Lo pone el campo; uno distinto es `400 TYPE_NOT_FOR_FIELD`. También son `400` la misma pregunta dos veces y dos preguntas por el mismo dato del perfil (`DUPLICATE`).
 - **La bandera.** Con ella apagada para la cuenta, `PUT` es `404` y la pantalla muestra las preguntas sin poder cambiarlas. `GET` dice si se pueden cambiar (`configurable`).
 - **Pantalla.** La sección está en `/app/jobs/{id}/manage`, con dos formularios: «Pregunta propia» (una opción por línea) y «Pregunta que se prellena desde el perfil». Cada pregunta tiene «Subir» y «Quitar». Las rutas son `POST /app/jobs/{id}/questions`, `PUT …/{posición}/up` y `DELETE …/{posición}`. El armado de la pantalla pasó a `ManagePage`, que comparten el controlador de gestión y el de preguntas, para que cada cambio repinte la pantalla entera con la versión nueva.
+
+**Sub-paso 2, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Semilla de 13 preguntas**, en la misma migración que crea la tabla: las 12 del diseño más «¿Has trabajado con la habilidad que pide la vacante?» (`SKILL`). Ninguna pregunta sobre edad, género ni categorías protegidas. Una prueba contra Postgres comprueba que cada pregunta de la semilla pasa las mismas reglas que una de operador.
+- **La misma migración añade el origen** a `application_questions`. El origen de la fila de la bolsa es `source` (`SEED`/`OPERATOR`), no `origin`, para no confundirlo con el de una copia.
+- **El origen se comprueba al guardar el conjunto.** Un `originId` `STANDARD` tiene que existir en la bolsa, activo o retirado: una copia antigua se reenvía con todo el conjunto. Uno que no existe, o uno `SAVED` (hasta el sub-paso 3), es `400 UNKNOWN` en `questions[i].originId`.
+- **Retirar se puede deshacer.** Además de retirar (`POST …/{id}/retirement`) hay devolver a la bolsa (`POST …/{id}/restoration`, auditado como `STANDARD_QUESTION_RESTORED`): un operador que se equivoca no tiene otra salida, porque nunca se borra.
+- **La bandera también controla a los operadores.** Sin ella, los operadores ven la bolsa (`GET /api/v1/admin/standard-questions` responde `configurable: false`) pero escribir es `404`. Leer la bolsa del reclutador no depende de la bandera; copiar sí, porque es guardar el conjunto.
+- **Pantallas.** En `/app/jobs/{id}/manage`, «Añadir de la bolsa» ofrece las activas agrupadas por categoría (`POST /app/jobs/{id}/questions/standard`, con si es obligatoria y el parámetro del campo); cada copia se marca «de la bolsa». `/app/operator/standard-questions` (enlazada desde el inicio del operador) añade, corrige, retira y devuelve, con formularios clásicos y redirección; en su formulario, elegir un dato del perfil ignora el selector de tipo (BR-APPQ-14).
+- **Exportación de datos.** `standard_questions` queda excluida: es contenido de la plataforma, y quién la cambió está en la auditoría.
 
 ## 11. Decisiones abiertas
 

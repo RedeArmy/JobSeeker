@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Bolsa de preguntas · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main class="wide">
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Bolsa de preguntas estándar</h1>
+  <!-- BR-APPQ-10/11: los reclutadores copian estas preguntas a sus vacantes; la copia nunca cambia con la bolsa. -->
+  <p class="hint">Los reclutadores copian estas preguntas a sus vacantes. Corregir o retirar una no cambia las copias ya hechas. Una retirada deja de ofrecerse, pero no se borra. Cada cambio queda auditado.</p>
+  <p class="notice" role="status" th:if="${notice != null}" th:text="${notice}">Guardado.</p>
+  <ul class="notice" role="alert" th:if="${errors != null}">
+    <li th:each="e : ${errors}" th:text="${e}">error</li>
+  </ul>
+  <!-- ADR-0033: sin la bandera, el operador ve la bolsa pero no la cambia. -->
+  <p class="hint" th:unless="${configurable}">Cambiar la bolsa todavía no está disponible para tu cuenta.</p>
+
+  <details th:if="${configurable}">
+    <summary>Añadir una pregunta</summary>
+    <form method="post" th:action="@{/app/operator/standard-questions}">
+      <label>Categoría
+        <select name="category" required>
+          <option th:each="c : ${categories}" th:value="${c.key}" th:text="${c.value}">Experiencia</option>
+        </select>
+      </label>
+      <label>Pregunta <textarea name="prompt" maxlength="500" rows="2" required></textarea></label>
+      <label>Dato del perfil que la prellena (opcional; fija el tipo de respuesta)
+        <select name="field">
+          <option value="">Ninguno</option>
+          <option th:each="f : ${fields}" th:value="${f.key}" th:text="${f.value}">Años de experiencia</option>
+        </select>
+      </label>
+      <label>Tipo de respuesta, si no se prellena
+        <select name="type">
+          <option th:each="t : ${types}" th:value="${t.key}" th:text="${t.value}">Texto libre</option>
+        </select>
+      </label>
+      <label>Opciones, una por línea (solo para «Una opción» o «Varias opciones» sin dato del perfil)
+        <textarea name="options" rows="4"></textarea></label>
+      <button type="submit">Añadir a la bolsa</button>
+    </form>
+  </details>
+
+  <p th:if="${rows.isEmpty()}">La bolsa está vacía.</p>
+  <ul class="card-list">
+    <li class="card" th:each="r : ${rows}">
+      <h2 th:text="${r.prompt()}">¿Cuándo podrías empezar?</h2>
+      <p>
+        <span class="badge" th:text="${r.categoryLabel()}">Disponibilidad</span>
+        <span class="badge" th:text="${r.typeLabel()}">Una opción</span>
+        <span class="badge" th:if="${r.seed()}">semilla</span>
+        <span class="badge" th:unless="${r.active()}">retirada</span>
+      </p>
+      <p class="hint" th:if="${r.fieldLabel() != null}" th:text="|Se prellena con: ${r.fieldLabel()}|">Se prellena con: años de experiencia</p>
+      <p class="hint" th:unless="${r.options().isEmpty()}" th:text="|Opciones: ${r.optionsShown()}|">Opciones</p>
+      <th:block th:if="${configurable}">
+        <details>
+          <summary>Corregir</summary>
+          <form method="post" th:action="@{/app/operator/standard-questions/{id}(id=${r.id()})}">
+            <input type="hidden" name="version" th:value="${r.version()}"/>
+            <label>Categoría
+              <select name="category" required>
+                <option th:each="c : ${categories}" th:value="${c.key}" th:text="${c.value}" th:selected="${c.key == r.category()}">Experiencia</option>
+              </select>
+            </label>
+            <label>Pregunta <textarea name="prompt" maxlength="500" rows="2" required th:text="${r.prompt()}"></textarea></label>
+            <label>Dato del perfil que la prellena
+              <select name="field">
+                <option value="" th:selected="${r.field().isEmpty()}">Ninguno</option>
+                <option th:each="f : ${fields}" th:value="${f.key}" th:text="${f.value}" th:selected="${f.key == r.field()}">Años de experiencia</option>
+              </select>
+            </label>
+            <label>Tipo de respuesta, si no se prellena
+              <select name="type">
+                <option th:each="t : ${types}" th:value="${t.key}" th:text="${t.value}" th:selected="${t.key == r.type()}">Texto libre</option>
+              </select>
+            </label>
+            <label>Opciones, una por línea <textarea name="options" rows="4" th:text="${r.options()}"></textarea></label>
+            <button type="submit">Guardar</button>
+          </form>
+        </details>
+        <form method="post" th:if="${r.active()}" th:action="@{/app/operator/standard-questions/{id}/retirement(id=${r.id()})}">
+          <input type="hidden" name="version" th:value="${r.version()}"/>
+          <button type="submit" class="danger">Retirar</button>
+        </form>
+        <form method="post" th:unless="${r.active()}" th:action="@{/app/operator/standard-questions/{id}/restoration(id=${r.id()})}">
+          <input type="hidden" name="version" th:value="${r.version()}"/>
+          <button type="submit">Devolver a la bolsa</button>
+        </form>
+      </th:block>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

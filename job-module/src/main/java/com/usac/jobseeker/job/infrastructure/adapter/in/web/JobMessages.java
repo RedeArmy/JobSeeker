@@ -23,6 +23,10 @@ final class JobMessages {
   private static final String NEEDED_TO_PUBLISH = "REQUIRED_TO_PUBLISH";
   private static final String REPEATED = "DUPLICATE";
   private static final String SEARCH_TEXT = "q";
+  private static final String STANDARD_ID = "standardId";
+  // BR-APPQ-11: la pregunta de la bolsa que se quiso copiar ya no se ofrece.
+  private static final String NOT_IN_BANK =
+      "Esa pregunta ya no está en la bolsa. Recarga la página y elige otra.";
 
   private static final Map<String, String> FIELDS =
       Map.of(
@@ -65,6 +69,11 @@ final class JobMessages {
     return violations.stream().map(JobMessages::one).distinct().toList();
   }
 
+  /** Una pregunta de la bolsa estándar rechazada, dicha por la parte que falla (BR-APPQ-10). */
+  static List<String> standardQuestion(List<FieldViolation> violations) {
+    return violations.stream().map(v -> question(v.field(), v.code())).distinct().toList();
+  }
+
   /** BR-JOB-22: por qué no se puede publicar, sin dar a entender que reintentar lo arregla. */
   static String denied(PublishingDeniedException.Reason reason) {
     return switch (reason) {
@@ -94,6 +103,7 @@ final class JobMessages {
               ? "Solo las preguntas de opción sin vínculo llevan opciones propias."
               : "La pregunta trae un dato que no corresponde a su tipo o al dato del perfil.";
       case TOO_MANY, "REQUIRED" -> sizeOf(part, code);
+      case "UNKNOWN" -> NOT_IN_BANK;
       default -> questionPart(part) + " " + RULES.getOrDefault(code, INVALID);
     };
   }
@@ -112,6 +122,7 @@ final class JobMessages {
   private static String questionPart(String part) {
     return switch (part == null ? "" : part) {
       case "prompt" -> "El texto de la pregunta";
+      case "category" -> "Elegir la categoría";
       case "type" -> "El tipo de la pregunta";
       case OPTIONS -> "Una opción";
       case "fieldParameter" -> "Lo que completa el dato del perfil (habilidad, idioma o país)";
@@ -140,6 +151,9 @@ final class JobMessages {
     var question = QUESTION_FIELD.matcher(v.field());
     if (question.matches()) {
       return question(question.group(1), v.code());
+    }
+    if (STANDARD_ID.equals(v.field())) {
+      return NOT_IN_BANK;
     }
     if (SEARCH_TEXT.equals(v.field())) {
       return "La búsqueda es demasiado larga o tiene caracteres que no se permiten.";

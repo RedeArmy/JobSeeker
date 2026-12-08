@@ -4,6 +4,7 @@ import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.cal
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.postingId;
 
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
@@ -15,12 +16,17 @@ import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQue
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsQuery;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsUseCase;
+import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestions;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionCategory;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,16 +48,19 @@ class ManagePage {
   private final GetEligibilityRulesUseCase eligibility;
   private final ListJobInvitationsUseCase invitations;
   private final GetApplicationQuestionsUseCase questions;
+  private final ListStandardQuestionsUseCase bank;
 
   ManagePage(
       GetJobPostingUseCase get,
       GetEligibilityRulesUseCase eligibility,
       ListJobInvitationsUseCase invitations,
-      GetApplicationQuestionsUseCase questions) {
+      GetApplicationQuestionsUseCase questions,
+      ListStandardQuestionsUseCase bank) {
     this.get = get;
     this.eligibility = eligibility;
     this.invitations = invitations;
     this.questions = questions;
+    this.bank = bank;
   }
 
   // Gestionar es solo de quien la gestiona; para los demás la pantalla no existe (BR-JOB-01).
@@ -97,6 +106,37 @@ class ManagePage {
     model.addAttribute("questionsFull", asked.questions().size() >= questionLimit());
     model.addAttribute("questionTypes", labelled(QuestionType.values(), JobLabels::questionType));
     model.addAttribute("profileFields", labelled(ProfileField.values(), JobLabels::fieldName));
+    // La bolsa solo se lee cuando se puede añadir de ella.
+    boolean adding =
+        asked.configurable()
+            && p.status().isEditable()
+            && asked.questions().size() < questionLimit();
+    model.addAttribute("bank", adding ? bankGroups(caller(principal)) : Map.of());
+  }
+
+  // BR-APPQ-10: agrupada por categoría, en el orden del catálogo de categorías.
+  private Map<String, List<BankOption>> bankGroups(AccountId recruiter) {
+    Map<QuestionCategory, List<BankOption>> grouped = new EnumMap<>(QuestionCategory.class);
+    for (StandardQuestion q : bank.execute(recruiter)) {
+      grouped.computeIfAbsent(q.content().category(), c -> new ArrayList<>()).add(BankOption.of(q));
+    }
+    Map<String, List<BankOption>> labelled = new LinkedHashMap<>();
+    grouped.forEach(
+        (category, options) -> labelled.put(JobLabels.questionCategory(category), options));
+    return labelled;
+  }
+
+  /** Una pregunta de la bolsa en el selector, con lo que pide al copiarla. */
+  record BankOption(String id, String label) {
+
+    static BankOption of(StandardQuestion q) {
+      var c = q.content();
+      String label =
+          c.field() == null
+              ? c.prompt()
+              : c.prompt() + " — se prellena con: " + JobLabels.fieldName(c.field());
+      return new BankOption(q.id().toString(), label);
+    }
   }
 
   private static int questionLimit() {
@@ -114,10 +154,16 @@ class ManagePage {
 
   /**
    * Una pregunta tal como se lista: su texto, su tipo en palabras, si es obligatoria, sus opciones
-   * y, si está vinculada, el dato del perfil que la prellena (BR-APPQ-05).
+   * y, si está vinculada, el dato del perfil que la prellena (BR-APPQ-05); si se copió de una bolsa
+   * (BR-APPQ-11).
    */
   record QuestionLine(
-      String prompt, String type, boolean required, List<String> options, String prefilledFrom) {
+      String prompt,
+      String type,
+      boolean required,
+      List<String> options,
+      String prefilledFrom,
+      boolean copied) {
 
     static QuestionLine of(ApplicationQuestion q) {
       return new QuestionLine(
@@ -125,7 +171,8 @@ class ManagePage {
           JobLabels.questionType(q.type()),
           q.required(),
           q.options(),
-          q.linked() ? JobLabels.profileField(q.field(), q.fieldParameter()) : null);
+          q.linked() ? JobLabels.profileField(q.field(), q.fieldParameter()) : null,
+          q.origin() != null);
     }
   }
 }
