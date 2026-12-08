@@ -80,7 +80,8 @@ class SkillTaxonomyTest {
                         "LOCAL_CONCEPT_WITHOUT_LABELS",
                         "UNKNOWN_CONCEPT",
                         "INVALID_BLOCK"));
-    assertThatThrownBy(() -> SkillTaxonomy.of(List.of(), seed(List.of(), List.of(), List.of())))
+    var empty = seed(List.of(), List.of(), List.of());
+    assertThatThrownBy(() -> SkillTaxonomy.of(List.of(), empty))
         .isInstanceOf(ValidationFailedException.class);
   }
 

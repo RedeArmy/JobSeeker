@@ -63,8 +63,8 @@ class ImportSkillTaxonomyServiceTest {
         }
 
         @Override
-        public void replace(SkillTaxonomy taxonomy, TaxonomyImport record) {
-          imports.add(record);
+        public void replace(SkillTaxonomy taxonomy, TaxonomyImport imported) {
+          imports.add(imported);
         }
       };
 
@@ -81,14 +81,16 @@ class ImportSkillTaxonomyServiceTest {
     var result = service.execute(new ImportSkillTaxonomyCommand("v1.2.1", List.of(ES)));
 
     assertThat(result).isEqualTo(new ImportedTaxonomy("v1.2.1", true, 1, 1));
-    TaxonomyImport record = imports.getFirst();
-    assertThat(record.localSeedSha256()).isEqualTo(SEED_HASH);
-    assertThat(record.files()).extracting(TaxonomyFile::sha256).containsExactly("h-" + ES.length());
-    assertThat(record.importedAt()).isEqualTo(NOW);
+    TaxonomyImport imported = imports.getFirst();
+    assertThat(imported.localSeedSha256()).isEqualTo(SEED_HASH);
+    assertThat(imported.files())
+        .extracting(TaxonomyFile::sha256)
+        .containsExactly("h-" + ES.length());
+    assertThat(imported.importedAt()).isEqualTo(NOW);
     OutboxEvent event = events.getFirst();
     assertThat(event.eventType())
         .isEqualTo(com.usac.jobseeker.cv.domain.event.SkillTaxonomyImported.EVENT_TYPE);
-    assertThat(event.aggregateId()).isEqualTo(record.id());
+    assertThat(event.aggregateId()).isEqualTo(imported.id());
     assertThat(event.payload()).contains("\"version\":\"v1.2.1\"");
     assertThat(metrics).containsExactly("import_skill_taxonomy:imported");
   }

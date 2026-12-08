@@ -15,7 +15,7 @@ public interface SkillTaxonomyStorePort {
    * `OBSOLETE` (nunca se borran), etiquetas y lista de bloqueo reemplazadas, y la fila de la
    * importación.
    */
-  void replace(SkillTaxonomy taxonomy, TaxonomyImport record);
+  void replace(SkillTaxonomy taxonomy, TaxonomyImport imported);
 
   /** Lo que identifica una importación para no repetirla. */
   record Fingerprint(String version, Set<String> fileHashes, String localSeedSha256) {}

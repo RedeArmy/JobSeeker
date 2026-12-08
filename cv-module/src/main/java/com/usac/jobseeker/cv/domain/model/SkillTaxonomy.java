@@ -43,15 +43,31 @@ public final class SkillTaxonomy {
    * un error de curación y detiene la importación.
    */
   public static SkillTaxonomy of(List<EscoConcept> concepts, LocalSeed seed) {
+    Map<String, Set<TaxonomyLabel>> esco = escoOf(concepts);
+    List<FieldViolation> violations = new ArrayList<>();
+    if (esco.isEmpty()) {
+      violations.add(new FieldViolation("files", "EMPTY"));
+    }
+    Map<String, Set<TaxonomyLabel>> local = localOf(seed, violations);
+    List<LocalSeed.Label> localLabels = localLabelsOf(seed, esco, violations);
+    Map<String, String> blocked = blockedOf(seed, violations);
+    if (!violations.isEmpty()) {
+      throw new ValidationFailedException(violations);
+    }
+    return new SkillTaxonomy(esco, local, localLabels, blocked);
+  }
+
+  private static Map<String, Set<TaxonomyLabel>> escoOf(List<EscoConcept> concepts) {
     Map<String, Set<TaxonomyLabel>> esco = new LinkedHashMap<>();
     for (EscoConcept concept : concepts) {
       Set<TaxonomyLabel> labels = esco.computeIfAbsent(concept.uri(), u -> new LinkedHashSet<>());
       concept.labels().stream().filter(TaxonomyLabel::usable).forEach(labels::add);
     }
-    List<FieldViolation> violations = new ArrayList<>();
-    if (esco.isEmpty()) {
-      violations.add(new FieldViolation("files", "EMPTY"));
-    }
+    return esco;
+  }
+
+  private static Map<String, Set<TaxonomyLabel>> localOf(
+      LocalSeed seed, List<FieldViolation> violations) {
     Map<String, Set<TaxonomyLabel>> local = new LinkedHashMap<>();
     for (LocalSeed.Concept concept : seed.concepts()) {
       if (!LOCAL_KEY.matcher(concept.key()).matches() || local.containsKey(concept.key())) {
@@ -65,7 +81,12 @@ public final class SkillTaxonomy {
       }
       local.put(concept.key(), labels);
     }
-    // Sin repetir: la tabla no admite la misma etiqueta dos veces en un concepto.
+    return local;
+  }
+
+  // Sin repetir: la tabla no admite la misma etiqueta dos veces en un concepto.
+  private static List<LocalSeed.Label> localLabelsOf(
+      LocalSeed seed, Map<String, Set<TaxonomyLabel>> esco, List<FieldViolation> violations) {
     Set<LocalSeed.Label> localLabels = new LinkedHashSet<>();
     for (LocalSeed.Label label : seed.labels()) {
       if (!esco.containsKey(label.escoUri())) {
@@ -74,6 +95,10 @@ public final class SkillTaxonomy {
         localLabels.add(label);
       }
     }
+    return List.copyOf(localLabels);
+  }
+
+  private static Map<String, String> blockedOf(LocalSeed seed, List<FieldViolation> violations) {
     Map<String, String> blocked = new LinkedHashMap<>();
     for (LocalSeed.Blocked entry : seed.blocked()) {
       String key = SkillNames.key(entry.key());
@@ -83,10 +108,7 @@ public final class SkillTaxonomy {
         blocked.put(key, entry.reason().strip());
       }
     }
-    if (!violations.isEmpty()) {
-      throw new ValidationFailedException(violations);
-    }
-    return new SkillTaxonomy(esco, local, List.copyOf(localLabels), blocked);
+    return blocked;
   }
 
   /** Por URI de ESCO, sus etiquetas sin repetir. */

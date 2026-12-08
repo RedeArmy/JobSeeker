@@ -70,7 +70,7 @@ public class ImportSkillTaxonomyService implements ImportSkillTaxonomyUseCase {
     List<EscoConcept> concepts = new ArrayList<>();
     files.forEach(f -> concepts.addAll(f.concepts()));
     SkillTaxonomy taxonomy = SkillTaxonomy.of(concepts, seed);
-    var record =
+    var imported =
         new TaxonomyImport(
             stamp.ids().get(),
             command.version(),
@@ -79,16 +79,16 @@ public class ImportSkillTaxonomyService implements ImportSkillTaxonomyUseCase {
             taxonomy.concepts(),
             taxonomy.labels(),
             stamp.clock().instant());
-    store.replace(taxonomy, record);
+    store.replace(taxonomy, imported);
     events.publish(
         new OutboxEvent(
             stamp.ids().get(),
             SkillTaxonomyImported.AGGREGATE_TYPE,
-            record.id(),
+            imported.id(),
             1,
             SkillTaxonomyImported.EVENT_TYPE,
             OutboxEvent.FIRST_EVENT_VERSION,
-            SkillTaxonomyImported.payload(record.id(), command.version()),
+            SkillTaxonomyImported.payload(imported.id(), command.version()),
             null));
     metrics.count(USE_CASE, "imported");
     LOG.info(

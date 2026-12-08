@@ -47,6 +47,7 @@ public class EscoZipTaxonomySource implements TaxonomySourcePort {
   static final long MAX_ENTRY_BYTES = 100L * 1024 * 1024;
 
   private static final String FILES = "files";
+  private static final String LABEL = "label";
   private static final Pattern SKILLS_ENTRY = Pattern.compile("(?:^|/)skills_([a-z]{2})\\.csv$");
   private static final String RELEASED = "released";
   private static final CsvMapper CSV = CsvMapper.builder().build();
@@ -117,7 +118,7 @@ public class EscoZipTaxonomySource implements TaxonomySourcePort {
         split(row.get("hiddenLabels"), language, SkillLabelKind.HIDDEN, labels);
         out.add(new EscoConcept(uri, labels));
       }
-    } catch (IllegalArgumentException | JacksonException e) {
+    } catch (IllegalArgumentException | JacksonException _) {
       throw invalid("INVALID_CONTENT");
     }
     return count;
@@ -162,15 +163,14 @@ public class EscoZipTaxonomySource implements TaxonomySourcePort {
               concepts
                   .computeIfAbsent(row.get("key"), k -> new ArrayList<>())
                   .add(
-                      new TaxonomyLabel(
-                          row.get("language"), row.get("label"), SkillLabelKind.LOCAL));
+                      new TaxonomyLabel(row.get("language"), row.get(LABEL), SkillLabelKind.LOCAL));
           case "LABEL" ->
               labels.add(
                   new LocalSeed.Label(
                       row.get("esco_uri"),
                       new TaxonomyLabel(
-                          row.get("language"), row.get("label"), SkillLabelKind.LOCAL)));
-          case "BLOCK" -> blocked.add(new LocalSeed.Blocked(row.get("label"), row.get("reason")));
+                          row.get("language"), row.get(LABEL), SkillLabelKind.LOCAL)));
+          case "BLOCK" -> blocked.add(new LocalSeed.Blocked(row.get(LABEL), row.get("reason")));
           default -> throw new IllegalStateException("fila de la semilla local sin tipo válido");
         }
       }

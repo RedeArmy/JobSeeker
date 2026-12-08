@@ -52,8 +52,9 @@ class ResolveSkillsServiceTest {
 
     var links = service.execute(new ResolveSkillsQuery(List.of(" JAVA ", "SQL", "R", "Cobol", "")));
 
-    assertThat(links).containsOnlyKeys(" JAVA ");
-    assertThat(links.get(" JAVA ")).isEqualTo(new SkillLink(java, SkillLink.EXACT_LABEL, "v1.2.1"));
+    assertThat(links)
+        .containsOnlyKeys(" JAVA ")
+        .containsEntry(" JAVA ", new SkillLink(java, SkillLink.EXACT_LABEL, "v1.2.1"));
     // Una sola lectura para todo el lote, sin claves vacías ni repetidas.
     assertThat(lookups)
         .singleElement()
@@ -67,7 +68,7 @@ class ResolveSkillsServiceTest {
     concepts.put("java", Set.of(java));
 
     assertThat(service.execute(new ResolveSkillsQuery(List.of("Java")))).isEmpty();
-    assertThat(service.execute(new ResolveSkillsQuery(List.of())).isEmpty()).isTrue();
+    assertThat(service.execute(new ResolveSkillsQuery(List.of()))).isEmpty();
     assertThat(lookups).isEmpty();
     assertThat(metrics).containsExactly("resolve_skills:skipped", "resolve_skills:skipped");
   }

@@ -50,7 +50,7 @@ class JdbcSkillTaxonomyStoreTest {
     return new TaxonomyLabel("es", label, kind);
   }
 
-  private static TaxonomyImport record(String version, String hash, String seed, Instant at) {
+  private static TaxonomyImport importOf(String version, String hash, String seed, Instant at) {
     return new TaxonomyImport(
         UUID.randomUUID(),
         version,
@@ -101,7 +101,7 @@ class JdbcSkillTaxonomyStoreTest {
                               es("Oculta", SkillLabelKind.HIDDEN))),
                       new EscoConcept(B, List.of(es("Beta", SkillLabelKind.PREFERRED)))),
                   "Beta"),
-              record("v1.2.1", "h1", "s".repeat(64), T0));
+              importOf("v1.2.1", "h1", "s".repeat(64), T0));
 
           assertThat(labels(A))
               .containsExactly("HIDDEN:Oculta", "LOCAL:Alfa local", "PREFERRED:Alfa");
@@ -129,7 +129,7 @@ class JdbcSkillTaxonomyStoreTest {
               List.of(
                   new EscoConcept(A, List.of(es("Alfa", SkillLabelKind.PREFERRED))),
                   new EscoConcept(B, List.of(es("Beta", SkillLabelKind.PREFERRED))));
-          store.replace(taxonomy(both, "x"), record("v1.2.0", "h1", "s".repeat(64), T0));
+          store.replace(taxonomy(both, "x"), importOf("v1.2.0", "h1", "s".repeat(64), T0));
           UUID b =
               db.sql("select id from skills where esco_uri = :u")
                   .param("u", B)
@@ -140,7 +140,7 @@ class JdbcSkillTaxonomyStoreTest {
               taxonomy(
                   List.of(new EscoConcept(A, List.of(es("Alfa nueva", SkillLabelKind.PREFERRED)))),
                   "x"),
-              record("v1.2.1", "h2", "s".repeat(64), T0.plusSeconds(60)));
+              importOf("v1.2.1", "h2", "s".repeat(64), T0.plusSeconds(60)));
 
           assertThat(status(B)).isEqualTo("OBSOLETE");
           assertThat(labels(B)).isEmpty();
@@ -148,7 +148,7 @@ class JdbcSkillTaxonomyStoreTest {
           assertThat(store.currentVersion()).contains("v1.2.1");
 
           store.replace(
-              taxonomy(both, "x"), record("v1.2.2", "h3", "s".repeat(64), T0.plusSeconds(120)));
+              taxonomy(both, "x"), importOf("v1.2.2", "h3", "s".repeat(64), T0.plusSeconds(120)));
 
           assertThat(status(B)).isEqualTo("ACTIVE");
           assertThat(

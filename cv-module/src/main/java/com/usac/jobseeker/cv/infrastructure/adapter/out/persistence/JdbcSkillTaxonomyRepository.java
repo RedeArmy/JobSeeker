@@ -34,6 +34,7 @@ public class JdbcSkillTaxonomyRepository
 
   private static final String KEYS = "keys";
   private static final String AT = "at";
+  private static final String VERSION = "version";
   // Las etiquetas se insertan por tandas: 138 000 filas en un solo arreglo serían un parámetro de
   // decenas de MB para el controlador.
   private static final int LABEL_BATCH = 5_000;
@@ -128,7 +129,7 @@ public class JdbcSkillTaxonomyRepository
         .query(
             (rows, n) ->
                 new SkillTaxonomyVersion(
-                    rows.getString("version"),
+                    rows.getString(VERSION),
                     rows.getObject("imported_at", OffsetDateTime.class).toInstant()))
         .optional();
   }
@@ -144,15 +145,15 @@ public class JdbcSkillTaxonomyRepository
         .query(
             (rows, n) ->
                 new Fingerprint(
-                    rows.getString("version"),
+                    rows.getString(VERSION),
                     Set.of((String[]) rows.getArray("hashes").getArray()),
                     rows.getString("local_seed_sha256")))
         .optional();
   }
 
   @Override
-  public void replace(SkillTaxonomy taxonomy, TaxonomyImport record) {
-    OffsetDateTime at = record.importedAt().atOffset(ZoneOffset.UTC);
+  public void replace(SkillTaxonomy taxonomy, TaxonomyImport imported) {
+    OffsetDateTime at = imported.importedAt().atOffset(ZoneOffset.UTC);
     upsertConcepts(UPSERT_ESCO, RETIRE_ESCO, taxonomy.esco().keySet(), at);
     upsertConcepts(UPSERT_LOCAL, RETIRE_LOCAL, taxonomy.local().keySet(), at);
     // Todas las etiquetas se reescriben: dentro de la transacción nadie ve la tabla vacía.
@@ -182,12 +183,12 @@ public class JdbcSkillTaxonomyRepository
             "insert into skill_taxonomy_imports (id, version, files, local_seed_sha256, concepts,"
                 + " labels, imported_at) values (:id, :version, cast(:files as jsonb), :seed,"
                 + " :concepts, :labels, :at)")
-        .param("id", record.id())
-        .param("version", record.version())
-        .param("files", filesJson(record.files()))
-        .param("seed", record.localSeedSha256())
-        .param("concepts", record.concepts())
-        .param("labels", record.labels())
+        .param("id", imported.id())
+        .param(VERSION, imported.version())
+        .param("files", filesJson(imported.files()))
+        .param("seed", imported.localSeedSha256())
+        .param("concepts", imported.concepts())
+        .param("labels", imported.labels())
         .param(AT, at)
         .update();
   }

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.cv.domain.model.EscoConcept;
+import com.usac.jobseeker.cv.domain.model.LocalSeed;
 import com.usac.jobseeker.cv.domain.model.SkillLabelKind;
 import com.usac.jobseeker.cv.domain.model.SkillTaxonomy;
 import com.usac.jobseeker.cv.domain.model.TaxonomyLabel;
@@ -121,10 +122,12 @@ class EscoZipTaxonomySourceTest {
     var seed = source.localSeed();
 
     assertThat(seed.sha256()).hasSize(64);
-    assertThat(seed.concepts()).extracting(c -> c.key()).contains("docker", "react", "nodejs");
+    assertThat(seed.concepts())
+        .extracting(LocalSeed.Concept::key)
+        .contains("docker", "react", "nodejs");
     assertThat(seed.labels())
         .allSatisfy(l -> assertThat(l.escoUri()).startsWith(EscoConcept.URI_PREFIX));
-    assertThat(seed.blocked()).extracting(b -> b.key()).contains("R", "git", "Spark");
+    assertThat(seed.blocked()).extracting(LocalSeed.Blocked::key).contains("R", "git", "Spark");
     var uris =
         seed.labels().stream().map(l -> new EscoConcept(l.escoUri(), java.util.List.of())).toList();
     assertThat(SkillTaxonomy.of(uris, seed).local()).hasSize(seed.concepts().size());
