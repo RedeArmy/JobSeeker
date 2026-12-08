@@ -528,4 +528,74 @@ class JobScreensIntegrationTest extends SharedIssuerIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].recruitingStage").doesNotExist());
   }
+
+  // ---- solicitudes de información (BR-FUP-01 a 05) ----
+
+  @Test
+  void theRecruiterAsksFromTheDetailAndTheCandidateAnswersFromTheirs() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Soporte Nocturno");
+    UUID candidate = candidate(true);
+    apply(
+        candidate,
+        job,
+        keyIn(screen(get("/app/jobs/" + job), candidate, status().isOk())),
+        status().isOk());
+    UUID application =
+        jdbc.queryForObject(
+            "select id from applications where candidate_account_id = ?", UUID.class, candidate);
+    String recruiterSide = "/app/pipeline/applications/" + application + "/follow-ups";
+
+    assertThat(screen(get("/app/pipeline/applications/" + application), recruiter, status().isOk()))
+        .contains(recruiterSide);
+    String empty = screen(get(recruiterSide), recruiter, status().isOk());
+    assertSafe(empty);
+    assertThat(empty).contains("Todavía no le pediste información adicional.");
+    screen(
+        post(recruiterSide)
+            .with(csrf())
+            .param("prompt", "¿Qué turno?", "", "")
+            .param("type", "SINGLE_CHOICE", "TEXT", "TEXT")
+            .param("options", "una opción", "", "")
+            .param("required", "true", "false", "false"),
+        recruiter,
+        status().isUnprocessableContent());
+    String asked =
+        screen(
+            post(recruiterSide)
+                .with(csrf())
+                .param("prompt", "¿Qué turno?", "¿Algo más?", "")
+                .param("type", "SINGLE_CHOICE", "TEXT", "TEXT")
+                .param("options", "día, noche", "", "")
+                .param("required", "true", "false", "false"),
+            recruiter,
+            status().isOk());
+    assertThat(asked).contains("Solicitud enviada", "Pendiente", "¿Qué turno?");
+
+    String candidateSide = "/app/applications/" + application + "/follow-ups";
+    assertThat(screen(get("/app/applications/" + application), candidate, status().isOk()))
+        .contains(candidateSide);
+    String form = screen(get(candidateSide), candidate, status().isOk());
+    assertSafe(form);
+    assertThat(form).contains("Responder es voluntario", "name=\"answer-0\"", "noche");
+    UUID followUp =
+        jdbc.queryForObject(
+            "select id from application_follow_up_requests where application_id = ?",
+            UUID.class,
+            application);
+    String answers = candidateSide + "/" + followUp + "/answers";
+    screen(post(answers).with(csrf()), candidate, status().isUnprocessableContent());
+    assertThat(
+            screen(
+                post(answers).with(csrf()).param("answer-0", "noche"), candidate, status().isOk()))
+        .contains("Respuesta enviada", "respondida");
+    screen(
+        post(answers).with(csrf()).param("answer-0", "día"),
+        candidate,
+        status().isUnprocessableContent());
+
+    assertThat(screen(get(recruiterSide), recruiter, status().isOk()))
+        .contains("Respondida", "noche");
+    screen(get(candidateSide), account(true, false), status().isNotFound());
+  }
 }

@@ -26,8 +26,14 @@ public enum NoticeType {
   INVITATION_ACCEPTED(INVITATIONS, false),
   /** Un reclutador pide contacto a un candidato que se le mostró como sugerido (BR-VIS-12). */
   CONTACT_REQUEST(INVITATIONS, false),
+  /** El dueño de una vacante lo invita a postular aunque no cumpla sus reglas (BR-ELIG-09). */
+  ELIGIBILITY_INVITATION(INVITATIONS, false),
   /** Cambió una postulación del candidato (BR-TRACK-02); el detalle está en su tracker. */
-  APPLICATION_UPDATED(APPLICATIONS, false);
+  APPLICATION_UPDATED(APPLICATIONS, false),
+  /** El reclutador pide información adicional sobre una postulación (BR-FUP-01). */
+  FOLLOW_UP_REQUEST(APPLICATIONS, false),
+  /** El candidato respondió una solicitud de información (BR-FUP-04). */
+  FOLLOW_UP_ANSWERED(APPLICATIONS, false);
 
   private final NotificationCategory emailCategory;
   private final boolean alwaysSent;
@@ -44,5 +50,14 @@ public enum NoticeType {
   /** Si el correo de este aviso no se puede apagar. */
   public boolean mandatory() {
     return alwaysSent;
+  }
+
+  /**
+   * Si varios seguidos se agrupan en uno (TD-061). Solo el cambio de una postulación: su texto es
+   * genérico («hay novedades»), así que un segundo aviso sin leer no diría nada nuevo y solo
+   * repetiría el correo cada vez que el reclutador mueve una tarjeta.
+   */
+  public boolean grouped() {
+    return this == APPLICATION_UPDATED;
   }
 }

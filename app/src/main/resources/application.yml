@@ -60,6 +60,9 @@ jobseeker:
       base-url: ${NOTIFICATIONS_BASE_URL:}
       unsubscribe-key: ${NOTIFICATIONS_UNSUBSCRIBE_KEY:}
       require-verified-email: ${NOTIFICATIONS_REQUIRE_VERIFIED_EMAIL:true}
+      # TD-061: un aviso de «novedades en tu postulación» sin leer absorbe a los siguientes durante esta
+      # ventana, para no mandar un correo por cada movimiento del reclutador. `0s` no agrupa.
+      group-window: ${NOTIFICATIONS_GROUP_WINDOW:1h}
     clavaris:
       # Cliente OIDC de Clavaris (ADR-0020). Sin valores por defecto: si faltan, el login responde
       # «no configurado» pero la aplicación arranca (el registro se resuelve de forma perezosa).

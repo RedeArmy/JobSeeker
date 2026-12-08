@@ -11,6 +11,7 @@ import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
+import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
@@ -50,6 +51,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
       ActorCapabilityPort capabilities,
       IdempotencyKeysPort idempotency,
       JobApplicationGatePort gate,
+      JobEligibilityPort eligibility,
       ApplicantReadinessPort readiness,
       ApplicationStorePort store,
       ApplicationSnapshotPort snapshots,
@@ -59,6 +61,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
       Objects.requireNonNull(capabilities, "capabilities");
       Objects.requireNonNull(idempotency, "idempotency");
       Objects.requireNonNull(gate, "gate");
+      Objects.requireNonNull(eligibility, "eligibility");
       Objects.requireNonNull(readiness, "readiness");
       Objects.requireNonNull(store, "store");
       Objects.requireNonNull(snapshots, "snapshots");
@@ -134,8 +137,19 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
               new ApplicationDeniedException(ApplicationDeniedException.Reason.SELF_APPLICATION));
       case NOT_ACCEPTING -> throw failed("not_accepting", new InvalidStateException());
       case OPEN -> {
-        // Sigue con la preparación del candidato.
+        // Sigue con la elegibilidad y la preparación del candidato.
       }
+    }
+    // BR-ELIG-02/04: una regla que oculta la vacante la hace inexistente para él, como en el
+    // listado; las demás le impiden postular y le dicen qué incumple (BR-ELIG-03). Va antes que la
+    // preparación: si no puede postular, no tiene sentido pedirle que suba su CV.
+    JobEligibilityPort.Eligibility eligible =
+        ports.eligibility().check(command.candidate(), command.jobPostingId());
+    if (eligible.hidden()) {
+      throw failed("not_found", new NotFoundException());
+    }
+    if (!eligible.unmet().isEmpty()) {
+      throw failed("not_eligible", new ApplicationNotEligibleException(eligible.unmet()));
     }
     ApplicantReadinessPort.Readiness ready = ports.readiness().check(command.candidate());
     if (!ready.ready()) {

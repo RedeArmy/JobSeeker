@@ -7,6 +7,8 @@ import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.JobRequirementsStorePort;
 import com.usac.jobseeker.job.application.support.PostingAccess;
+import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityQuery;
+import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,18 +29,21 @@ public class GetJobPostingService implements GetJobPostingUseCase {
   private final CapabilityPort capabilities;
   private final UseCaseMetricsPort metrics;
   private final PostingAccess access;
+  private final ValidateJobEligibilityUseCase eligibility;
 
   public GetJobPostingService(
       JobPostingStorePort postings,
       JobRequirementsStorePort requirements,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
-      PostingAccess access) {
+      PostingAccess access,
+      ValidateJobEligibilityUseCase eligibility) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.requirements = Objects.requireNonNull(requirements, "requirements");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.access = Objects.requireNonNull(access, "access");
+    this.eligibility = Objects.requireNonNull(eligibility, "eligibility");
   }
 
   @Override
@@ -56,6 +61,13 @@ public class GetJobPostingService implements GetJobPostingUseCase {
         && (!capabilities.isCandidate(query.viewer())
             || !posting.status().isVisibleToCandidates())) {
       throw failed("not_found", new NotFoundException());
+    }
+    // BR-VIS-07: una vacante que una regla le oculta tampoco existe para él, como en el listado.
+    if (!owner
+        && eligibility
+            .execute(new ValidateJobEligibilityQuery(query.viewer(), posting.id().value()))
+            .hidden()) {
+      throw failed("hidden", new NotFoundException());
     }
     metrics.count(USE_CASE, owner ? "owner" : "candidate");
     return new JobPostingView(posting, requirements.findByPosting(posting.id()), owner);

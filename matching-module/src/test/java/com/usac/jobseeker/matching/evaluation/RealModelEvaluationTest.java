@@ -24,6 +24,9 @@ class RealModelEvaluationTest {
 
   private static final double MAX_MEAN_DELTA = 1.0;
 
+  /** TD-038 (§15.5): ponderar la experiencia no puede empeorar el orden más de dos puntos. */
+  private static final double MAX_WEIGHTED_DROP = 0.02;
+
   @Test
   void theGoldenSetWithTheRealModel() throws IOException {
     String model = System.getProperty("eval.model", "qwen3-embedding:0.6b");
@@ -46,16 +49,22 @@ class RealModelEvaluationTest {
     Files.writeString(out.resolve("pairs.csv"), report.toCsv(), StandardCharsets.UTF_8);
     String summary =
         String.format(
-            "modelo=%s NDCG@10=%.4f P@3=%.4f género: media=%.3f peor=%.3f puntos (%d pares)",
+            "modelo=%s NDCG@10=%.4f P@3=%.4f; con la experiencia ponderada NDCG@10=%.4f P@3=%.4f;"
+                + " género: media=%.3f peor=%.3f puntos (%d pares)",
             model,
             report.ranking().ndcg10(),
             report.ranking().precision3(),
+            report.weighted().ndcg10(),
+            report.weighted().precision3(),
             report.gender().meanAbsolute(),
             report.gender().worst(),
             report.gender().pairs());
     Files.writeString(out.resolve("summary.txt"), summary + "\n", StandardCharsets.UTF_8);
     System.out.println(summary);
 
+    assertThat(report.weighted().ndcg10())
+        .as("NDCG@10 con la experiencia ponderada frente a sin ponderar")
+        .isGreaterThanOrEqualTo(report.ranking().ndcg10() - MAX_WEIGHTED_DROP);
     assertThat(report.gender().meanAbsolute())
         .as("diferencia media por género, en puntos")
         .isLessThanOrEqualTo(MAX_MEAN_DELTA);

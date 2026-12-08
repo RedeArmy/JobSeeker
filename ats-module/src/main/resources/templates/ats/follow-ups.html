@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Información adicional</title></head>
+<body>
+<!-- BR-FUP-01 a 05: se carga dentro del detalle de la postulación. -->
+<section id="follow-ups" th:fragment="section">
+  <h2>Información adicional</h2>
+  <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+  <p th:if="${followUps.isEmpty()}">Todavía no le pediste información adicional.</p>
+  <article th:each="f : ${followUps}">
+    <p><strong th:text="${f.status()}">Pendiente</strong> · pedida el <span th:text="${f.askedOn()}">2026-12-04</span>
+      <span th:if="${!f.answeredOn().isEmpty()}" th:text="|· respondida el ${f.answeredOn()}|">· respondida</span></p>
+    <dl>
+      <th:block th:each="l : ${f.lines()}">
+        <dt th:text="${l.prompt()}">¿Pregunta?</dt><dd th:text="${l.answer()}">—</dd>
+      </th:block>
+    </dl>
+  </article>
+
+  <p th:if="${pendingFull}">Hay tres solicitudes sin responder: espera a que conteste antes de pedir otra.</p>
+  <form th:unless="${pendingFull}"
+        th:attr="hx-post=@{/app/pipeline/applications/{id}/follow-ups(id=${applicationId})}"
+        hx-target="#follow-ups" hx-swap="outerHTML">
+    <p>Responder es voluntario y no detiene el proceso. Deja vacías las preguntas que no uses.</p>
+    <fieldset th:each="r : ${rows}">
+      <legend th:text="|Pregunta ${r + 1}|">Pregunta 1</legend>
+      <label>Pregunta <input type="text" name="prompt" maxlength="500"/></label>
+      <label>Tipo
+        <select name="type">
+          <option th:each="t : ${types}" th:value="${t.key}" th:text="${t.value}"
+                  th:selected="${t.key == 'TEXT'}">Texto</option>
+        </select>
+      </label>
+      <label>Opciones (solo para las de opción, separadas por comas) <input type="text" name="options"/></label>
+      <label>Obligatoria
+        <select name="required">
+          <option value="false">No</option>
+          <option value="true">Sí</option>
+        </select>
+      </label>
+    </fieldset>
+    <button type="submit">Pedir información</button>
+  </form>
+</section>
+
+<div id="application-errors" th:fragment="errors" role="alert" aria-live="polite">
+  <ul class="errors"><li th:each="message : ${errors}" th:text="${message}">error</li></ul>
+</div>
+</body>
+</html>

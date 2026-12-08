@@ -53,7 +53,22 @@ public record SuggestionsResponse(
                   "`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET`, tal como lo ve esta cuenta: `UNSET` si el candidato"
                       + " la excluyó de ver su estado (BR-VIS-06). Solo ordena; nunca cambia el puntaje.")
           String availability,
-      Profile profile) {}
+      Profile profile,
+      Eligibility eligibility) {}
+
+  /** Las reglas de elegibilidad que incumple (BR-ELIG-12); nunca entran en el puntaje. */
+  @Schema(
+      description =
+          "Las reglas de elegibilidad de la vacante que el candidato incumple, para decidir si"
+              + " invitarlo pese a ellas (BR-ELIG-09). No cambian el puntaje (BR-ELIG-06).")
+  public record Eligibility(
+      @Schema(description = "Ya tiene una invitación directa vigente, que salta todas las reglas.")
+          boolean invited,
+      @Schema(
+              description =
+                  "Tipos de regla incumplidos, p. ej. `COUNTRY_OF_RESIDENCE`; vacía si cumple"
+                      + " todas o está invitado.")
+          List<String> unmetRules) {}
 
   /** El puntaje de compatibilidad con su desglose. */
   @Schema(
@@ -141,7 +156,8 @@ public record SuggestionsResponse(
             card.country(),
             card.yearsOfExperience(),
             card.highestEducation(),
-            card.topSkills()));
+            card.topSkills()),
+        new Eligibility(suggested.eligibility().invited(), suggested.eligibility().unmetRules()));
   }
 
   /** El puntaje con su desglose tal como sale en cualquier respuesta (sugeridos y candidato). */

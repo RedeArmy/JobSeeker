@@ -6,6 +6,8 @@ import com.usac.jobseeker.matching.application.usecase.calculatecompatibilitysco
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoringSources;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.CompatibilityScore;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import com.usac.jobseeker.matching.domain.model.ScoreReason;
@@ -86,6 +88,8 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       return 0;
     }
     Map<JobPostingId, Double> cosines = sources.similarity().cosinesForProfile(profile.get(), jobs);
+    Map<JobPostingId, ExperienceAffinities> affinities =
+        sources.experiences().forProfile(profile.get(), jobs);
     // Todas las vacantes en una lectura, no una por par: un perfil con 200 pares costaba 400
     // consultas por cada edición (coding-standards §8.1).
     Map<JobPostingId, JobSignals> jobSignals = sources.jobs().readAll(jobs);
@@ -97,11 +101,13 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       if (signalsOfJob != null && cosine != null) {
         fresh.add(
             recomputed(
-                signals.get(),
+                calculator.score(
+                    signals.get(),
+                    signalsOfJob,
+                    cosine,
+                    affinities.getOrDefault(job, ExperienceAffinities.NONE)),
                 profile.get(),
                 job,
-                signalsOfJob,
-                cosine,
                 applied.contains(job),
                 now));
       }
@@ -125,6 +131,8 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
     Map<CandidateProfileId, AccountId> accountOf = sources.directory().accountsOf(profiles);
     Map<AccountId, CandidateSignals> signalsOf = sources.candidates().readAll(accountOf.values());
     Map<CandidateProfileId, Double> cosines = sources.similarity().cosinesForJob(job, profiles);
+    Map<CandidateProfileId, ExperienceAffinities> affinities =
+        sources.experiences().forJob(job, profiles);
     Instant now = clock.instant();
     List<StoredScore> fresh = new ArrayList<>();
     for (CandidateProfileId profile : profiles) {
@@ -134,7 +142,15 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
       if (signals != null && cosine != null) {
         fresh.add(
             recomputed(
-                signals, profile, job, jobSignals.get(), cosine, applied.contains(profile), now));
+                calculator.score(
+                    signals,
+                    jobSignals.get(),
+                    cosine,
+                    affinities.getOrDefault(profile, ExperienceAffinities.NONE)),
+                profile,
+                job,
+                applied.contains(profile),
+                now));
       }
     }
     return save(fresh, profiles.size());
@@ -144,20 +160,14 @@ public class RecomputeScoresForEntityService implements RecomputeScoresForEntity
   // (un postulado sigue postulado, un par visto por el candidato sigue visto). La excepción es un
   // par postulado: puede no tener fila todavía, si al postular faltaba el vector, y debe nacer como
   // APPLIED (ADR-0031), no como sugerido.
-  private StoredScore recomputed(
-      CandidateSignals signals,
+  private static StoredScore recomputed(
+      CompatibilityScore score,
       CandidateProfileId profile,
       JobPostingId job,
-      JobSignals jobSignals,
-      double cosine,
       boolean applied,
       Instant now) {
     return new StoredScore(
-        profile,
-        job,
-        calculator.score(signals, jobSignals, cosine),
-        applied ? ScoreReason.APPLIED : ScoreReason.SUGGESTED,
-        now);
+        profile, job, score, applied ? ScoreReason.APPLIED : ScoreReason.SUGGESTED, now);
   }
 
   // Los pares con puntaje vigente más los postulados, sin repetir y en un orden estable.

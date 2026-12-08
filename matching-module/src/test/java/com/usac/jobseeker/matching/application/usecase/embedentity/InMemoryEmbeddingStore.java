@@ -22,6 +22,9 @@ final class InMemoryEmbeddingStore implements EmbeddingStorePort {
   final Set<AccountId> buried = new HashSet<>();
   final List<String> operations = new ArrayList<>();
 
+  /** Por perfil, el modelo de cada experiencia embebida por el hash de su texto (TD-038). */
+  final Map<CandidateProfileId, Map<String, String>> experiences = new HashMap<>();
+
   /** Si es verdadero, la anonimización llega justo antes de guardar el vector (carrera). */
   boolean buryDuringSave;
 
@@ -90,10 +93,40 @@ final class InMemoryEmbeddingStore implements EmbeddingStorePort {
   }
 
   @Override
+  public Map<String, String> findExperienceModels(CandidateProfileId id) {
+    return Map.copyOf(experiences.getOrDefault(id, Map.of()));
+  }
+
+  @Override
+  public boolean saveExperienceEmbedding(
+      CandidateProfileId id,
+      String contentHash,
+      com.usac.jobseeker.matching.domain.model.EmbeddingVector vector,
+      String model,
+      java.time.Instant at) {
+    if (isBuried(id)) {
+      return false;
+    }
+    experiences.computeIfAbsent(id, k -> new HashMap<>()).put(contentHash, model);
+    return true;
+  }
+
+  @Override
+  public int retainExperiences(CandidateProfileId id, Set<String> contentHashes) {
+    Map<String, String> known = experiences.getOrDefault(id, new HashMap<>());
+    int before = known.size();
+    known.keySet().retainAll(contentHashes);
+    return before - known.size();
+  }
+
+  @Override
   public boolean anonymizeProfile(AccountId accountId) {
     operations.add("anonymize");
     boolean fresh = buried.add(accountId);
     CandidateProfileId id = accounts.get(accountId);
+    if (id != null) {
+      experiences.remove(id);
+    }
     boolean cleared = id != null && embeddings.remove(id) != null;
     if (id != null) {
       discoverable.put(id, false);

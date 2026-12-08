@@ -5,7 +5,10 @@ import com.usac.jobseeker.matching.domain.model.CandidateSignals;
 import com.usac.jobseeker.matching.domain.model.EmbeddableText;
 import com.usac.jobseeker.matching.domain.model.EntityEmbedding;
 import com.usac.jobseeker.matching.domain.service.CanonicalProfileComposer;
+import com.usac.jobseeker.matching.domain.service.ExperienceTexts;
 import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -36,7 +39,9 @@ public class EmbedProfileService implements EmbedProfileUseCase {
   private final UseCaseMetricsPort metrics;
   private final Clock clock;
   private final int maxCharacters;
+  private final int maxExperiences;
 
+  /** Con el tope de experiencias por defecto (§15.1). */
   public EmbedProfileService(
       CandidateSignalsReader reader,
       EmbeddingClientPort client,
@@ -44,6 +49,21 @@ public class EmbedProfileService implements EmbedProfileUseCase {
       UseCaseMetricsPort metrics,
       Clock clock,
       int maxCharacters) {
+    this(reader, client, store, metrics, clock, maxCharacters, DEFAULT_MAX_EXPERIENCES);
+  }
+
+  /**
+   * @param maxExperiences cuántas experiencias se embeben por perfil, las más recientes (TD-038);
+   *     las demás cuentan enteras
+   */
+  public EmbedProfileService(
+      CandidateSignalsReader reader,
+      EmbeddingClientPort client,
+      EmbeddingStorePort store,
+      UseCaseMetricsPort metrics,
+      Clock clock,
+      int maxCharacters,
+      int maxExperiences) {
     this.reader = Objects.requireNonNull(reader, "reader");
     this.client = Objects.requireNonNull(client, "client");
     this.store = Objects.requireNonNull(store, "store");
@@ -53,7 +73,13 @@ public class EmbedProfileService implements EmbedProfileUseCase {
       throw new IllegalArgumentException("el presupuesto de caracteres debe ser positivo");
     }
     this.maxCharacters = maxCharacters;
+    if (maxExperiences < 0) {
+      throw new IllegalArgumentException("el tope de experiencias no puede ser negativo");
+    }
+    this.maxExperiences = maxExperiences;
   }
+
+  public static final int DEFAULT_MAX_EXPERIENCES = 20;
 
   @Override
   public Result execute(EmbedProfileCommand command) {
@@ -69,8 +95,9 @@ public class EmbedProfileService implements EmbedProfileUseCase {
     CanonicalProfileComposer.Composed composed =
         CanonicalProfileComposer.compose(current, maxCharacters);
     EmbeddableText text = composed.text();
+    boolean experiencesChanged = syncExperiences(current);
     if (isUpToDate(current, text)) {
-      return done(Result.UNCHANGED);
+      return done(experiencesChanged ? Result.EMBEDDED : Result.UNCHANGED);
     }
     EmbeddingClientPort.Embedded embedded = client.embed(text);
     boolean saved =
@@ -83,7 +110,42 @@ public class EmbedProfileService implements EmbedProfileUseCase {
                 text.contentHash(),
                 composed.truncated() || embedded.truncated(),
                 clock.instant()));
-    return done(saved ? Result.EMBEDDED : Result.NOTHING_TO_DO);
+    return done(saved || experiencesChanged ? Result.EMBEDDED : Result.NOTHING_TO_DO);
+  }
+
+  /**
+   * TD-038 (§15.1): un vector por experiencia, con el mismo modelo. Se borran las que ya no están y
+   * se embeben las que faltan o son de otro modelo, una llamada por experiencia y sin transacción
+   * abierta. Devuelve si cambió algo, para que la cola recalcule los pares del perfil.
+   */
+  private boolean syncExperiences(CandidateSignals current) {
+    Map<String, CandidateSignals.Experience> wanted = new LinkedHashMap<>();
+    Map<String, EmbeddableText> texts = new LinkedHashMap<>();
+    for (CandidateSignals.Experience experience :
+        ExperienceTexts.embeddable(current.experiences(), maxExperiences)) {
+      EmbeddableText text = ExperienceTexts.of(experience);
+      wanted.putIfAbsent(text.contentHash(), experience);
+      texts.putIfAbsent(text.contentHash(), text);
+    }
+    boolean changed = store.retainExperiences(current.profileId(), wanted.keySet()) > 0;
+    Map<String, String> known = store.findExperienceModels(current.profileId());
+    for (Map.Entry<String, EmbeddableText> entry : texts.entrySet()) {
+      if (client.model().equals(known.get(entry.getKey()))) {
+        continue;
+      }
+      EmbeddingClientPort.Embedded embedded = client.embed(entry.getValue());
+      if (!store.saveExperienceEmbedding(
+          current.profileId(),
+          entry.getKey(),
+          embedded.vector(),
+          embedded.model(),
+          clock.instant())) {
+        // Anonimizada mientras el modelo trabajaba: nada más que hacer (BR-DATA-05).
+        return changed;
+      }
+      changed = true;
+    }
+    return changed;
   }
 
   // Un perfil que ya no se puede leer (capacidad apagada, anonimizado) deja de ser descubrible,

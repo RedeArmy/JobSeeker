@@ -359,6 +359,31 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     assertThat(updateNotices(candidate)).as("su propio retiro no se le avisa").isOne();
   }
 
+  // TD-061: movimientos seguidos con el aviso sin leer dejan un solo aviso, y por tanto un correo.
+  @Test
+  void consecutiveMovesAreGroupedWhileTheNoticeIsUnread() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Agrupados");
+    UUID candidate = candidate();
+    pilotFor(candidate);
+    String application = apply(candidate, job);
+    String base = APPLICATIONS + application;
+
+    mvc.perform(move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"REVIEW\",\"version\":1}"))
+        .andExpect(status().isOk());
+    mvc.perform(
+            move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"INTERVIEW\",\"version\":2}"))
+        .andExpect(status().isOk());
+    awaitHandled(application, 2);
+    assertThat(updateNotices(candidate)).isOne();
+
+    jdbc.update("update account_notices set read_at = now() where account_id = ?", candidate);
+    mvc.perform(move(recruiter, "PUT " + base + "/stage", "{\"stage\":\"OFFER\",\"version\":3}"))
+        .andExpect(status().isOk());
+    awaitHandled(application, 3);
+    assertThat(updateNotices(candidate)).isEqualTo(2);
+  }
+
   @Test
   void aCandidateOutsideThePilotGetsNoNotice() throws Exception {
     UUID recruiter = account(false, true);

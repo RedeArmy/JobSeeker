@@ -4,6 +4,7 @@ import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.S
 import com.usac.jobseeker.matching.domain.model.AlgorithmVersion;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
 import com.usac.jobseeker.matching.domain.model.CompatibilityScore;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import com.usac.jobseeker.matching.domain.service.CompatibilityAggregator;
 import java.time.Clock;
@@ -27,8 +28,14 @@ public final class ScoreCalculator {
   }
 
   public CompatibilityScore score(CandidateSignals candidate, JobSignals job, double cosine) {
+    return score(candidate, job, cosine, ExperienceAffinities.NONE);
+  }
+
+  /** Con el coseno de cada experiencia con la vacante (TD-038); las ausentes cuentan enteras. */
+  public CompatibilityScore score(
+      CandidateSignals candidate, JobSignals job, double cosine, ExperienceAffinities experiences) {
     return CompatibilityAggregator.score(
-        candidate, job, cosine, scoring.weights(), scoring.calibration(), today());
+        candidate, job, cosine, experiences, scoring.weights(), scoring.calibration(), today());
   }
 
   /** La versión con que se puntúa hoy: lo que distingue un puntaje vigente de uno viejo. */

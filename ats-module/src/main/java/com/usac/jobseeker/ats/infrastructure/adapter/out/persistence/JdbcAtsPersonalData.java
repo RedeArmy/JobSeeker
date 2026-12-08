@@ -31,6 +31,16 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
           + " where candidate_account_id = :account or recruiter_account_id = :account"
           + " order by created_at) t";
 
+  // Lo que la persona respondió a solicitudes de información (BR-FUP-04), con la pregunta para que
+  // se entienda. No sale quién la pidió.
+  private static final String FOLLOW_UPS =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select r.application_id, r.status,"
+          + " r.created_at, r.responded_at, (select coalesce(json_agg(q order by q.position),"
+          + " '[]'::json) from (select i.position, i.prompt, i.answer_value from"
+          + " application_follow_up_items i where i.follow_up_request_id = r.id) q) as items"
+          + " from application_follow_up_requests r join applications a on a.id = r.application_id"
+          + " where a.candidate_account_id = :account order by r.created_at) t";
+
   private final JdbcClient jdbc;
 
   public JdbcAtsPersonalData(JdbcClient jdbc) {
@@ -42,6 +52,7 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
     Map<String, String> sections = new LinkedHashMap<>();
     sections.put("applications", json(APPLICATIONS, account));
     sections.put("invitations", json(INVITATIONS, account));
+    sections.put("followUps", json(FOLLOW_UPS, account));
     return sections;
   }
 

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
+| **Versión** | 1.4 — reglas de elegibilidad e invitaciones construidas (TDD de `job` §10.6): §4.11, §4.13 y preguntas abiertas de §6; 1.3 — vectores en tablas propias de `matching` (TDD de `matching`, D1): §3, §4.4, §4.6, nueva §4.7.1, §5 y §5.1; 1.2 — perfil de candidato (TDD de `cv`, 23-nov-2026): moneda y periodo del salario, `candidate_skills`, versión de los agregados, catálogos cerrados; 1.1 — embeddings versionados (ADR-0018): §3, §4.4, §4.6, §4.7, §5 y nueva §5.1 |
 | **Fecha** | Agosto 2026 · actualizado en noviembre 2026 |
 | **Documentos relacionados** | Domain Model, Business Rules, Integration Design, ADR-0018 |
 
@@ -599,6 +599,8 @@ Restricción de unicidad `(candidate_profile_id, excluded_account_id)` — un ca
 | active | boolean | NOT NULL DEFAULT true | Permite desactivar la regla sin eliminarla (BR-ELIG-05) |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación |
 
+> **Construida (4-dic-2026, TDD de `job` §10.6).** Añade `position integer` (orden en la vacante, único por vacante): las reglas se reemplazan como conjunto, igual que `job_requirements`. Los criterios por tipo son: `countries` (lista), `country`, `minLevel`, `minYears`, `modalities` (lista), `schedule`, `language` + `minProficiency`, nada para `RELOCATION_WILLINGNESS`, y `maxAmount` + `currency` + `period` para `SALARY_EXPECTATION`. El índice es parcial sobre `job_posting_id` `WHERE active`.
+
 > Nota: no hay columna `operator` separada — el operador de comparación (pertenece-a-lista, mayor-o-igual-que, rango, etc.) está implícito en la semántica de cada `rule_type` y se interpreta en la capa de aplicación (`job-module`), no en el esquema. Ver pregunta abierta sobre validación de forma de `criteria`.
 
 ### 4.12 `candidate_work_authorizations`, `candidate_languages` y `candidate_skills` (contexto `cv`)
@@ -638,6 +640,8 @@ Restricción de unicidad: índice único sobre `(candidate_profile_id, lower(btr
 | candidate_profile_id | uuid | FK → candidate_profiles.id | Candidato invitado pese a incumplir una o más `eligibility_rules` |
 | invited_by_account_id | uuid | FK → accounts.id | Reclutador que invita; debe coincidir con `job_postings.recruiter_account_id` de la vacante referenciada (BR-ELIG-11), validado en la capa de aplicación |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de cuándo se otorgó el bypass |
+
+> **Construida (4-dic-2026, TDD de `job` §10.6) con dos desvíos.** (1) El candidato es `candidate_account_id` (FK → `accounts.id`), no `candidate_profile_id`. Es lo que conoce la sesión y lo que usan `ats` y el listado, y `candidate_profiles` es una tabla de `cv` (ADR-0027). (2) Revocar marca `revoked_at` en vez de borrar, para auditar quién saltó qué reglas. La unicidad es un índice parcial `WHERE revoked_at IS NULL`, así que se puede volver a invitar tras revocar.
 
 Restricción de unicidad `(job_posting_id, candidate_profile_id)` — una invitación por candidato y vacante. Su sola existencia hace que `job-module` trate como cumplidas **todas** las `eligibility_rules` activas de esa vacante para ese candidato (BR-ELIG-10), tanto al validar el envío de `Application` como al filtrar el listado de vacantes visibles (BR-VIS-08).
 
@@ -700,6 +704,8 @@ Restricción de unicidad `(application_id, application_question_id)` — una res
 | application_follow_up_items.type / prompt / required / options / position | — | mismo dominio que `application_questions` | Reutiliza el catálogo de tipos de BR-APPQ-01 (BR-FUP-01/02) |
 | application_follow_up_items.answer_value | jsonb | NULL | Respuesta del candidato; `NULL` mientras no responda |
 | application_follow_up_items.answered_at | timestamptz | NULL | Momento de la respuesta |
+
+**Construida el 4-dic-2026** (`tdd/ats-tracker-modules.md` §10.5): `type` admite los tipos de BR-APPQ-01 salvo `FILE_UPLOAD`, que llega con el almacén de adjuntos; `options` y `answer_value` son arreglos JSON de textos (`ck_fui_options`, `ck_fui_answer`); `uq_fui_position` fija el orden; `ck_fur_responded` exige `responded_at` si y solo si está respondida. **Anonimización (BR-DATA-05):** `answer_value` a nulo; preguntas, estado y fechas se conservan.
 
 `application_follow_up_items` fusiona pregunta y respuesta en una sola fila (a diferencia de `application_questions`/`application_answers`, separadas) porque cada ítem es de un solo uso, para una sola postulación — no se reutiliza contra otros candidatos.
 
@@ -798,9 +804,9 @@ Tamaños: tabla ≈ 110 MB en total (los vectores van a TOAST) y índice HNSW de
 - **[Resuelta 27-nov-2026, decisiones D1 y D3 del TDD de `ats`]** ¿`applications.status` usa un conjunto fijo de valores (enum a nivel de aplicación) o una tabla de catálogo `application_statuses` para permitir configurarlos por reclutador? Fijos: el estado y las columnas públicas del tablero son comunes a todos. Lo configurable por reclutador son sus estados internos dentro de cada columna, que llegan en la Ola 2 como tabla propia con un `internal_stage_id` opcional en la postulación, y nunca los ve el candidato (BR-TRACK-03). Un descarte puede reabrirlo el reclutador (BR-TRACK-04).
 - ¿La consulta de candidatos sugeridos (BR-MATCH-06) pagina/limita resultados por un top-N configurable, y ese N es el mismo para toda vacante o configurable por reclutador?
 - **[Resuelta 23-nov-2026: se valida en la aplicación contra ISO 3166-1 alfa-2, sin tabla de catálogo; `tdd/cv-module.md` §3.1]** ¿`country` (en `job_postings` y `candidate_profiles.country_of_residence`) se valida contra un catálogo normalizado (tabla `countries` con código ISO-3166) o permanece como texto libre validado solo en la capa de presentación en el MVP?
-- ¿`eligibility_rules.criteria` (jsonb) se valida con un JSON Schema por `rule_type` a nivel de aplicación antes de persistir, para evitar filas con estructura inconsistente que rompan la evaluación en tiempo de postulación?
-- ¿El listado de vacantes filtrado por elegibilidad (BR-ELIG-04) se cachea en Redis por candidato (mismo mecanismo que `score:{cv_hash}:{job_hash}`), invalidado por `JobEligibilityRuleChangedEvent`/`ProfileUpdatedEvent`, o se calcula en cada consulta dado que es una comparación barata (sin llamada a Ollama)?
-- ¿`candidate_invitations` necesita una columna de estado (p. ej. `status` revocada/activa) para soportar revocación (BR-ELIG-13), o el MVP la trata como un registro inmutable que solo se elimina (DELETE) si se revoca?
+- **[Resuelta 4-dic-2026: se valida en la aplicación con un validador por tipo, `EligibilityRules.of`; TDD de `job` §10.6]** ¿`eligibility_rules.criteria` (jsonb) se valida con un JSON Schema por `rule_type` a nivel de aplicación antes de persistir, para evitar filas con estructura inconsistente que rompan la evaluación en tiempo de postulación?
+- **[Resuelta 4-dic-2026: se calcula en cada consulta dentro del SQL del listado, sin caché ni evento; TDD de `job` §10.6]** ¿El listado de vacantes filtrado por elegibilidad (BR-ELIG-04) se cachea en Redis por candidato (mismo mecanismo que `score:{cv_hash}:{job_hash}`), invalidado por `JobEligibilityRuleChangedEvent`/`ProfileUpdatedEvent`, o se calcula en cada consulta dado que es una comparación barata (sin llamada a Ollama)?
+- **[Resuelta 4-dic-2026: `revoked_at` nulable; TDD de `job` §10.6]** ¿`candidate_invitations` necesita una columna de estado (p. ej. `status` revocada/activa) para soportar revocación (BR-ELIG-13), o el MVP la trata como un registro inmutable que solo se elimina (DELETE) si se revoca?
 - ¿`archivalDelayDays` (BR-JOB-06) se lee de `application.yml`/variables de entorno (constante de sistema, sin tabla propia) o se modela como tabla de configuración editable en runtime? Determina si `job_postings` es la única tabla nueva de este cambio o si se requiere una tabla `system_configuration` de propósito general.
 - ¿El batch de archivado (`ArchiveExpiredClosedJobPostingsUseCase`) corre como `@Scheduled` dentro del propio proceso Spring Boot, o requiere un mecanismo de cron/job runner externo? Afecta si se necesita una tabla de auditoría de ejecuciones del batch (`job_archival_runs`) para observabilidad (NFR-OBS-01).
 - ¿El batch de transiciones programadas (`ExecuteScheduledJobPostingTransitionsUseCase`) se unifica con el batch de archivado en un mismo proceso periódico, dado que ambos recorren `job_postings`/entidades hijas por tiempo vencido, o se mantienen como dos casos de uso independientes en `application/usecase/` de `job-module`?

@@ -47,6 +47,11 @@ public class SuggestionsScreenController {
           "already", "Ese candidato ya tiene una invitación o ya postuló a esta vacante.",
           "gone", "Ese candidato ya no está disponible para contactar.",
           "rated", "Gracias: guardamos tu valoración del puntaje.",
+          "invited",
+              "Invitación enviada: ese candidato ya puede ver y postular a la vacante aunque no"
+                  + " cumpla las reglas.",
+          "already_invited", "Ese candidato ya tenía una invitación directa vigente.",
+          "not_published", "La vacante ya no está publicada: no se puede invitar.",
           "unrated", "Para decir que no fue útil, elige qué dimensión falla.");
 
   private final SuggestCandidatesForJobUseCase suggestCandidates;
@@ -157,7 +162,9 @@ public class SuggestionsScreenController {
       String education,
       List<String> skills,
       String availability,
-      ScoreView score) {
+      ScoreView score,
+      boolean invited,
+      List<String> unmetRules) {
 
     static Card of(int rank, SuggestedCandidate suggested) {
       var card = suggested.card();
@@ -171,7 +178,11 @@ public class SuggestionsScreenController {
           MatchingLabels.education(card.highestEducation()),
           card.topSkills(),
           MatchingLabels.availability(suggested.availability()),
-          ScoreView.of(suggested.score(), false));
+          ScoreView.of(suggested.score(), false),
+          suggested.eligibility().invited(),
+          suggested.eligibility().unmetRules().stream()
+              .map(MatchingLabels::eligibilityRule)
+              .toList());
     }
   }
 }

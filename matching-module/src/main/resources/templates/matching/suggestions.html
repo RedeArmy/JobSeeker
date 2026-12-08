@@ -55,6 +55,16 @@
         </label>
         <button type="submit">Valorar</button>
       </form>
+      <!-- BR-ELIG-12: las reglas incumplidas se muestran aparte y nunca cambian el puntaje. -->
+      <p class="badge" th:if="${c.invited()}">Invitado pese a las reglas</p>
+      <th:block th:if="${!c.invited() and !c.unmetRules().isEmpty()}">
+        <p th:text="|No cumple: ${#strings.listJoin(c.unmetRules(), ', ')}.|">No cumple: País de residencia.</p>
+        <!-- BR-ELIG-09/10: salta todas las reglas para esta persona y esta vacante. -->
+        <form th:action="@{/app/jobs/{id}/eligibility-invitations(id=${jobId})}" method="post">
+          <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+          <button type="submit">Invitar pese a las reglas</button>
+        </form>
+      </th:block>
       <!-- BR-VIS-12: el contacto se pide; el candidato decide si postula. -->
       <form th:action="@{/app/jobs/{id}/contact-requests(id=${jobId})}" method="post">
         <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>

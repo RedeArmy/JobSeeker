@@ -29,6 +29,13 @@
             <artifactId>auth-module</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Solo para el adaptador de salida que lee los datos del perfil que miran las reglas de elegibilidad
+             (TDD de job §6); cv no depende de job. -->
+        <dependency>
+            <groupId>com.usac.jobseeker</groupId>
+            <artifactId>cv-module</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Transacciones en application (ADR-0015, ARCH-02); JDBC y configuración solo en infrastructure. -->
         <dependency>
             <groupId>org.springframework</groupId>

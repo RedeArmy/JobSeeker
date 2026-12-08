@@ -266,7 +266,8 @@ class CompanyAndBackupTest {
   @Test
   void noticesAreWrittenByTypeNameListedAndMarkedRead() {
     AccountId ana = recruiter();
-    new NotifyAccountService(store, clock).execute(ana, "POSTINGS_RECEIVED");
+    new NotifyAccountService(store, clock, java.time.Duration.ZERO)
+        .execute(ana, "POSTINGS_RECEIVED");
     var notices = new ListMyNoticesService(store, clock);
 
     assertThat(notices.execute(ana))

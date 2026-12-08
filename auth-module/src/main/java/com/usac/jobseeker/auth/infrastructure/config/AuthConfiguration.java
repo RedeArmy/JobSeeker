@@ -515,8 +515,10 @@ class AuthConfiguration {
   }
 
   @Bean
-  NotifyAccountUseCase notifyAccountUseCase(JdbcCompanyRepository notices) {
-    return new NotifyAccountService(notices, Clock.systemUTC());
+  NotifyAccountUseCase notifyAccountUseCase(
+      JdbcCompanyRepository notices, AuthProperties properties) {
+    return new NotifyAccountService(
+        notices, Clock.systemUTC(), properties.notifications().groupWindow());
   }
 
   @Bean

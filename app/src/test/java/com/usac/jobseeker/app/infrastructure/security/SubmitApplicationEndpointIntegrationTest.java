@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -223,6 +224,179 @@ class SubmitApplicationEndpointIntegrationTest extends SharedIssuerIntegrationTe
     mvc.perform(apply(account(true, false), job, null))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.error.details.length()").value(3));
+  }
+
+  private void relocationRule(UUID owner, String job, boolean hide) throws Exception {
+    mvc.perform(
+            json(
+                put(POSTINGS + "/" + job + "/eligibility-rules"),
+                owner,
+                "{\"rules\":[{\"type\":\"RELOCATION_WILLINGNESS\",\"hideIfNotEligible\":"
+                    + hide
+                    + "}],\"version\":3}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(4))
+        .andExpect(jsonPath("$.rules[0].type").value("RELOCATION_WILLINGNESS"));
+  }
+
+  // BR-ELIG-02 y 03: se dice cuál y por qué. En `cv` la reubicación no declarada vale «no».
+  @Test
+  void anUnmetEligibilityRuleBlocksTheApplicationAndSaysWhich() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    relocationRule(recruiter, job, false);
+    UUID candidate = candidate(true);
+
+    mvc.perform(apply(candidate, job, null))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath(ERROR_CODE).value("NOT_ELIGIBLE"))
+        .andExpect(jsonPath("$.error.details[0].field").value("RELOCATION_WILLINGNESS"))
+        .andExpect(jsonPath("$.error.details[0].code").value("NOT_MET"));
+    assertThat(count("select count(*) from applications where candidate_account_id = ?", candidate))
+        .isZero();
+    // Las reglas son del dueño: para otro reclutador la vacante no tiene reglas que leer.
+    mvc.perform(authed(get(POSTINGS + "/" + job + "/eligibility-rules"), account(false, true)))
+        .andExpect(status().isNotFound());
+  }
+
+  // BR-ELIG-04: la vacante que una regla le oculta no existe para él, ni al postular.
+  @Test
+  void aPostingHiddenByARuleIsNotFoundForTheCandidate() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    relocationRule(recruiter, job, true);
+    UUID candidate = candidate(true);
+
+    mvc.perform(apply(candidate, job, null)).andExpect(status().isNotFound());
+    mvc.perform(authed(get(POSTINGS + "/" + job), candidate)).andExpect(status().isNotFound());
+  }
+
+  // BR-ELIG-10, BR-VIS-08 y 13: la invitación vigente deja ver y postular; revocarla no retira lo
+  // enviado, pero vuelve a ocultar la vacante.
+  @Test
+  void anInvitedCandidateSeesAndAppliesToAHiddenPostingAndRevokingDoesNotUndoIt() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    relocationRule(recruiter, job, true);
+    UUID candidate = candidate(true);
+    UUID profile =
+        jdbc.queryForObject(
+            "select id from candidate_profiles where account_id = ?", UUID.class, candidate);
+    jdbc.update(
+        "insert into candidate_invitations (id, job_posting_id, candidate_account_id,"
+            + " candidate_profile_id, invited_by_account_id) values (?, ?, ?, ?, ?)",
+        UUID.randomUUID(),
+        UUID.fromString(job),
+        candidate,
+        profile,
+        recruiter);
+
+    mvc.perform(authed(get("/api/v1/job/invitations/mine"), candidate))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].jobPostingId").value(job));
+    mvc.perform(authed(get(POSTINGS + "/" + job + "/invitations"), recruiter))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].candidateProfileId").value(profile.toString()));
+    mvc.perform(apply(candidate, job, null)).andExpect(status().isCreated());
+
+    mvc.perform(
+            authed(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    POSTINGS + "/" + job + "/invitations/" + profile),
+                recruiter))
+        .andExpect(status().isNoContent());
+    mvc.perform(authed(get(POSTINGS + "/" + job), candidate)).andExpect(status().isNotFound());
+    assertThat(
+            count(
+                "select count(*) from applications where candidate_account_id = ? and status ="
+                    + " 'ACTIVE'",
+                candidate))
+        .isOne();
+  }
+
+  // BR-FUP-01 a 05: el dueño pide, el candidato responde una vez, cada uno recibe su aviso y la
+  // postulación no se mueve.
+  @Test
+  void theOwnerAsksTheCandidateAnswersOnceAndTheApplicationDoesNotMove() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    UUID candidate = candidate(true);
+    String application =
+        JsonPath.read(
+            mvc.perform(apply(candidate, job, null))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    String followUps = "/api/v1/ats/applications/" + application + "/follow-ups";
+    long version =
+        jdbc.queryForObject(
+            "select version from applications where id = ?::uuid", Long.class, application);
+
+    mvc.perform(
+            json(
+                post(followUps),
+                candidate,
+                "{\"items\":[{\"prompt\":\"¿Turno?\",\"type\":\"YES_NO\"}]}"))
+        .andExpect(status().isForbidden());
+    String id =
+        JsonPath.read(
+            mvc.perform(
+                    json(
+                        post(followUps),
+                        recruiter,
+                        "{\"items\":[{\"prompt\":\"¿Puedes de noche?\",\"type\":\"YES_NO\","
+                            + "\"required\":true},{\"prompt\":\"¿Qué días?\","
+                            + "\"type\":\"MULTIPLE_CHOICE\",\"options\":[\"lunes\",\"martes\"]}]}"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+
+    mvc.perform(authed(get(followUps), candidate))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].status").value("PENDING"))
+        .andExpect(jsonPath("$[0].items[1].options[1]").value("martes"));
+    mvc.perform(authed(get(followUps), account(true, true))).andExpect(status().isNotFound());
+
+    String answers = "/api/v1/ats/follow-ups/" + id + "/answers";
+    mvc.perform(json(post(answers), candidate, "{\"answers\":[]}"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            json(
+                post(answers),
+                candidate,
+                "{\"answers\":[{\"position\":0,\"values\":[\"true\"]},"
+                    + "{\"position\":1,\"values\":[\"martes\"]}]}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(
+            json(
+                post(answers),
+                candidate,
+                "{\"answers\":[{\"position\":0,\"values\":[\"false\"]}]}"))
+        .andExpect(status().isConflict());
+
+    mvc.perform(authed(get(followUps), recruiter))
+        .andExpect(jsonPath("$[0].status").value("ANSWERED"))
+        .andExpect(jsonPath("$[0].items[0].answer[0]").value("true"));
+    assertThat(
+            count(
+                "select count(*) from account_notices where account_id = ? and notice_type ="
+                    + " 'FOLLOW_UP_REQUEST'",
+                candidate))
+        .isOne();
+    assertThat(
+            count(
+                "select count(*) from account_notices where account_id = ? and notice_type ="
+                    + " 'FOLLOW_UP_ANSWERED'",
+                recruiter))
+        .isOne();
+    assertThat(
+            jdbc.queryForObject(
+                "select version from applications where id = ?::uuid", Long.class, application))
+        .isEqualTo(version);
   }
 
   // BR-ACCT-05: con las dos capacidades, el reclutador sigue sin poder postular a lo suyo.

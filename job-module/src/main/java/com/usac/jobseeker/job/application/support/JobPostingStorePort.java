@@ -1,6 +1,7 @@
 package com.usac.jobseeker.job.application.support;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.util.Collection;
@@ -57,11 +58,13 @@ public interface JobPostingStorePort {
 
   /**
    * Una página del listado general (BR-JOB-11): solo `PUBLISHED` y `CLOSED`, las publicadas primero
-   * y cada grupo de la publicación más reciente a la más vieja, sin las de `excludedOwner`.
+   * y cada grupo de la publicación más reciente a la más vieja, sin las propias de `viewer` ni las
+   * que una regla le oculta según `facts`, salvo invitación (BR-ELIG-04, BR-VIS-08).
    */
-  List<JobPosting> findVisibleToCandidates(AccountId excludedOwner, long offset, int limit);
+  List<JobPosting> findVisibleToCandidates(
+      AccountId viewer, CandidateFacts facts, long offset, int limit);
 
-  long countVisibleToCandidates(AccountId excludedOwner);
+  long countVisibleToCandidates(AccountId viewer, CandidateFacts facts);
 
   /** Las vacantes `PUBLISHED` de la cuenta, para cerrarlas cuando se anonimiza (BR-JOB-23). */
   List<JobPosting> findPublishedOwnedBy(AccountId owner);

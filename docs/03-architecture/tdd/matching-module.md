@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión — depende de ADR-0017 y ADR-0019, **aprobados con condiciones el 23-nov-2026**; sus controles de aceptación (C1 a C5 y D1 a D4) entran en el orden de entrega |
-| **Versión** | 1.2 — §14: el arnés de evaluación en CI |
+| **Versión** | 1.3 — §15: la experiencia relevante al puesto (TD-038) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0017 (diseño del motor), ADR-0018 (embeddings), ADR-0019 (taxonomía), ADR-0016 (bandeja de salida), ADR-0003, `03-lld.md` §2, `02-hld-system-design.md` §4 y §5, `tdd/cv-module.md` §7, BR-MATCH-01 a 10, BR-VIS-01 a 08, BR-ELIG-06, BR-CAND-07, NFR-PERF-01, 04 y 07, NFR-AVAIL-02 |
 
@@ -288,3 +288,42 @@ Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del p
 - La prueba de nombres usa nombres de la lista de redacción; uno que no esté en ella no se redacta (TD-027).
 - No se prueba la institución porque no forma parte de las señales del perfil.
 - La significancia estadística (α = 0.01) de NFR-FAIR-01 se evaluará con los datos reales.
+
+## 15. Experiencia relevante al puesto (4-dic-2026, TD-038)
+
+**Problema.** La dimensión de experiencia (25 %) suma todos los años declarados: quien lleva diez años de contador y pide un puesto de desarrollador «cumple» los tres años que pide la vacante. Una heurística léxica (palabras del título contra las de la vacante) se descartó porque penaliza a quien escribe su trayectoria en otro idioma (doc 08 §4: el léxico retiene el 31 % del coseno entre idiomas; `qwen3` el 89 %).
+
+**Decisión.** Cada experiencia se embebe por separado con el mismo modelo del perfil (ADR-0018) y su afinidad con la vacante pondera los años de ese periodo.
+
+### 15.1 Qué se embebe y dónde se guarda
+
+- **Texto:** el cargo y la descripción de una experiencia, sin fechas (las fechas no dicen nada de la relevancia), pasado por `EmbeddableText.of`, que redacta (ADR-0017, R5). Nunca el nombre de la empresa, que las señales ya no traen.
+- **Tabla `experience_embeddings`** (de `matching`, sin clave foránea, como `profile_embeddings`): `candidate_profile_id`, `content_hash` (el SHA-256 del texto redactado), `embedding vector(1024)`, `embedding_model`, `computed_at`; clave primaria `(candidate_profile_id, content_hash)`. Sin índice HNSW: solo se lee por perfil. Dos experiencias con el mismo texto comparten fila.
+- **Cuándo:** en el mismo trabajo de la cola que embebe el perfil (`EmbedProfileService`), **después** del vector del perfil y aunque este no haya cambiado: se borran las filas cuyo *hash* ya no está, y se embeben las que faltan o son de otro modelo, **sin transacción abierta**, una llamada por experiencia. Tope `jobseeker.matching.embedding.max-experiences` (20 por defecto, las más recientes): por encima, las demás cuentan como pendientes (§15.3).
+- **Escritura condicional** a que la cuenta no esté anonimizada, como el vector del perfil. **Anonimizar** borra las filas del perfil en la misma transacción que la lápida (BR-DATA-05); apagar la capacidad o dejar de ser descubrible no las borra, igual que no borra el vector del perfil. No se exportan: son números derivados de un texto que ya se exporta.
+- **Relleno:** la migración pone en la cola un trabajo `PROFILE` por cada perfil con vector, para que las experiencias existentes se embeban sin esperar a una edición.
+
+### 15.2 Afinidad y ponderación
+
+- **Afinidad** `aᵢ` = coseno entre el vector de la experiencia y el de la vacante, **solo con el mismo modelo**, calculado en SQL sobre los vectores guardados (`ExperienceAffinityPort`, en lote para los recalculos y los sugeridos). El puntaje sigue siendo aritmética pura: ninguna llamada al modelo al puntuar (ADR-0017, decisión 1).
+- **Peso** `wᵢ = clamp((aᵢ − τ_bajo) / (τ_alto − τ_bajo), 0, 1)`: por debajo de `τ_bajo` la experiencia no cuenta; por encima de `τ_alto` cuenta entera; entre medias, en proporción. Valores **provisionales** para `qwen3-embedding:0.6b`: `τ_bajo = 0,40`, `τ_alto = 0,65`, elegidos con lo medido en el doc 08 §4.3 (coseno medio 0,33 entre pares irrelevantes y 0,73 entre relevantes). Son **por modelo**, viven con la calibración (`jobseeker.matching.scoring.calibration.experience-low` / `-high`) y entran en su *hash*, así que cambiarlos cambia `algorithm_version`.
+- **Años relevantes:** la unión de los periodos, como antes, pero cada día vale el **mayor** peso entre las experiencias que lo cubren. Si todos los pesos son 1, el resultado es exactamente el total anterior.
+- **Puntaje:** `min(1, relevantes / mínimo)`, como antes con el total. La explicación dice las dos cifras: «Acredita 10,0 años de experiencia, 2,5 relacionados con la vacante; la vacante pide 3: no alcanza.»
+
+### 15.3 Casos borde
+
+- **Experiencia sin vector** (recién editada, por encima del tope o la vacante sin vector): peso **1**, el comportamiento anterior. Nunca se castiga a alguien por la latencia del sistema; la explicación añade «afinidad pendiente en N». Cuando el vector llega, el trabajo de la cola recalcula los pares guardados del perfil (BR-MATCH-03).
+- **C3 (declarar no baja el puntaje):** añadir una experiencia nunca baja los años relevantes, porque el peso de un día es el máximo de los que lo cubren. Se prueba como propiedad, igual que el resto de C3.
+- **Qué pasaría si** (REQ-C-01): no añade experiencias, así que usa las afinidades guardadas tal cual.
+- **Sin requisito de años** en la vacante: la dimensión sigue `NOT_APPLICABLE`; no se calculan afinidades.
+
+### 15.4 Versión y migración
+
+`CompatibilityAggregator.CODE_VERSION` pasa a **3**. La migración por lotes (`migratealgorithmversion`) recalcula los puntajes guardados (BR-MATCH-04); mientras las experiencias de un perfil no tienen vector, su puntaje nuevo coincide con el de la versión 2 (peso 1), y cambia cuando el relleno las embebe.
+
+### 15.5 Validación
+
+- **En cada PR, sin modelo:** pruebas del dominio (ponderación, unión con máximos, C3 como propiedad, pendientes) y del adaptador contra PostgreSQL 17 (afinidades por par y en lote, solo con el mismo modelo, borrado al anonimizar). El conjunto dorado sigue comparando la capa estructurada **sin** afinidades (todas pendientes), así que su línea base no cambia.
+- **De noche, con el modelo real (`matching-eval`):** el conjunto dorado incluye perfiles con años de sobra **en otra área**. El arnés embebe también sus experiencias, informa NDCG@10 y P@3 con y sin ponderación, y **falla si la ponderación empeora NDCG@10 en más de 2 puntos**. Mejorarlo es el criterio de cierre de esta parte de TD-038; hasta que esa ejecución lo confirme, la ponderación se publica dentro del puntaje preliminar (ADR-0030).
+- **Calibración:** los `τ` se reajustan por modelo con el protocolo de 300 pares (TD-037), igual que Platt. No se inventan a partir de etiquetas sintéticas.
+

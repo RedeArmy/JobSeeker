@@ -13,8 +13,17 @@ import java.util.Objects;
  * @param kind sin calibrar, o sigmoide de Platt
  * @param a pendiente de Platt; debe ser positiva para que la función sea monótona
  * @param b desplazamiento de Platt
+ * @param experienceLow coseno experiencia-vacante por debajo del cual una experiencia no cuenta
+ *     (TD-038, `tdd/matching-module.md` §15.2); también es por modelo
+ * @param experienceHigh coseno por encima del cual una experiencia cuenta entera
  */
-public record Calibration(String model, Kind kind, double a, double b) {
+public record Calibration(
+    String model, Kind kind, double a, double b, double experienceLow, double experienceHigh) {
+
+  /** Provisionales para `qwen3-embedding:0.6b` (doc 08 §4.3) hasta el protocolo de 300 pares. */
+  public static final double DEFAULT_EXPERIENCE_LOW = 0.40;
+
+  public static final double DEFAULT_EXPERIENCE_HIGH = 0.65;
 
   public enum Kind {
     UNCALIBRATED,
@@ -27,6 +36,15 @@ public record Calibration(String model, Kind kind, double a, double b) {
     if (kind == Kind.PLATT && !(a > 0 && Double.isFinite(a) && Double.isFinite(b))) {
       throw new IllegalArgumentException("Platt necesita una pendiente positiva y finita");
     }
+    // Negado para que un NaN también se rechace.
+    if (!(experienceLow >= -1 && experienceLow < experienceHigh && experienceHigh <= 1)) {
+      throw new IllegalArgumentException("los umbrales de experiencia deben cumplir bajo < alto");
+    }
+  }
+
+  /** Con los umbrales de experiencia provisionales. */
+  public Calibration(String model, Kind kind, double a, double b) {
+    this(model, kind, a, b, DEFAULT_EXPERIENCE_LOW, DEFAULT_EXPERIENCE_HIGH);
   }
 
   /**
@@ -50,7 +68,19 @@ public record Calibration(String model, Kind kind, double a, double b) {
     return 1.0 / (1.0 + Math.exp(-(a * cosine + b)));
   }
 
+  /**
+   * Cuánto cuentan los años de una experiencia según su afinidad con la vacante, en [0, 1]: lineal
+   * entre los dos umbrales (TD-038).
+   */
+  public double experienceWeight(double cosine) {
+    if (Double.isNaN(cosine)) {
+      throw new IllegalArgumentException("el coseno no es un número");
+    }
+    return Math.clamp((cosine - experienceLow) / (experienceHigh - experienceLow), 0.0, 1.0);
+  }
+
   public String hash() {
-    return Weights.sha256(model + "|" + kind + "|" + a + "|" + b);
+    return Weights.sha256(
+        model + "|" + kind + "|" + a + "|" + b + "|" + experienceLow + "|" + experienceHigh);
   }
 }

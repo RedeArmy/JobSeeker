@@ -14,7 +14,18 @@ public record ScoringSources(
     JobSignalsReader jobs,
     PairSimilarityPort similarity,
     ProfileDirectoryPort directory,
-    ScoreStorePort store) {
+    ScoreStorePort store,
+    ExperienceAffinityPort experiences) {
+
+  /** Sin afinidades de experiencia: todas cuentan enteras. */
+  public ScoringSources(
+      CandidateSignalsReader candidates,
+      JobSignalsReader jobs,
+      PairSimilarityPort similarity,
+      ProfileDirectoryPort directory,
+      ScoreStorePort store) {
+    this(candidates, jobs, similarity, directory, store, ExperienceAffinityPort.NONE);
+  }
 
   public ScoringSources {
     Objects.requireNonNull(candidates, "candidates");
@@ -22,5 +33,6 @@ public record ScoringSources(
     Objects.requireNonNull(similarity, "similarity");
     Objects.requireNonNull(directory, "directory");
     Objects.requireNonNull(store, "store");
+    Objects.requireNonNull(experiences, "experiences");
   }
 }

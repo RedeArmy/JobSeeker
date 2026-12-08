@@ -206,6 +206,34 @@ class MatchingScreenControllersTest {
         .isEqualTo("El candidato no lo declaró");
   }
 
+  @Test
+  void everyUnmetRuleTypeHasItsNameAndAnUnknownOneShowsAsIs() {
+    assertThat(
+            java.util.stream.Stream.of(
+                    "COUNTRY_OF_RESIDENCE",
+                    "WORK_AUTHORIZATION",
+                    "ACADEMIC_LEVEL",
+                    "YEARS_OF_EXPERIENCE",
+                    "MODALITY",
+                    "AVAILABILITY_SCHEDULE",
+                    "LANGUAGE_PROFICIENCY",
+                    "RELOCATION_WILLINGNESS",
+                    "SALARY_EXPECTATION",
+                    "NUEVA")
+                .map(MatchingLabels::eligibilityRule))
+        .containsExactly(
+            "País de residencia",
+            "Autorización de trabajo",
+            "Formación terminada",
+            "Años de experiencia",
+            "Modalidad",
+            "Jornada",
+            "Idioma",
+            "Disposición a reubicarse",
+            "Expectativa salarial",
+            "NUEVA");
+  }
+
   // ---- BR-MATCH-11: valorar el puntaje desde las pantallas ----
 
   @Test

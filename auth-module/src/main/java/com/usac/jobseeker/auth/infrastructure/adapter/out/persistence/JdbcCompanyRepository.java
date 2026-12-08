@@ -254,6 +254,18 @@ public class JdbcCompanyRepository implements CompanyStorePort, NoticeStorePort 
   }
 
   @Override
+  public boolean hasUnreadSince(AccountId account, NoticeType type, Instant since) {
+    return jdbc.sql(
+            "select exists (select 1 from account_notices where account_id = :account"
+                + " and notice_type = :type and read_at is null and created_at >= :since)")
+        .param(ACCOUNT, account.value())
+        .param("type", type.name())
+        .param("since", utc(since))
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
   public void markAllRead(AccountId account, Instant at) {
     jdbc.sql(
             "update account_notices set read_at = :now"

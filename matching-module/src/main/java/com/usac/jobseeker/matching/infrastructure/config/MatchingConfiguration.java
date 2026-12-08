@@ -55,6 +55,7 @@ import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.R
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ScoringModel;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobService;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobUseCase;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionEligibilityPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsPolicy;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsSources;
 import com.usac.jobseeker.matching.domain.model.Calibration;
@@ -173,7 +174,13 @@ class MatchingConfiguration {
       UseCaseMetricsPort metrics,
       MatchingProperties properties) {
     return new EmbedProfileService(
-        reader, client, store, metrics, Clock.systemUTC(), properties.embedding().maxCharacters());
+        reader,
+        client,
+        store,
+        metrics,
+        Clock.systemUTC(),
+        properties.embedding().maxCharacters(),
+        properties.embedding().maxExperiences());
   }
 
   @Bean
@@ -252,6 +259,7 @@ class MatchingConfiguration {
       JobSignalsReader jobs,
       AvailabilityPort availability,
       JdbcScoreStore scoreStore,
+      SuggestionEligibilityPort eligibility,
       JdbcProfileViewLog views,
       ScoringModel scoring,
       UseCaseMetricsPort metrics,
@@ -260,7 +268,15 @@ class MatchingConfiguration {
     return new SuggestCandidatesForJobService(
         trust,
         new SuggestionsSources(
-            ownedJobs, embeddings, embeddings, candidates, jobs, availability, scoreStore),
+            ownedJobs,
+            embeddings,
+            embeddings,
+            candidates,
+            jobs,
+            availability,
+            scoreStore,
+            eligibility,
+            embeddings),
         views,
         new SuggestionsPolicy(
             s.viewQuota(), s.window(), s.maxPageSize(), s.retrievalCap(), s.tieTolerance()),
@@ -283,11 +299,13 @@ class MatchingConfiguration {
     weights.put(Dimension.SALARY, w.salary());
     weights.put(Dimension.LANGUAGES, w.languages());
     String model = properties.embedding().model();
+    MatchingProperties.Calibration c = scoring.calibration();
     Calibration calibration =
-        scoring.calibration().fitted()
+        c.fitted()
             ? new Calibration(
-                model, Calibration.Kind.PLATT, scoring.calibration().a(), scoring.calibration().b())
-            : Calibration.uncalibrated(model);
+                model, Calibration.Kind.PLATT, c.a(), c.b(), c.experienceLow(), c.experienceHigh())
+            : new Calibration(
+                model, Calibration.Kind.UNCALIBRATED, 0, 0, c.experienceLow(), c.experienceHigh());
     return new ScoringModel(
         new Weights(weights, scoring.alpha(), scoring.minCompleteness(), scoring.mandatoryFactor()),
         calibration);
@@ -321,7 +339,7 @@ class MatchingConfiguration {
       JobSignalsReader jobs,
       JdbcEmbeddingRepository embeddings,
       JdbcScoreStore scoreStore) {
-    return new ScoringSources(candidates, jobs, embeddings, embeddings, scoreStore);
+    return new ScoringSources(candidates, jobs, embeddings, embeddings, scoreStore, embeddings);
   }
 
   @Bean

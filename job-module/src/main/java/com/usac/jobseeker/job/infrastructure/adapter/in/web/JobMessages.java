@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 final class JobMessages {
 
   private static final Pattern REQUIREMENT = Pattern.compile("^requirements\\[\\d+](?:\\.\\w+)?$");
+  private static final Pattern RULE =
+      Pattern.compile("^rules(?:\\[\\d+])?(?:\\.\\w+)?(?:\\[\\d+])?$");
 
   private static final String NEEDED_TO_PUBLISH = "REQUIRED_TO_PUBLISH";
   private static final String REPEATED = "DUPLICATE";
@@ -67,6 +69,14 @@ final class JobMessages {
       return REPEATED.equals(v.code())
           ? "Ese requisito ya está en la lista."
           : "El requisito " + RULES.getOrDefault(v.code(), "no es válido.");
+    }
+    if (RULE.matcher(v.field()).matches()) {
+      return switch (v.code()) {
+        case REPEATED -> "Esa regla ya está en la lista (solo una por tipo, o por idioma).";
+        case "TOO_MANY" -> "Una vacante admite como mucho 20 reglas.";
+        case "FIELD_NOT_FOR_TYPE" -> "La regla trae un dato que no corresponde a su tipo.";
+        default -> "La regla " + RULES.getOrDefault(v.code(), "no es válida.");
+      };
     }
     if (SEARCH_TEXT.equals(v.field())) {
       return "La búsqueda es demasiado larga o tiene caracteres que no se permiten.";

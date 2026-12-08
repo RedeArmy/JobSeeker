@@ -20,7 +20,11 @@ class ListJobPostingsTest {
   private final JobFixture f = new JobFixture();
   private final ListJobPostingsService list =
       new ListJobPostingsService(
-          f.store, f.capabilities, (u, o) -> f.metrics.add(u + ":" + o), f.successions);
+          f.store,
+          f.capabilities,
+          (u, o) -> f.metrics.add(u + ":" + o),
+          f.successions,
+          f.store.eligibility);
 
   @Test
   void theOwnListingHasDraftsAndClosedButNotDeletedAndCountsThem() {

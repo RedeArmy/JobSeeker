@@ -20,7 +20,7 @@ Cuatro sub-pasos del ADR-0022. Los tres primeros están en este TDD y se constru
 | 2 | Puerto de correo, adaptador SMTP, trabajador de envío y registro de entregas | ✅ Construido |
 | 3 | Cada aviso de `auth` sale por correo, con preferencias y baja de un clic (cierra TD-054) | ✅ Construido |
 | 4 | Estados de postulación (BR-TRACK-02) | ✅ Construido (§12), detrás de la bandera `application-update-notices` |
-| 4b | Solicitudes de información (BR-FUP-04) e invitación directa de elegibilidad (BR-ELIG-09) | Con esas funciones, en la Ola 2 (TD-061) |
+| 4b | Solicitudes de información (BR-FUP-04) e invitación directa de elegibilidad (BR-ELIG-09) | ✅ Construidas: invitación directa (aviso `ELIGIBILITY_INVITATION`, `tdd/job-module.md` §10.7) y solicitudes de información (`FOLLOW_UP_REQUEST` al candidato, `FOLLOW_UP_ANSWERED` al reclutador, `tdd/ats-tracker-modules.md` §10.5) |
 
 ## 2. Reparto de responsabilidades
 
@@ -111,7 +111,7 @@ La métrica de negocio estándar `jobseeker_usecase_total{use_case="send_notice_
 
 ## 9. Fuera de alcance
 
-Rebotes y quejas del proveedor (TD-059), resúmenes periódicos (*digest*), HTML con plantilla (TD-060) y los avisos del sub-paso 4 (TD-061).
+Rebotes y quejas del proveedor (TD-059), resúmenes periódicos (*digest*), HTML con plantilla (TD-060). Los avisos del sub-paso 4 y su agrupado ya están construidos (§12, TD-061).
 
 ## 10. Construido y probado (1-dic-2026)
 
@@ -151,6 +151,6 @@ Clavaris local aislado, JobSeeker desde el jar construido y un Mailpit; datos de
 - **Contenido:** el aviso es genérico, «Hay novedades en una de tus postulaciones», sin la vacante, la etapa ni el motivo (BR-TRACK-03). El detalle está en el tracker.
 - **Categoría:** `APPLICATIONS`; se puede apagar y lleva baja de un clic. El correo sale por el mismo camino del sub-paso 3.
 - **Bandera:** `application-update-notices` (ADR-0033), por la cuenta del candidato. Apagada, no se crea ni el aviso dentro de la aplicación. Nace en `OFF`.
-- **Límite conocido:** varios movimientos seguidos del reclutador producen un correo cada uno. Si molesta, la solución es un resumen; queda anotado en TD-061.
+- **Agrupados (4-dic-2026, TD-061):** varios movimientos seguidos ya no producen un correo cada uno. Mientras haya un `APPLICATION_UPDATED` **sin leer** creado dentro de la ventana `jobseeker.auth.notifications.group-window` (`NOTIFICATIONS_GROUP_WINDOW`, una hora por defecto, `0s` no agrupa), `NotifyAccountService` no crea otro aviso, y sin aviso no hay correo. Como el texto es genérico («hay novedades»), el segundo no diría nada nuevo. Al leer los avisos o pasada la ventana, el siguiente cambio vuelve a avisar. Solo agrupa ese tipo (`NoticeType.grouped()`); las invitaciones y las solicitudes de información siempre avisan. Dos eventos exactamente simultáneos pueden crear dos avisos: es el comportamiento anterior, y no se bloquea por ello. Se eligió frente a un resumen periódico (*digest*) porque no necesita un planificador ni retrasa el primer aviso.
 - **Validado en el entorno local con Clavaris real y Mailpit (3-dic-2026):** la candidata postuló desde la pantalla; el operador puso la bandera en piloto con ella desde `/app/operator/feature-flags`; el reclutador movió la postulación a entrevista desde el pipeline. Se creó el aviso `APPLICATION_UPDATED`, la entrega quedó `SENT` y llegó el correo «JobSeeker: hay novedades en una de tus postulaciones», con la baja de la categoría `APPLICATIONS`. Sin errores en el servidor.
 

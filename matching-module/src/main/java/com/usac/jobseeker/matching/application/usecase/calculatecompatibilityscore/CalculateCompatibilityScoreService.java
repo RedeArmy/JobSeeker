@@ -52,7 +52,11 @@ public class CalculateCompatibilityScoreService implements CalculateCompatibilit
         new StoredScore(
             signals.get().profileId(),
             command.job(),
-            calculator.score(signals.get(), job.get(), cosine.get()),
+            calculator.score(
+                signals.get(),
+                job.get(),
+                cosine.get(),
+                sources.experiences().forPair(signals.get().profileId(), command.job())),
             command.reason(),
             clock.instant());
     sources.store().upsertCurrent(List.of(stored));

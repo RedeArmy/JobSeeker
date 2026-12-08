@@ -30,6 +30,8 @@ public record MatchingProperties(
    * @param keepAlive cuánto se mantiene el modelo en memoria entre llamadas
    * @param timeout cuánto se espera una respuesta antes de tratarla como no disponible
    * @param maxCharacters presupuesto de la representación canónica; la reducción es determinista
+   * @param maxExperiences cuántas experiencias se embeben por perfil, las más recientes (TD-038,
+   *     `tdd/matching-module.md` §15.1); las demás cuentan enteras
    */
   public record Embedding(
       @DefaultValue("localhost") String host,
@@ -39,7 +41,8 @@ public record MatchingProperties(
       @DefaultValue("8192") int numContext,
       @DefaultValue("30m") String keepAlive,
       @DefaultValue("60s") Duration timeout,
-      @DefaultValue("12000") int maxCharacters) {}
+      @DefaultValue("12000") int maxCharacters,
+      @DefaultValue("20") int maxExperiences) {}
 
   /**
    * @param pollInterval cada cuánto mira el trabajador
@@ -121,9 +124,15 @@ public record MatchingProperties(
   /**
    * Parámetros de la sigmoide de Platt. Ausentes (ambos nulos) significa **sin calibrar**: el
    * puntaje se publica marcado como no calibrado hasta que el protocolo de 300 pares los produzca
-   * (ADR-0017, decisión 5).
+   * (ADR-0017, decisión 5). Los umbrales de experiencia (TD-038, §15.2) también son por modelo: por
+   * debajo de `experienceLow` una experiencia no cuenta y por encima de `experienceHigh` cuenta
+   * entera; sus valores por defecto son provisionales para `qwen3-embedding:0.6b`.
    */
-  public record Calibration(Double a, Double b) {
+  public record Calibration(
+      Double a,
+      Double b,
+      @DefaultValue("0.40") double experienceLow,
+      @DefaultValue("0.65") double experienceHigh) {
 
     public boolean fitted() {
       return a != null && b != null;

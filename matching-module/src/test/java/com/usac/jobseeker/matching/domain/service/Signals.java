@@ -86,6 +86,11 @@ final class Signals {
       return this;
     }
 
+    Candidate experience(String title, LocalDate start, LocalDate end) {
+      experiences.add(new CandidateSignals.Experience(title, start, end, "texto"));
+      return this;
+    }
+
     Candidate education(String level, LocalDate completion) {
       education.add(new CandidateSignals.Education("Título", level, completion));
       return this;

@@ -15,6 +15,9 @@ public interface NoticeStorePort {
 
   long countUnread(AccountId account);
 
+  /** Si la cuenta tiene un aviso de ese tipo sin leer creado desde `since` (TD-061). */
+  boolean hasUnreadSince(AccountId account, NoticeType type, Instant since);
+
   void markAllRead(AccountId account, Instant at);
 
   /** Un aviso. */

@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.application.usecase.searchjobpostings;
 
+import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +18,8 @@ public interface JobSearchStorePort {
   /**
    * @param criteria ya validada y normalizada
    * @param semantic vecinos por significado, en orden; vacío si no hay
+   * @param facts los datos del perfil de quien busca, para ocultar lo que una regla le oculta
+   *     (BR-ELIG-04)
    */
-  Hits search(SearchJobPostingsQuery criteria, List<UUID> semantic);
+  Hits search(SearchJobPostingsQuery criteria, List<UUID> semantic, CandidateFacts facts);
 }

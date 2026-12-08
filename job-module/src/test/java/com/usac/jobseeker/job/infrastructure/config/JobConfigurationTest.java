@@ -59,9 +59,18 @@ class JobConfigurationTest {
     var reassign = config.reassignOwnerPostingsUseCase(postings, succession, change);
     assertThat(config.ownerAccountEventsConsumer(reassign)).isNotNull();
     assertThat(config.updateJobPostingUseCase(change)).isNotNull();
+    var rules = config.jdbcEligibilityRulesRepository(jdbc);
+    var invitations = config.jdbcCandidateInvitationRepository(jdbc);
+    com.usac.jobseeker.job.application.support.CandidateFactsPort noFacts =
+        account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE;
+    var eligibility =
+        config.validateJobEligibilityUseCase(rules, noFacts, invitations, (u, o) -> {});
+    assertThat(eligibility).isNotNull();
+    assertThat(config.manageEligibilityRulesUseCase(rules, change)).isNotNull();
+    assertThat(config.getEligibilityRulesUseCase(rules, change, (u, o) -> {})).isNotNull();
     assertThat(
             config.getJobPostingUseCase(
-                postings, requirements, new AllowAll(), (u, o) -> {}, access))
+                postings, requirements, new AllowAll(), (u, o) -> {}, access, eligibility))
         .isNotNull();
     assertThat(config.manageJobRequirementsUseCase(requirements, change)).isNotNull();
     var gate =

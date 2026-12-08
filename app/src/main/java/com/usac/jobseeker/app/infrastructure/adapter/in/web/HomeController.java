@@ -57,8 +57,20 @@ class HomeController {
               "CONTACT_REQUEST",
               "Un reclutador te invita a postular a una de sus vacantes. Revísala en «Invitaciones»."),
           Map.entry(
+              "ELIGIBILITY_INVITATION",
+              "Un reclutador te invita a postular a una vacante aunque no cumplas todos sus"
+                  + " requisitos. Revísala en «Invitaciones»."),
+          Map.entry(
               "APPLICATION_UPDATED",
-              "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."));
+              "Hay novedades en una de tus postulaciones. Revísala en «Mis postulaciones»."),
+          Map.entry(
+              "FOLLOW_UP_REQUEST",
+              "Un reclutador te pide información adicional sobre una de tus postulaciones."
+                  + " Respóndela en «Mis postulaciones»; no responder no detiene tu proceso."),
+          Map.entry(
+              "FOLLOW_UP_ANSWERED",
+              "Un candidato respondió tu solicitud de información. Revísala en el detalle de su"
+                  + " postulación."));
 
   private final ListMyNoticesUseCase notices;
   private final OperatorPolicyPort operators;

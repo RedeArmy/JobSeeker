@@ -1,5 +1,6 @@
 package com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob;
 
+import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ExperienceAffinityPort;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ScoreStorePort;
 import com.usac.jobseeker.matching.application.usecase.embedentity.CandidateSignalsReader;
 import com.usac.jobseeker.matching.application.usecase.embedentity.EmbeddingStorePort;
@@ -19,7 +20,31 @@ public record SuggestionsSources(
     CandidateSignalsReader candidates,
     JobSignalsReader jobs,
     AvailabilityPort availability,
-    ScoreStorePort scores) {
+    ScoreStorePort scores,
+    SuggestionEligibilityPort eligibility,
+    ExperienceAffinityPort experiences) {
+
+  /** Sin afinidades de experiencia: todas cuentan enteras. */
+  public SuggestionsSources(
+      OwnedJobPort ownedJobs,
+      EmbeddingStorePort embeddings,
+      CandidateRetrievalPort retrieval,
+      CandidateSignalsReader candidates,
+      JobSignalsReader jobs,
+      AvailabilityPort availability,
+      ScoreStorePort scores,
+      SuggestionEligibilityPort eligibility) {
+    this(
+        ownedJobs,
+        embeddings,
+        retrieval,
+        candidates,
+        jobs,
+        availability,
+        scores,
+        eligibility,
+        ExperienceAffinityPort.NONE);
+  }
 
   public SuggestionsSources {
     Objects.requireNonNull(ownedJobs, "ownedJobs");
@@ -29,5 +54,7 @@ public record SuggestionsSources(
     Objects.requireNonNull(jobs, "jobs");
     Objects.requireNonNull(availability, "availability");
     Objects.requireNonNull(scores, "scores");
+    Objects.requireNonNull(eligibility, "eligibility");
+    Objects.requireNonNull(experiences, "experiences");
   }
 }

@@ -11,7 +11,19 @@
   <p><a th:href="@{/app/home}">Inicio</a></p>
   <h1>Invitaciones</h1>
   <p class="notice" th:if="${message != null}" th:text="${message}">mensaje</p>
-  <p th:if="${invitations.isEmpty()}">No tienes invitaciones pendientes.</p>
+  <p th:if="${invitations.isEmpty() and directInvitations.isEmpty()}">No tienes invitaciones pendientes.</p>
+  <!-- BR-ELIG-09/10 y BR-VIS-08: el reclutador te deja postular aunque no cumplas sus reglas. -->
+  <th:block th:unless="${directInvitations.isEmpty()}">
+    <h2>Te invitan a postular pese a los requisitos</h2>
+    <ul class="card-list">
+      <li class="card" th:each="d : ${directInvitations}">
+        <a th:href="@{/app/jobs/{id}(id=${d.jobPostingId()})}" th:text="${d.title()}">Backend</a>
+        <span class="hint" th:text="|Invitación del ${d.invitedOn()}|">Invitación</span>
+        <p>El reclutador te deja postular aunque no cumplas todos sus requisitos. Postula desde la vacante, como siempre.</p>
+        <p class="hint" th:unless="${d.accepting()}">Ahora mismo la vacante tiene las postulaciones en pausa.</p>
+      </li>
+    </ul>
+  </th:block>
   <ul class="card-list">
     <li class="card" th:each="i : ${invitations}">
       <a th:href="@{/app/jobs/{id}(id=${i.jobPostingId()})}">Ver la vacante</a>

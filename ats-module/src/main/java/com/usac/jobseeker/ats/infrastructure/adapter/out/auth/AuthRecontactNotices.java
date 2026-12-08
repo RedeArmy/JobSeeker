@@ -5,7 +5,10 @@ import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUs
 import com.usac.jobseeker.common.domain.model.AccountId;
 import org.springframework.stereotype.Component;
 
-/** Los avisos de la invitación, por el caso de uso de `auth` (ARCH-04). */
+/**
+ * Los avisos directos de `ats` (invitaciones y solicitudes de información), por el caso de uso de
+ * `auth` (ARCH-04).
+ */
 @Component
 public class AuthRecontactNotices implements RecontactNoticePort {
 

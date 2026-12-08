@@ -8,6 +8,7 @@ import com.usac.jobseeker.matching.domain.model.DataStatus;
 import com.usac.jobseeker.matching.domain.model.Dimension;
 import com.usac.jobseeker.matching.domain.model.DimensionResult;
 import com.usac.jobseeker.matching.domain.model.DimensionScore;
+import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import com.usac.jobseeker.matching.domain.model.ScoreBreakdown;
 import com.usac.jobseeker.matching.domain.model.Weights;
@@ -34,13 +35,15 @@ public final class CompatibilityAggregator {
 
   /**
    * Versión del código del algoritmo; cambia con cualquier regla de las dimensiones. La 2 compara
-   * las habilidades por grupo de alias (TD-038): un puntaje de la 1 ya no es comparable y la
-   * migración por lotes lo recalcula (BR-MATCH-04).
+   * las habilidades por grupo de alias; la 3 cuenta solo los años de experiencia relacionados con
+   * la vacante (TD-038, §15). Un puntaje de una versión anterior ya no es comparable y la migración
+   * por lotes lo recalcula (BR-MATCH-04).
    */
-  public static final String CODE_VERSION = "2";
+  public static final String CODE_VERSION = "3";
 
   private CompatibilityAggregator() {}
 
+  /** Sin afinidades de experiencia conocidas: todas cuentan enteras. */
   public static CompatibilityScore score(
       CandidateSignals candidate,
       JobSignals job,
@@ -48,10 +51,28 @@ public final class CompatibilityAggregator {
       Weights weights,
       Calibration calibration,
       LocalDate today) {
+    return score(candidate, job, cosine, ExperienceAffinities.NONE, weights, calibration, today);
+  }
+
+  /**
+   * @param experiences el coseno de cada experiencia con la vacante, ya calculado sobre vectores
+   *     guardados (TD-038); las ausentes cuentan enteras
+   */
+  public static CompatibilityScore score(
+      CandidateSignals candidate,
+      JobSignals job,
+      double cosine,
+      ExperienceAffinities experiences,
+      Weights weights,
+      Calibration calibration,
+      LocalDate today) {
     Map<Dimension, DimensionResult> results = new EnumMap<>(Dimension.class);
     results.put(
         Dimension.SKILLS, SkillDimensions.skills(candidate, job, weights.mandatoryFactor()));
-    results.put(Dimension.EXPERIENCE, ProfileDimensions.experience(candidate, job, today));
+    results.put(
+        Dimension.EXPERIENCE,
+        ProfileDimensions.experience(
+            candidate, job, today, experiences, calibration::experienceWeight));
     results.put(Dimension.EDUCATION, ProfileDimensions.education(candidate, job, today));
     results.put(Dimension.LOCATION_MODALITY, FitDimensions.locationModality(candidate, job));
     results.put(Dimension.SALARY, FitDimensions.salary(candidate, job));

@@ -45,7 +45,14 @@ class FlagsAndReadsTest {
       new SetRecruitingStageService(f.change, f.clock());
   private final GetJobPostingService get =
       new GetJobPostingService(
-          f.store, f.store, f.capabilities, (u, o) -> f.metrics.add(u + ":" + o), f.access);
+          f.store,
+          f.store,
+          f.capabilities,
+          (u, o) -> f.metrics.add(u + ":" + o),
+          f.access,
+          new com.usac.jobseeker.job.application.usecase.validatejobeligibility
+              .ValidateJobEligibilityService(
+              f.store.eligibility, f.store.eligibility, f.store.eligibility, (u, o) -> {}));
   private final GetJobSignalsService signals =
       new GetJobSignalsService(f.store, f.store, (u, o) -> f.metrics.add(u + ":" + o));
   private final AccountId candidate = new AccountId(UUID.randomUUID());

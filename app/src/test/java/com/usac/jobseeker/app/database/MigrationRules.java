@@ -258,6 +258,7 @@ final class MigrationRules {
         "matching",
         "compatibility_scores",
         "profile_embeddings",
+        "experience_embeddings",
         "job_embeddings",
         "profile_embedding_accounts",
         "matching_work_queue",

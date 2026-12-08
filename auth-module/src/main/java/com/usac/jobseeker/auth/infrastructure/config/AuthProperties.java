@@ -1,5 +1,6 @@
 package com.usac.jobseeker.auth.infrastructure.config;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -23,12 +24,15 @@ public record AuthProperties(
    * @param requireVerifiedEmail solo se escribe a direcciones que Clavaris dice verificadas
    *     (ADR-0022, decisión 3); apagarlo es solo para desarrollo
    * @param required si es verdadero (perfil `prod`), la aplicación no arranca sin lo anterior
+   * @param groupWindow cuánto absorbe un aviso agrupable sin leer a los siguientes de su tipo
+   *     (TD-061); una hora por defecto, `0s` no agrupa
    */
   public record Notifications(
       String baseUrl,
       String unsubscribeKey,
       @DefaultValue("true") boolean requireVerifiedEmail,
-      boolean required) {}
+      boolean required,
+      @DefaultValue("1h") Duration groupWindow) {}
 
   /**
    * @param gracePeriodDays días durante los que un login cancela la eliminación; 30 por defecto
