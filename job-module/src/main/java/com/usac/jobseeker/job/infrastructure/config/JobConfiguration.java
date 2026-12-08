@@ -1,6 +1,7 @@
 package com.usac.jobseeker.job.infrastructure.config;
 
 import com.usac.jobseeker.common.application.audit.AuditPort;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
 import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
@@ -23,6 +24,8 @@ import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPost
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
+import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
+import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingService;
@@ -44,6 +47,8 @@ import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.L
 import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsService;
+import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
@@ -69,6 +74,7 @@ import com.usac.jobseeker.job.application.usecase.validatejobeligibility.Validat
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
@@ -251,6 +257,32 @@ class JobConfiguration {
   GetEligibilityRulesUseCase getEligibilityRulesUseCase(
       JdbcEligibilityRulesRepository rules, JobChange change, UseCaseMetricsPort metrics) {
     return new GetEligibilityRulesService(rules, change, metrics);
+  }
+
+  // Preguntas de postulación (BR-APPQ-01 a 03 y 14), TDD de job §10.9. Configurarlas depende de
+  // la bandera `application-questions` (ADR-0033); sin `app` (una prueba), todas apagadas.
+  @Bean
+  JdbcApplicationQuestionsRepository jdbcApplicationQuestionsRepository(JdbcClient jdbc) {
+    return new JdbcApplicationQuestionsRepository(jdbc);
+  }
+
+  @Bean
+  ManageApplicationQuestionsUseCase manageApplicationQuestionsUseCase(
+      JdbcApplicationQuestionsRepository questions,
+      JobChange change,
+      ObjectProvider<FeatureFlagsPort> flags) {
+    return new ManageApplicationQuestionsService(
+        questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), Clock.systemUTC());
+  }
+
+  @Bean
+  GetApplicationQuestionsUseCase getApplicationQuestionsUseCase(
+      JdbcApplicationQuestionsRepository questions,
+      JobChange change,
+      ObjectProvider<FeatureFlagsPort> flags,
+      UseCaseMetricsPort metrics) {
+    return new GetApplicationQuestionsService(
+        questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), metrics);
   }
 
   @Bean

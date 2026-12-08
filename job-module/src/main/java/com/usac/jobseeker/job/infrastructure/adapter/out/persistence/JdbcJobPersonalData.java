@@ -23,7 +23,11 @@ public class JdbcJobPersonalData implements PersonalDataPort {
           + " where job_posting_id = p.id) r) as requirements,"
           + " (select coalesce(json_agg(e order by e.position), '[]'::json) from (select"
           + " rule_type, criteria, hide_if_not_eligible, active, position from eligibility_rules"
-          + " where job_posting_id = p.id) e) as eligibility_rules"
+          + " where job_posting_id = p.id) e) as eligibility_rules,"
+          + " (select coalesce(json_agg(q order by q.position), '[]'::json) from (select"
+          + " question_type, prompt, required, options, profile_field, field_parameter,"
+          + " mapping_source, position from application_questions"
+          + " where job_posting_id = p.id) q) as application_questions"
           + " from job_postings p where p.recruiter_account_id = :account order by p.created_at) t";
 
   private static final String TRANSFERS =

@@ -248,6 +248,7 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("job_requirements", List.of("jobPostings")),
             Map.entry("job_posting_transfers", List.of("jobPostingTransfers")),
             Map.entry("eligibility_rules", List.of("jobPostings")),
+            Map.entry("application_questions", List.of("jobPostings")),
             Map.entry("candidate_invitations", List.of("eligibilityInvitations")),
             Map.entry("applications", List.of("applications")),
             Map.entry("application_status_history", List.of("applications")),
