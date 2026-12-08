@@ -277,6 +277,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 "profile_embedding_accounts", "correspondencia interna entre identificadores"),
             Map.entry("flyway_schema_history", "historial del esquema"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
+            Map.entry(
+                "standard_questions",
+                "bolsa de la plataforma; la auditoría guarda quién la cambió"),
             Map.entry("skills", "taxonomía de referencia (ESCO y locales), sin datos de nadie"),
             Map.entry("skill_labels", "etiquetas de la taxonomía de referencia"),
             Map.entry("skill_link_blocklist", "claves que la taxonomía nunca enlaza"),

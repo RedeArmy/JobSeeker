@@ -5,6 +5,7 @@ import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import com.usac.jobseeker.job.domain.model.MappingSource;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionOrigin;
 import com.usac.jobseeker.job.domain.model.QuestionType;
 import java.util.List;
 import java.util.UUID;
@@ -34,7 +35,7 @@ public class JdbcApplicationQuestionsRepository implements ApplicationQuestionsS
   public List<ApplicationQuestion> findByPosting(JobPostingId id) {
     return jdbc.sql(
             "select question_type, prompt, required, options::text as options, profile_field,"
-                + " field_parameter, mapping_source from application_questions"
+                + " field_parameter, mapping_source, origin_kind, origin_id from application_questions"
                 + " where job_posting_id = :posting order by position")
         .param(POSTING, id.value())
         .query(
@@ -42,6 +43,7 @@ public class JdbcApplicationQuestionsRepository implements ApplicationQuestionsS
               String field = rows.getString("profile_field");
               String source = rows.getString("mapping_source");
               String options = rows.getString("options");
+              String origin = rows.getString("origin_kind");
               return new ApplicationQuestion(
                   QuestionType.valueOf(rows.getString("question_type")),
                   rows.getString("prompt"),
@@ -49,7 +51,9 @@ public class JdbcApplicationQuestionsRepository implements ApplicationQuestionsS
                   options == null ? List.of() : MAPPER.readValue(options, STRINGS),
                   field == null ? null : ProfileField.valueOf(field),
                   rows.getString("field_parameter"),
-                  source == null ? null : MappingSource.valueOf(source));
+                  source == null ? null : MappingSource.valueOf(source),
+                  origin == null ? null : QuestionOrigin.valueOf(origin),
+                  rows.getObject("origin_id", UUID.class));
             })
         .list();
   }
@@ -65,13 +69,15 @@ public class JdbcApplicationQuestionsRepository implements ApplicationQuestionsS
     // La posición sale del orden de los arreglos (`with ordinality`, que empieza en 1).
     jdbc.sql(
             "insert into application_questions (id, job_posting_id, position, question_type,"
-                + " prompt, required, options, profile_field, field_parameter, mapping_source)"
-                + " select id, :posting, ord - 1, t, p, r, cast(o as jsonb), f, fp, s"
+                + " prompt, required, options, profile_field, field_parameter, mapping_source,"
+                + " origin_kind, origin_id)"
+                + " select id, :posting, ord - 1, t, p, r, cast(o as jsonb), f, fp, s, ok, oi"
                 + " from unnest(cast(:ids as uuid[]), cast(:types as text[]),"
                 + " cast(:prompts as text[]), cast(:required as boolean[]),"
                 + " cast(:options as text[]), cast(:fields as text[]),"
-                + " cast(:parameters as text[]), cast(:sources as text[]))"
-                + " with ordinality as x(id, t, p, r, o, f, fp, s, ord)")
+                + " cast(:parameters as text[]), cast(:sources as text[]),"
+                + " cast(:origins as text[]), cast(:originIds as uuid[]))"
+                + " with ordinality as x(id, t, p, r, o, f, fp, s, ok, oi, ord)")
         .param(POSTING, id.value())
         .param("ids", questions.stream().map(q -> UUID.randomUUID()).toArray(UUID[]::new))
         .param("types", questions.stream().map(q -> q.type().name()).toArray(String[]::new))
@@ -98,6 +104,13 @@ public class JdbcApplicationQuestionsRepository implements ApplicationQuestionsS
             questions.stream()
                 .map(q -> q.mappingSource() == null ? null : q.mappingSource().name())
                 .toArray(String[]::new))
+        .param(
+            "origins",
+            questions.stream()
+                .map(q -> q.origin() == null ? null : q.origin().name())
+                .toArray(String[]::new))
+        .param(
+            "originIds", questions.stream().map(ApplicationQuestion::originId).toArray(UUID[]::new))
         .update();
   }
 }

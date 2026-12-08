@@ -5,9 +5,11 @@ import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.MappingSource;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionOrigin;
 import com.usac.jobseeker.job.domain.model.QuestionType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * El contrato de las preguntas de postulación en la API: una sola forma para enviarlas y recibirlas
@@ -48,11 +50,21 @@ interface ApplicationQuestionsContract {
               description =
                   "De dónde salió el vínculo: `MANUAL` por defecto, o `AI_SUGGESTED_ACCEPTED` si"
                       + " el reclutador aceptó una sugerencia (BR-APPQ-04).")
-          MappingSource mappingSource) {
+          MappingSource mappingSource,
+      @Schema(
+              description =
+                  "De qué bolsa se copió (BR-APPQ-11): `STANDARD`. Sin valor, se escribió en la"
+                      + " vacante. Se reenvía tal cual; la copia nunca cambia con la bolsa.")
+          QuestionOrigin origin,
+      @Schema(
+              description =
+                  "La pregunta de la bolsa de la que se copió; una que no existe es"
+                      + " `400 UNKNOWN`.")
+          UUID originId) {
 
     ApplicationQuestionDraft draft() {
       return new ApplicationQuestionDraft(
-          type, prompt, required, options, field, fieldParameter, mappingSource);
+          type, prompt, required, options, field, fieldParameter, mappingSource, origin, originId);
     }
 
     static Question from(ApplicationQuestion q) {
@@ -63,7 +75,9 @@ interface ApplicationQuestionsContract {
           q.options().isEmpty() ? null : q.options(),
           q.field(),
           q.fieldParameter(),
-          q.mappingSource());
+          q.mappingSource(),
+          q.origin(),
+          q.originId());
     }
   }
 

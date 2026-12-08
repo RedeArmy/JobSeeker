@@ -22,7 +22,10 @@ import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionCategory;
+import com.usac.jobseeker.job.domain.model.QuestionOrigin;
 import com.usac.jobseeker.job.domain.model.QuestionType;
+import com.usac.jobseeker.job.domain.model.StandardQuestion;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +39,7 @@ class ApplicationQuestionsUseCasesTest {
 
   private final JobFixture f = new JobFixture();
   private final Questions store = new Questions();
+  private final InMemoryStandardQuestions bank = new InMemoryStandardQuestions();
   private final Set<AccountId> pilot = new HashSet<>();
   private final FeatureFlagsPort flags =
       new FeatureFlagsPort() {
@@ -50,7 +54,7 @@ class ApplicationQuestionsUseCasesTest {
         }
       };
   private final ManageApplicationQuestionsService manage =
-      new ManageApplicationQuestionsService(store, f.change, flags, f.clock());
+      new ManageApplicationQuestionsService(store, bank, f.change, flags, f.clock());
   private final GetApplicationQuestionsService get =
       new GetApplicationQuestionsService(
           store, f.change, flags, (u, o) -> f.metrics.add(u + ":" + o));
@@ -108,6 +112,74 @@ class ApplicationQuestionsUseCasesTest {
 
     assertThat(again.posting().version()).isEqualTo(first.posting().version());
     assertThat(f.metrics).contains("manage_application_questions:unchanged");
+  }
+
+  // BR-APPQ-11: la copia recuerda su origen, que tiene que existir aunque ya esté retirado.
+  @Test
+  void aCopyKeepsItsOriginWhichMustExistInTheBank() {
+    UUID standard = UUID.randomUUID();
+    bank.create(
+        new StandardQuestion(
+            standard,
+            "motivation",
+            new StandardQuestion.Content(
+                QuestionCategory.MOTIVATION, QuestionType.TEXT, "¿Por qué?", null, null),
+            false,
+            StandardQuestion.Source.SEED,
+            0),
+        f.clock().instant());
+    var copy =
+        new ApplicationQuestionDraft(
+            QuestionType.TEXT,
+            "¿Por qué este puesto?",
+            false,
+            null,
+            null,
+            null,
+            null,
+            QuestionOrigin.STANDARD,
+            standard);
+
+    ApplicationQuestionsView saved = replace(f.draft(), copy);
+
+    assertThat(saved.questions().getFirst().origin()).isEqualTo(QuestionOrigin.STANDARD);
+    assertThat(saved.questions().getFirst().originId()).isEqualTo(standard);
+    var unknown =
+        new ApplicationQuestionDraft(
+            QuestionType.TEXT,
+            "¿Otra?",
+            false,
+            null,
+            null,
+            null,
+            null,
+            QuestionOrigin.STANDARD,
+            UUID.randomUUID());
+    var saved2 =
+        new ApplicationQuestionDraft(
+            QuestionType.TEXT,
+            "¿Guardada?",
+            false,
+            null,
+            null,
+            null,
+            null,
+            QuestionOrigin.SAVED,
+            UUID.randomUUID());
+    var command =
+        new ManageApplicationQuestionsCommand(
+            f.owner,
+            saved.posting().id(),
+            saved.posting().version(),
+            List.of(copy, unknown, saved2));
+    assertThatThrownBy(() -> manage.execute(command))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e ->
+                assertThat(e.violations())
+                    .extracting(v -> v.field() + ":" + v.code())
+                    .containsExactly(
+                        "questions[1].originId:UNKNOWN", "questions[2].originId:UNKNOWN"));
   }
 
   // ADR-0033: con la bandera apagada, configurar no existe, pero leer sí.

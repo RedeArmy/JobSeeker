@@ -30,7 +30,10 @@ public final class ApplicationQuestions {
 
   private ApplicationQuestions() {}
 
-  /** Valida cada pregunta y el conjunto; falla una sola vez con todas las violaciones. */
+  /**
+   * Valida cada pregunta y el conjunto; falla una sola vez con todas las violaciones. Que el origen
+   * exista lo comprueba el caso de uso, que conoce las bolsas: aquí solo que venga completo.
+   */
   public static List<ApplicationQuestion> of(List<ApplicationQuestionDraft> drafts) {
     List<ApplicationQuestionDraft> input = drafts == null ? List.of() : drafts;
     if (input.size() > MAX) {
@@ -83,6 +86,9 @@ public final class ApplicationQuestions {
     if (d.field() == null && d.mappingSource() != null) {
       violations.add(new FieldViolation(field + ".mappingSource", FIELD_NOT_FOR_TYPE));
     }
+    if ((d.origin() == null) != (d.originId() == null)) {
+      violations.add(new FieldViolation(field + ".originId", FormatRules.REQUIRED));
+    }
     if (violations.size() != before) {
       return null;
     }
@@ -91,11 +97,19 @@ public final class ApplicationQuestions {
             ? null
             : d.mappingSource() == null ? MappingSource.MANUAL : d.mappingSource();
     return new ApplicationQuestion(
-        type, prompt, Boolean.TRUE.equals(d.required()), options, d.field(), parameter, source);
+        type,
+        prompt,
+        Boolean.TRUE.equals(d.required()),
+        options,
+        d.field(),
+        parameter,
+        source,
+        d.origin(),
+        d.originId());
   }
 
   // BR-APPQ-14: vinculada, el tipo lo fija el campo; uno distinto es un error del cliente.
-  private static QuestionType type(
+  static QuestionType type(
       String field, ApplicationQuestionDraft d, List<FieldViolation> violations) {
     if (d.field() == null) {
       if (d.type() == null) {
@@ -111,7 +125,7 @@ public final class ApplicationQuestions {
   }
 
   // Solo las de opción sin vínculo llevan opciones propias: de 2 a 10, distintas y de una línea.
-  private static List<String> options(
+  static List<String> options(
       String field,
       ApplicationQuestionDraft d,
       QuestionType type,

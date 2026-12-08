@@ -47,12 +47,16 @@ import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.L
 import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsService;
+import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsService;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
+import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsService;
+import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsService;
@@ -81,6 +85,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPers
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcStandardQuestionsRepository;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
@@ -269,10 +274,15 @@ class JobConfiguration {
   @Bean
   ManageApplicationQuestionsUseCase manageApplicationQuestionsUseCase(
       JdbcApplicationQuestionsRepository questions,
+      JdbcStandardQuestionsRepository standard,
       JobChange change,
       ObjectProvider<FeatureFlagsPort> flags) {
     return new ManageApplicationQuestionsService(
-        questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), Clock.systemUTC());
+        questions,
+        standard,
+        change,
+        flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+        Clock.systemUTC());
   }
 
   @Bean
@@ -283,6 +293,36 @@ class JobConfiguration {
       UseCaseMetricsPort metrics) {
     return new GetApplicationQuestionsService(
         questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), metrics);
+  }
+
+  // La bolsa estándar (BR-APPQ-10): la leen los reclutadores y la mantienen los operadores, que
+  // también necesitan la bandera para escribir mientras la función se valida.
+  @Bean
+  JdbcStandardQuestionsRepository jdbcStandardQuestionsRepository(JdbcClient jdbc) {
+    return new JdbcStandardQuestionsRepository(jdbc);
+  }
+
+  @Bean
+  ListStandardQuestionsUseCase listStandardQuestionsUseCase(
+      JdbcStandardQuestionsRepository standard, JobChange change, UseCaseMetricsPort metrics) {
+    return new ListStandardQuestionsService(standard, change, metrics);
+  }
+
+  @Bean
+  ManageStandardQuestionsUseCase manageStandardQuestionsUseCase(
+      JdbcStandardQuestionsRepository standard,
+      OperatorPolicyPort operators,
+      ObjectProvider<FeatureFlagsPort> flags,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new ManageStandardQuestionsService(
+        standard,
+        new ManageStandardQuestionsService.Guards(
+            operators, flags.getIfAvailable(() -> FeatureFlagsPort.NONE)),
+        audit,
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
   }
 
   @Bean
