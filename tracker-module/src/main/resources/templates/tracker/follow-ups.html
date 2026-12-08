@@ -25,16 +25,16 @@
         <legend><span th:text="${q.prompt()}">¿Pregunta?</span>
           <span th:if="${q.required()}">(obligatoria)</span></legend>
         <th:block th:if="${q.type() == 'TEXT'}">
-          <label th:for="|answer-${f.id()}-${q.position()}|">Tu respuesta</label>
-          <textarea th:id="|answer-${f.id()}-${q.position()}|" th:name="|answer-${q.position()}|" maxlength="2000"></textarea>
+          <label for="answer-text" th:for="|answer-${f.id()}-${q.position()}|">Tu respuesta</label>
+          <textarea id="answer-text" th:id="|answer-${f.id()}-${q.position()}|" th:name="|answer-${q.position()}|" maxlength="2000"></textarea>
         </th:block>
         <th:block th:if="${q.type() == 'YES_NO'}">
           <label><input type="radio" th:name="|answer-${q.position()}|" value="true"/> Sí</label>
           <label><input type="radio" th:name="|answer-${q.position()}|" value="false"/> No</label>
         </th:block>
         <th:block th:if="${q.type() == 'NUMBER'}">
-          <label th:for="|answer-${f.id()}-${q.position()}|">Tu respuesta</label>
-          <input th:id="|answer-${f.id()}-${q.position()}|" type="number" step="any" th:name="|answer-${q.position()}|"/>
+          <label for="answer-number" th:for="|answer-${f.id()}-${q.position()}|">Tu respuesta</label>
+          <input id="answer-number" th:id="|answer-${f.id()}-${q.position()}|" type="number" step="any" th:name="|answer-${q.position()}|"/>
         </th:block>
         <th:block th:if="${q.type() == 'SINGLE_CHOICE'}">
           <label th:each="o : ${q.options()}"><input type="radio" th:name="|answer-${q.position()}|" th:value="${o}"/>
