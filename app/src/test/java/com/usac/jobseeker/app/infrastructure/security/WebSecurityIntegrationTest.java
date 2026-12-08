@@ -70,6 +70,20 @@ class WebSecurityIntegrationTest extends SharedIssuerIntegrationTest {
                     "Location", ISSUER.issuerUri() + "/register?clientId=" + TestTokens.CLIENT_ID));
   }
 
+  // ADR-0019, control D1: la atribución de ESCO es pública y la portada la enlaza.
+  @Test
+  void theCreditsPageIsPublicAndAttributesEsco() throws Exception {
+    mvc.perform(get("/")).andExpect(content().string(containsString("href=\"/creditos\"")));
+    mvc.perform(get("/creditos"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "This service uses the ESCO classification of the European Commission.")))
+        .andExpect(content().string(containsString("versión modificada")));
+  }
+
   @Test
   void theFrontPageSendsASignedInUserToTheirHome() throws Exception {
     mvc.perform(get("/").with(loggedInAs(UUID.randomUUID())))

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.5 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5; Ola 2: reglas de elegibilidad, §10.6, e invitación directa, §10.7) |
+| **Versión** | 1.5 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5; Ola 2: reglas de elegibilidad, §10.6, e invitación directa, §10.7; enlace de requisitos a la taxonomía, §10.8) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
@@ -299,6 +299,16 @@ Sin ellas, las pantallas de postulación y pipeline de `ats` existían pero no s
 - **Candidato.** La vacante oculta aparece en su listado (BR-VIS-08, §10.6). Además, «Invitaciones» de `tracker` muestra sus invitaciones directas con enlace a la vacante, desde donde postula como siempre.
 - **API.** `POST /api/v1/ats/jobs/{jobId}/eligibility-invitations` (201 nueva, 200 ya existía). `GET /api/v1/job/postings/{id}/invitations`. `DELETE /api/v1/job/postings/{id}/invitations/{candidateProfileId}`. `GET /api/v1/job/invitations/mine`. En la web: el botón de la tarjeta del sugerido, y la sección «Invitaciones directas» de `/app/jobs/{id}/manage`, donde se revoca.
 - **No cubierto.** Invitar a quien ya postuló o a un candidato pasado: la re-invitación de `ats` (BR-VIS-10) sigue sin saltar reglas.
+
+### 10.8 Enlace de los requisitos a la taxonomía (08-dic-2026, ADR-0019)
+
+El diseño completo está en `tdd/cv-module.md` §10.9; aquí, lo que toca a `job`.
+
+- Al guardar un requisito de habilidad, `job` pide el enlace a `resolveskills` de `cv` desde un adaptador de salida (`out/cv`) y lo guarda en `job_requirements` (`skill_id`, `skill_link_method`, `skill_taxonomy_version`), en la misma transacción. El nombre escrito por el reclutador no cambia.
+- `skill_id` sigue sin clave foránea: `skills` es de `cv` y el ADR-0027 no cruza claves entre contextos. Un concepto nunca se borra (se marca `OBSOLETE`), así que el enlace no puede quedar colgando.
+- El adaptador es `out/cv/CvSkillLinks` (un componente, como `CvCandidateFacts`, porque solo un adaptador puede tocar otro módulo) y traduce el enlace de `cv` a `RequirementSkillLink`, propio de `job`. Solo los requisitos de tipo habilidad se mandan a enlazar.
+- Un consumidor de `skills.taxonomy_imported` re-enlaza los requisitos por lotes de 500 (`jobseeker.job.taxonomy.relink-batch-size`) con `relinkjobrequirements`, por clave e idempotente. **No** emite eventos de vacante: el puntaje aún compara por texto (TD-038) y re-enlazar no debe recalcular nada.
+- La búsqueda de vacantes (§10.5) y la elegibilidad no usan el enlace.
 
 ## 11. Decisiones abiertas
 

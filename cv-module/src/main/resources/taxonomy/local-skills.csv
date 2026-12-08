@@ -1,0 +1,93 @@
+# Semilla local de la taxonomía de habilidades (ADR-0019, tdd/cv-module.md §10.9). La aplica el
+# importador junto con ESCO y su hash queda registrado (control D2). Todo lo de aquí es «versión
+# modificada» de ESCO y se marca LOCAL. Nunca se edita a mano en producción: se cambia aquí.
+#   CONCEPT: habilidad que ESCO no tiene (key estable, una fila por etiqueta).
+#   LABEL: etiqueta extra sobre un concepto de ESCO, por su URI (comprobada contra v1.2.1).
+#   BLOCK: nombre que nunca se enlaza por etiqueta exacta, con su motivo.
+# La primera versión traslada los 36 grupos de alias de matching (TD-R32) y bloquea las etiquetas
+# comunes que en ESCO v1.2.1 apuntan a una categoría más amplia o a otra cosa (hallazgo de la
+# importación real; ver tdd/cv-module.md §10.9).
+kind,key,esco_uri,language,label,reason
+LABEL,,http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7,en,JS,
+LABEL,,http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7,en,ECMAScript,
+LABEL,,http://data.europa.eu/esco/skill/867137fb-ff1b-4ca3-99f3-cb6969aa2c68,en,TS,
+LABEL,,http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996,en,psql,
+LABEL,,http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996,en,pgsql,
+LABEL,,http://data.europa.eu/esco/skill/b633eb55-8f1f-4ae6-ab4c-2022ffe2cb7f,en,cpp,
+LABEL,,http://data.europa.eu/esco/skill/b633eb55-8f1f-4ae6-ab4c-2022ffe2cb7f,en,C plus plus,
+LABEL,,http://data.europa.eu/esco/skill/c062bab3-3ea0-4291-9220-a2d8fef4bead,en,MSSQL,
+LABEL,,http://data.europa.eu/esco/skill/c062bab3-3ea0-4291-9220-a2d8fef4bead,en,Microsoft SQL Server,
+LABEL,,http://data.europa.eu/esco/skill/e5d1f825-60ed-4bdd-872a-e748c387f777,en,CSS3,
+CONCEPT,nodejs,,en,Node.js,
+CONCEPT,nodejs,,en,Node,
+CONCEPT,nodejs,,en,NodeJS,
+CONCEPT,react,,en,React,
+CONCEPT,react,,en,ReactJS,
+CONCEPT,react,,en,React.js,
+CONCEPT,vue,,en,Vue.js,
+CONCEPT,vue,,en,Vue,
+CONCEPT,vue,,en,VueJS,
+CONCEPT,mongodb,,en,MongoDB,
+CONCEPT,mongodb,,en,Mongo,
+CONCEPT,kubernetes,,en,Kubernetes,
+CONCEPT,kubernetes,,en,K8s,
+CONCEPT,docker,,en,Docker,
+CONCEPT,dotnet,,en,.NET,
+CONCEPT,dotnet,,en,dotnet,
+CONCEPT,golang,,en,Golang,
+CONCEPT,golang,,en,Go language,
+CONCEPT,html,,en,HTML,
+CONCEPT,html,,en,HTML5,
+CONCEPT,aws,,en,Amazon Web Services,
+CONCEPT,aws,,en,AWS,
+CONCEPT,gcp,,en,Google Cloud Platform,
+CONCEPT,gcp,,en,GCP,
+CONCEPT,gcp,,en,Google Cloud,
+CONCEPT,azure,,en,Microsoft Azure,
+CONCEPT,azure,,en,Azure,
+CONCEPT,elasticsearch,,en,Elasticsearch,
+CONCEPT,elasticsearch,,en,Elastic,
+CONCEPT,graphql,,en,GraphQL,
+CONCEPT,graphql,,en,GQL,
+CONCEPT,rest-api,,en,REST API,
+CONCEPT,rest-api,,en,REST,
+CONCEPT,rest-api,,en,RESTful,
+CONCEPT,rest-api,,es,API REST,
+CONCEPT,rest-api,,es,API RESTful,
+CONCEPT,ci-cd,,en,CI/CD,
+CONCEPT,ci-cd,,es,integración continua,
+CONCEPT,ci-cd,,en,continuous integration,
+CONCEPT,linux,,en,Linux,
+CONCEPT,linux,,en,GNU/Linux,
+CONCEPT,excel,,en,Excel,
+CONCEPT,excel,,en,MS Excel,
+CONCEPT,excel,,en,Microsoft Excel,
+CONCEPT,power-bi,,en,Power BI,
+CONCEPT,power-bi,,en,Microsoft Power BI,
+CONCEPT,artificial-intelligence,,es,inteligencia artificial,
+CONCEPT,artificial-intelligence,,es,IA,
+CONCEPT,artificial-intelligence,,en,artificial intelligence,
+CONCEPT,artificial-intelligence,,en,AI,
+CONCEPT,unit-testing,,es,pruebas unitarias,
+CONCEPT,unit-testing,,es,testing unitario,
+CONCEPT,unit-testing,,en,unit testing,
+CONCEPT,teamwork,,es,trabajo en equipo,
+CONCEPT,teamwork,,en,teamwork,
+CONCEPT,leadership,,es,liderazgo,
+CONCEPT,leadership,,en,leadership,
+CONCEPT,problem-solving,,es,resolución de problemas,
+CONCEPT,problem-solving,,en,problem solving,
+CONCEPT,spring,,en,Spring,
+CONCEPT,spring,,en,Spring Framework,
+CONCEPT,spring-boot,,en,Spring Boot,
+CONCEPT,django,,en,Django,
+BLOCK,,,,R,nombre de una letra o palabra común; sin contexto no se sabe si es el lenguaje
+BLOCK,,,,C,nombre de una letra o palabra común; sin contexto no se sabe si es el lenguaje
+BLOCK,,,,D,nombre de una letra o palabra común; sin contexto no se sabe si es el lenguaje
+BLOCK,,,,Go,nombre de una letra o palabra común; sin contexto no se sabe si es el lenguaje
+BLOCK,,,,git,en ESCO es etiqueta alternativa de una categoría más amplia (herramientas de gestión de la configuración)
+BLOCK,,,,agile,en ESCO es etiqueta alternativa de una categoría más amplia (metodologías de gestión de proyectos de TIC)
+BLOCK,,,,scrum,en ESCO es etiqueta alternativa de una categoría más amplia (metodologías de gestión de proyectos de TIC)
+BLOCK,,,,SAP,en ESCO es etiqueta de un solo producto (SAP Data Services); quien escribe SAP suele referirse a otro
+BLOCK,,,,UX,en ESCO es etiqueta de una tarea concreta (crear prototipos de experiencia de usuario)
+BLOCK,,,,Spark,el SPARK de ESCO es el microframework de Java; quien escribe Spark suele referirse a Apache Spark

@@ -135,6 +135,12 @@ public final class JobFixture {
     public final Map<JobPostingId, JobPosting> postings = new HashMap<>();
     public final Map<JobPostingId, List<JobRequirement>> requirements = new HashMap<>();
 
+    /** El enlace a la taxonomía que guardó el último reemplazo de cada vacante (ADR-0019). */
+    public final Map<
+            JobPostingId,
+            Map<String, com.usac.jobseeker.job.application.support.RequirementSkillLink>>
+        skillLinks = new HashMap<>();
+
     /** Reglas, datos de candidatos e invitaciones, para el filtro del listado. */
     public final Eligibility eligibility = new Eligibility();
 
@@ -247,8 +253,13 @@ public final class JobFixture {
     }
 
     @Override
-    public void replace(JobPostingId id, List<JobRequirement> items) {
+    public void replace(
+        JobPostingId id,
+        List<JobRequirement> items,
+        java.util.Map<String, com.usac.jobseeker.job.application.support.RequirementSkillLink>
+            links) {
       requirements.put(id, List.copyOf(items));
+      skillLinks.put(id, java.util.Map.copyOf(links));
     }
   }
 

@@ -32,7 +32,11 @@ import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.GetMyP
 import com.usac.jobseeker.cv.application.usecase.getmyprofilephoto.GetMyProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.getmyprofilephoto.GetMyProfilePhotoUseCase;
 import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.GetProfileSnapshotService;
+import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionService;
+import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionUseCase;
 import com.usac.jobseeker.cv.application.usecase.getvisibleavailability.GetVisibleAvailabilityService;
+import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyService;
+import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.AccountDirectoryPort;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsService;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsUseCase;
@@ -49,6 +53,8 @@ import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDown
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.OrphanReconciliationPolicy;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesService;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesUseCase;
+import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsService;
+import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsUseCase;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoUseCase;
 import com.usac.jobseeker.cv.application.usecase.replacecandidatelanguages.ReplaceCandidateLanguagesService;
@@ -57,6 +63,8 @@ import com.usac.jobseeker.cv.application.usecase.replacecandidateskills.ReplaceC
 import com.usac.jobseeker.cv.application.usecase.replacecandidateskills.ReplaceCandidateSkillsUseCase;
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.ReplaceWorkAuthorizationsService;
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.ReplaceWorkAuthorizationsUseCase;
+import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsService;
+import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsUseCase;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
@@ -70,14 +78,18 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhotoSources;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.OrphanCvReconciliationJob;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.esco.EscoZipTaxonomySource;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.image.ImageIoPhotoProcessor;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAnonymizationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcApplicantProfileReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAvailabilityExclusionRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateCollectionsRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateSkillLinksRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
@@ -87,17 +99,21 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessi
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfilePhotoRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProjectRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcSkillTaxonomyRepository;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Cablea los casos de uso de `cv` como beans: `application` no lleva estereotipos (ADR-0015). */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(CvFileProperties.class)
+@EnableConfigurationProperties({CvFileProperties.class, SkillTaxonomyProperties.class})
 class CvConfiguration {
 
   @Bean
@@ -209,9 +225,68 @@ class CvConfiguration {
   }
 
   @Bean
+  JdbcSkillTaxonomyRepository jdbcSkillTaxonomyRepository(JdbcClient jdbc) {
+    return new JdbcSkillTaxonomyRepository(jdbc);
+  }
+
+  @Bean
+  EscoZipTaxonomySource escoZipTaxonomySource(SkillTaxonomyProperties properties) {
+    return new EscoZipTaxonomySource(
+        java.util.Set.copyOf(properties.languages()), "taxonomy/local-skills.csv");
+  }
+
+  @Bean
+  ImportSkillTaxonomyUseCase importSkillTaxonomyUseCase(
+      EscoZipTaxonomySource source,
+      JdbcSkillTaxonomyRepository store,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new ImportSkillTaxonomyService(source, store, events, metrics, Stamp.system());
+  }
+
+  // Solo en el perfil `taxonomy-import`, que es un comando y no el servidor; sin versión o archivos
+  // el arranque falla y el proceso sale con un código distinto de cero.
+  @Bean
+  @Profile("taxonomy-import")
+  SkillTaxonomyImportRunner skillTaxonomyImportRunner(
+      ImportSkillTaxonomyUseCase importer,
+      ConfigurableApplicationContext context,
+      @Value("${jobseeker.cv.taxonomy.import.version}") String version,
+      @Value("${jobseeker.cv.taxonomy.import.files}") String files) {
+    return new SkillTaxonomyImportRunner(importer, context, version, files);
+  }
+
+  @Bean
+  RelinkCandidateSkillsUseCase relinkCandidateSkillsUseCase(
+      JdbcClient jdbc, ResolveSkillsUseCase resolveSkills, UseCaseMetricsPort metrics) {
+    return new RelinkCandidateSkillsService(
+        new JdbcCandidateSkillLinksRepository(jdbc), resolveSkills, metrics);
+  }
+
+  @Bean
+  SkillTaxonomyRelinkConsumer skillTaxonomyRelinkConsumer(
+      RelinkCandidateSkillsUseCase relink, SkillTaxonomyProperties properties) {
+    return new SkillTaxonomyRelinkConsumer(relink, properties.relinkBatchSize());
+  }
+
+  @Bean
+  GetSkillTaxonomyVersionUseCase getSkillTaxonomyVersionUseCase(
+      JdbcSkillTaxonomyRepository repository) {
+    return new GetSkillTaxonomyVersionService(repository);
+  }
+
+  @Bean
+  ResolveSkillsUseCase resolveSkillsUseCase(
+      JdbcSkillTaxonomyRepository taxonomy, UseCaseMetricsPort metrics) {
+    return new ResolveSkillsService(taxonomy, metrics);
+  }
+
+  @Bean
   ReplaceCandidateSkillsUseCase replaceCandidateSkillsUseCase(
-      JdbcCandidateCollectionsRepository store, CandidateChange change) {
-    return new ReplaceCandidateSkillsService(store, change);
+      JdbcCandidateCollectionsRepository store,
+      CandidateChange change,
+      ResolveSkillsUseCase resolveSkills) {
+    return new ReplaceCandidateSkillsService(store, change, resolveSkills);
   }
 
   @Bean

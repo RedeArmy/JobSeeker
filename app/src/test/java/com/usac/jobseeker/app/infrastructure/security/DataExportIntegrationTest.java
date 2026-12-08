@@ -262,17 +262,24 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("feature_flag_accounts", List.of("featurePilots")),
             Map.entry("match_feedback", List.of("matchFeedbackGiven")));
     Map<String, String> excluded =
-        Map.of(
-            "outbox_events", "mensajería interna, solo identificadores",
-            "processed_events", "deduplicación técnica",
-            "idempotency_keys", "caché técnica de 24 horas",
-            "matching_work_queue", "cola de trabajo",
-            "profile_embeddings", "números derivados del texto que ya se exporta",
-            "experience_embeddings", "números derivados de las experiencias que ya se exportan",
-            "job_embeddings", "números derivados de la vacante",
-            "profile_embedding_accounts", "correspondencia interna entre identificadores",
-            "flyway_schema_history", "historial del esquema",
-            "feature_flags", "configuración de la plataforma, sin datos de nadie");
+        Map.ofEntries(
+            Map.entry("outbox_events", "mensajería interna, solo identificadores"),
+            Map.entry("processed_events", "deduplicación técnica"),
+            Map.entry("idempotency_keys", "caché técnica de 24 horas"),
+            Map.entry("matching_work_queue", "cola de trabajo"),
+            Map.entry("profile_embeddings", "números derivados del texto que ya se exporta"),
+            Map.entry(
+                "experience_embeddings",
+                "números derivados de las experiencias que ya se exportan"),
+            Map.entry("job_embeddings", "números derivados de la vacante"),
+            Map.entry(
+                "profile_embedding_accounts", "correspondencia interna entre identificadores"),
+            Map.entry("flyway_schema_history", "historial del esquema"),
+            Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
+            Map.entry("skills", "taxonomía de referencia (ESCO y locales), sin datos de nadie"),
+            Map.entry("skill_labels", "etiquetas de la taxonomía de referencia"),
+            Map.entry("skill_link_blocklist", "claves que la taxonomía nunca enlaza"),
+            Map.entry("skill_taxonomy_imports", "registro de importaciones de la taxonomía"));
 
     Set<String> tables =
         new TreeSet<>(

@@ -4,6 +4,7 @@ import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.Candidate
 import com.usac.jobseeker.cv.application.usecase.replacecandidatelanguages.CandidateLanguagesStorePort;
 import com.usac.jobseeker.cv.application.usecase.replacecandidateskills.CandidateSkillsStorePort;
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.WorkAuthorizationsStorePort;
+import com.usac.jobseeker.cv.application.usecase.resolveskills.SkillLink;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
 import com.usac.jobseeker.cv.domain.model.CandidateLanguage;
 import com.usac.jobseeker.cv.domain.model.CandidateProfileId;
@@ -114,20 +115,33 @@ public class JdbcCandidateCollectionsRepository
   // (hasta 100 viajes a la base de datos en una petición) dentro de la transacción que mantiene el
   // bloqueo de la fila del perfil. Un conjunto vacío no inserta nada.
   @Override
-  public void replaceSkills(CandidateProfileId profileId, List<CandidateSkill> items) {
+  public void replaceSkills(
+      CandidateProfileId profileId, List<CandidateSkill> items, Map<String, SkillLink> links) {
     clear("candidate_skills", profileId);
     if (items.isEmpty()) {
       return;
     }
+    // El enlace va en arreglos paralelos a los nombres: nulos donde la habilidad no enlazó.
+    List<SkillLink> linked = items.stream().map(i -> links.get(i.name())).toList();
     jdbc.sql(
-            "insert into candidate_skills (id, candidate_profile_id, raw_name, proficiency)"
-                + " select t.id, :profile, t.name, t.level"
+            "insert into candidate_skills (id, candidate_profile_id, raw_name, proficiency,"
+                + " skill_id, skill_link_method, skill_taxonomy_version)"
+                + " select t.id, :profile, t.name, t.level, t.skill, t.method, t.version"
                 + " from unnest(cast(:ids as uuid[]), cast(:names as text[]),"
-                + " cast(:levels as integer[])) as t(id, name, level)")
+                + " cast(:levels as integer[]), cast(:skills as uuid[]), cast(:methods as text[]),"
+                + " cast(:versions as text[])) as t(id, name, level, skill, method, version)")
         .param(PROFILE, profileId.value())
         .param("ids", newIds(items.size()))
         .param("names", items.stream().map(CandidateSkill::name).toArray(String[]::new))
         .param("levels", items.stream().map(CandidateSkill::level).toArray(Integer[]::new))
+        .param(
+            "skills", linked.stream().map(l -> l == null ? null : l.skillId()).toArray(UUID[]::new))
+        .param(
+            "methods",
+            linked.stream().map(l -> l == null ? null : l.method()).toArray(String[]::new))
+        .param(
+            "versions",
+            linked.stream().map(l -> l == null ? null : l.taxonomyVersion()).toArray(String[]::new))
         .update();
   }
 

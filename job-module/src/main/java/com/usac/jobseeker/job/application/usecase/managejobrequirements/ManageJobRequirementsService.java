@@ -5,11 +5,13 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.JobRequirementsStorePort;
+import com.usac.jobseeker.job.application.support.SkillLinkPort;
 import com.usac.jobseeker.job.domain.event.JobPostingEvents;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
 import com.usac.jobseeker.job.domain.model.JobRequirements;
 import com.usac.jobseeker.job.domain.model.JobStatus;
+import com.usac.jobseeker.job.domain.model.RequirementType;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -27,12 +29,14 @@ public class ManageJobRequirementsService implements ManageJobRequirementsUseCas
 
   private final JobRequirementsStorePort requirements;
   private final JobChange change;
+  private final SkillLinkPort skills;
   private final Clock clock;
 
   public ManageJobRequirementsService(
-      JobRequirementsStorePort requirements, JobChange change, Clock clock) {
+      JobRequirementsStorePort requirements, JobChange change, SkillLinkPort skills, Clock clock) {
     this.requirements = Objects.requireNonNull(requirements, "requirements");
     this.change = Objects.requireNonNull(change, "change");
+    this.skills = Objects.requireNonNull(skills, "skills");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -58,11 +62,19 @@ public class ManageJobRequirementsService implements ManageJobRequirementsUseCas
     }
     JobPosting touched = change.guarded(USE_CASE, () -> current.touched(clock.instant()));
     change.save(USE_CASE, touched, command.expectedVersion());
-    requirements.replace(touched.id(), wanted);
+    // ADR-0019: el enlace se guarda en la misma transacción que el requisito; el nombre no cambia.
+    requirements.replace(touched.id(), wanted, skills.link(skillNames(wanted)));
     if (touched.status() != JobStatus.DRAFT) {
       change.publish(touched, JobPostingEvents.UPDATED);
     }
     change.done(USE_CASE, "replaced");
     return new JobPostingView(touched, wanted, true);
+  }
+
+  private static List<String> skillNames(List<JobRequirement> requirements) {
+    return requirements.stream()
+        .filter(r -> r.type() == RequirementType.SKILL)
+        .map(JobRequirement::skillName)
+        .toList();
   }
 }

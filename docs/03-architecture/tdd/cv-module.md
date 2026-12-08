@@ -4,9 +4,9 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.1 — huecos y decisiones abiertas resueltos, modelo de datos y reglas actualizados |
-| **Fecha** | 23-nov-2026 |
-| **Documentos relacionados** | ADR-0008 (perfil compartido), ADR-0013 (eliminación y anonimización), ADR-0016 (bandeja de salida), ADR-0015 (reglas ARCH), `domain-model.md` §3, §4 y §6, `data-model.md` §4.2 a §4.5, §4.10 y §4.12, `02-hld-system-design.md` §4.3, BR-ACCT-01 a 09, BR-CAND-01 a 07, BR-MATCH-10, BR-JOB-21, BR-DATA-01 a 06, BR-VIS-04 y BR-VIS-06 |
+| **Versión** | 1.3 — §10.9 construido (08-dic-2026): nombres de los casos de uso, perfil de importación sin tráfico en vez de sin web, lista de bloqueo de la importación real y cifras; 1.2 — §10.9: la taxonomía de habilidades (ADR-0019, TD-026); 1.1 — huecos y decisiones abiertas resueltos, modelo de datos y reglas actualizados |
+| **Fecha** | 08-dic-2026 (1.2); 23-nov-2026 (1.1) |
+| **Documentos relacionados** | ADR-0008 (perfil compartido), ADR-0013 (eliminación y anonimización), ADR-0016 (bandeja de salida), ADR-0015 (reglas ARCH), ADR-0019 (taxonomía de habilidades), ADR-0027 (migraciones), `domain-model.md` §3, §4 y §6, `data-model.md` §4.2 a §4.5, §4.10 y §4.12, `02-hld-system-design.md` §4.3, BR-ACCT-01 a 09, BR-CAND-01 a 07, BR-MATCH-10, BR-JOB-21, BR-DATA-01 a 06, BR-VIS-04 y BR-VIS-06 |
 
 ---
 
@@ -344,6 +344,78 @@ Cada sub-paso sale como una PR propia con su definición de hecho completa (Open
 - **Un rechazo o un antivirus caído responden `422` con el motivo en castellano en las pantallas** (la API JSON sí distingue el `503 UPSTREAM_UNAVAILABLE`): es el código con que estas páginas reemplazan su zona de errores, y lo que el usuario necesita es leer qué pasó. Los mensajes nunca repiten el nombre del archivo (BR-DATA-01).
 - `cv` gana `jakarta.servlet-api` con alcance `provided`, solo para fijar esas cabeceras desde el controlador de la pantalla.
 
+### 10.9 Sub-paso 9: la taxonomía de habilidades (ADR-0019, TD-026)
+
+**Qué entrega.** Las habilidades del candidato y los requisitos de habilidad de las vacantes quedan **enlazados** a un concepto de ESCO v1.2.1 o a uno local, con el método y la versión del enlace. **El puntaje no cambia**: `matching` sigue comparando por texto normalizado y por los 36 grupos de alias (TD-R32). Comparar por concepto queda para cuando se mida con datos reales qué conceptos juntan cosas distintas (decisión del responsable del proyecto, 08-dic-2026; TD-038 sigue abierta solo por eso). El texto que escribió la persona nunca se toca (ADR-0019, decisión 4).
+
+**Por qué no se compara por concepto todavía.** Medido sobre los CSV de v1.2.1, español e inglés: 13 939 conceptos, 137 949 etiquetas (27 920 preferidas, 108 365 alternativas y 1 664 ocultas) y 992 claves normalizadas que pertenecen a más de un concepto. Las etiquetas **ocultas**, y a veces las alternativas, no son sinónimos sino **casos más concretos**: React, Vue.js y Angular son etiquetas ocultas del concepto «JavaScript Framework», y en inglés `git` es etiqueta alternativa de «tools for software configuration management», junto con CFEngine y NixOS. Comparar por concepto haría que React cumpliera un requisito de Angular. Además faltan tecnologías de uso diario (Docker, Kubernetes, Excel, Node.js, Spring, Django, Azure), que serán habilidades locales.
+
+**Tablas (migración de `cv`, ADR-0027; datos de referencia, sin datos personales):**
+
+| Tabla | Columnas | Reglas |
+|---|---|---|
+| `skills` | `id`, `esco_uri`, `local_key`, `source`, `status`, `replaced_by`, `updated_at` | El **concepto**. `source` es `ESCO` (con `esco_uri` único) o `LOCAL` (con `local_key` único, que da identidad estable entre importaciones); un `CHECK` exige exactamente uno de los dos. `status` es `ACTIVE` u `OBSOLETE`; un concepto que desaparece de una versión nueva se marca `OBSOLETE` y nunca se borra, para no romper enlaces (decisión 3) |
+| `skill_labels` | `skill_id`, `language`, `label`, `label_norm`, `kind` | Las **etiquetas**. `kind` es `PREFERRED`, `ALTERNATIVE` o `HIDDEN` (como en ESCO) o `LOCAL` (añadida por JobSeeker, también sobre un concepto de ESCO). Índice por `label_norm`. Una etiqueta de más de 200 caracteres no se importa |
+| `skill_link_blocklist` | `label_norm`, `reason` | Claves que **nunca** se enlazan por etiqueta exacta aunque sean únicas («r», «c», «go»): el riesgo de alias ambiguos del ADR-0019 |
+| `skill_taxonomy_imports` | `id`, `version`, `files` (jsonb: nombre, idioma, SHA-256 y filas), `local_seed_sha256`, `concepts`, `labels`, `imported_at` | Una fila por importación aplicada (control **D2**) |
+
+`candidate_skills` (de `cv`) y `job_requirements` (de `job`) ganan `skill_link_method` (`EXACT_LABEL`) y `skill_taxonomy_version`. Un `CHECK` exige que el identificador, el método y la versión vayan juntos o falten juntos. `candidate_skills.skill_id` gana su clave foránea a `skills`. `job_requirements.skill_id` **no**: sería una clave entre contextos, que el ADR-0027 evita; la integridad la da el caso de uso de `cv`, que solo devuelve conceptos existentes, y los conceptos nunca se borran.
+
+**La clave normalizada es una sola.** Minúsculas, sin acentos (NFD sin marcas) y sin otro carácter que `[a-z0-9+#]`. Es la misma que hoy usa `matching` (`ScoreCatalogs.nameKey`), que pasa a `common.domain.rules.SkillNames.key` para que el enlace y la comparación del puntaje no puedan divergir. `scripts/eval/matching_eval.py coverage` usa la misma regla y deja fuera las etiquetas ocultas, para medir lo mismo que hace la aplicación.
+
+**Enlace (`resolveskills`, caso de uso de consulta de `cv`).** Recibe una lista de textos y devuelve, por texto, el enlace o nada, en una sola consulta. Solo opera el escalón 1 del ADR-0019:
+
+1. La clave está en `skill_link_blocklist` → sin enlace.
+2. La clave coincide con etiquetas `PREFERRED`, `ALTERNATIVE` o `LOCAL` de conceptos `ACTIVE`. Si son de **un solo** concepto → enlace `EXACT_LABEL` con la versión vigente. Si son de **más de uno** → es ambigua y **no** se enlaza (control **D4**).
+3. Las etiquetas `HIDDEN` **nunca** enlazan: ESCO las usa para búsqueda e incluyen casos más concretos y errores de escritura.
+
+El escalón 2 (embeddings, `τ_alta`) **no se construye** en este sub-paso: necesita los vectores del catálogo y los umbrales calibrados con pares separados por habilidad (control **D3**, TD-037). Tampoco se ofrecen sugerencias entre `τ_baja` y `τ_alta` (pregunta abierta del ADR: en la Ola 1 solo se acumulan). Todo lo que no enlaza el escalón 1 queda como texto libre, que sigue puntuando igual que hoy (decisión 7).
+
+**Quién enlaza y cuándo.**
+
+- `replacecandidateskills` enlaza cada habilidad en la misma transacción en que la guarda.
+- Los casos de uso del re-enlace son `relinkcandidateskills` en `cv` y `relinkjobrequirements` en `job` (una tanda por llamada, en su propia transacción; el consumidor repite mientras la tanda venga llena). La página de créditos lee la última importación con `getskilltaxonomyversion`. El evento es `cv.domain.event.SkillTaxonomyImported`.
+- `job` enlaza sus requisitos al guardarlos (`managejobrequirements` y la creación y edición de la vacante), llamando a `resolveskills` desde un adaptador de salida (`out/cv`, ARCH-04), como ya hace con los hechos del candidato.
+- **Al importar una versión**, el importador emite `skills.taxonomy_imported` (versión, sin datos personales) por la bandeja (ADR-0016). Un consumidor en `cv` y otro en `job` re-enlazan sus filas por lotes de 500, por clave (sin `OFFSET`), en transacciones cortas e idempotentes. No emiten `profile.updated` ni eventos de vacante: como el puntaje no usa el enlace, re-enlazar no debe disparar recálculos.
+
+**Importación por entorno (control D2).** Los datos de ESCO **no** se versionan en el repositorio: el operador descarga los zip del portal, aceptando sus condiciones, y los aplica en cada entorno con un comando:
+
+```
+docker compose run --rm app --spring.profiles.active=taxonomy-import \
+  --jobseeker.cv.taxonomy.import.version=v1.2.1 \
+  --jobseeker.cv.taxonomy.import.files=/esco/es.zip,/esco/en.zip
+```
+
+Localmente, `scripts/import-esco.sh <versión> <zip>...` hace lo mismo con el jar construido. El perfil `taxonomy-import` arranca sin planificadores (`SchedulingConfiguration` solo existe fuera de ese perfil: si sondeara la bandeja, consumiría a medias el re-enlace que le toca al servidor), ejecuta `importskilltaxonomy` desde `SkillTaxonomyImportRunner` y termina con código distinto de cero si falla. **Desvío de este diseño:** el contexto web sí se arma, porque la seguridad y los controladores de todos los módulos dependen de él, pero escucha solo en `127.0.0.1` y en un puerto libre, así que no compite con un servidor en marcha ni recibe tráfico. El caso de uso:
+
+1. Valida la versión (`v1.2.1`; si el nombre del zip trae otra, se rechaza) y calcula el SHA-256 de cada zip.
+2. Si ya hay una importación con la misma versión, los mismos *hashes* y el mismo *hash* de la semilla local, no hace nada.
+3. Lee solo las entradas `skills_<idioma>.csv` de los idiomas configurados (`es`, `en`), con un tope de 100 MB descomprimidos por entrada (bomba de descompresión). Exige que cada `conceptUri` empiece por `http://data.europa.eu/esco/skill/` y tolera saltos de línea dentro de los campos entrecomillados (las etiquetas alternativas van separadas por línea). El CSV se lee con `jackson-dataformat-csv`, cuya versión gestiona el BOM de Spring Boot.
+4. En **una transacción**: inserta o actualiza los conceptos por `esco_uri`, reemplaza sus etiquetas, marca `OBSOLETE` los que ya no vienen, aplica la semilla local, registra la fila de `skill_taxonomy_imports` y emite el evento. Si algo falla, no queda nada a medias.
+5. Registra en el log la versión, los *hashes*, los conceptos y las etiquetas, nunca el contenido de una habilidad de usuario.
+
+Lo importado se trata como dato no confiable: se lee con `python3 -I` al medir y nunca se ejecuta nada del zip.
+
+**Semilla local, versionada en el repositorio** (`cv-module/src/main/resources/taxonomy/local-skills.csv`). Tiene tres clases de fila:
+
+- `CONCEPT`: una habilidad local con su `local_key` y sus etiquetas («docker»).
+- `LABEL`: una etiqueta extra sobre un concepto de ESCO, por su URI («postgres» → PostgreSQL).
+- `BLOCK`: una clave que nunca enlaza.
+
+La primera versión traslada los 36 grupos de alias de `matching` (cada grupo es un concepto local o una etiqueta sobre su concepto de ESCO, comprobado contra el zip) y bloquea los nombres de una o dos letras con más de un significado («R», «C», «D», «Go»). **Hallazgo de la importación real (08-dic-2026):** algunas etiquetas comunes que no son ocultas también llevan a un concepto más amplio u otro: «git» y «agile»/«scrum» son alternativas de categorías («herramientas para la gestión de la configuración del software», «metodologías de gestión de proyectos de TIC»), «SAP» es alternativa de «SAP Data Services», «UX» de una tarea concreta y el «SPARK» de ESCO es un microframework de Java, no Apache Spark. Se bloquean con su motivo en la semilla. «SQL» y «CSS» no enlazan porque son ambiguas (dos conceptos cada una), como exige D4. La importación de v1.2.1 (es + en) deja 13 966 conceptos (13 939 de ESCO y 27 locales) y 137 676 etiquetas sin repetir; repetirla con los mismos archivos y semilla no cambia nada. **Desvío del ADR-0019, decisión 2:** la semilla no se aplica por migración sino por el importador, porque sus etiquetas cuelgan de conceptos de ESCO que no existen hasta que se importa. Sigue versionada en el repositorio, entra en el *hash* registrado y nunca se edita a mano en producción. `SkillAliases` se queda en `matching` mientras el puntaje compare por texto.
+
+**Página de créditos (control D1).** `/creditos` es pública, como la portada, y se enlaza desde el pie de la portada y desde el perfil de candidato. Muestra:
+
+- el texto *«This service uses the ESCO classification of the European Commission.»*;
+- que JobSeeker añade habilidades y etiquetas propias, es decir, que es una versión **modificada**;
+- la versión y la fecha de la última importación.
+
+Hoy ninguna pantalla muestra una etiqueta de ESCO, porque el enlace no se pinta; la página existe antes de que eso ocurra, como exige D1. El texto para la tesis (*«This publication uses the ESCO classification of the European Commission.»*) se añade al documento de la tesis, no a la aplicación.
+
+**Anonimización:** las habilidades del candidato ya se borran físicamente (BR-DATA-05) y el enlace se va con ellas. Las tablas de la taxonomía no tienen datos personales, y la exportación de datos personales las excluye como datos de referencia.
+
+**Fuera de este sub-paso:** comparar por concepto en el puntaje (TD-038), el escalón 2 con sus vectores por concepto e idioma (`skill_embeddings`, ADR-0018), mostrar o corregir el enlace en pantalla y las sugerencias «¿te refieres a…?».
+
 ## 11. Pruebas
 
 - **Dominio y casos de uso:** unitarias sin Spring, con puertos en memoria. Cada invariante de §3 y cada error de §6 tiene su caso, y se pasa PIT con los mutadores `STRONGER` como en `auth`.
@@ -355,6 +427,13 @@ Cada sub-paso sale como una PR propia con su definición de hecho completa (Open
 - **Eventos:** que cada operación emite exactamente su evento en la misma transacción, y que **no** emite `ProfileUpdated` sin capacidad de candidato.
 - **Reglas de arquitectura:** ARCH-01 a 14 sobre el módulo; en particular, ningún tipo de `cv` sale de su superficie pública.
 - **Contrato con `matching`:** una prueba en el adaptador de `matching` que lee el snapshot y comprueba que no contiene nombre, foto, correo, teléfono ni nombre de institución.
+- **Taxonomía (§10.9):**
+  - **D4:** una etiqueta compartida por dos conceptos, una etiqueta solo oculta y una clave bloqueada nunca se enlazan.
+  - **D2:** importar dos veces lo mismo no cambia nada; una versión nueva marca `OBSOLETE` lo que ya no viene, sin romper enlaces; una entrada que supera el tope o una URI ajena se rechazan sin escribir nada.
+  - Una prueba de la clave normalizada fija que el enlace y `matching` usan la misma función.
+  - Los consumidores de re-enlace son idempotentes y no emiten eventos de recálculo.
+  - **D1:** `/creditos` responde sin sesión y contiene los textos de atribución.
+  - El adaptador JDBC y la importación se prueban contra Postgres 17 real con un zip pequeño construido en la prueba, nunca con los datos de ESCO.
 
 ## 12. Decisiones tomadas
 
@@ -368,7 +447,7 @@ Las siete preguntas que dejó la primera versión de este documento están resue
 | **D4** | Catálogos cerrados | **Aprobados** (§3.1) y con su `CHECK` en el modelo |
 | **D5** | Qué pasa con el perfil si se deshabilita la capacidad | **La fila se conserva** y reactivar la capacidad recupera los datos. Que deje de ser descubrible lo hará `cv` al reaccionar al cambio de capacidad que emitirá `auth` cuando exista su caso de uso (hoy `auth` no desactiva capacidades: §7 de su TDD). Hasta entonces no hay forma de apagar una capacidad, así que no hay estado que cubrir |
 | **D6** | Foto de perfil | Sin aceptar URLs externas (filtrarían la visita del usuario a un tercero). **Activada con el ADR-0021** (§10.8): la foto se sube, se re-codifica y la sirve la propia aplicación |
-| **D7** | Habilidades como texto libre | **Aceptado**, con `skill_id` ya previsto en la tabla para que el ADR-0019 añada la normalización sin reescribirla |
+| **D7** | Habilidades como texto libre | **Aceptado**, con `skill_id` ya previsto en la tabla para que el ADR-0019 añada la normalización sin reescribirla. El texto sigue siendo lo que se guarda y lo que puntúa; §10.9 añade el enlace al lado |
 
 **Lo que sigue abierto y no es de este documento:** quién es dueño del lote de eliminación de cuentas (§9) y qué pasa con las vacantes publicadas al desactivar la capacidad de reclutador (`domain-model.md` §8).
 
@@ -380,3 +459,4 @@ Las siete preguntas que dejó la primera versión de este documento están resue
 - La orquestación de la eliminación de cuenta y la cancelación al volver a iniciar sesión (bloque de cumplimiento).
 - Las vistas de un candidato desde el pipeline y desde los sugeridos (TDD de `ats` y de `matching`).
 - La notificación a un candidato por cambios en su perfil: ninguna regla la pide.
+- Comparar habilidades por concepto en el puntaje, el escalón de embeddings de la taxonomía y mostrar o corregir el enlace en pantalla (§10.9, TD-038).

@@ -17,8 +17,11 @@ python3 -I scripts/eval/matching_eval.py coverage --esco esco_skills_es.csv --sk
 ```
 
 - `--esco`: el CSV de habilidades de ESCO en español (columnas `conceptUri`, `preferredLabel`,
-  `altLabels`, `hiddenLabels`). Se descarga del portal de ESCO; ver las condiciones de atribución en
-  el ADR-0019 (acción derivada 1).
+  `altLabels`; `hiddenLabels` se ignora, porque la aplicación nunca enlaza por etiquetas ocultas).
+  Se descarga del portal de ESCO; ver las condiciones de atribución en el ADR-0019 (acción derivada 1).
+  La clave de cada etiqueta es la misma que usa la aplicación (`SkillNames.key`: minúsculas, sin
+  acentos y solo `[a-z0-9+#]`), así que la cobertura medida aquí es la que enlaza la aplicación,
+  salvo la semilla local y la lista de bloqueo (`cv-module/src/main/resources/taxonomy/local-skills.csv`).
 - `--skills`: un CSV con la columna `skill` y, opcional, `source_id` (de qué CV o anuncio sale).
 
 Informa, sobre habilidades **distintas** (una muy repetida no infla la cifra) y sobre menciones:

@@ -28,6 +28,15 @@ public interface JobRequirementsStorePort {
     return found;
   }
 
-  /** Reemplaza el conjunto completo; el llamador ya avanzó la versión de la vacante. */
-  void replace(JobPostingId id, List<JobRequirement> requirements);
+  /**
+   * Reemplaza el conjunto completo con el enlace a la taxonomía de cada nombre de habilidad que lo
+   * tenga (ADR-0019); el llamador ya avanzó la versión de la vacante.
+   */
+  void replace(
+      JobPostingId id, List<JobRequirement> requirements, Map<String, RequirementSkillLink> links);
+
+  /** Reemplaza el conjunto sin enlazar nada. */
+  default void replace(JobPostingId id, List<JobRequirement> requirements) {
+    replace(id, requirements, Map.of());
+  }
 }
