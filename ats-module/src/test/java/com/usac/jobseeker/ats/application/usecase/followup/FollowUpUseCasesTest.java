@@ -18,8 +18,8 @@ import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowU
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.ChangeInitiator;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.audit.AuditEntry;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
@@ -117,8 +117,7 @@ class FollowUpUseCasesTest {
             who,
             application.id().value(),
             List.of(
-                new FollowUpRequest.ItemDraft(
-                    "¿Disponible?", FollowUpQuestionType.YES_NO, true, null))));
+                new FollowUpRequest.ItemDraft("¿Disponible?", QuestionType.YES_NO, true, null))));
   }
 
   @Test

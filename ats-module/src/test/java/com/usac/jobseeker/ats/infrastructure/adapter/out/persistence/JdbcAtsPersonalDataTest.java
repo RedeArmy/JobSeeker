@@ -22,7 +22,7 @@ class JdbcAtsPersonalDataTest {
     var sections = data.sections(new AccountId(UUID.randomUUID()));
 
     assertThat(sections.keySet())
-        .containsExactlyInAnyOrder("applications", "invitations", "followUps");
+        .containsExactlyInAnyOrder("applications", "invitations", "followUps", "answers");
     assertThat(sections.values()).allMatch("[]"::equals);
     assertThat(data.files(new AccountId(UUID.randomUUID()))).isEmpty();
   }

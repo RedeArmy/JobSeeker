@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  *     ALREADY_APPLIED`
  */
 public record SubmitApplicationCommand(
-    AccountId candidate, UUID jobPostingId, String idempotencyKey) {
+    AccountId candidate, UUID jobPostingId, String idempotencyKey, SubmittedForm form) {
 
   /**
    * Lo que admite la cabecera: ASCII visible y un tamaño acotado, como las claves de otras APIs.
@@ -30,5 +30,10 @@ public record SubmitApplicationCommand(
       throw new ValidationFailedException(
           List.of(new FieldViolation("Idempotency-Key", "INVALID_FORMAT")));
     }
+  }
+
+  /** Sin formulario: una vacante que se postula con un clic. */
+  public SubmitApplicationCommand(AccountId candidate, UUID jobPostingId, String idempotencyKey) {
+    this(candidate, jobPostingId, idempotencyKey, null);
   }
 }

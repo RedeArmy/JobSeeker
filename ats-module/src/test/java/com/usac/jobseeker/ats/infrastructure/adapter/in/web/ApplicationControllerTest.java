@@ -51,7 +51,7 @@ class ApplicationControllerTest {
 
   @Test
   void submittingAnswersCreatedWithTheApplicationAndPassesTheKey() {
-    var response = controller.submitApplication(principal, job.toString(), "intento-1");
+    var response = controller.submitApplication(principal, job.toString(), "intento-1", null);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(response.getBody().id()).isEqualTo(application);
@@ -80,7 +80,7 @@ class ApplicationControllerTest {
   void anIdThatIsNotAUuidDoesNotExist() {
     assertThatThrownBy(() -> controller.withdrawApplication(principal, "x"))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> controller.submitApplication(principal, "x", null))
+    assertThatThrownBy(() -> controller.submitApplication(principal, "x", null, null))
         .isInstanceOf(NotFoundException.class);
     assertThat(received).isEmpty();
   }

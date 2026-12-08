@@ -9,7 +9,7 @@ import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantedI
 import com.usac.jobseeker.ats.application.usecase.listfollowups.FollowUpView;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQuery;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpCommand;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
@@ -64,8 +64,7 @@ class FollowUpControllersTest {
     var body =
         new FollowUpController.NewFollowUp(
             Arrays.asList(
-                new FollowUpController.Question(
-                    "¿Cuándo empiezas?", FollowUpQuestionType.TEXT, true, null),
+                new FollowUpController.Question("¿Cuándo empiezas?", QuestionType.TEXT, true, null),
                 null));
 
     assertThat(api.requestFollowUp(principal, application, body).id()).isNotNull();
@@ -170,7 +169,7 @@ class FollowUpControllersTest {
     var items = requested.get(0).items();
     assertThat(items).hasSize(3);
     assertThat(items.get(0).required()).isTrue();
-    assertThat(items.get(0).type()).isEqualTo(FollowUpQuestionType.YES_NO);
+    assertThat(items.get(0).type()).isEqualTo(QuestionType.YES_NO);
     assertThat(items.get(1).options()).containsExactly("Java", "Go");
     assertThat(items.get(1).required()).isFalse();
     assertThat(items.get(2).type()).isNull();

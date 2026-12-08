@@ -18,6 +18,8 @@ import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeA
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationService;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersService;
+import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersService;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationService;
@@ -35,6 +37,8 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsSer
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.ListMyApplicationAnswersService;
+import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.ListMyApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
@@ -51,6 +55,7 @@ import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowU
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicantReadinessPort;
+import com.usac.jobseeker.ats.application.usecase.submitapplication.ApplicationFormPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobApplicationGatePort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobEligibilityPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationService;
@@ -59,6 +64,7 @@ import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawAp
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.in.event.ApplicationUpdateNoticeConsumer;
 import com.usac.jobseeker.ats.infrastructure.adapter.in.event.FollowUpAnswersErasureConsumer;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationAnswersRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
@@ -89,6 +95,11 @@ class AtsConfiguration {
     return new JdbcApplicationRepository(jdbc);
   }
 
+  @Bean
+  JdbcApplicationAnswersRepository jdbcApplicationAnswersRepository(JdbcClient jdbc) {
+    return new JdbcApplicationAnswersRepository(jdbc);
+  }
+
   // La bandeja y las claves de idempotencia las aporta `app` (ADR-0016, TD-010). El reloj es el
   // del sistema en UTC y los identificadores se generan aquí para que el caso de uso sea
   // determinista en las pruebas.
@@ -102,10 +113,13 @@ class AtsConfiguration {
       JdbcApplicationRepository store,
       ApplicationSnapshotPort snapshots,
       DomainEventPublisherPort events,
+      ApplicationFormPort forms,
+      JdbcApplicationAnswersRepository answers,
       UseCaseMetricsPort metrics) {
     return new SubmitApplicationService(
         new SubmitApplicationService.Ports(
             capabilities, idempotency, gate, eligibility, readiness, store, snapshots, events),
+        new SubmitApplicationService.Forms(forms, answers),
         metrics,
         UUID::randomUUID,
         Clock.systemUTC());
@@ -158,9 +172,11 @@ class AtsConfiguration {
       JdbcApplicationRepository store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
+      JdbcApplicationAnswersRepository answers,
       UseCaseMetricsPort metrics,
       AuditPort audit) {
-    return new GetApplicationService(capabilities, jobs, store, scores, profiles, metrics, audit);
+    return new GetApplicationService(
+        capabilities, jobs, store, scores, profiles, answers, metrics, audit);
   }
 
   // El flujo común de los movimientos del reclutador: autorización, versión, historial y evento.
@@ -370,9 +386,25 @@ class AtsConfiguration {
     return new EraseFollowUpAnswersService(store, metrics);
   }
 
+  // BR-APPQ-09: el candidato ve lo que respondió en el detalle de su postulación (`tracker`).
   @Bean
-  FollowUpAnswersErasureConsumer followUpAnswersErasureConsumer(EraseFollowUpAnswersUseCase erase) {
-    return new FollowUpAnswersErasureConsumer(erase);
+  ListMyApplicationAnswersUseCase listMyApplicationAnswersUseCase(
+      JdbcApplicationRepository store,
+      JdbcApplicationAnswersRepository answers,
+      UseCaseMetricsPort metrics) {
+    return new ListMyApplicationAnswersService(store, answers, metrics);
+  }
+
+  @Bean
+  EraseApplicationAnswersUseCase eraseApplicationAnswersUseCase(
+      JdbcApplicationAnswersRepository answers, UseCaseMetricsPort metrics) {
+    return new EraseApplicationAnswersService(answers, metrics);
+  }
+
+  @Bean
+  FollowUpAnswersErasureConsumer followUpAnswersErasureConsumer(
+      EraseFollowUpAnswersUseCase erase, EraseApplicationAnswersUseCase eraseForms) {
+    return new FollowUpAnswersErasureConsumer(erase, eraseForms);
   }
 
   @Bean

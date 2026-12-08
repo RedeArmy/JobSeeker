@@ -1,5 +1,9 @@
 package com.usac.jobseeker.job.domain.model;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
 /**
  * Los campos del perfil a los que se puede vincular una pregunta (BR-APPQ-03): el mismo catálogo
  * cerrado que las reglas de elegibilidad (ADR-0007). Cada campo fija el formato de la respuesta
@@ -40,5 +44,24 @@ public enum ProfileField {
 
   public Parameter parameter() {
     return needs;
+  }
+
+  /**
+   * Las opciones de una pregunta vinculada de opción (BR-APPQ-14): los mismos códigos que guarda el
+   * perfil, así que el valor prellenado siempre es una de ellas. Vacío en sí/no y número.
+   */
+  public List<String> catalog() {
+    return switch (this) {
+      case LANGUAGE_PROFICIENCY -> names(LanguageProficiency.values());
+      case ACADEMIC_LEVEL -> names(EducationLevel.values());
+      case DESIRED_MODALITY -> names(WorkModality.values());
+      case PREFERRED_WORK_SCHEDULE -> names(WorkSchedule.values());
+      case COUNTRY_OF_RESIDENCE -> Arrays.stream(Locale.getISOCountries()).sorted().toList();
+      default -> List.of();
+    };
+  }
+
+  private static List<String> names(Enum<?>[] values) {
+    return Arrays.stream(values).map(Enum::name).toList();
   }
 }

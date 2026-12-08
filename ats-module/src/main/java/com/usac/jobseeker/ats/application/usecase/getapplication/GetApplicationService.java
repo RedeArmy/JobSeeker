@@ -3,6 +3,7 @@ package com.usac.jobseeker.ats.application.usecase.getapplication;
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
+import com.usac.jobseeker.ats.application.support.ApplicationAnswersStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.domain.model.Application;
@@ -32,6 +33,7 @@ public class GetApplicationService implements GetApplicationUseCase {
   private final ApplicationStorePort store;
   private final ApplicantScoresPort scores;
   private final ApplicantProfilesPort profiles;
+  private final ApplicationAnswersStorePort answers;
   private final UseCaseMetricsPort metrics;
   private final AuditPort audit;
 
@@ -41,6 +43,7 @@ public class GetApplicationService implements GetApplicationUseCase {
       ApplicationStorePort store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
+      ApplicationAnswersStorePort answers,
       UseCaseMetricsPort metrics,
       AuditPort audit) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
@@ -48,6 +51,7 @@ public class GetApplicationService implements GetApplicationUseCase {
     this.store = Objects.requireNonNull(store, "store");
     this.scores = Objects.requireNonNull(scores, "scores");
     this.profiles = Objects.requireNonNull(profiles, "profiles");
+    this.answers = Objects.requireNonNull(answers, "answers");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.audit = Objects.requireNonNull(audit, "audit");
   }
@@ -96,7 +100,9 @@ public class GetApplicationService implements GetApplicationUseCase {
         application.appliedAt(),
         application.updatedAt(),
         score,
-        history.stream().map(GetApplicationService::changeOf).toList());
+        history.stream().map(GetApplicationService::changeOf).toList(),
+        // BR-APPQ-09: lo que respondió al postular, con su origen; nunca decide nada (BR-APPQ-08).
+        answers.findByApplication(id).stream().map(ApplicationDetail.Answer::of).toList());
   }
 
   private static ApplicationDetail.Change changeOf(StatusChange change) {

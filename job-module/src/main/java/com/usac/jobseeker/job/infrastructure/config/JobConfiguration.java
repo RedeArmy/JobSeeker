@@ -66,6 +66,8 @@ import com.usac.jobseeker.job.application.usecase.managestandardquestions.Manage
 import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.movesavedquestionstocompany.MoveSavedQuestionsToCompanyService;
 import com.usac.jobseeker.job.application.usecase.movesavedquestionstocompany.MoveSavedQuestionsToCompanyUseCase;
+import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormService;
+import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormUseCase;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsService;
 import com.usac.jobseeker.job.application.usecase.reassignownerpostings.ReassignOwnerPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsService;
@@ -304,6 +306,24 @@ class JobConfiguration {
       UseCaseMetricsPort metrics) {
     return new GetApplicationQuestionsService(
         questions, change, flags.getIfAvailable(() -> FeatureFlagsPort.NONE), metrics);
+  }
+
+  // BR-APPQ-05 y 13: el formulario del candidato, para `tracker` y para el envío en `ats`.
+  @Bean
+  PrefillApplicationFormUseCase prefillApplicationFormUseCase(
+      JdbcJobPostingRepository postings,
+      JdbcApplicationQuestionsRepository questions,
+      JdbcEligibilityRulesRepository rules,
+      JdbcCandidateInvitationRepository invitations,
+      CandidateFactsPort facts,
+      ObjectProvider<FeatureFlagsPort> flags,
+      UseCaseMetricsPort metrics) {
+    return new PrefillApplicationFormService(
+        postings,
+        questions,
+        new PrefillApplicationFormService.Eligibility(rules, invitations, facts),
+        flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+        metrics);
   }
 
   // De dónde viene cada copia y qué bolsa de guardadas ve cada cuenta (BR-APPQ-11 y 12).

@@ -7,8 +7,8 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQue
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpUseCase;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
@@ -55,7 +55,7 @@ public class FollowUpController {
   /** Una pregunta: las de opción llevan sus opciones. */
   @Schema(name = "FollowUpQuestion")
   public record Question(
-      String prompt, FollowUpQuestionType type, Boolean required, List<String> options) {}
+      String prompt, QuestionType type, Boolean required, List<String> options) {}
 
   @Schema(name = "FollowUpRequestBody")
   public record NewFollowUp(List<Question> items) {}

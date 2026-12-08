@@ -20,7 +20,7 @@ class FollowUpRequestTest {
   private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
 
   private static FollowUpRequest.ItemDraft q(
-      FollowUpQuestionType type, boolean required, String... options) {
+      QuestionType type, boolean required, String... options) {
     return new FollowUpRequest.ItemDraft("¿Pregunta?", type, required, List.of(options));
   }
 
@@ -45,14 +45,12 @@ class FollowUpRequestTest {
   @Test
   void aRequestIsBornPendingWithItsQuestionsInOrder() {
     FollowUpRequest request =
-        create(
-            q(FollowUpQuestionType.TEXT, true),
-            q(FollowUpQuestionType.SINGLE_CHOICE, false, "a", "b"));
+        create(q(QuestionType.TEXT, true), q(QuestionType.SINGLE_CHOICE, false, "a", "b"));
 
     assertThat(request.status()).isEqualTo(FollowUpRequest.Status.PENDING);
     assertThat(request.items())
         .extracting(FollowUpItem::type)
-        .containsExactly(FollowUpQuestionType.TEXT, FollowUpQuestionType.SINGLE_CHOICE);
+        .containsExactly(QuestionType.TEXT, QuestionType.SINGLE_CHOICE);
     assertThat(request.items().get(1).options()).containsExactly("a", "b");
   }
 
@@ -68,7 +66,7 @@ class FollowUpRequestTest {
                         UUID.randomUUID(),
                         new ApplicationId(UUID.randomUUID()),
                         new AccountId(UUID.randomUUID()),
-                        Collections.nCopies(11, q(FollowUpQuestionType.TEXT, false)),
+                        Collections.nCopies(11, q(QuestionType.TEXT, false)),
                         NOW)))
         .extracting(FieldViolation::code)
         .containsExactly("TOO_MANY");
@@ -76,10 +74,10 @@ class FollowUpRequestTest {
             violations(
                 () ->
                     create(
-                        new FollowUpRequest.ItemDraft(" ", FollowUpQuestionType.TEXT, false, null),
-                        q(FollowUpQuestionType.TEXT, false, "x"),
-                        q(FollowUpQuestionType.SINGLE_CHOICE, false, "a"),
-                        q(FollowUpQuestionType.MULTIPLE_CHOICE, false, "a", "a"),
+                        new FollowUpRequest.ItemDraft(" ", QuestionType.TEXT, false, null),
+                        q(QuestionType.TEXT, false, "x"),
+                        q(QuestionType.SINGLE_CHOICE, false, "a"),
+                        q(QuestionType.MULTIPLE_CHOICE, false, "a", "a"),
                         new FollowUpRequest.ItemDraft("¿?", null, false, null))))
         .extracting(v -> v.field() + ":" + v.code())
         .containsExactly(
@@ -95,12 +93,12 @@ class FollowUpRequestTest {
   void eachTypeNormalizesItsAnswerAndAnOptionalOneMayStayEmpty() {
     FollowUpRequest request =
         create(
-            q(FollowUpQuestionType.TEXT, true),
-            q(FollowUpQuestionType.YES_NO, true),
-            q(FollowUpQuestionType.NUMBER, true),
-            q(FollowUpQuestionType.SINGLE_CHOICE, true, "a", "b"),
-            q(FollowUpQuestionType.MULTIPLE_CHOICE, true, "a", "b", "c"),
-            q(FollowUpQuestionType.TEXT, false));
+            q(QuestionType.TEXT, true),
+            q(QuestionType.YES_NO, true),
+            q(QuestionType.NUMBER, true),
+            q(QuestionType.SINGLE_CHOICE, true, "a", "b"),
+            q(QuestionType.MULTIPLE_CHOICE, true, "a", "b", "c"),
+            q(QuestionType.TEXT, false));
 
     FollowUpRequest answered =
         request.answer(
@@ -130,10 +128,10 @@ class FollowUpRequestTest {
   void aMissingRequiredOrAnInvalidValueIsRejectedAndNothingChanges() {
     FollowUpRequest request =
         create(
-            q(FollowUpQuestionType.TEXT, true),
-            q(FollowUpQuestionType.YES_NO, false),
-            q(FollowUpQuestionType.NUMBER, false),
-            q(FollowUpQuestionType.SINGLE_CHOICE, false, "a", "b"));
+            q(QuestionType.TEXT, true),
+            q(QuestionType.YES_NO, false),
+            q(QuestionType.NUMBER, false),
+            q(QuestionType.SINGLE_CHOICE, false, "a", "b"));
 
     assertThat(
             violations(
@@ -158,7 +156,7 @@ class FollowUpRequestTest {
   // BR-FUP-04: se responde una vez.
   @Test
   void anAnsweredRequestCannotBeAnsweredAgain() {
-    FollowUpRequest answered = create(q(FollowUpQuestionType.TEXT, false)).answer(Map.of(), NOW);
+    FollowUpRequest answered = create(q(QuestionType.TEXT, false)).answer(Map.of(), NOW);
 
     assertThatThrownBy(() -> answered.answer(Map.of(), NOW))
         .isInstanceOf(InvalidStateException.class);

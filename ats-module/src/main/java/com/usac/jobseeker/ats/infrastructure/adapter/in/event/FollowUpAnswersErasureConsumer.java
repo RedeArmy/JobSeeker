@@ -1,5 +1,6 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.event;
 
+import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersCommand;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
@@ -23,9 +24,14 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
   private static final String EVENT_TYPE = "profile.anonymized";
 
   private final EraseFollowUpAnswersUseCase erase;
+  private final EraseApplicationAnswersUseCase eraseForms;
 
-  public FollowUpAnswersErasureConsumer(EraseFollowUpAnswersUseCase erase) {
+  // Un solo consumidor para las dos clases de respuesta: las dos se vacían por el mismo motivo y
+  // cada paso es idempotente, así que una reentrega no hace daño.
+  public FollowUpAnswersErasureConsumer(
+      EraseFollowUpAnswersUseCase erase, EraseApplicationAnswersUseCase eraseForms) {
     this.erase = erase;
+    this.eraseForms = eraseForms;
   }
 
   @Override
@@ -46,6 +52,7 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
       return;
     }
     erase.execute(new EraseFollowUpAnswersCommand(account.get()));
+    eraseForms.execute(account.get());
   }
 
   private static Optional<AccountId> accountOf(String payload) {

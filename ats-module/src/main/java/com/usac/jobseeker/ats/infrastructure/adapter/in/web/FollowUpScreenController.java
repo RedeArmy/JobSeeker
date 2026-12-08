@@ -6,8 +6,8 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUse
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpService;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpUseCase;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -99,7 +99,7 @@ public class FollowUpScreenController {
       if (prompts.get(i) == null || prompts.get(i).isBlank()) {
         continue;
       }
-      FollowUpQuestionType type = typeOf(at(types, i));
+      QuestionType type = typeOf(at(types, i));
       List<String> choices =
           type != null && type.hasOptions() && at(options, i) != null
               ? Arrays.stream(at(options, i).split(",")).map(String::strip).toList()
@@ -115,9 +115,9 @@ public class FollowUpScreenController {
     return values != null && i < values.size() ? values.get(i) : null;
   }
 
-  private static FollowUpQuestionType typeOf(String raw) {
+  private static QuestionType typeOf(String raw) {
     try {
-      return raw == null ? null : FollowUpQuestionType.valueOf(raw);
+      return raw == null ? null : QuestionType.valueOf(raw);
     } catch (IllegalArgumentException _) {
       return null;
     }
@@ -147,7 +147,7 @@ public class FollowUpScreenController {
     if (item.answer().isEmpty()) {
       return "—";
     }
-    if (!FollowUpQuestionType.YES_NO.name().equals(item.type())) {
+    if (!QuestionType.YES_NO.name().equals(item.type())) {
       return String.join(", ", item.answer());
     }
     return Boolean.parseBoolean(item.answer().get(0)) ? "Sí" : "No";

@@ -117,7 +117,8 @@ interface PipelineResponses {
       Instant appliedAt,
       Instant updatedAt,
       Score score,
-      List<Change> history) {
+      List<Change> history,
+      List<Answer> answers) {
 
     static Detail from(ApplicationDetail d) {
       return new Detail(
@@ -142,9 +143,25 @@ interface PipelineResponses {
                           c.by(),
                           c.rejectionReason(),
                           c.changedAt()))
+              .toList(),
+          d.answers().stream()
+              .map(
+                  a ->
+                      new Answer(
+                          a.position(), a.type(), a.prompt(), a.field(), a.value(), a.source()))
               .toList());
     }
   }
+
+  /**
+   * Lo que el candidato respondió al postular, con la pregunta tal como se hizo (BR-APPQ-09, 13).
+   *
+   * @param value vacío si quedó sin responder o el candidato fue anonimizado
+   * @param source `CANDIDATE_PROVIDED` o `AUTO_FILLED_FROM_PROFILE`
+   */
+  @Schema(name = "ApplicationAnswer")
+  record Answer(
+      int position, String type, String prompt, String field, List<String> value, String source) {}
 
   /** El candidato con su contacto: al postular deja de estar enmascarado (REQ-C-07). */
   @Schema(name = "ApplicantContact")

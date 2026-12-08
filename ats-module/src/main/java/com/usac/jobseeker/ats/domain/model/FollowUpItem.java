@@ -13,7 +13,7 @@ import java.util.Objects;
  */
 public record FollowUpItem(
     String prompt,
-    FollowUpQuestionType type,
+    QuestionType type,
     boolean required,
     List<String> options,
     List<String> answer,

@@ -5,7 +5,6 @@ import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.rules.FormatRules;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -40,9 +39,7 @@ public record FollowUpRequest(
   public static final int MIN_OPTIONS = 2;
   public static final int MAX_OPTIONS = 10;
   public static final int MAX_OPTION = 100;
-  public static final int MAX_TEXT_ANSWER = 2000;
   private static final String OPTIONS = ".options";
-  private static final BigDecimal NUMBER_LIMIT = new BigDecimal("1000000000000");
 
   public FollowUpRequest {
     Objects.requireNonNull(id, "id");
@@ -55,7 +52,7 @@ public record FollowUpRequest(
 
   /** Una pregunta tal como la escribe el reclutador. */
   public record ItemDraft(
-      String prompt, FollowUpQuestionType type, Boolean required, List<String> options) {}
+      String prompt, QuestionType type, Boolean required, List<String> options) {}
 
   /** Valida y crea la solicitud; los errores se devuelven todos juntos y por posición. */
   public static FollowUpRequest create(
@@ -140,8 +137,13 @@ public record FollowUpRequest(
     for (int i = 0; i < items.size(); i++) {
       FollowUpItem item = items.get(i);
       List<String> value =
-          normalized(
-              "answers[" + i + "]", item, answers == null ? null : answers.get(i), violations);
+          AnswerValues.normalized(
+              "answers[" + i + "]",
+              item.type(),
+              item.required(),
+              item.options(),
+              answers == null ? null : answers.get(i),
+              violations);
       answered.add(item.answered(value, value.isEmpty() ? null : now));
     }
     if (answers != null
@@ -153,57 +155,6 @@ public record FollowUpRequest(
     }
     return new FollowUpRequest(
         id, application, requestedBy, Status.ANSWERED, answered, createdAt, now);
-  }
-
-  private static List<String> normalized(
-      String field, FollowUpItem item, List<String> raw, List<FieldViolation> violations) {
-    List<String> given =
-        raw == null
-            ? List.of()
-            : raw.stream().filter(v -> v != null && !v.isBlank()).map(String::strip).toList();
-    if (given.isEmpty()) {
-      if (item.required()) {
-        violations.add(new FieldViolation(field, FormatRules.REQUIRED));
-      }
-      return List.of();
-    }
-    return switch (item.type()) {
-      case TEXT -> {
-        String text = FormatRules.multiLine(field, given.get(0), MAX_TEXT_ANSWER, true, violations);
-        yield given.size() == 1 && text != null ? List.of(text) : invalidValue(field, violations);
-      }
-      case YES_NO ->
-          given.size() == 1 && ("true".equals(given.get(0)) || "false".equals(given.get(0)))
-              ? List.of(given.get(0))
-              : invalidValue(field, violations);
-      case NUMBER -> number(field, given, violations);
-      case SINGLE_CHOICE ->
-          given.size() == 1 && item.options().contains(given.get(0))
-              ? List.of(given.get(0))
-              : invalidValue(field, violations);
-      case MULTIPLE_CHOICE ->
-          item.options().containsAll(given)
-              ? item.options().stream().filter(given::contains).toList()
-              : invalidValue(field, violations);
-    };
-  }
-
-  private static List<String> number(
-      String field, List<String> given, List<FieldViolation> violations) {
-    try {
-      BigDecimal value = new BigDecimal(given.get(0));
-      if (given.size() != 1 || value.abs().compareTo(NUMBER_LIMIT) >= 0) {
-        return invalidValue(field, violations);
-      }
-      return List.of(value.stripTrailingZeros().toPlainString());
-    } catch (NumberFormatException _) {
-      return invalidValue(field, violations);
-    }
-  }
-
-  private static List<String> invalidValue(String field, List<FieldViolation> violations) {
-    violations.add(new FieldViolation(field, "INVALID_VALUE"));
-    return List.of();
   }
 
   private static ValidationFailedException invalid(List<FieldViolation> violations) {

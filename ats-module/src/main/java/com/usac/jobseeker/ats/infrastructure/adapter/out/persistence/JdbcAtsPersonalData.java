@@ -41,6 +41,13 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
           + " from application_follow_up_requests r join applications a on a.id = r.application_id"
           + " where a.candidate_account_id = :account order by r.created_at) t";
 
+  // Lo que respondió en el formulario al postular (BR-APPQ-13), con la pregunta y su origen.
+  private static final String ANSWERS =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select w.application_id, w.position,"
+          + " w.question_prompt, w.answer_value, w.source, w.answered_at from application_answers w"
+          + " join applications a on a.id = w.application_id where a.candidate_account_id = :account"
+          + " order by a.applied_at, w.application_id, w.position) t";
+
   private final JdbcClient jdbc;
 
   public JdbcAtsPersonalData(JdbcClient jdbc) {
@@ -53,6 +60,7 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
     sections.put("applications", json(APPLICATIONS, account));
     sections.put("invitations", json(INVITATIONS, account));
     sections.put("followUps", json(FOLLOW_UPS, account));
+    sections.put("answers", json(ANSWERS, account));
     return sections;
   }
 

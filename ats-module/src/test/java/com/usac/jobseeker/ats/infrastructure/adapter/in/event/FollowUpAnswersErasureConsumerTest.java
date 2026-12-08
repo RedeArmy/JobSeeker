@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 class FollowUpAnswersErasureConsumerTest {
 
   private final List<EraseFollowUpAnswersCommand> erased = new ArrayList<>();
+  private final List<AccountId> formsErased = new ArrayList<>();
   private final FollowUpAnswersErasureConsumer consumer =
-      new FollowUpAnswersErasureConsumer(erased::add);
+      new FollowUpAnswersErasureConsumer(erased::add, formsErased::add);
 
   @Test
   void itHandlesOnlyTheAnonymizationEvent() {
@@ -29,6 +30,8 @@ class FollowUpAnswersErasureConsumerTest {
     UUID account = UUID.randomUUID();
     consumer.consume(event("{\"accountId\":\"" + account + "\"}"));
     assertThat(erased).containsExactly(new EraseFollowUpAnswersCommand(new AccountId(account)));
+    // Las del formulario de postulación también (TDD de ats y tracker §10.6).
+    assertThat(formsErased).containsExactly(new AccountId(account));
   }
 
   @Test
@@ -36,6 +39,7 @@ class FollowUpAnswersErasureConsumerTest {
     consumer.consume(event("{\"accountId\":\"no-es-uuid\"}"));
     consumer.consume(event("{no es json"));
     assertThat(erased).isEmpty();
+    assertThat(formsErased).isEmpty();
   }
 
   private static OutboxEvent event(String payload) {

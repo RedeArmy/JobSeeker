@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -49,12 +50,17 @@ public class ApplicationController {
           "Crea la postulación en proceso, en la columna `NEW`, con el CV vigente del candidato. Exige"
               + " la capacidad de candidato, nombre, contacto y un CV cargado (BR-CAND-01). Con"
               + " `Idempotency-Key`, repetir el envío devuelve la misma postulación en vez de"
-              + " crear otra.",
+              + " crear otra. Si la vacante tiene formulario (`GET .../application-form`), el"
+              + " cuerpo lleva su huella y una respuesta por pregunta; las respuestas nunca"
+              + " deciden nada (BR-APPQ-08).",
       security = @SecurityRequirement(name = "bearer"))
   @ApiResponse(responseCode = "201", description = "Postulación creada (o la misma, si se repite).")
   @ApiResponse(
       responseCode = "400",
-      description = "`Idempotency-Key` con un formato no válido (`VALIDATION_FAILED`).",
+      description =
+          "`Idempotency-Key` con un formato no válido, o respuestas que no valen"
+              + " (`VALIDATION_FAILED`: `REQUIRED`, `INVALID_VALUE` o `NOT_CONFIRMED` por"
+              + " posición, BR-APPQ-02 y 06).",
       content = @Content(schema = @Schema(ref = ERROR_ENVELOPE)))
   @ApiResponse(
       responseCode = "401",
@@ -74,7 +80,8 @@ public class ApplicationController {
       responseCode = "409",
       description =
           "`ALREADY_APPLIED` si ya hay una postulación sin retirar a esta vacante (BR-TRACK-01,"
-              + " BR-TRACK-05); `INVALID_STATE` si la vacante está cerrada o en pausa (BR-JOB-10).",
+              + " BR-TRACK-05); `INVALID_STATE` si la vacante está cerrada o en pausa (BR-JOB-10);"
+              + " `STALE_STATE` si el formulario cambió desde que se leyó (BR-APPQ-13).",
       content = @Content(schema = @Schema(ref = ERROR_ENVELOPE)))
   @ApiResponse(
       responseCode = "422",
@@ -91,10 +98,15 @@ public class ApplicationController {
       @PathVariable String id,
       @Parameter(description = "Clave única por intento de envío; repetirla devuelve lo mismo.")
           @RequestHeader(name = "Idempotency-Key", required = false)
-          String idempotencyKey) {
+          String idempotencyKey,
+      @RequestBody(required = false) ApplicationFormContract.Submitted form) {
     var submitted =
         submit.execute(
-            new SubmitApplicationCommand(caller(principal), uuidOrNotFound(id), idempotencyKey));
+            new SubmitApplicationCommand(
+                caller(principal),
+                uuidOrNotFound(id),
+                idempotencyKey,
+                form == null ? null : form.toForm()));
     return ResponseEntity.status(HttpStatus.CREATED).body(ApplicationResponse.from(submitted));
   }
 

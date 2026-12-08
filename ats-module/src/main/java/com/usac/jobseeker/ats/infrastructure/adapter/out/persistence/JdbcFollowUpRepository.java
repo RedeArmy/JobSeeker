@@ -3,8 +3,8 @@ package com.usac.jobseeker.ats.infrastructure.adapter.out.persistence;
 import com.usac.jobseeker.ats.application.support.FollowUpStorePort;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.FollowUpItem;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.sql.Array;
 import java.sql.ResultSet;
@@ -191,7 +191,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
           instant(rows, "responded_at"),
           new FollowUpItem(
               rows.getString("prompt"),
-              FollowUpQuestionType.valueOf(rows.getString("type")),
+              QuestionType.valueOf(rows.getString("type")),
               rows.getBoolean("required"),
               strings(rows.getArray("options")),
               strings(rows.getArray("answer")),
