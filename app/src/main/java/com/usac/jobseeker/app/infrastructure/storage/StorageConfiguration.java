@@ -35,7 +35,12 @@ class StorageConfiguration {
   // El cliente y el firmador los cierra S3ObjectStorage.close(), que Spring llama al apagar.
   @Bean
   @SuppressWarnings("PMD.CloseResource")
-  ObjectStoragePort objectStorage(StorageProperties properties) {
+  ObjectStoragePort objectStorage(
+      StorageProperties properties,
+      @org.springframework.beans.factory.annotation.Qualifier(
+              com.usac.jobseeker.app.infrastructure.resilience.ResilienceConfiguration
+                  .STORAGE_GUARD)
+          com.usac.jobseeker.common.application.resilience.DependencyGuard guard) {
     if (!properties.configured()) {
       LOG.warn(
           "event=storage_not_configured Almacén de archivos sin configurar: las subidas responderán"
@@ -69,7 +74,8 @@ class StorageConfiguration {
             .serviceConfiguration(s3Config)
             .build();
     S3ObjectStorage storage =
-        new S3ObjectStorage(client, presigner, properties.bucket(), properties.downloadTtl());
+        new S3ObjectStorage(
+            client, presigner, properties.bucket(), properties.downloadTtl(), guard);
     if (properties.createBucketIfMissing()) {
       // Solo en desarrollo: si el almacén aún no arrancó, la aplicación sigue y las subidas dan
       // 503.

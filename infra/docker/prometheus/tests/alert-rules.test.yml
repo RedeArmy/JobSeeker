@@ -173,7 +173,7 @@ tests:
           - exp_labels: { severity: warning, dependency: malware_scan }
             exp_annotations:
               summary: "El circuito de una dependencia lleva más de un minuto abierto"
-              description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan, sesiones en su margen sin Clavaris si es identity_refresh."
+              description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan o storage, sesiones en su margen sin Clavaris si es identity_refresh, avisos que reintentan después si es mail."
   - interval: 15s
     input_series:
       - series: 'jobseeker_dependency_rejected_total{job="jobseeker", dependency="malware_scan", reason="bulkhead_full"}'

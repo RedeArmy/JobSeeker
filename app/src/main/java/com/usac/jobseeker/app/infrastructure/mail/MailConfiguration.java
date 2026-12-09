@@ -22,7 +22,12 @@ class MailConfiguration {
   private static final Logger LOG = LoggerFactory.getLogger(MailConfiguration.class);
 
   @Bean
-  EmailSenderPort emailSender(MailProperties properties, Clock clock) {
+  EmailSenderPort emailSender(
+      MailProperties properties,
+      Clock clock,
+      @org.springframework.beans.factory.annotation.Qualifier(
+              com.usac.jobseeker.app.infrastructure.resilience.ResilienceConfiguration.MAIL_GUARD)
+          com.usac.jobseeker.common.application.resilience.DependencyGuard guard) {
     if (!properties.configured()) {
       if (properties.required()) {
         throw new IllegalStateException(
@@ -48,7 +53,7 @@ class MailConfiguration {
       smtp.put("mail.smtp.starttls.enable", "true");
       smtp.put("mail.smtp.starttls.required", "true");
     }
-    return new SmtpEmailSender(sender, properties.from(), properties.maxPerMinute(), clock);
+    return new SmtpEmailSender(sender, properties.from(), properties.maxPerMinute(), clock, guard);
   }
 
   private static String millis(java.time.Duration duration) {

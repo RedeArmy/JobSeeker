@@ -291,7 +291,8 @@ final class MigrationRules {
         "idempotency_keys",
         "audit_log",
         "feature_flags",
-        "feature_flag_accounts");
+        "feature_flag_accounts",
+        "scheduled_job_leases");
     return Map.copyOf(owners);
   }
 

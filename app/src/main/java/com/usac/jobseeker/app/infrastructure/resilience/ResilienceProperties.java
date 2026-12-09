@@ -11,10 +11,16 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param malwareScan el antivirus: cada subida mantiene su hilo hasta que `clamd` responde
  * @param identityRefresh la renovación del refresh token en Clavaris, por la prueba de vida
+ * @param storage el almacén de objetos (S3): subidas, lecturas, borrados y listados (TD-085)
+ * @param mail el proveedor de correo: lo usa el trabajador de la bandeja, así que importa el
+ *     cortacircuitos (no gastar tiempos de espera por aviso) más que el mamparo (TD-085)
  */
 @ConfigurationProperties("jobseeker.resilience")
 public record ResilienceProperties(
-    @DefaultValue Guard malwareScan, @DefaultValue Guard identityRefresh) {
+    @DefaultValue Guard malwareScan,
+    @DefaultValue Guard identityRefresh,
+    @DefaultValue Guard storage,
+    @DefaultValue Guard mail) {
 
   /**
    * @param maxConcurrent llamadas simultáneas como máximo; la siguiente recibe un rechazo inmediato

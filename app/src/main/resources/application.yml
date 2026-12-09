@@ -179,12 +179,27 @@ jobseeker:
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
       upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT, local-fallback: true}
 
+  # TD-072: cada `@Scheduled` arrienda su trabajo en `scheduled_job_leases` antes de cada pasada, así
+  # que con dos instancias (o un despliegue sin corte) corre solo en una. `lease` debe superar la
+  # pasada más larga. Se saltan los dos que ya son seguros entre instancias (reclaman con
+  # `FOR UPDATE SKIP LOCKED`) y corren cada pocos segundos: arrendarlos costaría una escritura por
+  # tic. Se nombran `Clase.método`.
+  scheduling:
+    lease: 30m
+    unguarded:
+      - OutboxScheduler.poll
+      - EmbeddingWorker.run
+
   # TD-074: mamparo y cortacircuitos de las dependencias que retienen hilos de petición. Pasado el
   # máximo de llamadas simultáneas, o tras `failure-threshold` fallos seguidos, se rechaza al instante
   # (503 en las subidas; «transitorio» en la prueba de vida) en vez de esperar su tiempo de espera.
   resilience:
     malware-scan: {max-concurrent: 8, failure-threshold: 5, open-for: 15s}
     identity-refresh: {max-concurrent: 16, failure-threshold: 5, open-for: 15s}
+    # TD-085: el almacén de objetos (subidas y descargas de la petición) y el correo (trabajador de la
+    # bandeja, uno solo: aquí manda el cortacircuitos, no el mamparo).
+    storage: {max-concurrent: 16, failure-threshold: 5, open-for: 15s}
+    mail: {max-concurrent: 4, failure-threshold: 5, open-for: 30s}
 
   # Bandeja de salida (ADR-0016): sondeo, reintentos con retroceso y tope de intentos.
   outbox:

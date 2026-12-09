@@ -63,7 +63,7 @@ class S3ObjectStorageIntegrationTest {
   static void start() {
     SEAWEED.start();
     configuration = new StorageConfiguration();
-    storage = configuration.objectStorage(properties(endpoint(), Duration.ofMinutes(5)));
+    storage = objectStorage(properties(endpoint(), Duration.ofMinutes(5)));
   }
 
   @AfterAll
@@ -72,6 +72,19 @@ class S3ObjectStorageIntegrationTest {
       closeable.close();
     }
     SEAWEED.stop();
+  }
+
+  private static final com.usac.jobseeker.common.application.resilience.DependencyGuard
+      STORAGE_GUARD =
+          new com.usac.jobseeker.common.application.resilience.DependencyGuard(
+              "storage",
+              new com.usac.jobseeker.common.application.resilience.DependencyGuard.Settings(
+                  8, 5, Duration.ofSeconds(15)),
+              System::nanoTime,
+              com.usac.jobseeker.common.application.resilience.DependencyGuard.Listener.NONE);
+
+  private static ObjectStoragePort objectStorage(StorageProperties properties) {
+    return configuration.objectStorage(properties, STORAGE_GUARD);
   }
 
   @Test
@@ -99,8 +112,7 @@ class S3ObjectStorageIntegrationTest {
     String url = storage.presignDownload(key, "cv.pdf", FileType.PDF).toString();
     String tampered = url.replaceFirst("X-Amz-Signature=.", "X-Amz-Signature=" + other(url));
 
-    ObjectStoragePort shortLived =
-        configuration.objectStorage(properties(endpoint(), Duration.ofSeconds(1)));
+    ObjectStoragePort shortLived = objectStorage(properties(endpoint(), Duration.ofSeconds(1)));
     URI expiring = shortLived.presignDownload(key, "cv.pdf", FileType.PDF);
     assertThat(get(URI.create(tampered)).statusCode()).isEqualTo(403);
     // Se espera a que caduque comprobándolo, no durmiendo un tiempo fijo.
@@ -125,7 +137,7 @@ class S3ObjectStorageIntegrationTest {
   @Test
   void listingIsPerPurposeOrderedPagedAndDated() {
     ObjectStoragePort isolated =
-        configuration.objectStorage(
+        objectStorage(
             new StorageProperties(
                 endpoint(),
                 "us-east-1",
@@ -196,8 +208,7 @@ class S3ObjectStorageIntegrationTest {
       closedPort = probe.getLocalPort();
     }
     ObjectStoragePort down =
-        configuration.objectStorage(
-            properties("http://127.0.0.1:" + closedPort, Duration.ofMinutes(5)));
+        objectStorage(properties("http://127.0.0.1:" + closedPort, Duration.ofMinutes(5)));
     byte[] content = {1};
 
     assertThatThrownBy(() -> down.put(FilePurpose.CV, content, FileType.PDF))

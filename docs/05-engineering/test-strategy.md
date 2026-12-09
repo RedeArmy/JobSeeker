@@ -87,7 +87,17 @@ mvn -Pmutation -pl app -am test-compile org.pitest:pitest-maven:mutationCoverage
 
 Resultado de referencia (22-nov-2026, mutadores `STRONGER`): `common` 100 % (6 de 6), `auth-module` 100 % de lo cubierto, y la capa de seguridad de `app` pasó de 79 % a **90 %** (386 de 429 mutantes) tras escribir las pruebas que los supervivientes señalaban. Lo que queda son sobre todo mutantes equivalentes (un `null` donde el llamador ya trata «no es vivo» como cerrado), bucles de espera sensibles al reloj y devoluciones de métodos de cableado de Spring; no se persigue el 100 % a cualquier precio.
 
-**En el CI (TD-070):** el flujo semanal `mutation.yml` (domingo de madrugada y a mano) ejecuta PIT por módulo, publica el puntaje en el resumen del trabajo y guarda el informe HTML 30 días (`scripts/mutation-score.py` calcula el puntaje sobre los mutantes que las pruebas alcanzan). El umbral solo se exige donde hay una medida: `common` quedó en **88,5 %** el 9-dic-2026 (379 mutantes; la referencia de 100 % sobre 6 mutantes de arriba es de cuando `common` era mucho más pequeño) y su umbral es 85 %. Los demás módulos solo informan hasta fijar su línea base (TD-086).
+**En el CI (TD-070):** el flujo semanal `mutation.yml` (domingo de madrugada y a mano) ejecuta PIT por módulo, publica el puntaje en el resumen del trabajo y guarda el informe HTML 30 días (`scripts/mutation-score.py` calcula el puntaje sobre los mutantes que las pruebas alcanzan). El umbral de cada módulo es cinco puntos menos que su línea base, medida el 9-dic-2026 con los mutadores `STRONGER` sobre los mutantes que las pruebas alcanzan (TD-086):
+
+| Módulo | Mutantes | Muertos | Línea base | Umbral |
+|---|---|---|---|---|
+| `common` | 379 | 314 | 88,5 % | 85 % |
+| `auth-module` | 1099 | 890 | 88,0 % | 83 % |
+| `matching-module` | 1805 | 1430 | 83,2 % | 78 % |
+| `ats-module` | 1359 | 1053 | 82,3 % | 77 % |
+| `job-module` | 2400 | 1844 | 79,3 % | 74 % |
+
+Un umbral se sube cuando se escriben las pruebas de los mutantes que sobreviven; no se baja para que el flujo pase. Los mutantes sin cobertura (24 en `common`, 88 en `auth-module`, 87 en `matching-module`, 80 en `ats-module`, 75 en `job-module`) cuentan en la columna de mutantes pero no en el puntaje: son código que ninguna prueba alcanza. Las pasadas locales tardaron de 11 minutos (`auth-module`) a 65 minutos (`ats-module`).
 
 El informe queda en `<módulo>/target/pit-reports/index.html`. Se usan los mutadores `STRONGER`. No corre en cada PR por lentitud (decenas de minutos con las pruebas que levantan Spring); se ejecuta al cerrar cada sub-paso de seguridad y al tocar el dominio, y el resultado se anota en el documento de diseño del módulo.
 
