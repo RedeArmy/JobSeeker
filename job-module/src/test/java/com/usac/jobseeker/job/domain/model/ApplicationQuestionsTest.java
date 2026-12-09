@@ -84,8 +84,11 @@ class ApplicationQuestionsTest {
         .extracting(ApplicationQuestion::fieldParameter)
         .containsExactly(null, "en", "GT", "Java");
     assertThat(built)
-        .allSatisfy(q -> assertThat(q.mappingSource()).isEqualTo(MappingSource.MANUAL));
-    assertThat(built).allSatisfy(q -> assertThat(q.required()).isTrue());
+        .allSatisfy(
+            q -> {
+              assertThat(q.mappingSource()).isEqualTo(MappingSource.MANUAL);
+              assertThat(q.required()).isTrue();
+            });
   }
 
   @Test

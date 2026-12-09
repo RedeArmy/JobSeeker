@@ -17,6 +17,8 @@ import java.util.Set;
  */
 public final class ApplicationQuestions {
 
+  private static final String TYPE_SUFFIX = ".type";
+
   public static final int MAX = 20;
   public static final int MAX_PROMPT = 500;
   public static final int MIN_OPTIONS = 2;
@@ -102,10 +104,18 @@ public final class ApplicationQuestions {
     return q.field().name() + ":" + parameter;
   }
 
+  // Sin campo no hay vínculo y por tanto tampoco origen; con campo, a mano si no se dijo otro.
+  private static MappingSource mappingSource(ApplicationQuestionDraft d) {
+    if (d.field() == null) {
+      return null;
+    }
+    return d.mappingSource() == null ? MappingSource.MANUAL : d.mappingSource();
+  }
+
   private static ApplicationQuestion build(
       String field, ApplicationQuestionDraft d, List<FieldViolation> violations) {
     if (d == null) {
-      violations.add(new FieldViolation(field + ".type", FormatRules.REQUIRED));
+      violations.add(new FieldViolation(field + TYPE_SUFFIX, FormatRules.REQUIRED));
       return null;
     }
     int before = violations.size();
@@ -123,10 +133,7 @@ public final class ApplicationQuestions {
     if (violations.size() != before) {
       return null;
     }
-    MappingSource source =
-        d.field() == null
-            ? null
-            : d.mappingSource() == null ? MappingSource.MANUAL : d.mappingSource();
+    MappingSource source = mappingSource(d);
     return new ApplicationQuestion(
         type,
         prompt,
@@ -144,12 +151,12 @@ public final class ApplicationQuestions {
       String field, ApplicationQuestionDraft d, List<FieldViolation> violations) {
     if (d.field() == null) {
       if (d.type() == null) {
-        violations.add(new FieldViolation(field + ".type", FormatRules.REQUIRED));
+        violations.add(new FieldViolation(field + TYPE_SUFFIX, FormatRules.REQUIRED));
       }
       return d.type();
     }
     if (d.type() != null && d.type() != d.field().answerType()) {
-      violations.add(new FieldViolation(field + ".type", TYPE_NOT_FOR_FIELD));
+      violations.add(new FieldViolation(field + TYPE_SUFFIX, TYPE_NOT_FOR_FIELD));
       return null;
     }
     return d.field().answerType();

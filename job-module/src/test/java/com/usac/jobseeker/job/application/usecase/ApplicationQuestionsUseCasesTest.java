@@ -91,17 +91,17 @@ class ApplicationQuestionsUseCasesTest {
     JobPostingView published = JobStates.published(f);
     int eventsBefore = f.events.size();
 
-    ApplicationQuestionsView saved = replace(published, YEARS, WHY);
+    ApplicationQuestionsView replaced = replace(published, YEARS, WHY);
 
-    assertThat(saved.questions())
+    assertThat(replaced.questions())
         .extracting(ApplicationQuestion::type)
         .containsExactly(QuestionType.NUMBER, QuestionType.TEXT);
-    assertThat(saved.posting().version()).isEqualTo(published.posting().version() + 1);
+    assertThat(replaced.posting().version()).isEqualTo(published.posting().version() + 1);
     // BR-APPQ-08: las preguntas no deciden nada ni tocan el score; nadie tiene que enterarse.
     assertThat(f.events).hasSize(eventsBefore);
     ApplicationQuestionsView read =
         get.execute(new GetApplicationQuestionsQuery(f.owner, published.posting().id()));
-    assertThat(read.questions()).isEqualTo(saved.questions());
+    assertThat(read.questions()).isEqualTo(replaced.questions());
     assertThat(read.configurable()).isTrue();
   }
 
@@ -143,10 +143,10 @@ class ApplicationQuestionsUseCasesTest {
             QuestionOrigin.STANDARD,
             standard);
 
-    ApplicationQuestionsView saved = replace(f.draft(), copy);
+    ApplicationQuestionsView replaced = replace(f.draft(), copy);
 
-    assertThat(saved.questions().getFirst().origin()).isEqualTo(QuestionOrigin.STANDARD);
-    assertThat(saved.questions().getFirst().originId()).isEqualTo(standard);
+    assertThat(replaced.questions().getFirst().origin()).isEqualTo(QuestionOrigin.STANDARD);
+    assertThat(replaced.questions().getFirst().originId()).isEqualTo(standard);
     var unknown =
         new ApplicationQuestionDraft(
             QuestionType.TEXT,
@@ -172,8 +172,8 @@ class ApplicationQuestionsUseCasesTest {
     var command =
         new ManageApplicationQuestionsCommand(
             f.owner,
-            saved.posting().id(),
-            saved.posting().version(),
+            replaced.posting().id(),
+            replaced.posting().version(),
             List.of(copy, unknown, saved2));
     assertThatThrownBy(() -> manage.execute(command))
         .isInstanceOfSatisfying(

@@ -26,6 +26,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class JdbcStandardQuestionsRepository implements StandardQuestionsStorePort {
 
+  private static final String CATEGORY = "category";
+  private static final String PROMPT = "prompt";
+  private static final String OPTIONS_COLUMN = "options";
+  private static final String ACTIVE = "active";
+
   private static final String COLUMNS =
       "select id, key, category, question_type, prompt, options::text as options, profile_field,"
           + " active, source, version from standard_questions";
@@ -80,12 +85,12 @@ public class JdbcStandardQuestionsRepository implements StandardQuestionsStorePo
                 + " :source, :version, :now, :now)")
         .param("id", question.id())
         .param("key", question.key())
-        .param("category", c.category().name())
+        .param(CATEGORY, c.category().name())
         .param("type", c.type().name())
-        .param("prompt", c.prompt())
-        .param("options", options(c))
+        .param(PROMPT, c.prompt())
+        .param(OPTIONS_COLUMN, options(c))
         .param("field", c.field() == null ? null : c.field().name())
-        .param("active", question.active())
+        .param(ACTIVE, question.active())
         .param("source", question.source().name())
         .param("version", question.version())
         .param("now", Timestamp.from(now))
@@ -106,12 +111,12 @@ public class JdbcStandardQuestionsRepository implements StandardQuestionsStorePo
                     + " where id = :id and version = :expected")
             .param("id", id)
             .param("expected", expectedVersion)
-            .param("category", content.category().name())
+            .param(CATEGORY, content.category().name())
             .param("type", content.type().name())
-            .param("prompt", content.prompt())
-            .param("options", options(content))
+            .param(PROMPT, content.prompt())
+            .param(OPTIONS_COLUMN, options(content))
             .param("field", content.field() == null ? null : content.field().name())
-            .param("active", active)
+            .param(ACTIVE, active)
             .param("now", Timestamp.from(now))
             .update()
         == 1;
@@ -123,17 +128,17 @@ public class JdbcStandardQuestionsRepository implements StandardQuestionsStorePo
 
   private static StandardQuestion map(ResultSet rows) throws SQLException {
     String field = rows.getString("profile_field");
-    String options = rows.getString("options");
+    String options = rows.getString(OPTIONS_COLUMN);
     return new StandardQuestion(
         rows.getObject("id", UUID.class),
         rows.getString("key"),
         new StandardQuestion.Content(
-            QuestionCategory.valueOf(rows.getString("category")),
+            QuestionCategory.valueOf(rows.getString(CATEGORY)),
             QuestionType.valueOf(rows.getString("question_type")),
-            rows.getString("prompt"),
+            rows.getString(PROMPT),
             options == null ? List.of() : MAPPER.readValue(options, STRINGS),
             field == null ? null : ProfileField.valueOf(field)),
-        rows.getBoolean("active"),
+        rows.getBoolean(ACTIVE),
         StandardQuestion.Source.valueOf(rows.getString("source")),
         rows.getLong("version"));
   }

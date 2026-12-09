@@ -28,6 +28,10 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class JdbcSavedQuestionsRepository implements SavedQuestionsStorePort {
 
+  private static final String PROMPT = "prompt";
+  private static final String REQUIRED = "required";
+  private static final String OPTIONS_COLUMN = "options";
+
   private static final String COLUMNS =
       "select id, company_id, owner_account_id, question_type, prompt, required,"
           + " options::text as options, profile_field, field_parameter, mapping_source, version"
@@ -97,9 +101,9 @@ public class JdbcSavedQuestionsRepository implements SavedQuestionsStorePort {
             .param(COMPANY, bank.companyId())
             .param(OWNER, bank.owner().value())
             .param("type", q.type().name())
-            .param("prompt", q.prompt())
-            .param("required", q.required())
-            .param("options", options(q))
+            .param(PROMPT, q.prompt())
+            .param(REQUIRED, q.required())
+            .param(OPTIONS_COLUMN, options(q))
             .param("field", q.field() == null ? null : q.field().name())
             .param("parameter", q.fieldParameter())
             .param("source", q.mappingSource() == null ? null : q.mappingSource().name())
@@ -121,9 +125,9 @@ public class JdbcSavedQuestionsRepository implements SavedQuestionsStorePort {
             .param("id", id)
             .param("expected", expectedVersion)
             .param("type", question.type().name())
-            .param("prompt", question.prompt())
-            .param("required", question.required())
-            .param("options", options(question))
+            .param(PROMPT, question.prompt())
+            .param(REQUIRED, question.required())
+            .param(OPTIONS_COLUMN, options(question))
             .param("field", question.field() == null ? null : question.field().name())
             .param("parameter", question.fieldParameter())
             .param(
@@ -167,15 +171,15 @@ public class JdbcSavedQuestionsRepository implements SavedQuestionsStorePort {
   private static SavedQuestion map(ResultSet rows) throws SQLException {
     String field = rows.getString("profile_field");
     String source = rows.getString("mapping_source");
-    String options = rows.getString("options");
+    String options = rows.getString(OPTIONS_COLUMN);
     return new SavedQuestion(
         rows.getObject("id", UUID.class),
         Optional.ofNullable(rows.getObject("company_id", UUID.class)),
         new AccountId(rows.getObject("owner_account_id", UUID.class)),
         new ApplicationQuestion(
             QuestionType.valueOf(rows.getString("question_type")),
-            rows.getString("prompt"),
-            rows.getBoolean("required"),
+            rows.getString(PROMPT),
+            rows.getBoolean(REQUIRED),
             options == null ? List.of() : MAPPER.readValue(options, STRINGS),
             field == null ? null : ProfileField.valueOf(field),
             rows.getString("field_parameter"),

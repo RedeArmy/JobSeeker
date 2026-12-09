@@ -12,7 +12,7 @@
   <h1>Bolsa de preguntas estándar</h1>
   <!-- BR-APPQ-10/11: los reclutadores copian estas preguntas a sus vacantes; la copia nunca cambia con la bolsa. -->
   <p class="hint">Los reclutadores copian estas preguntas a sus vacantes. Corregir o retirar una no cambia las copias ya hechas. Una retirada deja de ofrecerse, pero no se borra. Cada cambio queda auditado.</p>
-  <p class="notice" role="status" th:if="${notice != null}" th:text="${notice}">Guardado.</p>
+  <output class="notice" th:if="${notice != null}" th:text="${notice}">Guardado.</output>
   <ul class="notice" role="alert" th:if="${errors != null}">
     <li th:each="e : ${errors}" th:text="${e}">error</li>
   </ul>

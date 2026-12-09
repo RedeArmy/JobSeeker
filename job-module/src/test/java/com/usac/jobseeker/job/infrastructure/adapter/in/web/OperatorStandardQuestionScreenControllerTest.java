@@ -68,8 +68,7 @@ class OperatorStandardQuestionScreenControllerTest {
 
         @Override
         public StandardQuestion restore(StandardQuestionStatusCommand command) {
-          commands.add(command);
-          return start;
+          return retire(command);
         }
       };
   private final OperatorStandardQuestionScreenController controller =

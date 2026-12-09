@@ -19,8 +19,9 @@ class VectorSimilarityTest {
         .isCloseTo(-1.0, within(1e-9));
     assertThat(VectorSimilarity.cosine(EmbeddingVector.of(0, 0), EmbeddingVector.of(1, 0)))
         .isZero();
-    assertThatThrownBy(
-            () -> VectorSimilarity.cosine(EmbeddingVector.of(1, 0), EmbeddingVector.of(1, 0, 0)))
+    var two = EmbeddingVector.of(1, 0);
+    var three = EmbeddingVector.of(1, 0, 0);
+    assertThatThrownBy(() -> VectorSimilarity.cosine(two, three))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

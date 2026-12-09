@@ -45,22 +45,28 @@ public final class AnswerPrefiller {
       case ACADEMIC_LEVEL -> name(facts.highestCompletedLevel());
       case DESIRED_MODALITY -> name(facts.desiredModality());
       case PREFERRED_WORK_SCHEDULE -> name(facts.preferredSchedule());
-      case RELOCATION_WILLINGNESS ->
-          facts.relocationWillingness() == null
-              ? List.of()
-              : List.of(facts.relocationWillingness() ? YES : NO);
+      case RELOCATION_WILLINGNESS -> relocation(facts.relocationWillingness());
       case SALARY_EXPECTATION -> salary(facts, salary);
       case COUNTRY_OF_RESIDENCE ->
           facts.countryOfResidence() == null ? List.of() : List.of(facts.countryOfResidence());
       // Como la regla de elegibilidad: las autorizaciones declaradas son la lista completa.
-      case WORK_AUTHORIZATION ->
-          facts.workAuthorizations().isEmpty()
-              ? List.of()
-              : List.of(
-                  facts.workAuthorizations().contains(parameter.toUpperCase(Locale.ROOT))
-                      ? YES
-                      : NO);
+      case WORK_AUTHORIZATION -> authorization(facts.workAuthorizations(), parameter);
     };
+  }
+
+  private static List<String> relocation(Boolean willing) {
+    if (willing == null) {
+      return List.of();
+    }
+    return List.of(willing.booleanValue() ? YES : NO);
+  }
+
+  private static List<String> authorization(
+      java.util.Collection<String> declared, String parameter) {
+    if (declared.isEmpty()) {
+      return List.of();
+    }
+    return List.of(declared.contains(parameter.toUpperCase(Locale.ROOT)) ? YES : NO);
   }
 
   // Un decimal basta para una respuesta y evita mostrar 3.4567 años.

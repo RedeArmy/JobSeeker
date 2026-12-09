@@ -64,7 +64,7 @@ public class PrefillApplicationFormService implements PrefillApplicationFormUseC
         postings
             .findById(id)
             .filter(p -> p.status().isVisibleToCandidates())
-            .orElseThrow(() -> notFound());
+            .orElseThrow(this::notFound);
     CandidateFacts facts = eligibility.facts().of(query.candidate());
     // BR-ELIG-04: una vacante que una regla le oculta no existe para él, tampoco su formulario.
     List<EligibilityRule> rules = eligibility.rules().findByPosting(id);

@@ -33,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class ManageSavedQuestionsService implements ManageSavedQuestionsUseCase {
 
+  private static final String STALE = "stale";
+
   private static final String USE_CASE = "manage_saved_questions";
   private static final String TARGET = "SAVED_QUESTION";
 
@@ -92,7 +94,7 @@ public class ManageSavedQuestionsService implements ManageSavedQuestionsUseCase 
       return current;
     }
     if (!saved.updateIfVersion(current.id(), current.version(), question, now())) {
-      throw change.failed(USE_CASE, "stale", new StaleStateException());
+      throw change.failed(USE_CASE, STALE, new StaleStateException());
     }
     SavedQuestion updated =
         new SavedQuestion(
@@ -109,7 +111,7 @@ public class ManageSavedQuestionsService implements ManageSavedQuestionsUseCase 
     SavedQuestion current = current(bank, command.id(), command.expectedVersion());
     // Las vacantes que la copiaron la conservan: la copia es suya (BR-APPQ-11).
     if (!saved.deleteIfVersion(current.id(), current.version())) {
-      throw change.failed(USE_CASE, "stale", new StaleStateException());
+      throw change.failed(USE_CASE, STALE, new StaleStateException());
     }
     audited(command.recruiter(), "SAVED_QUESTION_DELETED", current);
     change.done(USE_CASE, "removed");
@@ -133,7 +135,7 @@ public class ManageSavedQuestionsService implements ManageSavedQuestionsUseCase 
             .filter(q -> inBank(bank, q))
             .orElseThrow(() -> change.failed(USE_CASE, "not_found", new NotFoundException()));
     if (found.version() != expected) {
-      throw change.failed(USE_CASE, "stale", new StaleStateException());
+      throw change.failed(USE_CASE, STALE, new StaleStateException());
     }
     return found;
   }

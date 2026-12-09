@@ -87,7 +87,8 @@ class SuggestQuestionLinkTest {
     assertThatThrownBy(() -> ask("¿Por qué?")).isInstanceOf(NotFoundException.class);
     pilot.add(f.owner);
     assertThatThrownBy(() -> ask("   ")).isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> ask("x".repeat(501))).isInstanceOf(ValidationFailedException.class);
+    String tooLong = "x".repeat(501);
+    assertThatThrownBy(() -> ask(tooLong)).isInstanceOf(ValidationFailedException.class);
     assertThat(asked).isEmpty();
   }
 }

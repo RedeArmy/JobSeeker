@@ -109,6 +109,17 @@ class JdbcApplicationQuestionsTest {
   }
 
   // La base repite lo esencial: una de opción sin opciones o una vinculada sin origen no entran.
+  private void insertRow(String insert, int position, String type, String options, String field) {
+    jdbc.sql(insert)
+        .param("posting", posting.value())
+        .param("position", position)
+        .param("type", type)
+        .param("options", options)
+        .param("field", field)
+        .param("source", null)
+        .update();
+  }
+
   @Test
   void theDatabaseRejectsAMalformedQuestion() {
     String insert =
@@ -117,49 +128,13 @@ class JdbcApplicationQuestionsTest {
             + " values (gen_random_uuid(), :posting, :position, :type, 'p', cast(:options as jsonb),"
             + " :field, :source)";
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(insert)
-                    .param("posting", posting.value())
-                    .param("position", 0)
-                    .param("type", "SINGLE_CHOICE")
-                    .param("options", null)
-                    .param("field", null)
-                    .param("source", null)
-                    .update())
+    assertThatThrownBy(() -> insertRow(insert, 0, "SINGLE_CHOICE", null, null))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(insert)
-                    .param("posting", posting.value())
-                    .param("position", 1)
-                    .param("type", "NUMBER")
-                    .param("options", null)
-                    .param("field", "YEARS_OF_EXPERIENCE")
-                    .param("source", null)
-                    .update())
+    assertThatThrownBy(() -> insertRow(insert, 1, "NUMBER", null, "YEARS_OF_EXPERIENCE"))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(insert)
-                    .param("posting", posting.value())
-                    .param("position", 2)
-                    .param("type", "FILE_UPLOAD")
-                    .param("options", "[\"a\", \"b\"]")
-                    .param("field", null)
-                    .param("source", null)
-                    .update())
+    assertThatThrownBy(() -> insertRow(insert, 2, "FILE_UPLOAD", "[\"a\", \"b\"]", null))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(insert)
-                    .param("posting", posting.value())
-                    .param("position", 3)
-                    .param("type", "VIDEO")
-                    .param("options", null)
-                    .param("field", null)
-                    .param("source", null)
-                    .update())
+    assertThatThrownBy(() -> insertRow(insert, 3, "VIDEO", null, null))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 }

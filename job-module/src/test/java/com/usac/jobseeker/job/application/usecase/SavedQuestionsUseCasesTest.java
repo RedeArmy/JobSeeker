@@ -237,8 +237,7 @@ class SavedQuestionsUseCasesTest {
     SavedQuestion personal = manage.save(new SaveQuestionCommand(f.stranger, JAVA));
     consumer.consume(event("account.anonymized", f.stranger, "{}"));
     consumer.consume(event("account.anonymized", f.owner, "{}"));
-    assertThat(saved.rows).containsOnlyKeys(before.id());
-    assertThat(saved.rows).doesNotContainKey(personal.id());
+    assertThat(saved.rows).containsOnlyKeys(before.id()).doesNotContainKey(personal.id());
     consumer.consume(event("company.member_joined", f.owner, "{roto"));
     assertThat(consumer.handles("company.member_left")).isFalse();
     assertThat(consumer.name()).isEqualTo("job-saved-questions");

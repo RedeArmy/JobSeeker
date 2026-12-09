@@ -183,7 +183,7 @@ class ApplicationQuestionScreenControllerTest {
     // Lo guardado se reenvía igual: añadir no toca las demás.
     assertThat(changes.getFirst().questions().get(1).field()).isEqualTo(ProfileField.SKILL);
     assertThat(changes.getFirst().questions().get(1).fieldParameter()).isEqualTo("Java");
-    assertThat(model.get("notice")).isEqualTo("Pregunta añadida.");
+    assertThat(model).containsEntry("notice", "Pregunta añadida.");
     @SuppressWarnings("unchecked")
     var lines = (List<ManagePage.QuestionLine>) model.get("questions");
     assertThat(lines.get(1).prefilledFrom()).isEqualTo("la habilidad Java");
