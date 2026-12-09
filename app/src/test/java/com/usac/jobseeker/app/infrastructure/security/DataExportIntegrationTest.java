@@ -280,6 +280,7 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 "profile_embedding_accounts", "correspondencia interna entre identificadores"),
             Map.entry("flyway_schema_history", "historial del esquema"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
+            Map.entry("scheduled_job_leases", "arrendamientos de trabajos, sin datos de nadie"),
             Map.entry(
                 "standard_questions",
                 "bolsa de la plataforma; la auditoría guarda quién la cambió"),

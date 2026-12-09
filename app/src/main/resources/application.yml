@@ -179,6 +179,17 @@ jobseeker:
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
       upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT, local-fallback: true}
 
+  # TD-072: cada `@Scheduled` arrienda su trabajo en `scheduled_job_leases` antes de cada pasada, así
+  # que con dos instancias (o un despliegue sin corte) corre solo en una. `lease` debe superar la
+  # pasada más larga. Se saltan los dos que ya son seguros entre instancias (reclaman con
+  # `FOR UPDATE SKIP LOCKED`) y corren cada pocos segundos: arrendarlos costaría una escritura por
+  # tic. Se nombran `Clase.método`.
+  scheduling:
+    lease: 30m
+    unguarded:
+      - OutboxScheduler.poll
+      - EmbeddingWorker.run
+
   # TD-074: mamparo y cortacircuitos de las dependencias que retienen hilos de petición. Pasado el
   # máximo de llamadas simultáneas, o tras `failure-threshold` fallos seguidos, se rechaza al instante
   # (503 en las subidas; «transitorio» en la prueba de vida) en vez de esperar su tiempo de espera.
