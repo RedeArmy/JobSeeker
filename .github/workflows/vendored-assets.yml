@@ -1,0 +1,23 @@
+# TD-071: vigila los archivos de terceros copiados al repositorio (htmx), que Dependabot no ve. Cada
+# semana comprueba que el origen oficial de la versión fijada sigue siendo el mismo archivo y avisa si
+# hay una versión nueva dentro de la misma mayor. Falla (y GitHub avisa) en lugar de abrir PRs solo:
+# subir de versión es cambiar el archivo, su huella en VendoredAssetsTest y third-party/vendored-assets.tsv.
+name: vendored-assets
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    name: Vendored assets vs upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare with the official origin and look for new releases
+        run: bash scripts/check-vendored-assets.sh

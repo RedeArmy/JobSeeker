@@ -1,4 +1,4 @@
-# Prometheus de desarrollo (ADR-0012): consulta el único /actuator/prometheus del desplegable.
+# Prometheus de desarrollo (ADR-0012): consulta el único /actuator/prometheus del desplegable, en su puerto de gestión.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -17,9 +17,10 @@ scrape_configs:
   - job_name: jobseeker
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["host.docker.internal:8080"]
+      # TD-067: salud y métricas están en el puerto de gestión (8081), no en el de la aplicación.
+      - targets: ["host.docker.internal:8081"]
         labels: { where: host }
-      - targets: ["app:8080"]
+      - targets: ["app:8081"]
         labels: { where: container }
 
   - job_name: prometheus

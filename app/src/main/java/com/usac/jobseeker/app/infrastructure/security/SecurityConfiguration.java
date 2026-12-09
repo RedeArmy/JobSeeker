@@ -231,6 +231,10 @@ class SecurityConfiguration {
               if (apiDocsEnabled) {
                 a.requestMatchers(DOCS_PATHS).permitAll();
               }
+              // TD-067: el puerto de gestión comparte esta cadena (verificado), así que el permiso
+              // sigue aquí; lo que impide leerlo por el puerto de la aplicación es que los
+              // endpoints
+              // solo existen en el puerto de gestión (`ManagementPortIntegrationTest`).
               a.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus")
                   .permitAll()
                   .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error")

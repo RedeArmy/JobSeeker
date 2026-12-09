@@ -1,0 +1,2 @@
+# ruta	nombre	versión	origen oficial (el mismo archivo)	licencia
+app/src/main/resources/static/js/htmx.min.js	htmx	2.0.11	https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js	0BSD

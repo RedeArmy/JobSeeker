@@ -16,6 +16,8 @@ contenedor_redis="${contenedor}-redis"
 puerto_redis=56499
 puerto_db=55499
 puerto_app=18099
+# TD-067: salud y métricas salen por su propio puerto, distinto del de la aplicación.
+puerto_gestion=18098
 registro="$(mktemp)"
 pid_app=""
 
@@ -44,18 +46,24 @@ for _ in $(seq 1 30); do
 done
 
 SPRING_PROFILES_ACTIVE=dev REDIS_HOST=127.0.0.1 REDIS_PORT="$puerto_redis" DB_DEV_HOST=127.0.0.1 DB_DEV_PORT="$puerto_db" DB_DEV_NAME=jobseeker \
-  DB_DEV_USER=jobseeker DB_DEV_PASSWORD=smoke SERVER_PORT="$puerto_app" \
+  DB_DEV_USER=jobseeker DB_DEV_PASSWORD=smoke SERVER_PORT="$puerto_app" MANAGEMENT_PORT="$puerto_gestion" \
   java --enable-native-access=ALL-UNNAMED -jar "$jar" >"$registro" 2>&1 &
 pid_app=$!
 
 salud=""
 for _ in $(seq 1 60); do
-  salud="$(curl -s "http://127.0.0.1:${puerto_app}/actuator/health" || true)"
+  salud="$(curl -s "http://127.0.0.1:${puerto_gestion}/actuator/health" || true)"
   case "$salud" in *'"status":"UP"'*) break ;; esac
   kill -0 "$pid_app" 2>/dev/null || { echo "ERROR: el jar terminó antes de arrancar:"; tail -20 "$registro"; exit 1; }
   sleep 1
 done
 case "$salud" in *'"status":"UP"'*) ;; *) echo "ERROR: el jar no llegó a UP: ${salud}"; tail -20 "$registro"; exit 1 ;; esac
+
+# TD-067: el puerto de la aplicación no debe servir salud ni métricas.
+for ruta in health prometheus; do
+  codigo="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${puerto_app}/actuator/${ruta}")"
+  [ "$codigo" = "404" ] || { echo "ERROR: /actuator/${ruta} responde ${codigo} en el puerto de la aplicación"; exit 1; }
+done
 
 migraciones="$(docker exec "$contenedor" psql -U jobseeker -d jobseeker -tAc \
   "select count(*) from flyway_schema_history where success")"

@@ -1,0 +1,10 @@
+# Dueño de todo el repositorio. El ruleset de `main` no exige la revisión del dueño todavía
+# (require_code_owner_review): este archivo documenta quién responde y es lo que GitHub usa para
+# pedir revisión automáticamente.
+*                  @RedeArmy
+# Superficie de seguridad y cadena de suministro: cualquier cambio aquí lo ve el dueño explícitamente.
+/.github/          @RedeArmy
+/third-party/      @RedeArmy
+/app/Dockerfile    @RedeArmy
+/docker-compose.yml @RedeArmy
+/app/src/main/java/com/usac/jobseeker/app/infrastructure/security/ @RedeArmy

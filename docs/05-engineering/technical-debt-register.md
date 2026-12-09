@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.48 — revisión técnica y de seguridad de diciembre de 2026: TD-066 a TD-082 |
+| **Versión** | 1.49 — se pagan TD-067, TD-079 y TD-071 (TD-R72 a TD-R74); entran TD-083 y TD-084 |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -52,11 +52,11 @@ Corte: 9-dic-2026.
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
-| S3 Media | 16 |
+| S3 Media | 15 |
 | S4 Baja | 12 |
-| **Total** | **34** |
+| **Total** | **33** |
 
-- **Abiertas:** 27 · **Planificadas:** 7 · **Resueltas:** 71 · **Aceptadas:** 7.
+- **Abiertas:** 26 · **Planificadas:** 7 · **Resueltas:** 74 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -79,11 +79,9 @@ Corte: 9-dic-2026.
 | TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
 | TD-065 | La validación de tokens de Clavaris usa `RestTemplate`, marcado para eliminación en Spring Framework 7 | Plataforma | S4 | M | Leída | Abierta | Que Spring Security acepte un `RestClient` en `NimbusJwtDecoder`, o el aviso de la próxima versión mayor de Spring Framework |
 | TD-066 | Sin RLS ni revocación de permisos sobre las tablas: la API de datos de Supabase podría exponerlas | Seguridad | S2 | M | Hipótesis | Abierta | Antes de crear el proyecto de Supabase de *staging* (ADR-0026) |
-| TD-067 | `/actuator/prometheus` y `health` son públicos en el mismo puerto que la aplicación | Seguridad | S3 | S | Leída | Abierta | Antes del primer despliegue con un proxy inverso (ADR-0026) |
 | TD-068 | El límite de tasa deja pasar todo si Redis cae, sin respaldo local | Seguridad | S3 | M | Leída | Abierta | Antes de usuarios reales, o la primera caída de Redis |
 | TD-069 | Los registros adjuntan la excepción completa y no hay red de seguridad contra datos personales en sus mensajes | Privacidad | S3 | M | Leída | Abierta | Antes de usuarios reales (BR-DATA-01) |
 | TD-070 | El análisis estático y las pruebas de mutación no cubren seguridad ni concurrencia, y no corren en el CI | Calidad | S3 | M | Medida | Abierta | Antes de usuarios reales |
-| TD-071 | Cadena de suministro sin SBOM, sin firma de la imagen, sin `SECURITY` (política de reporte, en la raíz) y con `htmx` copiado a mano | Seguridad | S3 | M | Medida | Abierta | Antes del primer despliegue (ADR-0026) |
 | TD-072 | Los trabajos programados no están protegidos para dos instancias a la vez (ni en un despliegue sin corte) | Operación | S3 | M | Leída | Abierta | Un despliegue sin corte, o una segunda instancia (ADR-0026) |
 | TD-073 | Cada petición paga una transacción a la base para resolver al actor, más viajes a Redis, y no hay modelo de capacidad | Rendimiento | S3 | M | Leída | Abierta | Medir en el servidor real (TD-005, TD-063) |
 | TD-074 | Sin mamparos ni cortacircuitos: una dependencia lenta puede agotar los hilos de las peticiones | Resiliencia | S3 | M | Leída | Abierta | Antes de usuarios reales, o el primer incidente de ClamAV, Clavaris u Ollama |
@@ -91,10 +89,11 @@ Corte: 9-dic-2026.
 | TD-076 | Diez claves foráneas sin índice que empiece por su columna | Rendimiento | S4 | S | Medida | Abierta | Una tabla que supere unas decenas de miles de filas |
 | TD-077 | Clases demasiado grandes: un repositorio de 679 líneas, un controlador de 617 y configuraciones de 500 a 580 | Mantenibilidad | S4 | M | Medida | Abierta | Al tocar esas clases en la siguiente ola |
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
-| TD-079 | La imagen y el contenedor no están endurecidos para producción (sistema de archivos, capacidades, `HEALTHCHECK`) | Seguridad | S4 | S | Leída | Abierta | Antes del primer despliegue (ADR-0026) |
 | TD-080 | Tablas que crecen sin una retención definida (`notification_deliveries`) y lecturas sin tope | Datos | S4 | S | Leída | Abierta | Con tráfico real, o al definir la política de retención |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
+| TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
+| TD-084 | El reporte privado de vulnerabilidades está apagado en el repositorio | Seguridad | S4 | XS | Medida | Abierta | Antes de abrir el piloto |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -221,17 +220,6 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** la consulta de permisos de `anon` y `authenticated` sobre todas las tablas devuelve falso en *staging*, y la prueba del CI protege las tablas nuevas.
 - **Referencias:** ADR-0026, ADR-0027, `docs/04-security/security-audit-2026-12.md` §4
 
-#### TD-067 — `/actuator/prometheus` y `health` son públicos en el mismo puerto que la aplicación
-
-**Seguridad** · **S3 Media** · esfuerzo **S** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `SecurityConfiguration.java:234` declara `permitAll` para `/actuator/health/**`, `/actuator/info` y `/actuator/prometheus` en la cadena web, y `application.yml` no define `management.server.port`: salen por el mismo puerto 8080 que las pantallas. Ni ADR-0012 ni ADR-0026 dicen que el proxy los bloquee.
-- **Interés (qué cuesta no pagarla):** las métricas no llevan datos personales (BR-DATA-01), pero revelan versiones, tamaños de cola, resultados por caso de uso y estado de las dependencias a cualquiera que llegue a la dirección pública: reconocimiento gratuito para un atacante.
-- **Disparador:** antes del primer despliegue con un proxy inverso (ADR-0026).
-- **Remediación propuesta:** mover actuator a un puerto de gestión (`management.server.port`) que solo escuche en la red interna y que solo Prometheus alcance, o que el proxy bloquee `/actuator` desde fuera; dejar público únicamente lo que necesita el balanceador, y `health` sin detalles.
-- **Criterio de cierre:** desde fuera de la red interna, `GET /actuator/prometheus` responde 404 o 403, con una prueba de humo en `smoke-test-stack.sh`.
-- **Referencias:** ADR-0012, ADR-0026, NFR-SEC
-
 #### TD-068 — El límite de tasa deja pasar todo si Redis cae, sin respaldo local
 
 **Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
@@ -264,17 +252,6 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** añadir a PMD las categorías `security`, `multithreading` y `performance` con una línea base de excepciones; SpotBugs con FindSecBugs en `verify`; PIT semanal en el CI sobre `matching`, `ats` y `auth` con un umbral de puntaje y su tendencia; `trivy fs` en cada PR.
 - **Criterio de cierre:** los tres controles corren en el CI y el puntaje de mutación de cada módulo está registrado en `test-strategy.md`.
 - **Referencias:** `docs/05-engineering/test-strategy.md`, ADR-0015
-
-#### TD-071 — Cadena de suministro sin SBOM, sin firma de la imagen, sin `SECURITY` (política de reporte, en la raíz) y con `htmx` copiado a mano
-
-**Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Medida** · **Abierta**
-
-- **Evidencia:** el CI de la imagen solo ejecuta Trivy (`ci-backend.yml:134`); no genera un SBOM, no firma la imagen ni emite una atestación de procedencia. No existen `SECURITY` (política de reporte, en la raíz) (cómo reportar una vulnerabilidad) ni `CODEOWNERS`. `htmx.min.js` (versión 2.0.11) está copiado en `static/js` sin una suma de verificación registrada, y Dependabot no cubre archivos estáticos (`dependabot.yml` solo tiene `github-actions`, `maven`, `docker` y `docker-compose`). `cd-staging.yml` es un marcador de posición sin pasos.
-- **Interés (qué cuesta no pagarla):** ante un incidente en una dependencia no hay forma rápida de saber qué imagen la contiene, ni de probar que lo desplegado salió del CI; y una actualización de seguridad de `htmx` pasaría desapercibida.
-- **Disparador:** antes del primer despliegue (ADR-0026).
-- **Remediación propuesta:** SBOM CycloneDX generado con Maven y adjunto a la imagen; firma con `cosign` y atestación de procedencia; `SECURITY` (política de reporte, en la raíz) y `CODEOWNERS`; un script que compare `htmx.min.js` con la suma publicada y una tarea mensual o un paquete npm de solo lectura que Dependabot vigile.
-- **Criterio de cierre:** cada imagen publicada lleva SBOM y firma verificables, y el repositorio publica su política de reporte de vulnerabilidades.
-- **Referencias:** ADR-0026, `.github/workflows/ci-backend.yml`
 
 #### TD-072 — Los trabajos programados no están protegidos para dos instancias a la vez
 
@@ -353,17 +330,6 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** una sola declaración de cabecera, cero alertas de axe de nivel serio y los borrados con confirmación.
 - **Referencias:** ADR-0005, TD-060
 
-#### TD-079 — La imagen y el contenedor no están endurecidos para producción
-
-**Seguridad** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** el `Dockerfile` corre como usuario sin privilegios (bien), pero no tiene `HEALTHCHECK`; el servicio `app` de `docker-compose.yml` no declara `read_only`, `cap_drop: [ALL]`, `security_opt: no-new-privileges` ni `pids_limit`. Sí tiene puertos solo en `127.0.0.1`, secretos obligatorios y sondas de salud.
-- **Interés (qué cuesta no pagarla):** si alguien ejecuta código dentro del contenedor, puede escribir en todo el sistema de archivos y usar capacidades que la aplicación no necesita.
-- **Disparador:** antes del primer despliegue (ADR-0026).
-- **Remediación propuesta:** `read_only: true` con `tmpfs` para `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, un límite de procesos y un `HEALTHCHECK` en la imagen; verificarlo en `smoke-test-stack.sh`.
-- **Criterio de cierre:** el contenedor arranca así y el smoke test pasa.
-- **Referencias:** ADR-0026
-
 #### TD-080 — Tablas que crecen sin una retención definida y lecturas sin tope
 
 **Datos** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
@@ -396,6 +362,28 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
+
+#### TD-083 — Imagen sin firma ni atestación de procedencia
+
+**Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Planificada**
+
+- **Evidencia:** el CI construye la imagen y la escanea con Trivy, y desde TD-R74 publica su SBOM, pero la imagen no se sube a ningún registro (`cd-staging.yml` es un marcador de posición, ADR-0026 espera la elección del proveedor). Una firma (`cosign`) y una atestación de procedencia se asocian al digest de una imagen en un registro; sin él no hay a qué adjuntarlas.
+- **Interés (qué cuesta no pagarla):** no se puede probar que lo desplegado salió del CI de este repositorio y no de otra parte; es el eslabón que cierra la cadena de suministro (A08 de OWASP).
+- **Disparador:** al elegir el registro de imágenes (ADR-0026).
+- **Remediación propuesta:** al publicar la imagen en el registro, `cosign sign` sin llave (identidad del flujo de GitHub) y `actions/attest-build-provenance` sobre el digest, con permisos `id-token` y `attestations` solo en ese job; verificar con `cosign verify` en el despliegue y exigirlo allí. El repositorio es público, así que la atestación está disponible.
+- **Criterio de cierre:** el despliegue a *staging* rechaza una imagen sin firma válida del flujo `ci-backend` en `main`.
+- **Referencias:** ADR-0026, TD-R74, `docs/04-security/security-audit-2026-12.md`
+
+#### TD-084 — El reporte privado de vulnerabilidades está apagado en el repositorio
+
+**Seguridad** · **S4 Baja** · esfuerzo **XS** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** `gh api repos/RedeArmy/JobSeeker/private-vulnerability-reporting` devuelve `{"enabled":false}`. `SECURITY` (política de reporte, en la raíz) indica ese canal y, mientras esté apagado, un respaldo (un issue sin detalles).
+- **Interés (qué cuesta no pagarla):** quien encuentre una vulnerabilidad no tiene dónde reportarla en privado y puede acabar publicándola.
+- **Disparador:** antes de abrir el piloto.
+- **Remediación propuesta:** activarlo en *Settings → Code security → Private vulnerability reporting*. Es un ajuste del repositorio que solo el responsable puede cambiar; no se hizo desde el código.
+- **Criterio de cierre:** la consulta de arriba devuelve `enabled: true` y la política se simplifica.
+- **Referencias:** TD-R74
 
 #### TD-060 — Los correos son texto plano
 
@@ -550,6 +538,9 @@ Corte: 9-dic-2026.
 | TD-R69 | Suite de pruebas con demasiados contextos de Spring (TD-017) | Pruebas | S3 | 2026-12-04 | Rama `test/reduce-spring-contexts` | De 21 contextos a 11, contados por los arranques en un `mvn verify` completo (3 083 pruebas, todas en verde). Tres bases nuevas sobre `SharedIssuerIntegrationTest`, cada una con la unión de configuraciones inocuas para su grupo: `RateLimitedIntegrationTest` (todas las políticas acotadas a la vez; cada prueba usa sus propias cuentas e IP), `ManualOutboxIntegrationTest` (sin planificador de la bandeja, con Mailpit, un Ollama falso y el receptor de webhooks configurado; une bandeja, migraciones, avisos, embeddings, eventos de `cv` y webhook) y `ApiChainIntegrationTest` (rutas de prueba y origen CORS). El espía de la resolución del actor pasa a la base común; la seguridad web y las preferencias usan el emisor compartido; el secreto vacío del webhook pasa a las propiedades de prueba. Quedan aparte solo configuraciones incompatibles: audiencias propias (dejan de aceptar el `client_id`), Redis caído, proveedor caído, proxy de confianza con servidor real, OpenAPI activado y almacén S3. Módulo `app` en local 7:31 → 6:33 (VM con saltos de reloj, no comparable al minuto); `verify` completo en CI de `main` antes del cambio: 4:42 a 5:47 en las tres últimas ejecuciones. La paralelización de pruebas puras queda sin medir: con 11 contextos el arranque ya no domina. |
 | TD-R70 | Las solicitudes de información y la invitación directa no salían por correo; los cambios de estado no se agrupaban (TD-061) | Producto | S3 | 2026-12-04 | Rama `feat/eligibility-rules` | Invitación directa de elegibilidad (BR-ELIG-09..13) y solicitudes de información (BR-FUP-01..05) con sus avisos `ELIGIBILITY_INVITATION`, `FOLLOW_UP_REQUEST` y `FOLLOW_UP_ANSWERED`, que salen por correo por el mismo mecanismo; el aviso de cambio de estado no se repite mientras otro igual siga sin leer dentro de una ventana configurable (1 h por defecto, `tdd/notifications.md` §12). |
 | TD-R71 | Habilidades sin enlace a la taxonomía (TD-026) | Dominio | S4 | 2026-12-08 | Rama `feat/esco-taxonomy` | ADR-0019 con la opción que eligió el responsable (guardar el enlace, comparar después): ESCO v1.2.1 (es + en) y la semilla local se importan por entorno con `scripts/import-esco.sh` (perfil `taxonomy-import`), en una transacción que registra versión y *hashes* y no repite lo mismo (D2); `cv` enlaza las habilidades del candidato y `job` sus requisitos solo por etiqueta exacta de un concepto, nunca oculta, ambigua ni bloqueada (D4, probado contra Postgres real); una importación re-enlaza lo guardado por la bandeja sin recalcular puntajes; `/creditos` es pública con la atribución y la nota de versión modificada (D1, `WebSecurityIntegrationTest`). D3 pertenece al escalón de embeddings, que no se construye, y pasa a TD-038. |
+| TD-R72 | `/actuator/prometheus` y `health` públicos en el puerto de la aplicación (TD-067) | Seguridad | S3 | 2026-12-09 | Rama `feat/deployment-hardening` | Salud y métricas salen por un puerto de gestión aparte (`management.server.port`, 8081; en `prod` solo en el bucle local, en `dev` y en el contenedor en toda la red de Compose, sin publicarse al anfitrión). Se comprobó con servidores reales (`ManagementPortIntegrationTest`: el puerto de la aplicación responde 404 a los tres endpoints), con el jar (`smoke-test-jar.sh`) y con el stack (`smoke-test-stack.sh`: 8080 responde 404 y el 8081 no está publicado). Prometheus y la sonda de Docker apuntan al nuevo puerto. Hallazgo: el puerto de gestión comparte la cadena de seguridad web, así que el `permitAll` sigue en `SecurityConfiguration`; lo que impide leerlo por el 8080 es que los endpoints solo existen en el otro puerto. |
+| TD-R73 | Imagen y contenedor sin endurecer (TD-079) | Seguridad | S4 | 2026-12-09 | Rama `feat/deployment-hardening` | `HEALTHCHECK` en la imagen (bash y `/dev/tcp` contra el puerto de gestión, sin curl ni wget) y, en Compose, `read_only` con `tmpfs` en `/tmp`, `cap_drop: [ALL]`, `no-new-privileges` y `pids_limit`; el stack arranca sano así y `smoke-test-stack.sh` comprueba cada ajuste con `docker inspect`. No se probó con el perfil `files` (ClamAV, almacén S3): las subidas usan `/tmp`, que sigue siendo escribible. |
+| TD-R74 | Cadena de suministro sin inventario, sin política de reporte ni responsables (TD-071) | Seguridad | S3 | 2026-12-09 | Rama `feat/deployment-hardening` | El CI genera el SBOM CycloneDX de la imagen con Trivy (versión y huella fijadas), comprueba que no esté vacío ni le falte Spring Boot y lo guarda 90 días; `SECURITY` (política de reporte, en la raíz) y `.github/CODEOWNERS`; `third-party/vendored-assets.tsv` y un flujo semanal (`vendored-assets.yml`) que compara htmx con su origen oficial y avisa de versiones nuevas dentro de la mayor. Corrección a la auditoría: la huella de htmx ya la fijaba `VendoredAssetsTest`; lo que faltaba era vigilar las versiones nuevas. La firma de la imagen y la atestación pasan a TD-083 (no hay registro) y el reporte privado a TD-084. |
 
 ## 7. Deuda aceptada
 
@@ -616,6 +607,7 @@ Corte: 9-dic-2026.
 | 1.46 | 2026-12-08 | Entra TD-064: el umbral y las descripciones de la sugerencia del vínculo de una pregunta (BR-APPQ-04) son provisionales. Quedan 16 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.47 | 2026-12-09 | Entra TD-065 (`RestTemplate` marcado para eliminación en la validación de tokens; única incidencia abierta de SonarCloud en `main`). Se corrige el total del tablero, que decía 15 con 16 filas. Quedan 17 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.48 | 2026-12-09 | Revisión técnica y de seguridad completa (`docs/04-security/security-audit-2026-12.md`, `docs/05-engineering/senior-code-review-2026-12.md`): entran TD-066 a TD-082 (17 deudas: 1 de severidad S2, 8 de S3 y 8 de S4). Quedan 34 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
+| 1.49 | 2026-12-09 | Se pagan TD-067 (puerto de gestión), TD-079 (contenedor y `HEALTHCHECK`) y TD-071 (SBOM, política de reporte, responsables y vigilancia de htmx) como TD-R72 a TD-R74. Entran TD-083 (firma y atestación, a la espera de un registro de imágenes) y TD-084 (reporte privado apagado). Se corrige la ficha original de TD-071: la huella de htmx ya estaba fijada por `VendoredAssetsTest`. Quedan 33 abiertas o planificadas. |
 
 ## 9. Plantilla de ficha
 

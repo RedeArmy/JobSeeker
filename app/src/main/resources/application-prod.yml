@@ -27,3 +27,10 @@ jobseeker:
       # El prefijo `__Host-` exige HTTPS, Path=/ y ningún Domain (ADR-0020).
       cookie-name: __Host-SESSION
       secure-cookie: true
+
+# TD-067: el puerto de gestión (salud y métricas) solo escucha en el bucle local salvo que el despliegue
+# lo cambie (`MANAGEMENT_ADDRESS`): Prometheus y la sonda de Docker están en la misma red y el puerto no
+# se publica fuera de ella.
+management:
+  server:
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}

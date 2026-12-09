@@ -84,7 +84,7 @@ Lo que distingue al proyecto, y cómo reforzarlo. Están ordenados por valor par
 | 1 | **Puntaje explicable y auditable** (BR-MATCH-02/04) con versión de algoritmo | Construido; marcado como preliminar | Cerrar la calibración (TD-037) y publicar la curva de calibración y el *recall* en el capítulo de resultados |
 | 2 | **Equidad medida, no declarada** | El arnés ya mide el contrafactual de nombre y contacto en cada PR | Añadir contrafactuales de institución de estudio y de brecha de empleo, y publicar la tabla de deltas con intervalos de confianza; ADR-0025 de IA responsable |
 | 3 | **Privacidad por diseño** | Exportación, borrado con cascada, redacción de PII antes de embeddings | Una página pública «qué sabemos de ti y por qué» que enlace cada dato con su regla (BR-DATA) y su retención (TD-080) |
-| 4 | **Cadena de suministro verificable** | Trivy y acciones fijadas por SHA | SBOM, firma de imagen y atestación de procedencia (TD-071): casi ningún proyecto de tesis lo tiene |
+| 4 | **Cadena de suministro verificable** | Trivy y acciones fijadas por SHA | SBOM (hecho, TD-R74), firma de imagen y atestación de procedencia (TD-083): casi ningún proyecto de tesis lo tiene |
 | 5 | **Ingeniería medida con mutación** | Cobertura 93 % | Publicar el puntaje de mutación por módulo (TD-070): demuestra que las pruebas detectan fallos, no solo que pasan |
 | 6 | **Seguridad como código** | Reglas ArchUnit y escaneos | La prueba del CI que exige RLS en toda tabla nueva (TD-066), análogo a la regla de `squawk` para migraciones |
 | 7 | **Observabilidad con SLO** | Prometheus y Grafana versionados | Los SLO y las alertas de quema del §5 |
@@ -96,7 +96,7 @@ Lo que distingue al proyecto, y cómo reforzarlo. Están ordenados por valor par
 | Momento | Paquete | Deudas |
 |---|---|---|
 | Antes de crear Supabase | Seguridad de base de datos | TD-066 |
-| Antes del primer despliegue | Endurecimiento y cadena de suministro | TD-067, TD-071, TD-079 |
+| Antes del primer despliegue | Endurecimiento y cadena de suministro | ~~TD-067, TD-071, TD-079~~ pagados el 9-dic-2026; quedan TD-083 y TD-084 |
 | Antes de usuarios reales | Resiliencia y observabilidad | TD-068, TD-069, TD-074, TD-070, TD-073 |
 | Con la segunda instancia | Concurrencia | TD-072, TD-081 |
 | Con tráfico real | Datos y rendimiento | TD-076, TD-080, TD-082, TD-075 |

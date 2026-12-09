@@ -10,6 +10,12 @@ jobseeker:
   storage:
     create-bucket-if-missing: true
 
+# TD-067: con la aplicación en el anfitrión, Prometheus (en Docker) la alcanza por la pasarela del
+# anfitrión, no por el bucle local; solo en desarrollo se abre el puerto de gestión a esa interfaz.
+management:
+  server:
+    address: ${MANAGEMENT_ADDRESS:0.0.0.0}
+
 # Documentación de la API visible solo en desarrollo (ADR-0010).
 springdoc:
   api-docs:

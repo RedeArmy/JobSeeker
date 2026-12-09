@@ -72,7 +72,21 @@ no_es_root() {
   uid="$(docker compose exec -T app id -u 2>/dev/null | tr -d '\r')"
   [[ "$uid" =~ ^[0-9]+$ ]] && [ "$uid" != "0" ]
 }
-# El healthcheck de Docker de la aplicación (bash + /dev/tcp contra /actuator/health/readiness).
+# TD-067: salud y métricas no se sirven en el puerto de la aplicación ni se publican al anfitrión.
+actuator_fuera_del_puerto_publico() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/prometheus)" = "404" ] &&
+    ! curl -s --max-time 3 -o /dev/null http://localhost:8081/actuator/health
+}
+# TD-079: sistema de archivos de solo lectura, sin capacidades y sin ganar privilegios.
+contenedor_endurecido() {
+  local id
+  id="$(docker compose ps -q app)"
+  [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$id")" = "true" ] &&
+    [ "$(docker inspect -f '{{len .HostConfig.CapAdd}}{{.HostConfig.CapDrop}}' "$id")" = "0[ALL]" ] &&
+    docker inspect -f '{{.HostConfig.SecurityOpt}}' "$id" | grep -q 'no-new-privileges' &&
+    ! docker compose exec -T app bash -c 'touch /app/escritura-prohibida' 2>/dev/null
+}
+# El HEALTHCHECK viene de la imagen (app/Dockerfile): bash + /dev/tcp contra el puerto de gestión.
 app_sana() { [ "$(docker compose ps app --format '{{.Health}}' 2>/dev/null)" = "healthy" ]; }
 
 echo "Prueba de humo del stack:"
@@ -87,5 +101,7 @@ esperar "la aplicación corre sin privilegios de root" no_es_root
 esperar "la web sin sesión redirige a la portada" web_redirige_a_la_portada
 esperar "la web envía las cabeceras de seguridad y el identificador de traza" cabeceras_de_seguridad
 esperar "la API rechaza sin credencial (cadena cerrada)" api_cerrada_sin_credencial
+esperar "salud y métricas solo salen por el puerto de gestión, no publicado" actuator_fuera_del_puerto_publico
+esperar "el contenedor corre con sistema de archivos de solo lectura y sin capacidades" contenedor_endurecido
 
 [ "$fallos" -eq 0 ] && echo "Stack OK." || { echo "$fallos comprobación(es) fallaron." >&2; exit 1; }

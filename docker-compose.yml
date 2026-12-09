@@ -246,29 +246,29 @@ services:
       API_CORS_ALLOWED_ORIGINS: ${API_CORS_ALLOWED_ORIGINS:-}
       TOKEN_ENCRYPTION_ACTIVE_KID: ${TOKEN_ENCRYPTION_ACTIVE_KID:-}
       TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:-}
+      # TD-067: el puerto de gestión (8081) escucha en toda la red de Compose para que Prometheus lo
+      # alcance, y NO se publica al anfitrión (solo se publica el 8080).
+      MANAGEMENT_ADDRESS: 0.0.0.0
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8080:8080"
+    # TD-079: endurecimiento del contenedor. Nada de lo que la aplicación hace necesita escribir fuera
+    # de /tmp (Tomcat, JVM y fuentes), abrir puertos privilegiados ni ganar privilegios.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777,uid=10001,gid=10001
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    healthcheck:
-      # La imagen no trae curl ni wget a propósito (menos superficie de ataque): bash basta.
-      test:
-        - CMD
-        - bash
-        - -c
-        - >-
-          exec 3<>/dev/tcp/127.0.0.1/8080 &&
-          printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 &&
-          grep -q '"status":"UP"' <&3
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 40s
+    # El HEALTHCHECK viene de la imagen (app/Dockerfile): una sola definición para Compose y
+    # cualquier otro orquestador.
 
 volumes:
   postgres-data:
