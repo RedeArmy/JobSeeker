@@ -3,9 +3,7 @@
 ## Cómo reportar una vulnerabilidad
 
 **No abras un issue público** con los detalles de una vulnerabilidad. Usa el reporte privado de
-GitHub: pestaña *Security* del repositorio → *Report a vulnerability*. Si esa opción no aparece, abre un
-issue que diga solo «quiero reportar una vulnerabilidad de forma privada», sin detalles, y la persona
-responsable abrirá un canal privado contigo.
+GitHub: pestaña *Security* del repositorio → *Report a vulnerability*.
 
 Incluye: qué encontraste, cómo reproducirlo, qué impacto crees que tiene y la versión o el commit.
 

@@ -96,7 +96,7 @@ Lo que distingue al proyecto, y cómo reforzarlo. Están ordenados por valor par
 | Momento | Paquete | Deudas |
 |---|---|---|
 | Antes de crear Supabase | Seguridad de base de datos | TD-066 |
-| Antes del primer despliegue | Endurecimiento y cadena de suministro | ~~TD-067, TD-071, TD-079~~ pagados el 9-dic-2026; quedan TD-083 y TD-084 |
+| Antes del primer despliegue | Endurecimiento y cadena de suministro | ~~TD-067, TD-071, TD-079~~ pagados el 9-dic-2026; TD-084 también (TD-R83); queda TD-083 |
 | Antes de usuarios reales | Resiliencia y observabilidad | TD-068, TD-069, TD-074, TD-070, TD-073 |
 | Con la segunda instancia | Concurrencia | TD-072, TD-081 |
 | Con tráfico real | Datos y rendimiento | TD-076, TD-080, TD-082, TD-075 |

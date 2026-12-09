@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.51 — se pagan TD-085, TD-086 y TD-072 (TD-R80 a TD-R82); TD-066 avanza (migración de RLS y permisos hecha, falta el proyecto real) |
+| **Versión** | 1.52 — se paga TD-084 (TD-R83): el reporte privado de vulnerabilidades quedó activo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -53,10 +53,10 @@ Corte: 9-dic-2026.
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
 | S3 Media | 9 |
-| S4 Baja | 12 |
-| **Total** | **27** |
+| S4 Baja | 11 |
+| **Total** | **26** |
 
-- **Abiertas:** 20 · **Planificadas:** 7 · **Resueltas:** 82 · **Aceptadas:** 7.
+- **Abiertas:** 19 · **Planificadas:** 7 · **Resueltas:** 83 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -87,7 +87,6 @@ Corte: 9-dic-2026.
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
-| TD-084 | El reporte privado de vulnerabilidades está apagado en el repositorio | Seguridad | S4 | XS | Medida | Abierta | Antes de abrir el piloto |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -303,17 +302,6 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** el despliegue a *staging* rechaza una imagen sin firma válida del flujo `ci-backend` en `main`.
 - **Referencias:** ADR-0026, TD-R74, `docs/04-security/security-audit-2026-12.md`
 
-#### TD-084 — El reporte privado de vulnerabilidades está apagado en el repositorio
-
-**Seguridad** · **S4 Baja** · esfuerzo **XS** · confianza **Medida** · **Abierta**
-
-- **Evidencia:** `gh api repos/RedeArmy/JobSeeker/private-vulnerability-reporting` devuelve `{"enabled":false}`. `SECURITY` (política de reporte, en la raíz) indica ese canal y, mientras esté apagado, un respaldo (un issue sin detalles).
-- **Interés (qué cuesta no pagarla):** quien encuentre una vulnerabilidad no tiene dónde reportarla en privado y puede acabar publicándola.
-- **Disparador:** antes de abrir el piloto.
-- **Remediación propuesta:** activarlo en *Settings → Code security → Private vulnerability reporting*. Es un ajuste del repositorio que solo el responsable puede cambiar; no se hizo desde el código.
-- **Criterio de cierre:** la consulta de arriba devuelve `enabled: true` y la política se simplifica.
-- **Referencias:** TD-R74
-
 #### TD-060 — Los correos son texto plano
 
 **Producto** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Planificada**
@@ -478,6 +466,7 @@ Corte: 9-dic-2026.
 | TD-R80 | El almacenamiento de objetos y el correo sin mamparo ni cortacircuitos (TD-085) | Resiliencia | S4 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | `DependencyGuard` en las operaciones de red de `S3ObjectStorage` (firmar una URL es local y queda fuera) y en `SmtpEmailSender`; bloques `jobseeker.resilience.storage` y `.mail`. En el correo el valor está en el cortacircuitos: el trabajador de la bandeja es uno solo y con el proveedor caído cada aviso gastaría su tiempo de espera completo. Una dirección rechazada (`SendFailedException`) no cuenta como fallo del proveedor. Las alertas de TD-R78 lo cubren. |
 | TD-R81 | Pruebas de mutación sin línea base ni umbral en cuatro módulos (TD-086) | Calidad | S4 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | Línea base medida con PIT (`STRONGER`) el 9-dic-2026: `auth` 88,0 %, `matching` 83,2 %, `ats` 82,3 %, `job` 79,3 % (con `common` 88,5 %); `mutation.yml` exige cinco puntos menos en cada uno (83, 78, 77 y 74 %) y la tabla vive en `test-strategy.md` §5.3. Los mutantes sin cobertura (75 a 88 por módulo) no cuentan en el puntaje. Un umbral solo sube. |
 | TD-R82 | Trabajos programados sin protección para dos instancias (TD-072) | Operación | S3 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | `LeasedTaskScheduler` arrienda cada `@Scheduled` en `scheduled_job_leases` (una sentencia condicional con el reloj de la base; un bloqueo de aviso no sirve con el pooler de Supabase en modo transacción) antes de cada pasada y lo libera al terminar o fallar. Se saltan solo el sondeo de la bandeja y el trabajador de embeddings, que ya reclaman con `SKIP LOCKED`. Límite: si una instancia muere a mitad de pasada, ese trabajo no corre en ninguna hasta que venza el arrendamiento (`jobseeker.scheduling.lease`, 30 min). La prueba usa dos planificadores sobre la misma base real y no dos contextos de Spring (TD-017). |
+| TD-R83 | Reporte privado de vulnerabilidades apagado en el repositorio (TD-084) | Seguridad | S4 | 2026-12-09 | Ajuste del repositorio hecho por el responsable | El responsable activó *Private vulnerability reporting* en *Settings → Code security*; `gh api repos/RedeArmy/JobSeeker/private-vulnerability-reporting` devuelve `{"enabled":true}`. `SECURITY.md` ya no indica el respaldo del issue sin detalles. |
 
 ## 7. Deuda aceptada
 
@@ -547,6 +536,7 @@ Corte: 9-dic-2026.
 | 1.49 | 2026-12-09 | Se pagan TD-067 (puerto de gestión), TD-079 (contenedor y `HEALTHCHECK`) y TD-071 (SBOM, política de reporte, responsables y vigilancia de htmx) como TD-R72 a TD-R74. Entran TD-083 (firma y atestación, a la espera de un registro de imágenes) y TD-084 (reporte privado apagado). Se corrige la ficha original de TD-071: la huella de htmx ya estaba fijada por `VendoredAssetsTest`. Quedan 33 abiertas o planificadas. |
 | 1.50 | 2026-12-09 | Se pagan TD-069 (limpieza de registros), TD-068 (respaldo local del límite de tasa), TD-074 (mamparos y cortacircuitos), TD-073 (caché del actor y dimensionamiento) y TD-070 (PMD, SpotBugs, Trivy y PIT en el CI) como TD-R75 a TD-R79. Entran TD-085 (mamparo de almacenamiento y correo) y TD-086 (línea base de mutación). |
 | 1.51 | 2026-12-09 | Se pagan TD-085 (mamparo del almacenamiento y del correo), TD-086 (línea base de mutación de `auth`, `matching`, `ats` y `job`) y TD-072 (arrendamiento de trabajos programados) como TD-R80 a TD-R82. TD-066 avanza: la migración de RLS y permisos y sus pruebas están hechas; siguen abiertos la API de datos de Supabase y la comprobación en el proyecto real. |
+| 1.52 | 2026-12-09 | Se paga TD-084 (TD-R83): el responsable activó el reporte privado de vulnerabilidades y `SECURITY.md` quedó sin el respaldo. |
 
 ## 9. Plantilla de ficha
 
