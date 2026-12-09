@@ -9,10 +9,8 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.FollowUpView;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQuery;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
 import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
-import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
-import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.security.Principal;
@@ -38,7 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
  * cambia la postulación (BR-FUP-05); se dice en la pantalla para que nadie se sienta obligado.
  */
 @Controller
-public class FollowUpAnswerScreenController {
+public class FollowUpAnswerScreenController implements UploadRejections {
 
   private static final String BASE = "/app/applications/{id}/follow-ups";
   private static final String SECTION = "tracker/follow-ups :: section";
@@ -123,18 +121,6 @@ public class FollowUpAnswerScreenController {
         model, "Revisa tus respuestas: responde las obligatorias y usa un número donde se pide.");
   }
 
-  @ExceptionHandler(FileRejectedException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String fileRejected(FileRejectedException rejected, Model model) {
-    return error(model, AnswerUploads.message(rejected));
-  }
-
-  @ExceptionHandler(UpstreamUnavailableException.class)
-  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-  String storageDown(Model model) {
-    return error(model, AnswerUploads.STORAGE_DOWN);
-  }
-
   @ExceptionHandler(InvalidStateException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String already(Model model) {
@@ -147,7 +133,8 @@ public class FollowUpAnswerScreenController {
     return "tracker/not-found";
   }
 
-  private static String error(Model model, String message) {
+  @Override
+  public String error(Model model, String message) {
     model.addAttribute("errors", List.of(message));
     return "tracker/follow-ups :: errors";
   }

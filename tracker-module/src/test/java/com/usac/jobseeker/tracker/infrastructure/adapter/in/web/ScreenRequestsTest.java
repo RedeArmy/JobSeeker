@@ -14,7 +14,7 @@ class ScreenRequestsTest {
   void theCallerIsTheSubjectOfThePrincipal() {
     UUID id = UUID.randomUUID();
 
-    assertThat(ScreenRequests.caller(() -> id.toString())).isEqualTo(new AccountId(id));
+    assertThat(ScreenRequests.caller(id::toString)).isEqualTo(new AccountId(id));
   }
 
   @Test

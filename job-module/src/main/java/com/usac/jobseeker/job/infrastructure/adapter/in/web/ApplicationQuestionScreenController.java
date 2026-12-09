@@ -40,7 +40,6 @@ import java.util.function.UnaryOperator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -56,7 +55,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * versión que se estaba viendo, y vuelve a pintar la pantalla completa.
  */
 @Controller
-public class ApplicationQuestionScreenController {
+public class ApplicationQuestionScreenController implements FormRejections {
 
   private static final String ONE = "/app/jobs/{id}/questions";
   private static final String ID = "id";
@@ -366,28 +365,10 @@ public class ApplicationQuestionScreenController {
 
   // ---- rechazos: solo se reemplaza la zona de avisos, para no perder lo escrito ----
 
-  @ExceptionHandler(ValidationFailedException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String invalid(ValidationFailedException failure, Model model) {
-    return rejected(model, JobMessages.describe(failure.violations()));
-  }
-
-  @ExceptionHandler(BindException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String unreadable(Model model) {
-    return rejected(model, JobMessages.UNREADABLE_FORM);
-  }
-
   @ExceptionHandler(InvalidStateException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String notAllowedNow(Model model) {
     return rejected(model, List.of("Una vacante archivada ya no cambia sus preguntas."));
-  }
-
-  @ExceptionHandler(StaleStateException.class)
-  @ResponseStatus(HttpStatus.CONFLICT)
-  String stale(Model model) {
-    return rejected(model, JobMessages.STALE_POSTING);
   }
 
   @ExceptionHandler(NotFoundException.class)

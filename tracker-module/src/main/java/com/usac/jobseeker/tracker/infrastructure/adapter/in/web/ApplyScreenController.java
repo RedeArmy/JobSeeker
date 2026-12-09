@@ -14,13 +14,11 @@ import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
-import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
-import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
@@ -52,7 +50,7 @@ import org.springframework.web.multipart.MultipartFile;
  * intentarlo cuando se corrija lo que faltaba.
  */
 @Controller
-public class ApplyScreenController {
+public class ApplyScreenController implements UploadRejections {
 
   private static final String DONE_FRAGMENT = "tracker/apply :: done";
   private static final String FORM_FRAGMENT = "tracker/apply :: form";
@@ -218,18 +216,6 @@ public class ApplyScreenController {
     return error(model, "No puedes postular a una vacante tuya.");
   }
 
-  @ExceptionHandler(FileRejectedException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String fileRejected(FileRejectedException rejected, Model model) {
-    return error(model, AnswerUploads.message(rejected));
-  }
-
-  @ExceptionHandler(UpstreamUnavailableException.class)
-  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-  String storageDown(Model model) {
-    return error(model, AnswerUploads.STORAGE_DOWN);
-  }
-
   @ExceptionHandler(InvalidStateException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String notAccepting(Model model) {
@@ -298,7 +284,8 @@ public class ApplyScreenController {
     return error(model, "No se pudo enviar. Recarga la página e inténtalo de nuevo.");
   }
 
-  private static String error(Model model, String message) {
+  @Override
+  public String error(Model model, String message) {
     model.addAttribute(ERRORS, List.of(message));
     return ERRORS_FRAGMENT;
   }

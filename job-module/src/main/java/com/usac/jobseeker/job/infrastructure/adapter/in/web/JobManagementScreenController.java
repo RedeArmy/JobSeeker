@@ -12,7 +12,6 @@ import com.usac.jobseeker.common.domain.error.InvalidTransitionException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
-import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingView;
@@ -62,7 +61,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -79,7 +77,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * estaba viendo.
  */
 @Controller
-public class JobManagementScreenController {
+public class JobManagementScreenController implements FormRejections {
 
   private static final String BASE = "/app/jobs";
   private static final String ONE = BASE + "/{id}";
@@ -435,19 +433,6 @@ public class JobManagementScreenController {
 
   // ---- rechazos: solo se reemplaza la zona de avisos, para no perder lo escrito ----
 
-  @ExceptionHandler(ValidationFailedException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String invalid(ValidationFailedException failure, Model model) {
-    return rejected(model, JobMessages.describe(failure.violations()));
-  }
-
-  /** Un número o una opción que no se puede leer. */
-  @ExceptionHandler(BindException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String unreadable(Model model) {
-    return rejected(model, JobMessages.UNREADABLE_FORM);
-  }
-
   @ExceptionHandler(PublishingDeniedException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String publishingDenied(PublishingDeniedException denied, Model model) {
@@ -458,12 +443,6 @@ public class JobManagementScreenController {
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String notAllowedNow(Model model) {
     return rejected(model, List.of("El estado actual de la vacante no permite esa acción."));
-  }
-
-  @ExceptionHandler(StaleStateException.class)
-  @ResponseStatus(HttpStatus.CONFLICT)
-  String stale(Model model) {
-    return rejected(model, JobMessages.STALE_POSTING);
   }
 
   @ExceptionHandler(NotFoundException.class)

@@ -4,15 +4,13 @@ import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
 import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
 import com.usac.jobseeker.ats.domain.model.AnswerFile;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
+import com.usac.jobseeker.common.application.storage.FileIntake;
 import com.usac.jobseeker.common.application.storage.FilePurpose;
 import com.usac.jobseeker.common.application.storage.MalwareScanPort;
-import com.usac.jobseeker.common.application.storage.MalwareScanPort.ScanVerdict;
 import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
 import com.usac.jobseeker.common.application.storage.StoredObjectKey;
-import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.FileRejectedException.Reason;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
-import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.rules.FileContentRules;
 import com.usac.jobseeker.common.domain.rules.FileType;
 import java.time.Clock;
@@ -53,6 +51,7 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
   private final Sources sources;
   private final AnswerFilePolicy policy;
   private final UseCaseMetricsPort metrics;
+  private final FileIntake intake;
   private final Supplier<UUID> ids;
   private final Clock clock;
 
@@ -67,6 +66,7 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
     this.sources = Objects.requireNonNull(sources, "sources");
     this.policy = Objects.requireNonNull(policy, "policy");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.intake = new FileIntake(sources.storage(), sources.scanner(), metrics, USE_CASE);
     this.ids = Objects.requireNonNull(ids, "ids");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
@@ -84,17 +84,22 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
     }
     byte[] content = command.content();
     if (content.length > policy.maxBytes()) {
-      throw rejected(Reason.TOO_LARGE, "too_large");
+      throw intake.rejected(Reason.TOO_LARGE, "too_large");
     }
     FileType type =
         FileContentRules.detect(content)
             .filter(ACCEPTED::contains)
-            .orElseThrow(() -> rejected(Reason.UNSUPPORTED_TYPE, "unsupported_type"));
+            .orElseThrow(() -> intake.rejected(Reason.UNSUPPORTED_TYPE, "unsupported_type"));
     if (sources.files().countUnattached(command.candidate()) >= policy.maxPending()) {
-      throw rejected(Reason.LIMIT_REACHED, "limit_reached");
+      throw intake.rejected(Reason.LIMIT_REACHED, "limit_reached");
     }
-    scan(content);
-    StoredObjectKey key = put(content, type);
+    intake.scan(
+        content,
+        signature ->
+            LOG.warn(
+                "event=answer_file_rejected outcome=malware signature={} Se rechazó un archivo de respuesta con malware",
+                signature));
+    StoredObjectKey key = intake.put(FilePurpose.ANSWER, content, type);
     AnswerFile file =
         new AnswerFile(
             ids.get(),
@@ -110,49 +115,15 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
     try {
       sources.transactions().executeWithoutResult(status -> sources.files().insert(file));
     } catch (RuntimeException e) {
-      discard(key);
+      intake.discard(
+          key,
+          () ->
+              LOG.warn(
+                  "event=answer_file_orphan_object No se pudo borrar un objeto de un alta fallida"));
       throw e;
     }
     metrics.count(USE_CASE, "uploaded");
     LOG.info("event=answer_file_uploaded outcome=uploaded Archivo de respuesta guardado");
     return AnswerFileView.of(file);
-  }
-
-  private void scan(byte[] content) {
-    try {
-      ScanVerdict verdict = sources.scanner().scan(content);
-      if (verdict instanceof ScanVerdict.Infected(String signature)) {
-        LOG.warn(
-            "event=answer_file_rejected outcome=malware signature={} Se rechazó un archivo con"
-                + " malware",
-            signature);
-        throw rejected(Reason.MALWARE_DETECTED, "malware");
-      }
-    } catch (UpstreamUnavailableException e) {
-      metrics.count(USE_CASE, "unavailable");
-      throw e;
-    }
-  }
-
-  private StoredObjectKey put(byte[] content, FileType type) {
-    try {
-      return sources.storage().put(FilePurpose.ANSWER, content, type);
-    } catch (UpstreamUnavailableException e) {
-      metrics.count(USE_CASE, "unavailable");
-      throw e;
-    }
-  }
-
-  private void discard(StoredObjectKey key) {
-    try {
-      sources.storage().delete(key);
-    } catch (UpstreamUnavailableException _) {
-      LOG.warn("event=answer_file_orphan_object No se pudo borrar un objeto de un alta fallida");
-    }
-  }
-
-  private FileRejectedException rejected(Reason reason, String outcome) {
-    metrics.count(USE_CASE, outcome);
-    return new FileRejectedException(reason);
   }
 }
