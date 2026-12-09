@@ -27,17 +27,17 @@
     <fieldset th:each="q, n : ${questions}">
       <legend th:text="|${n.count}. ${q.prompt()}${q.required() ? ' (obligatoria)' : ''}|">1. ¿Por qué?</legend>
       <p class="hint" th:if="${q.fromProfile()}">Respuesta tomada de tu perfil. Revísala: puedes cambiarla.</p>
-      <label th:if="${q.kind() != 'yesno' and q.kind() != 'multiple'}" for="answer" th:for="${q.name()}">Tu respuesta</label>
-      <textarea th:if="${q.kind() == 'text'}" id="answer" th:id="${q.name()}" th:name="${q.name()}" rows="3" maxlength="2000"
+      <label th:if="${q.kind() != 'yesno' and q.kind() != 'multiple'}" for="answer-text" th:for="${q.name()}">Tu respuesta</label>
+      <textarea th:if="${q.kind() == 'text'}" id="answer-text" th:id="${q.name()}" th:name="${q.name()}" rows="3" maxlength="2000"
                 th:text="${q.text()}" th:attr="aria-label=${q.prompt()}"></textarea>
-      <input th:if="${q.kind() == 'number'}" type="text" inputmode="decimal" id="answer" th:id="${q.name()}" th:name="${q.name()}"
+      <input th:if="${q.kind() == 'number'}" type="text" inputmode="decimal" id="answer-number" th:id="${q.name()}" th:name="${q.name()}"
              th:value="${q.text()}" th:attr="aria-label=${q.prompt()}"/>
-      <select th:if="${q.kind() == 'single'}" id="answer" th:id="${q.name()}" th:name="${q.name()}" th:attr="aria-label=${q.prompt()}">
+      <select th:if="${q.kind() == 'single'}" id="answer-single" th:id="${q.name()}" th:name="${q.name()}" th:attr="aria-label=${q.prompt()}">
         <option value="">Elige una opción</option>
         <option th:each="c : ${q.choices()}" th:value="${c.value()}" th:text="${c.label()}"
                 th:selected="${c.selected()}">Remoto</option>
       </select>
-      <input th:if="${q.kind() == 'file'}" type="file" id="answer" th:id="${q.name()}" th:name="${'f' + #strings.substringAfter(q.name(), 'a')}"
+      <input th:if="${q.kind() == 'file'}" type="file" id="answer-file" th:id="${q.name()}" th:name="${'f' + #strings.substringAfter(q.name(), 'a')}"
              accept=".pdf,.docx,.png,.jpg,.jpeg" th:attr="aria-label=${q.prompt()}"/>
       <p class="hint" th:if="${q.kind() == 'file'}">PDF, DOCX sin macros, PNG o JPEG, hasta 5 MB.</p>
       <th:block th:if="${q.kind() == 'yesno' or q.kind() == 'multiple'}">

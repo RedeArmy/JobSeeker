@@ -95,8 +95,8 @@ class OperatorStandardQuestionScreenControllerTest {
             });
     assertThat(model)
         .containsEntry(
-            "notice", "Pregunta retirada: ya no se ofrece, pero las copias la conservan.");
-    assertThat(model).containsEntry("configurable", true);
+            "notice", "Pregunta retirada: ya no se ofrece, pero las copias la conservan.")
+        .containsEntry("configurable", true);
   }
 
   // BR-APPQ-14: con un dato del perfil, el tipo que el formulario envía siempre se ignora.

@@ -183,8 +183,10 @@ class ApplyScreenControllerTest {
         .isEqualTo("tracker/apply :: form");
 
     var lines = (List<ApplicationFormLines.Line>) model.get("questions");
-    assertThat(model).containsEntry("fingerprint", "h1").containsEntry("idempotencyKey", "clave-1");
-    assertThat(model).containsEntry("action", "/app/jobs/" + job + "/application");
+    assertThat(model)
+        .containsEntry("fingerprint", "h1")
+        .containsEntry("idempotencyKey", "clave-1")
+        .containsEntry("action", "/app/jobs/" + job + "/application");
     ApplicationFormLines.Line modality = lines.get(0);
     assertThat(modality.kind()).isEqualTo("single");
     assertThat(modality.fromProfile()).isTrue();
@@ -211,12 +213,11 @@ class ApplyScreenControllerTest {
 
     SubmittedForm sentForm = sent.get(0).form();
     assertThat(sentForm.fingerprint()).isEqualTo("h1");
-    assertThat(sentForm.answers().get(0))
-        .isEqualTo(new SubmittedForm.Answer(List.of("HYBRID"), true));
-    assertThat(sentForm.answers().get(1))
-        .isEqualTo(new SubmittedForm.Answer(List.of("Me interesa"), false));
     // Un «Confirmo» sin respuesta llega como respuesta vacía: `ats` dirá que falta.
-    assertThat(sentForm.answers().get(9)).isEqualTo(new SubmittedForm.Answer(List.of(), true));
+    assertThat(sentForm.answers())
+        .containsEntry(0, new SubmittedForm.Answer(List.of("HYBRID"), true))
+        .containsEntry(1, new SubmittedForm.Answer(List.of("Me interesa"), false))
+        .containsEntry(9, new SubmittedForm.Answer(List.of(), true));
   }
 
   @Test
@@ -247,7 +248,7 @@ class ApplyScreenControllerTest {
     var page = new ExtendedModelMap();
     assertThat(controller.invitationForm(principal, invitation.toString(), page))
         .isEqualTo("tracker/invitation-form");
-    assertThat(page.get("action")).isEqualTo("/app/invitations/" + invitation + "/answers");
+    assertThat(page).containsEntry("action", "/app/invitations/" + invitation + "/answers");
     assertThat(controller.invitationForm(principal, UUID.randomUUID().toString(), page))
         .isEqualTo("redirect:/app/invitations?message=gone");
 
