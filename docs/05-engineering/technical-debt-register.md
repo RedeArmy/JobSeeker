@@ -4,8 +4,8 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.46 — TD-064: el umbral de la sugerencia del vínculo de una pregunta es provisional |
-| **Fecha** | 8 de diciembre de 2026 |
+| **Versión** | 1.47 — TD-065: `RestTemplate` marcado para eliminación en la validación de tokens |
+| **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
 | **Documentos relacionados** | `docs/05-engineering/definition-of-done.md`, `docs/05-engineering/test-strategy.md`, `docs/05-engineering/coding-standards.md`, `docs/01-product/roadmap-and-release-plan.md` |
@@ -46,17 +46,17 @@ Este registro **no** reemplaza a los ADR (que fijan decisiones) ni a las notas d
 
 ## 4. Tablero
 
-Corte: 8-dic-2026.
+Corte: 9-dic-2026.
 
 | Severidad | Abiertas o planificadas |
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 5 |
 | S3 Media | 8 |
-| S4 Baja | 3 |
-| **Total** | **15** |
+| S4 Baja | 4 |
+| **Total** | **17** |
 
-- **Abiertas:** 10 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
+- **Abiertas:** 11 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -77,6 +77,7 @@ Corte: 8-dic-2026.
 | TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
 | TD-063 | NFR-SCAL-01 (100 personas a la vez) sin verificar fuera de la VM de desarrollo | Rendimiento | S3 | S | Medida | Abierta | El servidor real (ADR-0026) |
 | TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
+| TD-065 | La validación de tokens de Clavaris usa `RestTemplate`, marcado para eliminación en Spring Framework 7 | Plataforma | S4 | M | Leída | Abierta | Que Spring Security acepte un `RestClient` en `NimbusJwtDecoder`, o el aviso de la próxima versión mayor de Spring Framework |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -180,6 +181,17 @@ Corte: 8-dic-2026.
 - **Remediación propuesta:** etiquetar unas 100 preguntas reales o de la bolsa estándar con su campo (o ninguno), medir con el modelo vigente de ADR-0018 la precisión del primer sugerido y la tasa de «ninguno» a varios umbrales, y ajustar el umbral y las descripciones.
 - **Criterio de cierre:** el umbral elegido y su medición registrados en el TDD de `job` §10.9, con el modelo y la fecha.
 - **Referencias:** BR-APPQ-04, `docs/03-architecture/tdd/job-module.md` §10.9, ADR-0018, TD-029
+
+#### TD-065 — La validación de tokens usa `RestTemplate`, marcado para eliminación
+
+**Plataforma** · **S4 Baja** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** SonarCloud (regla `java:S5738`) marca `ClavarisJwtDecoder.decoderFor` (`app/.../security/api/`): `NimbusJwtDecoder.withJwkSetUri(...).restOperations(new RestTemplate(factory))`. En Spring Security 7.2 ese constructor solo acepta `RestOperations`, así que hoy no hay alternativa con `RestClient`; la única salida es construir el decodificador con `withJwkSource` y el recuperador de recursos de Nimbus (`DefaultResourceRetriever`, con sus tiempos de espera).
+- **Interés (qué cuesta no pagarla):** ninguno mientras `RestTemplate` exista: el aviso no cambia el comportamiento. Si una versión mayor de Spring Framework lo elimina, la subida se rompe en la cadena de seguridad de la API (ADR-0020) y no en un lugar cualquiera.
+- **Disparador:** que Spring Security ofrezca `restClient(...)` en el constructor del decodificador (el cambio sería de una línea), o el aviso de eliminación de la próxima versión mayor de Spring Framework, lo que ocurra primero. TD-049 (subida de Spring Boot) debe revisarlo.
+- **Remediación propuesta:** esperar al cambio de Spring Security; si no llega antes de TD-049, pasar a `withJwkSource` con un `JWKSource` de Nimbus que conserve los tiempos de espera obligatorios (ADR-0020, regla 12), la caché del conjunto de claves y la validación de `aud`.
+- **Criterio de cierre:** `ClavarisJwtDecoder` sin `RestTemplate`, con las pruebas de ADR-0020 (JWKS colgado, rotación de claves, `aud`) en verde y SonarCloud sin la incidencia.
+- **Referencias:** ADR-0020, TD-049
 
 #### TD-060 — Los correos son texto plano
 
@@ -398,6 +410,7 @@ Corte: 8-dic-2026.
 | 1.44 | 2026-12-04 | Se paga TD-061 (TD-R70). TD-038 se acota a la taxonomía: la experiencia relevante ya pondera los años por afinidad con la vacante (`tdd/matching-module.md` §15). TD-026 sigue a la espera de la descarga de ESCO. Quedan 16 abiertas o planificadas, 70 resueltas y 7 aceptadas. |
 | 1.45 | 2026-12-08 | Se paga TD-026 (TD-R71): taxonomía ESCO importada por entorno y enlace guardado en `cv` y `job`, con los controles D1, D2 y D4. TD-038 se acota a comparar por concepto y al escalón de embeddings (D3); TD-A03 se reescribe en ese sentido, y TD-A02 suma las 4 excepciones de squawk de sus dos migraciones. El tablero se recuenta contra las fichas (en la 1.44 decía 17 abiertas y 69 resueltas; eran 16 y 70). Quedan 15 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.46 | 2026-12-08 | Entra TD-064: el umbral y las descripciones de la sugerencia del vínculo de una pregunta (BR-APPQ-04) son provisionales. Quedan 16 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
+| 1.47 | 2026-12-09 | Entra TD-065 (`RestTemplate` marcado para eliminación en la validación de tokens; única incidencia abierta de SonarCloud en `main`). Se corrige el total del tablero, que decía 15 con 16 filas. Quedan 17 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 
 ## 9. Plantilla de ficha
 
