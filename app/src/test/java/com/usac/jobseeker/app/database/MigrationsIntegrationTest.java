@@ -56,6 +56,18 @@ class MigrationsIntegrationTest extends ManualOutboxIntegrationTest {
         .isZero();
   }
 
+  // TD-066: una tabla sin seguridad por filas quedaría expuesta si la API de datos de Supabase
+  // estuviera activa. Quien cree una tabla debe activarla en su migración.
+  @Test
+  void everyTableHasRowLevelSecurityEnabled() {
+    List<String> exposed =
+        jdbc.queryForList(
+            "select tablename from pg_tables where schemaname = 'public' and not rowsecurity"
+                + " order by tablename",
+            String.class);
+    assertThat(exposed).as("tablas sin `enable row level security` (TD-066)").isEmpty();
+  }
+
   @Test
   void everyTableHasAPrimaryKey() {
     List<String> withoutPk =
