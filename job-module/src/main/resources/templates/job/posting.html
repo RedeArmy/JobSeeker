@@ -51,8 +51,12 @@
   <p class="notice" th:if="${!job.owner() and !job.closed() and job.paused()}">Esta vacante no está recibiendo postulaciones por ahora.</p>
 
   <!-- Postular lo atiende `tracker` (que llama a `ats`): responde con el fragmento que reemplaza
-       #apply, o con un 422 que reemplaza #apply-errors. La clave hace idempotente el envío. -->
-  <section id="apply" th:if="${applyKey != null}">
+       #apply, o con un 422 que reemplaza #apply-errors. La clave hace idempotente el envío. Al
+       cargar, `tracker` reemplaza la zona por el formulario de la vacante si tiene preguntas
+       (TDD de ats y tracker §10.6); mientras tanto queda el botón de un clic. -->
+  <section id="apply" th:if="${applyKey != null}"
+           th:attr="hx-get=@{/app/jobs/{id}/application-form(id=${job.id()},idempotencyKey=${applyKey})}"
+           hx-trigger="load" hx-swap="outerHTML">
     <h2>Postular</h2>
     <div id="apply-errors" role="alert" aria-live="polite"></div>
     <form th:attr="hx-post=@{/app/jobs/{id}/application(id=${job.id()})}"

@@ -84,7 +84,8 @@ public class RespondInvitationService implements RespondInvitationUseCase {
     UUID application =
         submit
             .execute(
-                new SubmitApplicationCommand(command.candidate(), invitation.jobPostingId(), null))
+                new SubmitApplicationCommand(
+                    command.candidate(), invitation.jobPostingId(), null, command.form()))
             .applicationId();
     decide(invitation, RecontactInvitation.Status.ACCEPTED, application);
     notices.notify(invitation.recruiter(), "INVITATION_ACCEPTED");

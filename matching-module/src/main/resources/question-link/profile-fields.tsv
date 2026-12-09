@@ -1,0 +1,34 @@
+# Descripciones de los campos del perfil para sugerir el vínculo de una pregunta (BR-APPQ-04, TDD de job §10.9).
+# Formato: campo<TAB>descripción. Varias por campo, en español y en inglés; cuenta la más parecida.
+# Los nombres de campo son los de ProfileField en job; uno que job no conozca se ignora allá.
+# Cambiar una descripción cambia lo sugerido: revisa el umbral provisional (TD-064).
+YEARS_OF_EXPERIENCE	¿Cuántos años de experiencia laboral tienes en el área?
+YEARS_OF_EXPERIENCE	Años de experiencia profesional trabajando en este puesto
+YEARS_OF_EXPERIENCE	How many years of work experience do you have?
+SKILL	¿Sabes usar o tienes experiencia con esta herramienta, tecnología o habilidad?
+SKILL	Conocimiento de una habilidad técnica, un lenguaje de programación o un programa
+SKILL	Do you have experience with this skill, tool or technology?
+LANGUAGE_PROFICIENCY	¿Qué nivel de inglés u otro idioma tienes?
+LANGUAGE_PROFICIENCY	Dominio de un idioma extranjero: básico, intermedio, avanzado o nativo
+LANGUAGE_PROFICIENCY	What is your proficiency level in this language?
+ACADEMIC_LEVEL	¿Cuál es tu nivel académico o el último grado de estudios que completaste?
+ACADEMIC_LEVEL	Formación académica: bachillerato, licenciatura, maestría o doctorado
+ACADEMIC_LEVEL	What is your highest level of education or degree?
+DESIRED_MODALITY	¿Buscas trabajo presencial, remoto o híbrido?
+DESIRED_MODALITY	Modalidad de trabajo que prefieres: desde casa, en la oficina o mixta
+DESIRED_MODALITY	Do you prefer on-site, remote or hybrid work?
+PREFERRED_WORK_SCHEDULE	¿Buscas jornada de tiempo completo o medio tiempo?
+PREFERRED_WORK_SCHEDULE	Horario o jornada laboral que prefieres
+PREFERRED_WORK_SCHEDULE	Are you looking for full-time or part-time work?
+RELOCATION_WILLINGNESS	¿Estarías dispuesto a mudarte a otra ciudad o país por el trabajo?
+RELOCATION_WILLINGNESS	Disponibilidad para reubicarse o cambiar de residencia
+RELOCATION_WILLINGNESS	Are you willing to relocate for this job?
+SALARY_EXPECTATION	¿Cuál es tu pretensión o expectativa salarial?
+SALARY_EXPECTATION	Salario mensual que esperas recibir
+SALARY_EXPECTATION	What are your salary expectations?
+COUNTRY_OF_RESIDENCE	¿En qué país vives actualmente?
+COUNTRY_OF_RESIDENCE	País de residencia del candidato
+COUNTRY_OF_RESIDENCE	Which country do you currently live in?
+WORK_AUTHORIZATION	¿Tienes permiso o autorización legal para trabajar en este país?
+WORK_AUTHORIZATION	Permiso de trabajo, visa o documentos para trabajar legalmente
+WORK_AUTHORIZATION	Are you legally authorized to work in this country?

@@ -15,17 +15,19 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQue
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsService;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpService;
+import com.usac.jobseeker.ats.domain.model.AnswerFile;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.ChangeInitiator;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.audit.AuditEntry;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.FileType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -49,6 +51,8 @@ class FollowUpUseCasesTest {
   private final UUID job = UUID.randomUUID();
   private final InMemoryApplications applications = new InMemoryApplications();
   private final Store store = new Store();
+  private final com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles files =
+      new com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles();
   private final List<String> notices = new ArrayList<>();
   private final List<AuditEntry> audit = new ArrayList<>();
   private final List<String> metrics = new ArrayList<>();
@@ -83,6 +87,7 @@ class FollowUpUseCasesTest {
   private final AnswerFollowUpService answer =
       new AnswerFollowUpService(
           store,
+          files,
           applications,
           (who, type) -> notices.add(type + ":" + who.value()),
           (useCase, outcome) -> metrics.add(outcome),
@@ -97,6 +102,7 @@ class FollowUpUseCasesTest {
                   : Optional.empty(),
           applications,
           store,
+          files,
           (useCase, outcome) -> metrics.add(outcome));
 
   private Application applied() {
@@ -117,8 +123,7 @@ class FollowUpUseCasesTest {
             who,
             application.id().value(),
             List.of(
-                new FollowUpRequest.ItemDraft(
-                    "¿Disponible?", FollowUpQuestionType.YES_NO, true, null))));
+                new FollowUpRequest.ItemDraft("¿Disponible?", QuestionType.YES_NO, true, null))));
   }
 
   @Test
@@ -172,6 +177,55 @@ class FollowUpUseCasesTest {
     assertThat(notices).containsExactly("FOLLOW_UP_ANSWERED:" + recruiter.value());
     var command = new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of("false")));
     assertThatThrownBy(() -> answer.execute(command)).isInstanceOf(InvalidStateException.class);
+  }
+
+  // BR-APPQ-01: la respuesta de archivo es el identificador de lo que subió el candidato; queda
+  // vinculada a la postulación y solo el candidato puede usar su propio archivo.
+  @Test
+  void aFileAnswerBindsTheUploadAndIsShownWithItsNameButNeverItsKey() {
+    Application application = applied();
+    UUID id =
+        request.execute(
+            new RequestFollowUpCommand(
+                recruiter,
+                application.id().value(),
+                List.of(
+                    new FollowUpRequest.ItemDraft(
+                        "Adjunta tu certificado", QuestionType.FILE_UPLOAD, true, null))));
+    AnswerFile mine = file(candidate);
+    AnswerFile theirs = file(stranger);
+    var wrong =
+        new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of(theirs.id().toString())));
+    assertThatThrownBy(() -> answer.execute(wrong)).isInstanceOf(ValidationFailedException.class);
+    assertThat(store.rows.get(id).status()).isEqualTo(FollowUpRequest.Status.PENDING);
+
+    answer.execute(
+        new AnswerFollowUpCommand(candidate, id, Map.of(0, List.of(mine.id().toString()))));
+
+    assertThat(files.rows.get(mine.id()).application()).isEqualTo(application.id());
+    FollowUpView.Item shown =
+        list.execute(new ListFollowUpsQuery(recruiter, application.id().value()))
+            .get(0)
+            .items()
+            .get(0);
+    assertThat(shown.answer()).containsExactly(mine.id().toString());
+    assertThat(shown.file().name()).isEqualTo("certificado.pdf");
+    assertThat(shown.file().erased()).isFalse();
+  }
+
+  private AnswerFile file(AccountId owner) {
+    return files.put(
+        new AnswerFile(
+            UUID.randomUUID(),
+            owner,
+            "answer/" + UUID.randomUUID(),
+            "certificado.pdf",
+            FileType.PDF,
+            2048,
+            "b".repeat(64),
+            NOW,
+            null,
+            false));
   }
 
   @Test

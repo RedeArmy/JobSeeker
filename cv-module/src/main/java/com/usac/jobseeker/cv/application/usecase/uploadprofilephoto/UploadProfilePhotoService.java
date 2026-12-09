@@ -2,13 +2,12 @@ package com.usac.jobseeker.cv.application.usecase.uploadprofilephoto;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.storage.FileIntake;
 import com.usac.jobseeker.common.application.storage.FilePurpose;
-import com.usac.jobseeker.common.application.storage.MalwareScanPort.ScanVerdict;
 import com.usac.jobseeker.common.application.storage.StoredObjectKey;
 import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.FileRejectedException.Reason;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
-import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.rules.FileContentRules;
 import com.usac.jobseeker.common.domain.rules.FileType;
 import com.usac.jobseeker.cv.application.support.FileDeletionRequests;
@@ -44,6 +43,7 @@ public class UploadProfilePhotoService implements UploadProfilePhotoUseCase {
   private final ProfilePhotoPolicy policy;
   private final DomainEventPublisherPort events;
   private final UseCaseMetricsPort metrics;
+  private final FileIntake intake;
   private final Stamp stamp;
 
   public UploadProfilePhotoService(
@@ -56,6 +56,7 @@ public class UploadProfilePhotoService implements UploadProfilePhotoUseCase {
     this.policy = Objects.requireNonNull(policy, "policy");
     this.events = Objects.requireNonNull(events, "events");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.intake = new FileIntake(sources.storage(), sources.scanner(), metrics, USE_CASE);
     this.stamp = Objects.requireNonNull(stamp, "stamp");
   }
 
@@ -73,22 +74,31 @@ public class UploadProfilePhotoService implements UploadProfilePhotoUseCase {
     }
     byte[] content = command.content();
     if (content.length > policy.maxBytes()) {
-      throw rejected(Reason.TOO_LARGE, "too_large");
+      throw intake.rejected(Reason.TOO_LARGE, "too_large");
     }
     FileType type =
         FileContentRules.detect(content)
             .filter(ACCEPTED::contains)
-            .orElseThrow(() -> rejected(Reason.UNSUPPORTED_TYPE, "unsupported_type"));
-    scan(content);
+            .orElseThrow(() -> intake.rejected(Reason.UNSUPPORTED_TYPE, "unsupported_type"));
+    intake.scan(
+        content,
+        signature ->
+            LOG.warn(
+                "event=profile_photo_rejected outcome=malware signature={} Se rechazó una foto con malware",
+                signature));
     ProcessedPhoto processed = process(content, type);
-    StoredObjectKey key = put(processed);
+    StoredObjectKey key = intake.put(FilePurpose.PHOTO, processed.content(), processed.type());
     try {
       sources.transactions().executeWithoutResult(status -> replace(command, key, processed));
       metrics.count(USE_CASE, "uploaded");
       LOG.info("event=profile_photo_uploaded Foto de perfil guardada");
       return new ProfilePhotoView(processed.type().name(), tagOf(key.value()));
     } catch (RuntimeException e) {
-      discard(key);
+      intake.discard(
+          key,
+          () ->
+              LOG.warn(
+                  "event=profile_photo_orphan_object No se pudo borrar un objeto de un alta fallida"));
       throw e;
     }
   }
@@ -117,21 +127,6 @@ public class UploadProfilePhotoService implements UploadProfilePhotoUseCase {
     return key.substring(key.length() - 12);
   }
 
-  private void scan(byte[] content) {
-    try {
-      if (sources.scanner().scan(content) instanceof ScanVerdict.Infected(String signature)) {
-        LOG.warn(
-            "event=profile_photo_rejected outcome=malware signature={} Se rechazó una foto con"
-                + " malware",
-            signature);
-        throw rejected(Reason.MALWARE_DETECTED, "malware");
-      }
-    } catch (UpstreamUnavailableException e) {
-      metrics.count(USE_CASE, "unavailable");
-      throw e;
-    }
-  }
-
   private ProcessedPhoto process(byte[] content, FileType type) {
     try {
       return sources.processor().process(content, type);
@@ -139,28 +134,5 @@ public class UploadProfilePhotoService implements UploadProfilePhotoUseCase {
       metrics.count(USE_CASE, "unreadable_image");
       throw e;
     }
-  }
-
-  private StoredObjectKey put(ProcessedPhoto photo) {
-    try {
-      return sources.storage().put(FilePurpose.PHOTO, photo.content(), photo.type());
-    } catch (UpstreamUnavailableException e) {
-      metrics.count(USE_CASE, "unavailable");
-      throw e;
-    }
-  }
-
-  // Best effort: si falla, el objeto queda huérfano hasta la reconciliación periódica (TD-041).
-  private void discard(StoredObjectKey key) {
-    try {
-      sources.storage().delete(key);
-    } catch (UpstreamUnavailableException _) {
-      LOG.warn("event=profile_photo_orphan_object No se pudo borrar un objeto de un alta fallida");
-    }
-  }
-
-  private FileRejectedException rejected(Reason reason, String outcome) {
-    metrics.count(USE_CASE, outcome);
-    return new FileRejectedException(reason);
   }
 }

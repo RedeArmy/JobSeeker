@@ -14,12 +14,18 @@
     <dl th:unless="${f.pending()}">
       <th:block th:each="q : ${f.items()}">
         <dt th:text="${q.prompt()}">¿Pregunta?</dt>
-        <dd th:text="${q.answer().isEmpty() ? '—' : (q.type() == 'YES_NO' ? (q.answer()[0] == 'true' ? 'Sí' : 'No') : #strings.listJoin(q.answer(), ', '))}">—</dd>
+        <dd th:if="${q.file() == null}" th:text="${q.answer().isEmpty() ? '—' : (q.type() == 'YES_NO' ? (q.answer()[0] == 'true' ? 'Sí' : 'No') : #strings.listJoin(q.answer(), ', '))}">—</dd>
+        <dd th:if="${q.file() != null}">
+          <span th:text="${q.file().erased() ? 'Archivo eliminado' : q.file().name()}">carta.pdf</span>
+          <a th:if="${!q.file().erased()}"
+             th:href="@{/app/applications/{id}/answer-files/{f}/download(id=${applicationId},f=${q.file().id()})}">Descargar</a>
+        </dd>
       </th:block>
     </dl>
 
     <form th:if="${f.pending()}"
           th:attr="hx-post=@{/app/applications/{id}/follow-ups/{f}/answers(id=${applicationId},f=${f.id()})}"
+          hx-encoding="multipart/form-data"
           hx-target="#follow-ups" hx-swap="outerHTML">
       <fieldset th:each="q : ${f.items()}">
         <legend><span th:text="${q.prompt()}">¿Pregunta?</span>
@@ -29,19 +35,24 @@
           <textarea id="answer-text" th:id="|answer-${f.id()}-${q.position()}|" th:name="|answer-${q.position()}|" maxlength="2000"></textarea>
         </th:block>
         <th:block th:if="${q.type() == 'YES_NO'}">
-          <label><input type="radio" th:name="|answer-${q.position()}|" value="true"/> Sí</label>
-          <label><input type="radio" th:name="|answer-${q.position()}|" value="false"/> No</label>
+          <label for="yes" th:for="|answer-${f.id()}-${q.position()}-yes|"><input type="radio" id="yes" th:id="|answer-${f.id()}-${q.position()}-yes|" th:name="|answer-${q.position()}|" value="true"/> Sí</label>
+          <label for="no" th:for="|answer-${f.id()}-${q.position()}-no|"><input type="radio" id="no" th:id="|answer-${f.id()}-${q.position()}-no|" th:name="|answer-${q.position()}|" value="false"/> No</label>
         </th:block>
         <th:block th:if="${q.type() == 'NUMBER'}">
           <label for="answer-number" th:for="|answer-${f.id()}-${q.position()}|">Tu respuesta</label>
           <input id="answer-number" th:id="|answer-${f.id()}-${q.position()}|" type="number" step="any" th:name="|answer-${q.position()}|"/>
         </th:block>
         <th:block th:if="${q.type() == 'SINGLE_CHOICE'}">
-          <label th:each="o : ${q.options()}"><input type="radio" th:name="|answer-${q.position()}|" th:value="${o}"/>
+          <label th:each="o, on : ${q.options()}" for="option-single" th:for="|answer-${f.id()}-${q.position()}-${on.index}|"><input type="radio" id="option-single" th:id="|answer-${f.id()}-${q.position()}-${on.index}|" th:name="|answer-${q.position()}|" th:value="${o}"/>
             <span th:text="${o}">opción</span></label>
         </th:block>
+        <th:block th:if="${q.type() == 'FILE_UPLOAD'}">
+          <label for="file" th:for="|file-${f.id()}-${q.position()}|">Tu archivo (PDF, DOCX, PNG o JPEG, hasta 5 MB)</label>
+          <input type="file" id="file" th:id="|file-${f.id()}-${q.position()}|" th:name="|file-${q.position()}|"
+                 accept=".pdf,.docx,.png,.jpg,.jpeg"/>
+        </th:block>
         <th:block th:if="${q.type() == 'MULTIPLE_CHOICE'}">
-          <label th:each="o : ${q.options()}"><input type="checkbox" th:name="|answer-${q.position()}|" th:value="${o}"/>
+          <label th:each="o, on : ${q.options()}" for="option-multiple" th:for="|answer-${f.id()}-${q.position()}-${on.index}|"><input type="checkbox" id="option-multiple" th:id="|answer-${f.id()}-${q.position()}-${on.index}|" th:name="|answer-${q.position()}|" th:value="${o}"/>
             <span th:text="${o}">opción</span></label>
         </th:block>
       </fieldset>

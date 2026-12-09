@@ -12,7 +12,9 @@
       <span th:if="${!f.answeredOn().isEmpty()}" th:text="|· respondida el ${f.answeredOn()}|">· respondida</span></p>
     <dl>
       <th:block th:each="l : ${f.lines()}">
-        <dt th:text="${l.prompt()}">¿Pregunta?</dt><dd th:text="${l.answer()}">—</dd>
+        <dt th:text="${l.prompt()}">¿Pregunta?</dt><dd><span th:text="${l.answer()}">—</span>
+          <a th:if="${l.file() != null}"
+             th:href="@{/app/applications/{id}/answer-files/{f}/download(id=${applicationId},f=${l.file()})}">Descargar</a></dd>
       </th:block>
     </dl>
   </article>

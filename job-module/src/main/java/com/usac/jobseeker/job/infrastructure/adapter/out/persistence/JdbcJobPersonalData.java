@@ -23,7 +23,11 @@ public class JdbcJobPersonalData implements PersonalDataPort {
           + " where job_posting_id = p.id) r) as requirements,"
           + " (select coalesce(json_agg(e order by e.position), '[]'::json) from (select"
           + " rule_type, criteria, hide_if_not_eligible, active, position from eligibility_rules"
-          + " where job_posting_id = p.id) e) as eligibility_rules"
+          + " where job_posting_id = p.id) e) as eligibility_rules,"
+          + " (select coalesce(json_agg(q order by q.position), '[]'::json) from (select"
+          + " question_type, prompt, required, options, profile_field, field_parameter,"
+          + " mapping_source, position from application_questions"
+          + " where job_posting_id = p.id) q) as application_questions"
           + " from job_postings p where p.recruiter_account_id = :account order by p.created_at) t";
 
   private static final String TRANSFERS =
@@ -41,6 +45,13 @@ public class JdbcJobPersonalData implements PersonalDataPort {
           + " where candidate_account_id = :account or invited_by_account_id = :account"
           + " order by created_at) t";
 
+  // Las preguntas que guardó la cuenta (BR-APPQ-12): las personales y las que dejó en una empresa.
+  private static final String SAVED_QUESTIONS =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select id, company_id is not null as"
+          + " in_company, question_type, prompt, required, options, profile_field,"
+          + " field_parameter, created_at, updated_at from saved_questions"
+          + " where owner_account_id = :account order by created_at, id) t";
+
   private final JdbcClient jdbc;
 
   public JdbcJobPersonalData(JdbcClient jdbc) {
@@ -53,6 +64,7 @@ public class JdbcJobPersonalData implements PersonalDataPort {
     sections.put("jobPostings", json(POSTINGS, account));
     sections.put("jobPostingTransfers", json(TRANSFERS, account));
     sections.put("eligibilityInvitations", json(INVITATIONS, account));
+    sections.put("savedQuestions", json(SAVED_QUESTIONS, account));
     return sections;
   }
 

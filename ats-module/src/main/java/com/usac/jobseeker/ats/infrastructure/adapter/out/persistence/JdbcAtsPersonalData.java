@@ -41,6 +41,20 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
           + " from application_follow_up_requests r join applications a on a.id = r.application_id"
           + " where a.candidate_account_id = :account order by r.created_at) t";
 
+  // Lo que respondió en el formulario al postular (BR-APPQ-13), con la pregunta y su origen.
+  private static final String ANSWERS =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select w.application_id, w.position,"
+          + " w.question_prompt, w.answer_value, w.source, w.answered_at from application_answers w"
+          + " join applications a on a.id = w.application_id where a.candidate_account_id = :account"
+          + " order by a.applied_at, w.application_id, w.position) t";
+
+  // Los archivos que subió para responder (BR-APPQ-01): nombre, tipo y tamaño, nunca su contenido
+  // ni la clave del almacén.
+  private static final String ANSWER_FILES =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select id, display_name, file_type,"
+          + " size_bytes, uploaded_at, application_id, erased_at is not null as erased"
+          + " from answer_files where owner_account_id = :account order by uploaded_at) t";
+
   private final JdbcClient jdbc;
 
   public JdbcAtsPersonalData(JdbcClient jdbc) {
@@ -53,6 +67,8 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
     sections.put("applications", json(APPLICATIONS, account));
     sections.put("invitations", json(INVITATIONS, account));
     sections.put("followUps", json(FOLLOW_UPS, account));
+    sections.put("answers", json(ANSWERS, account));
+    sections.put("answerFiles", json(ANSWER_FILES, account));
     return sections;
   }
 

@@ -7,8 +7,8 @@ import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQue
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.requestfollowup.RequestFollowUpUseCase;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
@@ -55,7 +55,7 @@ public class FollowUpController {
   /** Una pregunta: las de opción llevan sus opciones. */
   @Schema(name = "FollowUpQuestion")
   public record Question(
-      String prompt, FollowUpQuestionType type, Boolean required, List<String> options) {}
+      String prompt, QuestionType type, Boolean required, List<String> options) {}
 
   @Schema(name = "FollowUpRequestBody")
   public record NewFollowUp(List<Question> items) {}
@@ -75,8 +75,8 @@ public class FollowUpController {
   @Operation(
       summary = "Pedir información adicional al candidato",
       description =
-          "De 1 a 10 preguntas de texto, sí/no, número u opción (la carga de archivo llega con su"
-              + " almacén). Solo sobre una postulación en curso de una vacante mía, y a lo sumo 3"
+          "De 1 a 10 preguntas de texto, sí/no, número, opción o carga de archivo (el candidato"
+              + " sube el archivo y responde con su `id`). Solo sobre una postulación en curso de una vacante mía, y a lo sumo 3"
               + " pendientes a la vez. El candidato recibe un aviso; no responder nunca bloquea el"
               + " proceso (BR-FUP-05).",
       security = @SecurityRequirement(name = "bearer"))

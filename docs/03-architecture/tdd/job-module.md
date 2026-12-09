@@ -4,9 +4,9 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.5 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5; Ola 2: reglas de elegibilidad, §10.6, e invitación directa, §10.7; enlace de requisitos a la taxonomía, §10.8) |
+| **Versión** | 1.6 (diseño de las preguntas de postulación y sus bolsas, §10.9); 1.5 (Ola 1 construida: sub-pasos 1 a 6, §10.1, las pantallas de vacantes, §10.3 y §10.4, y la búsqueda, §10.5; Ola 2: reglas de elegibilidad, §10.6, e invitación directa, §10.7; enlace de requisitos a la taxonomía, §10.8) |
 | **Fecha** | 23-nov-2026 |
-| **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 09, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
+| **Documentos relacionados** | ADR-0007 (modelo genérico `ruleType`/`criteria`), ADR-0016 (bandeja de salida), ADR-0027 (migraciones), `domain-model.md` §4.1, `data-model.md` §4.6, §4.11 y §4.13 a §4.15, `tdd/cv-module.md` §7 y §3.1, BR-JOB-01 a 21, BR-ELIG-01 a 13, BR-APPQ-01 a 14, BR-FUP-01 a 05, BR-VIS-07 y 08, BR-MATCH-08 |
 
 ---
 
@@ -99,7 +99,7 @@ Carpetas de `job-module/src/main/java/com/usac/jobseeker/job/application/usecase
 | `listjobinvitations` | **Construido (§10.7).** Las invitaciones vigentes de una vacante propia, por perfil opaco | — |
 | `listmyeligibilityinvitations` | **Construido (§10.7).** Las vacantes publicadas a las que el candidato fue invitado (BR-VIS-08) | — |
 | `checkcandidateseligibility` | **Construido (§10.7).** Qué reglas incumple cada uno de varios candidatos, para el dueño (BR-ELIG-12) | — |
-| `manageapplicationquestions` | Configura las preguntas y su vínculo manual a un campo del perfil | — |
+| `manageapplicationquestions` | Configura las preguntas y su vínculo manual a un campo del perfil; diseñado en §10.9 junto a las bolsas de preguntas (BR-APPQ-10 a 14) | — |
 | `suggestquestionlink` | Sugiere el vínculo por similitud de embeddings (BR-APPQ-04); **nunca** lo aplica: lo confirma el reclutador | — |
 
 Las solicitudes de información adicional (BR-FUP) viven en `ats`, no aquí: son sobre una **postulación**, no sobre una vacante.
@@ -309,6 +309,140 @@ El diseño completo está en `tdd/cv-module.md` §10.9; aquí, lo que toca a `jo
 - El adaptador es `out/cv/CvSkillLinks` (un componente, como `CvCandidateFacts`, porque solo un adaptador puede tocar otro módulo) y traduce el enlace de `cv` a `RequirementSkillLink`, propio de `job`. Solo los requisitos de tipo habilidad se mandan a enlazar.
 - Un consumidor de `skills.taxonomy_imported` re-enlaza los requisitos por lotes de 500 (`jobseeker.job.taxonomy.relink-batch-size`) con `relinkjobrequirements`, por clave e idempotente. **No** emite eventos de vacante: el puntaje aún compara por texto (TD-038) y re-enlazar no debe recalcular nada.
 - La búsqueda de vacantes (§10.5) y la elegibilidad no usan el enlace.
+
+### 10.9 Preguntas de postulación y sus bolsas (diseño, 08-dic-2026, Ola 2)
+
+**Diseño, no construido.** Cubre BR-APPQ-01 a 14. El responsable decidió el 08-dic-2026 que, además de las preguntas que escribe el reclutador, el sistema ofrece una **bolsa de preguntas estándar** (semilla más operadores, BR-APPQ-10), que añadir una pregunta de una bolsa la **copia** a la vacante (BR-APPQ-11) y que las preguntas guardadas viven en la **bolsa de la empresa** o, sin empresa, en una **bolsa personal** (BR-APPQ-12). La parte de `ats` y `tracker` (formulario, envío, pipeline) está en `tdd/ats-tracker-modules.md` §10.6.
+
+**Dominio (`job`).**
+
+- `ApplicationQuestion`, hija de `JobPosting` como `EligibilityRule`: tipo, texto (hasta 500 caracteres), obligatoria, opciones, vínculo opcional a un campo del perfil (`ProfileField` + parámetro) con su origen (`MANUAL` o `AI_SUGGESTED_ACCEPTED`), y de dónde se copió (`STANDARD` o `SAVED` con el id; nulo si la escribió en la vacante). Límites: hasta 20 por vacante; las de opción llevan de 2 a 10 opciones distintas; los mismos que los follow-ups (`tdd/ats-tracker-modules.md` §10.5), así que el validador de tipos y opciones es uno solo.
+- `ApplicationQuestions.of` valida el conjunto y se reemplaza entero con la versión de la vacante (*compare-and-set*, como las reglas de §10.6). Se puede cambiar en `DRAFT`, `PUBLISHED` y `CLOSED` (BR-APPQ-01); en `ARCHIVED`, `409 INVALID_STATE`.
+- **El vínculo fija el formato** (BR-APPQ-14). Una pregunta vinculada no guarda opciones propias: las toma del catálogo del campo, así que nunca hay una opción que el perfil no pueda tener.
+
+| `ProfileField` | Parámetro | Formato | Valor prellenado (de `cv`, vía `CandidateFactsPort`) |
+|---|---|---|---|
+| `YEARS_OF_EXPERIENCE` | — | número | los años de §10.6 (unión de periodos) |
+| `SKILL` | el nombre de la habilidad | sí/no | sí si la declaró (misma clave `SkillNames.key` que `matching`) |
+| `LANGUAGE_PROFICIENCY` | código de idioma | opción (MCER y `NATIVE`) | su nivel en ese idioma |
+| `ACADEMIC_LEVEL` | — | opción (catálogo de niveles) | el más alto **terminado**, como §10.6 |
+| `DESIRED_MODALITY` | — | opción múltiple (`REMOTE`, `HYBRID`, `ONSITE`) | la que declaró |
+| `PREFERRED_WORK_SCHEDULE` | — | opción | la que declaró |
+| `RELOCATION_WILLINGNESS` | — | sí/no | su respuesta (`false` si no la declaró, como §10.6) |
+| `SALARY_EXPECTATION` | — | número, en la moneda y el periodo de la vacante | su mínimo **solo si** está en la misma moneda y periodo (BR-MATCH-10); si no, se pregunta |
+| `COUNTRY_OF_RESIDENCE` | — | opción (catálogo de países) | su país |
+| `WORK_AUTHORIZATION` | código de país | sí/no | sí si declaró autorización en ese país |
+
+Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prellenado es una función pura (`AnswerPrefiller`, `domain.service`) para que el formulario y el envío den siempre el mismo valor.
+
+**La bolsa estándar (BR-APPQ-10).**
+
+- Tabla `standard_questions`: `key` estable, categoría, tipo, texto, opciones, campo vinculado (sin parámetro: el reclutador lo completa al copiarla, por ejemplo el idioma), `active`, `origin` (`SEED` u `OPERATOR`) y `version`.
+- **Semilla por migración.** Cada versión de la semilla es una migración de `job` con `insert … on conflict (key) do nothing`: una semilla nueva añade preguntas, nunca pisa una que un operador editó. Contenido inicial (unas 12): años de experiencia, expectativa salarial, modalidad, jornada, reubicación, nivel académico, país, autorización de trabajo e idioma (vinculadas), y fecha posible de inicio, motivación y enlace a portafolio (sin vínculo).
+- **Operadores.** `managestandardquestions` crea, edita y retira (`active = false`; nunca se borra, porque las copias recuerdan su origen). Cada cambio va a la auditoría (`STANDARD_QUESTION_CREATED`/`UPDATED`/`RETIRED`, sin el texto, BR-DATA-01) y lleva *compare-and-set* por `version`. Pantalla `/app/operator/standard-questions`, con la misma comprobación de operador que `/app/operator/recruiters`.
+- Los reclutadores solo leen las activas (`liststandardquestions`).
+
+**Las preguntas guardadas (BR-APPQ-12).**
+
+- Tabla `saved_questions`: los mismos campos que una pregunta de vacante, más `company_id` (nulo en la bolsa personal), `owner_account_id` (quien la guardó, o el dueño de la bolsa personal) y `version`.
+- **Quién ve cuál.** Un reclutador ve su bolsa personal si no tiene empresa activa, o la de su empresa activa si la tiene. La empresa la da `SuccessionPort.plan(...).companyId()`, como en `getrecontactscope`. Todo miembro activo usa, edita y retira las de su empresa: ADR-0024 no tiene roles. La auditoría guarda quién lo hizo (`SAVED_QUESTION_…`).
+- **Al unirse a una empresa** las personales pasan a la empresa. `auth` no emite hoy un evento al aprobar una pertenencia: se añade `company.member_joined` (cuenta y empresa, sin datos personales) a `reviewcompanymembership`. Un consumidor de `job` (`movesavedquestionstocompany`) pone el `company_id`; es idempotente porque solo toca las que siguen sin empresa.
+- **Al dejarla** (`company.member_left`, que ya existe) no se mueve nada: las de la empresa se quedan en ella y el reclutador deja de verlas.
+- **Al anonimizar una cuenta** se borran sus preguntas personales. El texto es suyo y puede tener datos; las de la empresa se conservan, porque son de la empresa.
+- Hasta 200 por bolsa (`jobseeker.job.questions.saved-limit`).
+
+**Casos de uso.** `manageapplicationquestions` (reemplaza el conjunto, con la versión), `getapplicationquestions` (para el dueño, con la versión), `liststandardquestions`, `managestandardquestions` (operador), `listsavedquestions`, `managesavedquestions`, `movesavedquestionstocompany` (consumidor), `suggestquestionlink` y, para `ats` y `tracker`, `prefillapplicationform`. Este último devuelve las preguntas de una vacante publicada con el valor prellenado para un candidato y una **huella del formulario**: un *hash* de las preguntas, que el envío debe repetir (BR-APPQ-13). Copiar de una bolsa no es un caso de uso aparte: la pantalla lee la bolsa y manda la copia dentro del conjunto, con su origen. `job` comprueba que ese origen existe y es visible para quien guarda.
+
+**La sugerencia del vínculo (BR-APPQ-04).**
+
+- `job` no puede depender de `matching` (ciclo, §10.7). Por eso define `QuestionFieldSuggestionPort` y lo implementa `matching`, como `JobSemanticRankingPort` (§10.5). `matching` ya tiene el cliente de Ollama, el modelo de ADR-0018 y su versión.
+- Cómo funciona: se calcula el vector del texto de la pregunta y se compara con los de una descripción fija de cada campo. Las descripciones van en español y en inglés, en un recurso versionado; sus vectores se calculan una vez por modelo y se guardan en memoria. Se devuelven hasta 3 campos por encima de `jobseeker.matching.question-link.min-similarity`.
+- Ese umbral es **provisional por modelo**, como los de experiencia (§15 de `tdd/matching-module.md`). Al construirlo se registra como deuda calibrarlo con un conjunto etiquetado de preguntas.
+- **Nunca se aplica sola.** El reclutador la acepta y entonces el origen queda `AI_SUGGESTED_ACCEPTED`. Sin Ollama o con error, no hay sugerencia y la pantalla lo dice; nunca bloquea guardar.
+- Solo se sugiere para preguntas **sin vínculo**, sea cual sea su tipo. Aceptar cambia el tipo al del campo (BR-APPQ-14). La pregunta es texto del reclutador, no del candidato, así que no se pasa por la redacción de datos personales de ADR-0017.
+
+**Bandera.** `application-questions` (ADR-0033, nace `OFF`) controla **configurar**: las pantallas y la API de escritura del reclutador y de los operadores. El formulario del candidato siempre respeta las preguntas que ya tenga una vacante, así que apagarla no rompe procesos en curso.
+
+**API.**
+
+| Método y ruta | Caso de uso |
+|---|---|
+| `GET`/`PUT /api/v1/job/postings/{id}/questions` | `getapplicationquestions`, `manageapplicationquestions` |
+| `GET /api/v1/job/standard-questions` | `liststandardquestions` |
+| `GET`/`POST /api/v1/job/saved-questions`, `PUT`/`DELETE …/{id}` | `listsavedquestions`, `managesavedquestions` |
+| `POST /api/v1/job/question-link-suggestions` `{prompt}` | `suggestquestionlink` (política de escritura, porque llama al modelo) |
+| `GET`/`POST /api/v1/admin/standard-questions`, `PUT …/{id}`, `POST …/{id}/retirement` | `managestandardquestions` (operador) |
+
+**Pantallas.** Una sección «Preguntas de postulación» en `/app/jobs/{id}/manage`, con un formulario por tipo, como las reglas, y sin JavaScript propio. Ofrece tres acciones: «Añadir de la bolsa» (estándar y guardadas, por categoría), «Guardar en la bolsa» sobre una pregunta de la vacante y «Sugerir vínculo» sobre una pregunta sin vínculo. El formulario del candidato y las respuestas en el pipeline son de `ats` y `tracker`.
+
+**Orden de entrega.**
+
+| Sub-paso | Entrega |
+|---|---|
+| 1 | ✅ Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera (08-dic-2026, ver abajo) |
+| 2 | ✅ Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador (08-dic-2026, ver abajo) |
+| 3 | ✅ Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor (08-dic-2026, ver abajo) |
+| 4 | ✅ `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6; 08-dic-2026, ver abajo) |
+| 5 | ✅ La sugerencia del vínculo (`matching` implementa el puerto; 08-dic-2026, ver abajo) |
+| 6 | ✅ Carga de archivo para preguntas y follow-ups (ADR-0021; 09-dic-2026, ver abajo) |
+
+**Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
+
+- **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto. (Llegaron con el sub-paso 2.)
+- **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común. **Resuelto en el sub-paso 4:** lo común era el normalizador de **respuestas** (`AnswerValues` en `ats`); la validación de las preguntas sigue siendo de cada módulo.
+- **`mapping_source` es nulo sin vínculo.** `data-model.md` lo pedía `NOT NULL DEFAULT 'MANUAL'`, pero un origen sin vínculo no significa nada; `ck_aq_link` exige que vayan juntos.
+- **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` entró en el `CHECK` con el sub-paso 6.
+- **El tipo de una vinculada se puede omitir.** Lo pone el campo; uno distinto es `400 TYPE_NOT_FOR_FIELD`. También son `400` la misma pregunta dos veces y dos preguntas por el mismo dato del perfil (`DUPLICATE`).
+- **La bandera.** Con ella apagada para la cuenta, `PUT` es `404` y la pantalla muestra las preguntas sin poder cambiarlas. `GET` dice si se pueden cambiar (`configurable`).
+- **Pantalla.** La sección está en `/app/jobs/{id}/manage`, con dos formularios: «Pregunta propia» (una opción por línea) y «Pregunta que se prellena desde el perfil». Cada pregunta tiene «Subir» y «Quitar». Las rutas son `POST /app/jobs/{id}/questions`, `PUT …/{posición}/up` y `DELETE …/{posición}`. El armado de la pantalla pasó a `ManagePage`, que comparten el controlador de gestión y el de preguntas, para que cada cambio repinte la pantalla entera con la versión nueva.
+
+**Sub-paso 2, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Semilla de 13 preguntas**, en la misma migración que crea la tabla: las 12 del diseño más «¿Has trabajado con la habilidad que pide la vacante?» (`SKILL`). Ninguna pregunta sobre edad, género ni categorías protegidas. Una prueba contra Postgres comprueba que cada pregunta de la semilla pasa las mismas reglas que una de operador.
+- **La misma migración añade el origen** a `application_questions`. El origen de la fila de la bolsa es `source` (`SEED`/`OPERATOR`), no `origin`, para no confundirlo con el de una copia.
+- **El origen se comprueba al guardar el conjunto.** Un `originId` `STANDARD` tiene que existir en la bolsa, activo o retirado: una copia antigua se reenvía con todo el conjunto. Uno que no existe, o uno `SAVED` (hasta el sub-paso 3), es `400 UNKNOWN` en `questions[i].originId`.
+- **Retirar se puede deshacer.** Además de retirar (`POST …/{id}/retirement`) hay devolver a la bolsa (`POST …/{id}/restoration`, auditado como `STANDARD_QUESTION_RESTORED`): un operador que se equivoca no tiene otra salida, porque nunca se borra.
+- **La bandera también controla a los operadores.** Sin ella, los operadores ven la bolsa (`GET /api/v1/admin/standard-questions` responde `configurable: false`) pero escribir es `404`. Leer la bolsa del reclutador no depende de la bandera; copiar sí, porque es guardar el conjunto.
+- **Pantallas.** En `/app/jobs/{id}/manage`, «Añadir de la bolsa» ofrece las activas agrupadas por categoría (`POST /app/jobs/{id}/questions/standard`, con si es obligatoria y el parámetro del campo); cada copia se marca «de la bolsa». `/app/operator/standard-questions` (enlazada desde el inicio del operador) añade, corrige, retira y devuelve, con formularios clásicos y redirección; en su formulario, elegir un dato del perfil ignora el selector de tipo (BR-APPQ-14).
+- **Exportación de datos.** `standard_questions` queda excluida: es contenido de la plataforma, y quién la cambió está en la auditoría.
+
+**Sub-paso 3, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Una guardada es la pregunta completa.** Lleva si es obligatoria y el parámetro del campo, y se copia tal como se guardó; solo la estándar pide esos dos datos al copiarla. No guarda origen: guardar una copia de la bolsa estándar crea una pregunta nueva.
+- **Quitar una guardada la borra.** No hay `active` como en la estándar: son datos del reclutador o de su empresa, y las copias no dependen de ellas.
+- **Las copias que la vacante ya tenía se aceptan siempre.** `QuestionOrigins` compara con las preguntas guardadas en la vacante: una copia que ya estaba se conserva aunque su pregunta se haya retirado, borrado o ya no sea visible (por ejemplo, tras dejar la empresa). Solo una copia **nueva** tiene que venir de una estándar que exista o de una guardada de la bolsa visible; si no, `400 UNKNOWN`.
+- **El máximo por bolsa** (`jobseeker.job.questions.saved-limit`, 200) se comprueba en la misma sentencia que inserta. Dos guardados a la vez pueden pasarlo por uno: es una defensa contra el abuso, no una regla de negocio. Mover a la empresa no lo aplica; una bolsa que lo supera solo deja de admitir nuevas.
+- **Los eventos.** `auth` publica `company.member_joined` al aprobar una pertenencia, en la misma transacción. En `job`, el consumidor `job-saved-questions` llama a `movesavedquestionstocompany` y, con `account.anonymized`, a `erasepersonalsavedquestions` (caso de uso nuevo, no nombrado arriba). Los dos son idempotentes.
+- **Exportación de datos.** La sección `savedQuestions` lleva lo que guardó la cuenta, personal o de empresa, sin el identificador de la empresa.
+- **API.** `PUT`/`DELETE` llevan la versión vista (`DELETE …/{id}?version=`); las de otra bolsa son `404`.
+- **Pantalla.** En `/app/jobs/{id}/manage`, cada pregunta tiene «Guardar en la bolsa» (`POST /app/jobs/{id}/questions/{posición}/saved`, no cambia la vacante). «Añadir de una bolsa» ofrece primero las guardadas y después la estándar, en un solo selector (`choice` con `saved:` o `standard:`). Una lista plegable muestra las guardadas con «Quitar de la bolsa» (`DELETE /app/jobs/{id}/saved-questions/{id}`). Corregir una guardada solo se puede por la API.
+
+**Sub-paso 4, construido (08-dic-2026).** La parte de `job`:
+
+- **Prellenado.** `AnswerPrefiller` sigue la tabla de arriba. `CandidateFacts` ganó las habilidades declaradas, con la clave de `SkillNames`. Una habilidad no declarada **no** se prellena con «no», porque no declararla no dice que no se tenga: se pregunta. La autorización de trabajo sí da «no», como la regla de elegibilidad. Los años salen con un decimal.
+- **Opciones de una vinculada.** `ProfileField.catalog()` da los mismos códigos que guarda el perfil. Los países son los ISO 3166 de la JVM.
+- **La huella** (`FormFingerprint`) es un SHA-256 del tipo, el texto, si es obligatoria, las opciones, el campo y su parámetro de cada pregunta, en orden. No incluye el origen ni los identificadores: guardar el mismo conjunto otra vez no invalida un formulario abierto.
+- **`prefillapplicationform`** responde `404` si la vacante no es visible para candidatos o una regla se la oculta a este candidato. La bandera se mira en el dueño. El resto (envío, pantallas, anonimización) está en `tdd/ats-tracker-modules.md` §10.6.
+
+**Sub-paso 5, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Los nombres.** En `job`, el puerto es `QuestionFieldSuggestionPort` (en `suggestquestionlink`); en `matching`, el caso de uso es `suggestprofilefields` y el adaptador que implementa el puerto está en `infrastructure/adapter/in/questionlink`, registrado por exploración como el de la búsqueda (ARCH-04). Sin `matching`, `job` usa un puerto que nunca sugiere.
+- **Las descripciones** están en `matching-module/src/main/resources/question-link/profile-fields.tsv`: tres por campo, dos en español y una en inglés; cuenta la más parecida. Una prueba exige que describan exactamente los campos de `ProfileField`. Sus vectores se calculan la primera vez que alguien pide una sugerencia y quedan en memoria por modelo. La pregunta va con la instrucción de consulta del modelo; las descripciones, sin ella.
+- **La pregunta sí pasa por la redacción.** `EmbeddableText` es la única entrada al modelo (ADR-0017), así que también la redacta. Es inocuo para un texto del reclutador.
+- **Límites propios** en `jobseeker.matching.question-link`: 3 s por llamada al modelo (un reclutador esperando, no la búsqueda), hasta 3 sugerencias, umbral 0,45, 2 llamadas a la vez y 30 s de espera tras una caída. El umbral y las descripciones son provisionales: **TD-064**.
+- **La API** responde `available: false` sin el modelo y una lista vacía si nada pasa el umbral. Un campo que `job` no conoce se ignora. Pide la bandera `application-questions` como el resto de la configuración y valida el texto con las mismas reglas que una pregunta.
+- **Pantalla.** Cada pregunta sin vínculo de una vacante que se puede editar tiene «Sugerir vínculo» (`POST /app/jobs/{id}/questions/{posición}/link-suggestions`, no cambia la vacante). La pantalla se repinta con las sugerencias debajo de esa pregunta; cada una tiene «Vincular a …» y, si el campo lo necesita, una caja para la habilidad, el idioma o el país. Aceptar (`PUT …/{posición}/link`) reemplaza el conjunto con la versión vista: la pregunta conserva su texto, si es obligatoria y su origen, toma el tipo del campo y queda `AI_SUGGESTED_ACCEPTED`. Una pregunta ya vinculada es `409`.
+
+**Sub-paso 6, construido (09-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Dos fases, no un campo con el archivo dentro.** El archivo se sube primero (`ats`, `POST /api/v1/ats/answer-files`) y la respuesta lleva su identificador. Así el envío sigue siendo JSON y una transacción corta, el antivirus no corre dentro de ella (ADR-0021 §2) y reintentar un envío no vuelve a subir nada. Diseño y tabla: `tdd/ats-tracker-modules.md` §10.6 y `data-model.md` §4.17.1.
+- **El propósito es `ANSWER`**, el que ya traía ADR-0021 (no `APPLICATION_ATTACHMENT`, como se escribió antes de leerlo). Mismos límites: PDF, DOCX sin macros, PNG o JPEG hasta 5 MB.
+- **`job` solo conoce el tipo.** Una pregunta `FILE_UPLOAD` no tiene opciones, no se vincula a un campo del perfil, no se prellena ni se sugiere vínculo. Las tres tablas (`application_questions`, `standard_questions`, `saved_questions`) aceptan el tipo; la bolsa estándar no incluye ninguna de archivo, pero un operador puede añadirla.
+- **Quién usa qué.** Solo el dueño usa su archivo y una sola vez; un identificador ajeno, ya usado o inventado es `INVALID_VALUE` en esa posición. Se comprueba al validar y se impone con la sentencia condicional al vincular.
+- **Higiene.** Un archivo sin usar caduca a las 24 h (tarea cada 6 h, `jobseeker.ats.files.*`); la misma tarea borra objetos del almacén sin fila y se detiene sin borrar si encuentra más de lo esperado. Tope de 20 sin usar por cuenta (`LIMIT_REACHED`, `422 FILE_REJECTED`).
+- **Anonimización (BR-DATA-05).** Al anonimizar (`profile.anonymized`) se marcan todos los archivos de la cuenta, se pide borrar los objetos por la bandeja y el reclutador ve «archivo eliminado por el titular»; la respuesta conserva el identificador.
+- **Pantallas.** Aplicar, aceptar una invitación y responder un follow-up llevan el campo de archivo (`hx-encoding="multipart/form-data"`); el recruiter puede pedir un archivo en un follow-up (tipo «Archivo»). Ambos detalles enlazan la descarga (`/app/applications/{id}/answer-files/{file}/download`). Sin revisar en un navegador real (la revisión visual queda para el final).
+- **Pendiente.** Un archivo de respuesta no se escanea otra vez al descargar; la firma de 5 minutos y `no-store` son lo único que lo protege, como el CV.
 
 ## 11. Decisiones abiertas
 

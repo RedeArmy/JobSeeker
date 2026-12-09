@@ -12,7 +12,7 @@
 
 ## 1. Qué cubre
 
-El mecanismo de banderas de ADR-0033 y su primera bandera, `application-update-notices` (avisos de cambios de estado de una postulación, `tdd/notifications.md` §12).
+El mecanismo de banderas de ADR-0033 y su primera bandera, `application-update-notices` (avisos de cambios de estado de una postulación, `tdd/notifications.md` §12). La segunda, `application-questions` (08-dic-2026), deja configurar las preguntas de postulación de una vacante (`tdd/job-module.md` §10.9).
 
 ## 2. Piezas
 

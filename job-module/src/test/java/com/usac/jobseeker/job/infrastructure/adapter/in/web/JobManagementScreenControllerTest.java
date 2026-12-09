@@ -8,10 +8,12 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.ApplicationQuestionsView;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.JobInvitation;
+import com.usac.jobseeker.job.application.usecase.listsavedquestions.SavedQuestionsView;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesCommand;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationCommand;
@@ -80,7 +82,6 @@ class JobManagementScreenControllerTest {
             return view();
           },
           command -> view(),
-          query -> view(),
           command -> {
             replaced.add(command);
             return view();
@@ -96,8 +97,14 @@ class JobManagementScreenControllerTest {
             ruleChanges.add(command);
             return new EligibilityRulesView(posting(), rules);
           },
-          query -> invitations,
-          revoked::add);
+          revoked::add,
+          new ManagePage(
+              query -> view(),
+              query -> new EligibilityRulesView(posting(), rules),
+              query -> invitations,
+              query -> new ApplicationQuestionsView(posting(), List.of(), true),
+              recruiter -> List.of(),
+              recruiter -> new SavedQuestionsView(List.of(), false, true, false)));
 
   private static JobManagementScreenController.DetailsForm details(String description) {
     return new JobManagementScreenController.DetailsForm(

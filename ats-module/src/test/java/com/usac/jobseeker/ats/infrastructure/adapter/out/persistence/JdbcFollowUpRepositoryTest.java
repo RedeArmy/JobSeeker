@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.FollowUpItem;
-import com.usac.jobseeker.ats.domain.model.FollowUpQuestionType;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.ats.infrastructure.AtsPostgres;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Instant;
@@ -46,14 +46,10 @@ class JdbcFollowUpRepositoryTest {
         application,
         new AccountId(parties.account()),
         List.of(
+            new FollowUpRequest.ItemDraft("¿Cuándo empiezas?", QuestionType.TEXT, true, null),
             new FollowUpRequest.ItemDraft(
-                "¿Cuándo empiezas?", FollowUpQuestionType.TEXT, true, null),
-            new FollowUpRequest.ItemDraft(
-                "¿Qué turnos?",
-                FollowUpQuestionType.MULTIPLE_CHOICE,
-                false,
-                List.of("día", "noche")),
-            new FollowUpRequest.ItemDraft("¿Años?", FollowUpQuestionType.NUMBER, false, null)),
+                "¿Qué turnos?", QuestionType.MULTIPLE_CHOICE, false, List.of("día", "noche")),
+            new FollowUpRequest.ItemDraft("¿Años?", QuestionType.NUMBER, false, null)),
         NOW);
   }
 

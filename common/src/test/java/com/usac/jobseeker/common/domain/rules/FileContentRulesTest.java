@@ -165,4 +165,13 @@ class FileContentRulesTest {
     }
     return out.toByteArray();
   }
+
+  @Test
+  void theFingerprintIsTheLowercaseHexSha256() {
+    // Vectores del estándar (FIPS 180-4): la cadena vacía y «abc».
+    assertThat(FileContentRules.sha256(new byte[0]))
+        .isEqualTo("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assertThat(FileContentRules.sha256("abc".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
+        .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  }
 }

@@ -1,12 +1,17 @@
 package com.usac.jobseeker.ats.application.usecase.getapplication;
 
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
+import com.usac.jobseeker.ats.application.support.AnswerFileViews;
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
+import com.usac.jobseeker.ats.application.support.ApplicationAnswersStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
 import com.usac.jobseeker.ats.domain.model.Application;
+import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.ats.domain.model.StatusChange;
 import com.usac.jobseeker.common.application.audit.AuditEntry;
 import com.usac.jobseeker.common.application.audit.AuditPort;
@@ -32,8 +37,16 @@ public class GetApplicationService implements GetApplicationUseCase {
   private final ApplicationStorePort store;
   private final ApplicantScoresPort scores;
   private final ApplicantProfilesPort profiles;
+  private final ApplicationAnswersStorePort answers;
+  private final AnswerFileStorePort files;
   private final UseCaseMetricsPort metrics;
   private final AuditPort audit;
+
+  /** Lo que se lee de las respuestas: el formulario y los archivos con que se respondió. */
+  public record Answers(ApplicationAnswersStorePort stored, AnswerFileStorePort files) {}
+
+  /** Lo que se emite al ejecutar: la métrica y el registro de auditoría. */
+  public record Observers(UseCaseMetricsPort metrics, AuditPort audit) {}
 
   public GetApplicationService(
       ActorCapabilityPort capabilities,
@@ -41,15 +54,19 @@ public class GetApplicationService implements GetApplicationUseCase {
       ApplicationStorePort store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      UseCaseMetricsPort metrics,
-      AuditPort audit) {
+      Answers answers,
+      Observers observers) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
     this.scores = Objects.requireNonNull(scores, "scores");
     this.profiles = Objects.requireNonNull(profiles, "profiles");
-    this.metrics = Objects.requireNonNull(metrics, "metrics");
-    this.audit = Objects.requireNonNull(audit, "audit");
+    Objects.requireNonNull(answers, "answers");
+    Objects.requireNonNull(observers, "observers");
+    this.answers = Objects.requireNonNull(answers.stored(), "answers.stored");
+    this.files = Objects.requireNonNull(answers.files(), "answers.files");
+    this.metrics = Objects.requireNonNull(observers.metrics(), "observers.metrics");
+    this.audit = Objects.requireNonNull(observers.audit(), "observers.audit");
   }
 
   @Override
@@ -96,7 +113,24 @@ public class GetApplicationService implements GetApplicationUseCase {
         application.appliedAt(),
         application.updatedAt(),
         score,
-        history.stream().map(GetApplicationService::changeOf).toList());
+        history.stream().map(GetApplicationService::changeOf).toList(),
+        // BR-APPQ-09: lo que respondió al postular, con su origen; nunca decide nada (BR-APPQ-08).
+        answersOf(id));
+  }
+
+  // Las de archivo traen el nombre y el tamaño del archivo, nunca su clave (ADR-0021 §3).
+  private List<ApplicationDetail.Answer> answersOf(ApplicationId id) {
+    List<ApplicationAnswer> stored = answers.findByApplication(id);
+    var shown =
+        AnswerFileViews.lookup(
+            files,
+            stored.stream()
+                .filter(a -> a.question().type() == QuestionType.FILE_UPLOAD)
+                .map(ApplicationAnswer::value)
+                .toList());
+    return stored.stream()
+        .map(a -> ApplicationDetail.Answer.of(a).withFile(AnswerFileViews.of(shown, a.value())))
+        .toList();
   }
 
   private static ApplicationDetail.Change changeOf(StatusChange change) {

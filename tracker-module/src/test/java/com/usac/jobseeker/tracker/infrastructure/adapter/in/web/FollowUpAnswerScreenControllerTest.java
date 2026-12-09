@@ -50,7 +50,10 @@ class FollowUpAnswerScreenControllerTest {
                     Instant.parse("2026-12-02T15:00:00Z"),
                     List.of(item)));
           },
-          answered::add);
+          answered::add,
+          command -> {
+            throw new UnsupportedOperationException("no se sube nada");
+          });
 
   @Test
   void itShowsWhichRequestsArePendingForTheCaller() {
@@ -79,7 +82,9 @@ class FollowUpAnswerScreenControllerTest {
     form.add("_csrf", "token");
     var model = new ExtendedModelMap();
 
-    assertThat(screen.answer(principal, application.toString(), followUp.toString(), form, model))
+    assertThat(
+            screen.answer(
+                principal, application.toString(), followUp.toString(), form, null, model))
         .isEqualTo("tracker/follow-ups :: section");
 
     assertThat(answered)
@@ -102,7 +107,7 @@ class FollowUpAnswerScreenControllerTest {
     var model = new ExtendedModelMap();
     String app = application.toString();
     String id = followUp.toString();
-    assertThatThrownBy(() -> screen.answer(principal, app, id, form, model))
+    assertThatThrownBy(() -> screen.answer(principal, app, id, form, null, model))
         .isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> screen.followUps(principal, "no-es-uuid", model))
         .isInstanceOf(NotFoundException.class);
@@ -133,7 +138,13 @@ class FollowUpAnswerScreenControllerTest {
 
   @Test
   void applyingWhileNotEligibleListsTheRulesWithTheirLinks() {
-    var apply = new ApplyScreenController(command -> null);
+    var apply =
+        new ApplyScreenController(
+            command -> null,
+            query -> null,
+            candidate -> List.of(),
+            command -> null,
+            command -> null);
     var model = new ExtendedModelMap();
     var denied =
         new ApplicationNotEligibleException(

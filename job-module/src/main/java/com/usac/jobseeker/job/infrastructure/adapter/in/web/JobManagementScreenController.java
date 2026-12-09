@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.job.infrastructure.adapter.in.web.JobMessages.rejected;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.caller;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.postingId;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.required;
@@ -11,7 +12,6 @@ import com.usac.jobseeker.common.domain.error.InvalidTransitionException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
-import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingView;
@@ -19,10 +19,6 @@ import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPost
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesQuery;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
-import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
-import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
-import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsQuery;
-import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesCommand;
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsCommand;
@@ -65,7 +61,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,55 +77,49 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * estaba viendo.
  */
 @Controller
-public class JobManagementScreenController {
+public class JobManagementScreenController implements FormRejections {
 
   private static final String BASE = "/app/jobs";
   private static final String ONE = BASE + "/{id}";
   private static final String ID = "id";
   private static final String PAGE_VIEW = "job/manage";
-  private static final String CONTENT_FRAGMENT = "job/manage :: content";
-  private static final String ERRORS = "job/manage :: errors";
-  private static final String ERRORS_ATTRIBUTE = "errors";
   private static final String VERSION = "version";
   private static final String HX_REDIRECT = "HX-Redirect";
 
   private final CreateJobPostingUseCase create;
   private final UpdateJobPostingUseCase update;
-  private final GetJobPostingUseCase get;
   private final ManageJobRequirementsUseCase requirements;
   private final TransitionJobPostingUseCase transitions;
   private final SetAcceptingApplicationsUseCase accepting;
   private final SetRecruitingStageUseCase stage;
   private final GetEligibilityRulesUseCase eligibility;
   private final ManageEligibilityRulesUseCase manageEligibility;
-  // Las invitaciones directas se ven y se revocan desde esta pantalla (BR-ELIG-09 a 13).
-  private final ListJobInvitationsUseCase invitations;
+  // Las invitaciones directas se revocan desde esta pantalla (BR-ELIG-09 a 13).
   private final RevokeInvitationUseCase revocation;
+  private final ManagePage page;
 
   @SuppressWarnings("java:S107") // un caso de uso por acción de la pantalla, sin fachada propia
   public JobManagementScreenController(
       CreateJobPostingUseCase create,
       UpdateJobPostingUseCase update,
-      GetJobPostingUseCase get,
       ManageJobRequirementsUseCase requirements,
       TransitionJobPostingUseCase transitions,
       SetAcceptingApplicationsUseCase accepting,
       SetRecruitingStageUseCase stage,
       GetEligibilityRulesUseCase eligibility,
       ManageEligibilityRulesUseCase manageEligibility,
-      ListJobInvitationsUseCase invitations,
-      RevokeInvitationUseCase revokeInvitation) {
+      RevokeInvitationUseCase revokeInvitation,
+      ManagePage page) {
     this.create = create;
     this.update = update;
-    this.get = get;
     this.requirements = requirements;
     this.transitions = transitions;
     this.accepting = accepting;
     this.stage = stage;
     this.eligibility = eligibility;
     this.manageEligibility = manageEligibility;
-    this.invitations = invitations;
     this.revocation = revokeInvitation;
+    this.page = page;
   }
 
   /** Los datos tal como llegan del formulario; un campo vacío es «sin dato». */
@@ -236,7 +225,7 @@ public class JobManagementScreenController {
 
   @GetMapping(ONE + "/manage")
   String manage(Principal principal, @PathVariable(ID) String id, Model model) {
-    fill(principal, model, owned(principal, id));
+    page.fill(principal, model, page.owned(principal, id));
     return PAGE_VIEW;
   }
 
@@ -246,7 +235,7 @@ public class JobManagementScreenController {
       @PathVariable(ID) String id,
       @ModelAttribute DetailsForm form,
       Model model) {
-    return content(
+    return page.content(
         principal,
         model,
         update.execute(
@@ -381,7 +370,7 @@ public class JobManagementScreenController {
     revocation.execute(
         new RevokeInvitationCommand(
             caller(principal), postingId(id), postingId(profileId).value()));
-    return content(principal, model, owned(principal, id), "Invitación revocada.");
+    return page.content(principal, model, page.owned(principal, id), "Invitación revocada.");
   }
 
   @PostMapping(ONE + "/transitions")
@@ -392,7 +381,7 @@ public class JobManagementScreenController {
       @RequestParam(name = VERSION, required = false) Long expected,
       Model model) {
     JobPostingView view = move(principal, id, required("to", to), version(expected));
-    return content(
+    return page.content(
         principal,
         model,
         view,
@@ -417,7 +406,7 @@ public class JobManagementScreenController {
       @RequestParam(name = "accepting") boolean open,
       @RequestParam(name = VERSION, required = false) Long expected,
       Model model) {
-    return content(
+    return page.content(
         principal,
         model,
         accepting.execute(
@@ -433,7 +422,7 @@ public class JobManagementScreenController {
       @RequestParam(name = "stage", required = false) RecruitingStage wanted,
       @RequestParam(name = VERSION, required = false) Long expected,
       Model model) {
-    return content(
+    return page.content(
         principal,
         model,
         stage.execute(
@@ -443,19 +432,6 @@ public class JobManagementScreenController {
   }
 
   // ---- rechazos: solo se reemplaza la zona de avisos, para no perder lo escrito ----
-
-  @ExceptionHandler(ValidationFailedException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String invalid(ValidationFailedException failure, Model model) {
-    return rejected(model, JobMessages.describe(failure.violations()));
-  }
-
-  /** Un número o una opción que no se puede leer. */
-  @ExceptionHandler(BindException.class)
-  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-  String unreadable(Model model) {
-    return rejected(model, List.of("Revisa los valores del formulario."));
-  }
 
   @ExceptionHandler(PublishingDeniedException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
@@ -467,14 +443,6 @@ public class JobManagementScreenController {
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String notAllowedNow(Model model) {
     return rejected(model, List.of("El estado actual de la vacante no permite esa acción."));
-  }
-
-  @ExceptionHandler(StaleStateException.class)
-  @ResponseStatus(HttpStatus.CONFLICT)
-  String stale(Model model) {
-    return rejected(
-        model,
-        List.of("La vacante cambió desde que la abriste. Recarga la página y repite tu cambio."));
   }
 
   @ExceptionHandler(NotFoundException.class)
@@ -491,15 +459,6 @@ public class JobManagementScreenController {
 
   // ---- auxiliares ----
 
-  // Gestionar es solo de quien la gestiona; para los demás la pantalla no existe (BR-JOB-01).
-  private JobPostingView owned(Principal principal, String id) {
-    JobPostingView view = get.execute(new GetJobPostingQuery(caller(principal), postingId(id)));
-    if (!view.ownedByViewer()) {
-      throw new NotFoundException();
-    }
-    return view;
-  }
-
   // El caso de uso reemplaza la lista entera: se arma sobre la guardada y viaja con la versión que
   // se veía, así que si cambió entre medias se rechaza en vez de pisarla.
   private String replace(
@@ -508,7 +467,7 @@ public class JobManagementScreenController {
       long expected,
       Function<List<JobRequirement>, List<JobRequirementDraft>> change,
       Model model) {
-    JobPostingView current = owned(principal, id);
+    JobPostingView current = page.owned(principal, id);
     if (current.posting().version() != expected) {
       throw new StaleStateException();
     }
@@ -516,7 +475,7 @@ public class JobManagementScreenController {
         requirements.execute(
             new ManageJobRequirementsCommand(
                 caller(principal), postingId(id), expected, change.apply(current.requirements())));
-    return content(principal, model, saved, "Requisitos actualizados.");
+    return page.content(principal, model, saved, "Requisitos actualizados.");
   }
 
   // Igual que los requisitos: la lista entera se arma sobre la guardada, con la versión vista.
@@ -536,7 +495,8 @@ public class JobManagementScreenController {
     manageEligibility.execute(
         new ManageEligibilityRulesCommand(
             caller(principal), postingId(id), expected, change.apply(wanted)));
-    return content(principal, model, owned(principal, id), "Reglas de elegibilidad actualizadas.");
+    return page.content(
+        principal, model, page.owned(principal, id), "Reglas de elegibilidad actualizadas.");
   }
 
   private static void checkPosition(List<?> current, int position) {
@@ -569,34 +529,6 @@ public class JobManagementScreenController {
 
   private static ResponseEntity<Void> redirect(String path) {
     return ResponseEntity.noContent().header(HX_REDIRECT, path).build();
-  }
-
-  private static String rejected(Model model, List<String> messages) {
-    model.addAttribute(ERRORS_ATTRIBUTE, messages);
-    return ERRORS;
-  }
-
-  private String content(Principal principal, Model model, JobPostingView view, String notice) {
-    fill(principal, model, view);
-    model.addAttribute("notice", notice);
-    return CONTENT_FRAGMENT;
-  }
-
-  private void fill(Principal principal, Model model, JobPostingView view) {
-    // Las reglas se leen aparte: tocan la versión de la vacante pero no son parte de su vista.
-    EligibilityRulesView rules =
-        eligibility.execute(new GetEligibilityRulesQuery(caller(principal), view.posting().id()));
-    JobPosting p = rules.posting();
-    options(model);
-    model.addAttribute("job", Managed.of(p));
-    model.addAttribute(
-        "requirements", view.requirements().stream().map(JobLabels::requirement).toList());
-    model.addAttribute("rules", rules.rules().stream().map(RuleLine::of).toList());
-    model.addAttribute(
-        "invitations",
-        invitations.execute(new ListJobInvitationsQuery(caller(principal), p.id())).stream()
-            .map(i -> new InvitationLine(i.candidateProfileId(), JobLabels.day(i.invitedAt())))
-            .toList());
   }
 
   /** Las opciones de los desplegables, comunes al alta y a la gestión. */

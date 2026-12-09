@@ -4,9 +4,9 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 0.6. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; la Ola 1 completa, sub-pasos 0 a 6 (§10); solicitudes de información adicional construidas el 4-dic-2026 (§10.5) |
+| **Versión** | 0.7: diseño del formulario de postulación con respuestas (§10.6, 08-dic-2026). 0.6. Decisiones D1 a D6 cerradas por el responsable el 27-nov-2026; la Ola 1 completa, sub-pasos 0 a 6 (§10); solicitudes de información adicional construidas el 4-dic-2026 (§10.5) |
 | **Fecha** | 26-nov-2026 |
-| **Documentos relacionados** | ADR-0016 (bandeja de salida), ADR-0017 (F6, copia del perfil al postular), ADR-0021 (archivos), ADR-0027 (dueño de tablas), ADR-0031 (puntaje guardado), `domain-model.md` §3 a §6, `data-model.md` §4.8, §4.16 y §4.17, `03-lld.md` §4.1 y §7, `tdd/job-module.md`, `tdd/cv-module.md` §7, `tdd/matching-module.md` §4, BR-TRACK-01 y 02, BR-CAND-01, BR-ACCT-05, BR-JOB-09 y 10, BR-VIS-01 a 03, BR-DATA-04 y 05, REQ-C-03, REQ-C-07, REQ-R-01 y 03, TD-010, TD-017, TD-040 |
+| **Documentos relacionados** | ADR-0016 (bandeja de salida), ADR-0017 (F6, copia del perfil al postular), ADR-0021 (archivos), ADR-0027 (dueño de tablas), ADR-0031 (puntaje guardado), `domain-model.md` §3 a §6, `data-model.md` §4.8, §4.16 y §4.17, `03-lld.md` §4.1 y §7, `tdd/job-module.md` (§10.9), `tdd/cv-module.md` §7, `tdd/matching-module.md` §4, BR-TRACK-01 y 02, BR-APPQ-05 a 09 y 13, BR-CAND-01, BR-ACCT-05, BR-JOB-09 y 10, BR-VIS-01 a 03, BR-DATA-04 y 05, REQ-C-03, REQ-C-07, REQ-R-01 y 03, TD-010, TD-017, TD-040 |
 
 ---
 
@@ -112,11 +112,11 @@ Carpetas de `tracker-module/src/main/java/com/usac/jobseeker/tracker/application
 
 | Módulo | Carpeta | Qué hace |
 |---|---|---|
-| `ats` | `submitapplication` (amplía) | Evalúa la elegibilidad con `validatejobeligibility` de `job` (respeta la invitación) y guarda las respuestas confirmadas (BR-APPQ-05 a 07) |
+| `ats` | `submitapplication` (amplía) | Evalúa la elegibilidad con `validatejobeligibility` de `job` (respeta la invitación; ✅ construido, `tdd/job-module.md` §10.6) y guarda las respuestas confirmadas con la pregunta tal como se hizo (BR-APPQ-05 a 07 y 13; diseño en §10.6) |
 | `ats` | `requestfollowup`, `answerfollowup`, `listfollowups`, `erasefollowupanswers` | Solicitudes de información adicional (BR-FUP-01 a 05) ✅ construidas (§10.5); `listfollowups` las lee para las dos partes y `erasefollowupanswers` vacía las respuestas al anonimizar |
 | `ats` | `managepipelinestages` | Estados internos del reclutador (REQ-R-01), cada uno dentro de una columna pública fija; solo visibles para él (D1, BR-TRACK-03) |
 | `ats` | `addapplicationnote` | Notas internas (REQ-R-02) |
-| `tracker` | `getapplicationform` | El formulario con las preguntas prellenadas desde el perfil, para confirmar (BR-APPQ-05/06) |
+| `tracker` | — (pantalla) | El formulario con las preguntas prellenadas desde el perfil, para confirmar (BR-APPQ-05/06). No es un caso de uso propio: lo arma `prefillapplicationform` de `job` (§10.6) |
 
 ## 5. Lo que este diseño pide a otros módulos
 
@@ -295,12 +295,47 @@ La autorización sigue siendo por dueño de la vacante, así que un traspaso mue
 ### 10.5 Solicitudes de información adicional (4-dic-2026, TD-061)
 
 - **Dominio:** `FollowUpRequest` (agregado, `PENDING → ANSWERED`, una sola vez) con sus `FollowUpItem` (pregunta y respuesta en la misma fila, `data-model.md` §4.17). De 1 a 10 preguntas; las de opción llevan de 2 a 10 opciones distintas. Las respuestas se normalizan por tipo (`true`/`false`, número sin ceros de más, las opciones en el orden en que se ofrecieron) y una obligatoria no puede quedar vacía.
-- **Tipos:** los de BR-APPQ-01 **salvo la carga de archivo**, que espera al almacén de adjuntos de las preguntas de postulación; añadirla es un valor más del `CHECK` y un adaptador al almacén de ADR-0021.
+- **Tipos:** todos los de BR-APPQ-01. La carga de archivo (`FILE_UPLOAD`) llegó con el sub-paso 6 de `tdd/job-module.md` §10.9 (§10.6): su respuesta es el identificador de un archivo subido antes.
 - **Quién:** pide el dueño de la vacante de una postulación **en curso** (BR-FUP-03); terminada, `409 INVALID_STATE`. A lo sumo **3 pendientes a la vez** por postulación (`400`, `pending: TOO_MANY`): más sería usar la solicitud como un formulario nuevo. Responde solo el candidato; leen los dos; para cualquier otro no existe (`404`).
 - **Nunca mueve la postulación** (BR-FUP-05): ni la versión, ni el estado, ni la elegibilidad; tampoco emite `ApplicationStatusChanged`. La prueba de integración lo comprueba con la versión de la fila.
 - **Avisos:** `FOLLOW_UP_REQUEST` al candidato y `FOLLOW_UP_ANSWERED` al reclutador, de la categoría `APPLICATIONS` y por tanto también por correo (ADR-0022). Se emiten en la misma transacción con `NotifyAccountUseCase`, como el resto de avisos directos de `ats`. La auditoría guarda solo cuántas preguntas (el texto puede tener datos, BR-DATA-01).
 - **Datos personales:** la exportación incluye `followUps` (pregunta y respuesta, sin quién la pidió); al anonimizar, el consumidor de `profile.anonymized` vacía `answer_value` y conserva preguntas, estado y fechas (BR-DATA-05).
 - **API:** `POST`/`GET /api/v1/ats/applications/{id}/follow-ups`, `POST /api/v1/ats/follow-ups/{id}/answers` (`204`). **Pantallas:** una sección del detalle de la postulación para cada parte (`/app/pipeline/applications/{id}/follow-ups` en `ats`, `/app/applications/{id}/follow-ups` en `tracker`), cargada con `hx-get` y con su propio controlador para que sus errores no usen los textos del pipeline. El formulario del reclutador ofrece tres preguntas; la API admite diez.
+
+### 10.6 Formulario de postulación y respuestas (construido el 08-dic-2026, Ola 2)
+
+**Construido el 08-dic-2026** (sub-paso 4 de `tdd/job-module.md` §10.9); los desvíos están al final de esta sección. Es la mitad de BR-APPQ-05 a 09 y 13 que toca a `ats` y `tracker`. Las preguntas, sus bolsas y el prellenado son de `job`, en `tdd/job-module.md` §10.9.
+
+- **El formulario.** `tracker` lo arma con `prefillapplicationform` de `job` (`getapplicationform` no hace falta como caso de uso propio: `tracker` solo pinta), que devuelve las preguntas en orden, el valor prellenado de cada una y la huella del formulario.
+  - Cada respuesta prellenada lleva su casilla «Confirmo» (BR-APPQ-06). Editarla la convierte en escrita por el candidato.
+  - Una vacante sin preguntas sigue postulándose con un clic, como hoy.
+- **El envío** (`submitapplication`, ampliado). La petición lleva, además de la clave de idempotencia, la huella y una respuesta por pregunta (`questionId`, valor, `confirmed`). El orden de las comprobaciones:
+  1. Vacante y elegibilidad, como hoy (`404`/`422 NOT_ELIGIBLE`), y preparación del candidato (BR-CAND-01).
+  2. **Huella.** Si no coincide con la actual, `409 STALE_STATE`: el formulario cambió y se vuelve a cargar, sin guardar nada (BR-APPQ-13).
+  3. **Respuestas.** Se valida cada una contra el tipo de su pregunta, con el mismo normalizador que los follow-ups (§10.5). Una obligatoria vacía o una prellenada sin `confirmed` es `400 VALIDATION_FAILED`, con la posición de cada una en `details` (BR-APPQ-02, BR-APPQ-06).
+- **El origen lo decide el servidor, no el cliente.** `ats` vuelve a pedir el prellenado. Si la respuesta coincide con el valor prellenado, es `AUTO_FILLED_FROM_PROFILE`; si no, `CANDIDATE_PROVIDED` (BR-APPQ-05, BR-APPQ-07 y BR-APPQ-09). Así un cliente no puede marcar como «del perfil» un dato que escribió.
+- **Las respuestas guardan la pregunta tal como se hizo** (BR-APPQ-13). `application_answers` copia el texto, el tipo, las opciones, el campo vinculado y la posición. `application_question_id` queda como referencia sin clave foránea, porque ADR-0027 no cruza claves entre contextos y la pregunta puede cambiar o borrarse después.
+  - Se guardan en la misma transacción que la postulación y bajo la misma clave de idempotencia: repetir el envío no duplica respuestas.
+- **Nunca deciden nada** (BR-APPQ-08). No cambian el estado, la etapa ni el puntaje, y no se emite ningún evento por ellas: `ApplicationSubmitted` no cambia de forma.
+- **El pipeline** (BR-APPQ-09). `getapplication` añade las respuestas con su origen, y el detalle `/app/pipeline/applications/{id}` las muestra con la etiqueta «Del perfil» o «Escrita por el candidato». El candidato las ve en el detalle de su postulación en `tracker`.
+- **Datos personales.** La exportación incluye `answers` (pregunta y respuesta). Al anonimizar, el consumidor de `profile.anonymized` vacía `answer_value` y conserva la pregunta, el origen y las fechas (BR-DATA-05), igual que los follow-ups.
+- **Carga de archivo (construida 09-dic-2026, sub-paso 6).** Dos fases: `POST /api/v1/ats/answer-files` (multipart `file`) valida por contenido, escanea y guarda con el propósito `ANSWER` del almacén de ADR-0021, y devuelve un `id` que es el **único valor** de la respuesta (en el formulario de postular, al aceptar una invitación y en un follow-up). Al enviar, en la misma transacción, `ats` comprueba que el archivo es del candidato y está sin usar y lo vincula con una sentencia condicional; si dos envíos compiten, uno falla entero. La API nunca expone la clave del objeto. La descarga (`GET …/applications/{id}/answer-files/{file}/download`, y su ruta de pantalla) responde `302` a una URL firmada de 5 minutos con `no-store`, solo al candidato de la postulación o a quien gestiona su vacante (esto último queda en la auditoría como `APPLICANT_FILE_ACCESSED`); para otros es `404`, y `410` si el titular fue anonimizado. Las pantallas envían el archivo con el formulario (`multipart`) y `tracker` lo sube por el mismo caso de uso que la API.
+
+**Lo construido y sus desvíos (08-dic-2026).**
+
+- **Las respuestas van por posición, no por `questionId`.** `job` regenera los identificadores de las preguntas cada vez que reemplaza el conjunto, así que no identifican una pregunta entre ediciones. La huella ya garantiza que el formulario es el mismo, y la posición basta. `application_answers` no tiene `application_question_id`: es única por `(application_id, position)`.
+- **Se guarda una fila por pregunta**, también las opcionales sin responder (`answer_value` nulo), para que el reclutador vea qué se preguntó.
+- **Confirmar.** Solo una respuesta **igual** a la prellenada necesita «Confirmo» (`400 NOT_CONFIRMED`). Si el candidato la cambia, es suya y no hace falta. `confirmed_by_candidate` es `true` en todas las filas guardadas: lo escrito se confirma al enviarlo.
+- **El normalizador** se extrajo de los follow-ups a `AnswerValues`, en el dominio de `ats`. El tipo de pregunta de `ats` pasó a llamarse `QuestionType` porque ya no es solo de los follow-ups. La validación de las **preguntas** sigue siendo propia de cada módulo: comparten los límites, no el código.
+- **Sin preguntas o sin la bandera.** El formulario mira la bandera `application-questions` en el **dueño** de la vacante. Sin ella, o sin preguntas, se postula con un clic, sin cuerpo. Si la vacante tiene formulario y el envío no trae la huella, es `409 STALE_STATE`.
+- **El formulario oculta lo que el candidato no ve.** `prefillapplicationform` responde `404` si la vacante no es visible para candidatos o una regla se la oculta (BR-ELIG-04).
+- **API.** `GET /api/v1/ats/jobs/{id}/application-form` devuelve el formulario. El envío acepta un cuerpo opcional `{fingerprint, answers: [{position, values, confirmed}]}`. El detalle del reclutador (`GET /api/v1/ats/applications/{id}`) trae `answers`. El detalle del candidato en la API de `tracker` todavía no las trae: solo la pantalla.
+- **Pantallas.**
+  - La vacante (`/app/jobs/{id}`) carga el formulario de `tracker` (`GET /app/jobs/{id}/application-form`) en su zona de postular. Cada respuesta va en `a{posición}` y su «Confirmo» en `c{posición}`. Los errores salen por número de pregunta.
+  - Aceptar una invitación a una vacante con preguntas lleva a `/app/invitations/{id}/acceptance-form`. Ese formulario envía a `POST /app/invitations/{id}/answers`, y `respondinvitation` pasa las respuestas al envío.
+  - El detalle del reclutador muestra «Respuestas al postular» con «Del perfil» o «Escrita por el candidato». El del candidato muestra «Tus respuestas al postular».
+- **Casos de uso nuevos.** `listmyapplicationanswers` (el candidato ve las suyas, solo si la postulación es suya) y `eraseapplicationanswers`. Este último lo llama el mismo consumidor `ats-follow-up-erasure` con `profile.anonymized`; los dos pasos son idempotentes.
+- **Exportación.** La sección `answers` lleva la pregunta, la respuesta, el origen y la fecha.
 
 ## 11. Decisiones abiertas
 

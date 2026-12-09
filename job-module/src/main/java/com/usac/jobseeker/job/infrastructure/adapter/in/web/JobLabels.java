@@ -4,6 +4,9 @@ import com.usac.jobseeker.job.domain.model.EducationLevel;
 import com.usac.jobseeker.job.domain.model.EligibilityRule;
 import com.usac.jobseeker.job.domain.model.JobRequirement;
 import com.usac.jobseeker.job.domain.model.JobStatus;
+import com.usac.jobseeker.job.domain.model.ProfileField;
+import com.usac.jobseeker.job.domain.model.QuestionCategory;
+import com.usac.jobseeker.job.domain.model.QuestionType;
 import com.usac.jobseeker.job.domain.model.SalaryPeriod;
 import com.usac.jobseeker.job.domain.model.SalaryRange;
 import com.usac.jobseeker.job.domain.model.WorkModality;
@@ -127,6 +130,64 @@ final class JobLabels {
               + " "
               + r.currency()
               + (r.period() == SalaryPeriod.MONTH ? " al mes" : " al año");
+    };
+  }
+
+  /** El tipo de pregunta en palabras del reclutador. */
+  static String questionType(QuestionType type) {
+    return switch (type) {
+      case TEXT -> "Texto libre";
+      case YES_NO -> "Sí o no";
+      case NUMBER -> "Número";
+      case SINGLE_CHOICE -> "Una opción";
+      case MULTIPLE_CHOICE -> "Varias opciones";
+      case FILE_UPLOAD -> "Archivo";
+    };
+  }
+
+  /** El grupo de la bolsa estándar en la pantalla (BR-APPQ-10). */
+  static String questionCategory(QuestionCategory category) {
+    return switch (category) {
+      case EXPERIENCE -> "Experiencia";
+      case EDUCATION -> "Formación";
+      case LANGUAGES -> "Idiomas";
+      case LOCATION -> "Ubicación y modalidad";
+      case AVAILABILITY -> "Disponibilidad";
+      case COMPENSATION -> "Salario";
+      case MOTIVATION -> "Motivación";
+      case OTHER -> "Otras";
+    };
+  }
+
+  /** El nombre del dato del perfil, para elegirlo al vincular una pregunta (BR-APPQ-03). */
+  static String fieldName(ProfileField field) {
+    return switch (field) {
+      case YEARS_OF_EXPERIENCE -> "Años de experiencia";
+      case SKILL -> "Una habilidad (escribe cuál)";
+      case LANGUAGE_PROFICIENCY -> "Nivel de un idioma (código, p. ej. en)";
+      case ACADEMIC_LEVEL -> "Nivel académico";
+      case DESIRED_MODALITY -> "Modalidad que busca";
+      case PREFERRED_WORK_SCHEDULE -> "Jornada que prefiere";
+      case RELOCATION_WILLINGNESS -> "Disposición a reubicarse";
+      case SALARY_EXPECTATION -> "Expectativa salarial";
+      case COUNTRY_OF_RESIDENCE -> "País de residencia";
+      case WORK_AUTHORIZATION -> "Autorización de trabajo (país, p. ej. GT)";
+    };
+  }
+
+  /** El dato del perfil que prellena una pregunta (BR-APPQ-03), con lo que lo completa. */
+  static String profileField(ProfileField field, String parameter) {
+    return switch (field) {
+      case YEARS_OF_EXPERIENCE -> "años de experiencia";
+      case SKILL -> "la habilidad " + parameter;
+      case LANGUAGE_PROFICIENCY -> "el nivel de idioma (" + parameter + ")";
+      case ACADEMIC_LEVEL -> "el nivel académico";
+      case DESIRED_MODALITY -> "la modalidad que busca";
+      case PREFERRED_WORK_SCHEDULE -> "la jornada que prefiere";
+      case RELOCATION_WILLINGNESS -> "la disposición a reubicarse";
+      case SALARY_EXPECTATION -> "la expectativa salarial";
+      case COUNTRY_OF_RESIDENCE -> "el país de residencia";
+      case WORK_AUTHORIZATION -> "la autorización de trabajo en " + parameter;
     };
   }
 

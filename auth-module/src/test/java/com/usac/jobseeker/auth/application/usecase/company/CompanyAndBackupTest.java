@@ -71,10 +71,11 @@ class CompanyAndBackupTest {
   private final ReviewCompanyMembershipService review =
       new ReviewCompanyMembershipService(
           operator::equals,
-          new ReviewCompanyMembershipService.Stores(store, store, departure),
+          new ReviewCompanyMembershipService.Stores(store, store, departure, events::add),
           audit::add,
           (u, o) -> metrics.add(u + ":" + o),
-          clock);
+          clock,
+          UUID::randomUUID);
   private final ConfigureBackupService configure =
       new ConfigureBackupService(
           store, store, eligibility, (u, o) -> metrics.add(u + ":" + o), clock);
@@ -100,6 +101,10 @@ class CompanyAndBackupTest {
     return id;
   }
 
+  private List<OutboxEvent> left() {
+    return events.stream().filter(e -> e.eventType().equals("company.member_left")).toList();
+  }
+
   private void backup(AccountId owner, AccountId by) {
     configure.execute(new ConfigureBackupCommand(owner, by));
     accept.execute(new AcceptBackupCommand(by, owner));
@@ -121,6 +126,31 @@ class CompanyAndBackupTest {
     assertThat(store.live.get(ana).companyId()).isEqualTo(store.live.get(beto).companyId());
     assertThat(store.noticesOf(ana)).containsExactly(NoticeType.MEMBERSHIP_APPROVED);
     assertThat(audit).hasSize(2);
+  }
+
+  // BR-APPQ-12: al aprobarla, `job` pasa a la empresa las preguntas guardadas personales; rechazar
+  // no avisa de nada.
+  @Test
+  void approvingTellsJobWhichCompanyTheAccountJoinedAndRejectingDoesNot() {
+    AccountId ana = member("Acme");
+    AccountId beto = recruiter();
+    request.execute(new RequestCompanyMembershipCommand(beto, "Acme"));
+    review.execute(new ReviewCompanyMembershipCommand(operator, beto, Decision.REJECT));
+
+    assertThat(events)
+        .singleElement()
+        .satisfies(
+            e -> {
+              assertThat(e.eventType()).isEqualTo("company.member_joined");
+              assertThat(e.aggregateId()).isEqualTo(ana.value());
+              assertThat(e.payload())
+                  .isEqualTo(
+                      "{\"accountId\":\""
+                          + ana
+                          + "\",\"companyId\":\""
+                          + store.live.get(ana).companyId()
+                          + "\"}");
+            });
   }
 
   @Test
@@ -236,7 +266,7 @@ class CompanyAndBackupTest {
     assertThat(store.backups).isEmpty();
     assertThat(store.noticesOf(ana)).contains(NoticeType.BACKUP_REMOVED);
     assertThat(store.noticesOf(carla)).contains(NoticeType.BACKUP_REMOVED);
-    assertThat(events)
+    assertThat(left())
         .singleElement()
         .satisfies(
             e -> {
@@ -256,8 +286,8 @@ class CompanyAndBackupTest {
     leave.execute(pending);
 
     assertThat(store.noticesOf(ana)).contains(NoticeType.REMOVED_FROM_COMPANY);
-    assertThat(events).hasSize(1);
-    assertThat(events.get(0).payload()).doesNotContain("backupId");
+    assertThat(left()).hasSize(1);
+    assertThat(left().get(0).payload()).doesNotContain("backupId");
     assertThat(succession.execute(ana).companyId()).isEmpty();
   }
 

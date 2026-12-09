@@ -61,6 +61,11 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
+        <!-- Configuración tipada de los límites de los archivos de respuesta (`AnswerFileProperties`). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot</artifactId>
+        </dependency>
         <!-- Leer la cuenta de la carga de `profile.anonymized` (BR-DATA-05); versión del BOM de Spring Boot. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>

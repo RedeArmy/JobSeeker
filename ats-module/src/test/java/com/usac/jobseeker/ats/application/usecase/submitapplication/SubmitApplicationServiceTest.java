@@ -6,12 +6,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
+import com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles;
+import com.usac.jobseeker.ats.application.usecase.InMemoryApplicationAnswers;
 import com.usac.jobseeker.ats.domain.event.ApplicationEvents;
+import com.usac.jobseeker.ats.domain.model.AnswerFile;
+import com.usac.jobseeker.ats.domain.model.AnswerSource;
 import com.usac.jobseeker.ats.domain.model.Application;
+import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.ApplicationStatus;
 import com.usac.jobseeker.ats.domain.model.ChangeInitiator;
+import com.usac.jobseeker.ats.domain.model.FormQuestion;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.ats.domain.model.StatusChange;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
@@ -23,8 +30,10 @@ import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.FileType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -56,6 +65,9 @@ class SubmitApplicationServiceTest {
   private final Keys keys = new Keys();
   private final List<UUID> snapshots = new ArrayList<>();
   private RuntimeException snapshotFailure;
+  private ApplicationFormPort.Form form = new ApplicationFormPort.Form("vacio", List.of());
+  private final InMemoryApplicationAnswers answers = new InMemoryApplicationAnswers();
+  private final InMemoryAnswerFiles files = new InMemoryAnswerFiles();
   private final List<OutboxEvent> events = new ArrayList<>();
   private final List<String> metrics = new ArrayList<>();
 
@@ -97,6 +109,7 @@ class SubmitApplicationServiceTest {
               store,
               snapshotPort,
               events::add),
+          new SubmitApplicationService.Forms((account, jobId) -> form, answers, files),
           (useCase, outcome) -> metrics.add(outcome),
           UUID::randomUUID,
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -378,5 +391,218 @@ class SubmitApplicationServiceTest {
     public void complete(AccountId account, String key, String response) {
       responses.put(account + key, response);
     }
+  }
+
+  // ---- formulario de postulación (TDD de ats y tracker §10.6) ----
+
+  // Un cuerpo vacío en una vacante sin preguntas sigue siendo un clic.
+  @Test
+  void aBodyWithoutFingerprintIsAOneClickApplication() {
+    assertThat(submitForm(null, Map.of()).applicationId()).isNotNull();
+  }
+
+  private static final FormQuestion MODALITY =
+      new FormQuestion(
+          0,
+          QuestionType.SINGLE_CHOICE,
+          "¿Qué modalidad prefieres?",
+          true,
+          List.of("REMOTE", "HYBRID", "ONSITE"),
+          "DESIRED_MODALITY",
+          null,
+          List.of("REMOTE"));
+  private static final FormQuestion WHY =
+      new FormQuestion(1, QuestionType.TEXT, "¿Por qué?", true, List.of(), null, null, List.of());
+  private static final FormQuestion PORTFOLIO =
+      new FormQuestion(
+          2, QuestionType.TEXT, "Tu portafolio", false, List.of(), null, null, List.of());
+
+  private SubmittedApplication submitForm(
+      String fingerprint, Map<Integer, SubmittedForm.Answer> given) {
+    return service.execute(
+        new SubmitApplicationCommand(candidate, job, null, new SubmittedForm(fingerprint, given)));
+  }
+
+  // BR-APPQ-05 a 07: el origen lo decide el servidor; una opcional vacía también se guarda.
+  @Test
+  void theAnswersAreStoredWithTheQuestionAndAnOriginTheServerDecides() {
+    form = new ApplicationFormPort.Form("h1", List.of(MODALITY, WHY, PORTFOLIO));
+
+    SubmittedApplication sent =
+        submitForm(
+            "h1",
+            Map.of(
+                0,
+                new SubmittedForm.Answer(List.of("REMOTE"), true),
+                1,
+                new SubmittedForm.Answer(List.of("  Me gusta el producto "), false)));
+
+    List<ApplicationAnswer> stored =
+        answers.findByApplication(new ApplicationId(sent.applicationId()));
+    assertThat(stored)
+        .extracting(ApplicationAnswer::source)
+        .containsExactly(
+            AnswerSource.AUTO_FILLED_FROM_PROFILE,
+            AnswerSource.CANDIDATE_PROVIDED,
+            AnswerSource.CANDIDATE_PROVIDED);
+    assertThat(stored.get(1).value()).containsExactly("Me gusta el producto");
+    assertThat(stored.get(2).value()).isEmpty();
+    assertThat(stored.get(0).question().prompt()).isEqualTo("¿Qué modalidad prefieres?");
+    // BR-APPQ-08: las respuestas no cambian el evento ni deciden nada.
+    assertThat(events)
+        .extracting(OutboxEvent::eventType)
+        .containsExactly(ApplicationEvents.SUBMITTED);
+  }
+
+  // Editar lo prellenado lo vuelve respuesta del candidato, que no necesita confirmación.
+  @Test
+  void anEditedPrefilledAnswerIsTheCandidatesOwn() {
+    form = new ApplicationFormPort.Form("h1", List.of(MODALITY));
+
+    SubmittedApplication sent =
+        submitForm("h1", Map.of(0, new SubmittedForm.Answer(List.of("ONSITE"), false)));
+
+    assertThat(answers.findByApplication(new ApplicationId(sent.applicationId())))
+        .extracting(ApplicationAnswer::source)
+        .containsExactly(AnswerSource.CANDIDATE_PROVIDED);
+  }
+
+  // BR-APPQ-02 y 06: todos los errores juntos, por posición, y nada guardado.
+  @Test
+  void anUnconfirmedPrefilledAnswerAndAMissingRequiredOneAreRejectedTogether() {
+    form = new ApplicationFormPort.Form("h1", List.of(MODALITY, WHY));
+
+    assertThatThrownBy(
+            () -> submitForm("h1", Map.of(0, new SubmittedForm.Answer(List.of("REMOTE"), false))))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e ->
+                assertThat(e.violations())
+                    .extracting(v -> v.field() + ":" + v.code())
+                    .containsExactly("answers[0]:NOT_CONFIRMED", "answers[1]:REQUIRED"));
+    assertThat(store.rows).isEmpty();
+    assertThat(answers.byApplication).isEmpty();
+    assertThat(metrics).contains("invalid_answers");
+  }
+
+  private static final FormQuestion LETTER =
+      new FormQuestion(
+          0, QuestionType.FILE_UPLOAD, "Adjunta tu carta", true, List.of(), null, null, List.of());
+
+  private AnswerFile uploaded(AccountId owner) {
+    return files.put(
+        new AnswerFile(
+            UUID.randomUUID(),
+            owner,
+            "answer/" + UUID.randomUUID(),
+            "carta.pdf",
+            FileType.PDF,
+            1024,
+            "a".repeat(64),
+            NOW,
+            null,
+            false));
+  }
+
+  // BR-APPQ-01: el valor es el identificador del archivo; al enviar queda de esa postulación.
+  @Test
+  void aFileAnswerBindsTheCandidatesUploadToTheApplication() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile letter = uploaded(candidate);
+
+    SubmittedApplication sent =
+        submitForm(
+            "h1",
+            Map.of(
+                0, new SubmittedForm.Answer(List.of(letter.id().toString().toUpperCase()), false)));
+
+    assertThat(files.rows.get(letter.id()).application())
+        .isEqualTo(new ApplicationId(sent.applicationId()));
+    assertThat(answers.findByApplication(new ApplicationId(sent.applicationId())))
+        .singleElement()
+        .satisfies(
+            a -> {
+              assertThat(a.value()).containsExactly(letter.id().toString());
+              assertThat(a.source()).isEqualTo(AnswerSource.CANDIDATE_PROVIDED);
+            });
+  }
+
+  // Un identificador de otra cuenta, uno ya usado o uno inventado no sirven, y nada se guarda.
+  @Test
+  void aFileThatIsNotTheCandidatesOrIsAlreadyUsedIsRejected() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile someoneElses = uploaded(new AccountId(UUID.randomUUID()));
+    AnswerFile mine = uploaded(candidate);
+    submitForm("h1", Map.of(0, new SubmittedForm.Answer(List.of(mine.id().toString()), false)));
+    store.rows.clear();
+    store.history.clear();
+    keys.claimed.clear();
+
+    for (UUID id : List.of(someoneElses.id(), mine.id(), UUID.randomUUID())) {
+      assertThatThrownBy(
+              () ->
+                  submitForm(
+                      "h1", Map.of(0, new SubmittedForm.Answer(List.of(id.toString()), false))))
+          .isInstanceOfSatisfying(
+              ValidationFailedException.class,
+              e ->
+                  assertThat(e.violations())
+                      .extracting(v -> v.field() + ":" + v.code())
+                      .containsExactly("answers[0]:INVALID_VALUE"));
+    }
+    var notAnId = Map.of(0, new SubmittedForm.Answer(List.of("no-es-un-id"), false));
+    assertThatThrownBy(() -> submitForm("h1", notAnId))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThat(store.rows).isEmpty();
+    assertThat(files.rows.get(someoneElses.id()).attached()).isFalse();
+  }
+
+  // Si entre comprobar y vincular otra respuesta usó el archivo, la sentencia condicional lo
+  // detecta y el envío falla entero (la transacción real deshace lo escrito).
+  @Test
+  void aFileUsedByAnotherAnswerInTheMeantimeFailsTheSubmission() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile letter = uploaded(candidate);
+    files.loseTheRace = true;
+
+    assertThatThrownBy(
+            () ->
+                submitForm(
+                    "h1",
+                    Map.of(0, new SubmittedForm.Answer(List.of(letter.id().toString()), false))))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e ->
+                assertThat(e.violations())
+                    .extracting(v -> v.code())
+                    .containsExactly("INVALID_VALUE"));
+  }
+
+  // BR-APPQ-13: si el formulario cambió desde que se leyó, no se guarda nada.
+  @Test
+  void aChangedFormIsRejectedWithoutSavingAnything() {
+    form = new ApplicationFormPort.Form("h2", List.of(WHY));
+
+    var answered = Map.of(1, new SubmittedForm.Answer(List.of("x"), false));
+    Map<Integer, SubmittedForm.Answer> none = Map.of();
+    assertThatThrownBy(() -> submitForm("h1", answered)).isInstanceOf(StaleStateException.class);
+    assertThatThrownBy(() -> submit(null)).isInstanceOf(StaleStateException.class);
+    assertThatThrownBy(() -> submitForm(null, none)).isInstanceOf(StaleStateException.class);
+    assertThat(store.rows).isEmpty();
+    assertThat(metrics).contains("stale_form");
+  }
+
+  @Test
+  void anAnswerToAQuestionThatDoesNotExistIsRejected() {
+    form = new ApplicationFormPort.Form("h1", List.of(PORTFOLIO));
+
+    assertThatThrownBy(
+            () -> submitForm("h1", Map.of(5, new SubmittedForm.Answer(List.of("x"), false))))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e ->
+                assertThat(e.violations())
+                    .extracting(v -> v.field() + ":" + v.code())
+                    .containsExactly("answers:OUT_OF_RANGE"));
   }
 }

@@ -1,10 +1,14 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpUseCase;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.FollowUpView;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQuery;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
@@ -24,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Las solicitudes de información que recibió el candidato sobre una postulación, y su respuesta
@@ -31,7 +36,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * cambia la postulación (BR-FUP-05); se dice en la pantalla para que nadie se sienta obligado.
  */
 @Controller
-public class FollowUpAnswerScreenController {
+public class FollowUpAnswerScreenController implements UploadRejections {
 
   private static final String BASE = "/app/applications/{id}/follow-ups";
   private static final String SECTION = "tracker/follow-ups :: section";
@@ -39,8 +44,11 @@ public class FollowUpAnswerScreenController {
 
   private final ListFollowUpsUseCase list;
   private final AnswerFollowUpUseCase answering;
+  private final UploadAnswerFileUseCase upload;
 
-  public FollowUpAnswerScreenController(ListFollowUpsUseCase list, AnswerFollowUpUseCase answer) {
+  public FollowUpAnswerScreenController(
+      ListFollowUpsUseCase list, AnswerFollowUpUseCase answer, UploadAnswerFileUseCase upload) {
+    this.upload = upload;
     this.list = list;
     this.answering = answer;
   }
@@ -60,9 +68,12 @@ public class FollowUpAnswerScreenController {
       @PathVariable("id") String id,
       @PathVariable("followUpId") String followUpId,
       @RequestParam MultiValueMap<String, String> form,
+      @RequestParam(required = false) MultiValueMap<String, MultipartFile> files,
       Model model) {
     AccountId candidate = caller(principal);
     UUID application = uuidOrNotFound(id);
+    // BR-APPQ-01: el archivo se sube aparte y su id es el valor de la respuesta.
+    AnswerUploads.apply(upload, candidate, form, files, "file-", ANSWER_PREFIX);
     answering.execute(
         new AnswerFollowUpCommand(candidate, uuidOrNotFound(followUpId), answersOf(form)));
     fill(model, candidate, application);
@@ -122,20 +133,9 @@ public class FollowUpAnswerScreenController {
     return "tracker/not-found";
   }
 
-  private static String error(Model model, String message) {
+  @Override
+  public String error(Model model, String message) {
     model.addAttribute("errors", List.of(message));
     return "tracker/follow-ups :: errors";
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuidOrNotFound(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

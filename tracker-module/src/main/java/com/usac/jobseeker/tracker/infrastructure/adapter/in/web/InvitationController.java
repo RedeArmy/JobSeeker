@@ -1,10 +1,11 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
-import com.usac.jobseeker.common.domain.model.AccountId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -96,7 +97,7 @@ public class InvitationController {
   public Accepted acceptInvitation(Principal principal, @PathVariable String id) {
     return new Accepted(
         respond
-            .execute(new RespondInvitationCommand(caller(principal), uuid(id), true))
+            .execute(new RespondInvitationCommand(caller(principal), uuidOrNotFound(id), true))
             .orElseThrow());
   }
 
@@ -121,19 +122,7 @@ public class InvitationController {
       description = "Límite de peticiones superado.",
       content = @Content(schema = @Schema(ref = ENVELOPE)))
   public void rejectInvitation(Principal principal, @PathVariable String id) {
-    respond.execute(new RespondInvitationCommand(caller(principal), uuid(id), false));
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
+    respond.execute(new RespondInvitationCommand(caller(principal), uuidOrNotFound(id), false));
   }
 
   @Schema(name = "TrackerInvitation")

@@ -1,12 +1,19 @@
 package com.usac.jobseeker.ats.application.usecase.submitapplication;
 
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.AnswerFileBinding;
+import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
+import com.usac.jobseeker.ats.application.support.ApplicationAnswersStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationOutbox;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.domain.event.ApplicationEvents;
 import com.usac.jobseeker.ats.domain.model.Application;
+import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
+import com.usac.jobseeker.ats.domain.model.ApplicationAnswers;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.ats.domain.model.GivenAnswer;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
@@ -16,11 +23,16 @@ import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingExce
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.StaleStateException;
+import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +54,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
   private static final String USE_CASE = "submit_application";
 
   private final Ports ports;
+  private final Forms forms;
   private final UseCaseMetricsPort metrics;
   private final Supplier<UUID> ids;
   private final Clock clock;
@@ -69,9 +82,21 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
     }
   }
 
+  /** El formulario de `job` y dónde se guardan sus respuestas (TDD de ats y tracker §10.6). */
+  public record Forms(
+      ApplicationFormPort forms, ApplicationAnswersStorePort answers, AnswerFileStorePort files) {
+
+    public Forms {
+      Objects.requireNonNull(forms, "forms");
+      Objects.requireNonNull(answers, "answers");
+      Objects.requireNonNull(files, "files");
+    }
+  }
+
   public SubmitApplicationService(
-      Ports ports, UseCaseMetricsPort metrics, Supplier<UUID> ids, Clock clock) {
+      Ports ports, Forms forms, UseCaseMetricsPort metrics, Supplier<UUID> ids, Clock clock) {
     this.ports = Objects.requireNonNull(ports, "ports");
+    this.forms = Objects.requireNonNull(forms, "forms");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.ids = Objects.requireNonNull(ids, "ids");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -95,6 +120,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
       }
     }
     ApplicantReadinessPort.Readiness ready = checkAll(command);
+    List<ApplicationAnswer> answers = answersTo(command);
     UUID profile = ready.candidateProfileId().orElseThrow();
     Application.Transition submitted =
         Application.submit(
@@ -113,6 +139,13 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
           new ApplicationDeniedException(ApplicationDeniedException.Reason.ALREADY_APPLIED));
     }
     Application application = submitted.application();
+    if (!answers.isEmpty()) {
+      forms.answers().insertAll(application.id(), answers);
+      // BR-APPQ-01: los archivos que respondió quedan de esta postulación; si otro envío usó alguno
+      // entretanto, la sentencia condicional lo detecta y todo se deshace.
+      AnswerFileBinding.attach(
+          forms.files(), command.candidate(), application.id(), fileUses(answers), clock.instant());
+    }
     ports
         .snapshots()
         .snapshotOnSubmit(command.candidate(), command.jobPostingId(), application.id());
@@ -165,6 +198,46 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
           new ApplicationDeniedException(ApplicationDeniedException.Reason.ALREADY_APPLIED));
     }
     return ready;
+  }
+
+  // BR-APPQ-13: el formulario se vuelve a pedir a `job` y se compara su huella con la que vio el
+  // candidato; si cambió, no se guarda nada y la pantalla lo recarga. Las respuestas se validan
+  // contra la pregunta de hoy y su origen se decide aquí, no en el cliente (BR-APPQ-05 y 06).
+  private List<ApplicationAnswer> answersTo(SubmitApplicationCommand command) {
+    ApplicationFormPort.Form form =
+        forms.forms().formFor(command.candidate(), command.jobPostingId());
+    SubmittedForm sent = command.form();
+    // Un cuerpo sin huella es una postulación de un clic, como sin cuerpo.
+    boolean noForm = sent == null || sent.fingerprint() == null;
+    if (form.questions().isEmpty() && noForm) {
+      return List.of();
+    }
+    if (noForm || !form.fingerprint().equals(sent.fingerprint())) {
+      throw failed("stale_form", new StaleStateException());
+    }
+    try {
+      Map<Integer, GivenAnswer> given = new HashMap<>();
+      sent.answers()
+          .forEach(
+              (position, a) -> given.put(position, new GivenAnswer(a.values(), a.confirmed())));
+      List<ApplicationAnswer> answered =
+          ApplicationAnswers.answer(form.questions(), given, clock.instant());
+      AnswerFileBinding.verify(forms.files(), command.candidate(), fileUses(answered));
+      return answered;
+    } catch (ValidationFailedException invalid) {
+      throw failed("invalid_answers", invalid);
+    }
+  }
+
+  // Las respuestas de archivo no vacías, con la posición donde se reportaría un error.
+  private static List<AnswerFileBinding.Use> fileUses(List<ApplicationAnswer> answers) {
+    return answers.stream()
+        .filter(a -> a.question().type() == QuestionType.FILE_UPLOAD && !a.value().isEmpty())
+        .map(
+            a ->
+                new AnswerFileBinding.Use(
+                    "answers[" + a.question().position() + "]", UUID.fromString(a.value().get(0))))
+        .toList();
   }
 
   // Lo guardado es el identificador; se devuelve la postulación como está ahora.

@@ -3,8 +3,11 @@ package com.usac.jobseeker.common.domain.rules;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +47,19 @@ public final class FileContentRules {
   private static final Pattern SPACES = Pattern.compile("\\s+");
 
   private FileContentRules() {}
+
+  /**
+   * La huella SHA-256 del contenido, en hexadecimal: identifica el archivo sin guardarlo dos veces
+   * y permite verificarlo después. La calculan igual todos los módulos que suben archivos.
+   */
+  public static String sha256(byte[] content) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+    } catch (NoSuchAlgorithmException e) {
+      // Toda JVM está obligada a ofrecer SHA-256: esto no puede pasar.
+      throw new IllegalStateException(e);
+    }
+  }
 
   /**
    * El tipo real del contenido, si es uno de los aceptados. Un DOCX con macros (`vbaProject.bin`)

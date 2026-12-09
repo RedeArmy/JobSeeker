@@ -41,3 +41,4 @@ Traspasar una vacante es traspasar el acceso a los datos de sus candidatos, así
 - Las vacantes creadas **antes** de la aprobación son personales y no se traspasan.
 - Los avisos son **dentro de la aplicación**: el correo espera a ADR-0022 y a un proveedor.
 - **Los procesos son de la empresa** (decisión del responsable del 29-nov-2026): quien la deja pierde en el acto el acceso a sus vacantes y postulaciones, con o sin respaldo (BR-JOB-26). Sin respaldo quedan sin gestor hasta que haya cómo asignarlas (TD-055).
+- **Las preguntas guardadas también son de la empresa** (decisión del responsable del 08-dic-2026, BR-APPQ-12): las comparten sus miembros activos, sin roles. Un reclutador sin empresa tiene una bolsa personal, que pasa a la empresa al unirse a ella. Por eso `auth` emite un evento nuevo al aprobar una pertenencia (`company.member_joined`). Diseño en `tdd/job-module.md` §10.9.

@@ -1,6 +1,7 @@
 package com.usac.jobseeker.job.infrastructure.adapter.out.cv;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.SkillNames;
 import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.GetProfileSnapshotQuery;
 import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.GetProfileSnapshotUseCase;
 import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.ProfileSnapshot;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -71,9 +73,11 @@ public class CvCandidateFacts implements CandidateFactsPort {
         s.relocationWillingness(),
         salaryMin,
         salaryMin == null ? null : salary.currency(),
-        salaryMin == null || salary.period() == null
-            ? null
-            : SalaryPeriod.valueOf(salary.period()));
+        salaryMin == null || salary.period() == null ? null : SalaryPeriod.valueOf(salary.period()),
+        s.skills().stream()
+            .map(skill -> SkillNames.key(skill.name()))
+            .filter(key -> !key.isEmpty())
+            .collect(Collectors.toSet()));
   }
 
   // Lo menos que acepta; si solo declaró un máximo, ese es su único dato comparable.
