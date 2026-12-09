@@ -87,6 +87,26 @@ class Bucket4jRedisRateLimiterOutageTest {
         .isEqualTo(4);
   }
 
+  // TD-068: lo que cuesta dinero o CPU no queda abierto mientras Redis no responde.
+  @Test
+  void aGuardedPolicyKeepsLimitingLocallyWhileRedisIsDown() {
+    Policy guarded = new Policy(2, 2, Duration.ofMinutes(1), KeyKind.ACCOUNT, true);
+
+    assertThat(limiter.tryConsume("upload", guarded, "u1").allowed()).isTrue();
+    assertThat(limiter.tryConsume("upload", guarded, "u1").allowed()).isTrue();
+    RateLimitDecision third = limiter.tryConsume("upload", guarded, "u1");
+
+    assertThat(third.allowed()).as("el tercero excede el límite local").isFalse();
+    assertThat(third.retryAfterSeconds()).isPositive();
+    assertThat(
+            meters
+                .counter(
+                    "jobseeker_ratelimit_total", "policy", "upload", "outcome", "fallback_limited")
+                .count())
+        .isEqualTo(1);
+    assertThat(limiter.tryConsume("upload", guarded, "u2").allowed()).as("otra cuenta").isTrue();
+  }
+
   @Test
   void onceRedisIsBackTheLimiterRecoversByItselfAndStartsLimiting() {
     call();

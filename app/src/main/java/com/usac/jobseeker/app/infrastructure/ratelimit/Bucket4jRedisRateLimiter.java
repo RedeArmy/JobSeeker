@@ -40,6 +40,7 @@ class Bucket4jRedisRateLimiter implements RateLimiter {
   private final LongSupplier nanoClock;
   // AtomicReference y no `volatile`: la lectura de la ruta caliente no toma ningún monitor.
   private final AtomicReference<LettuceBasedProxyManager<byte[]>> buckets = new AtomicReference<>();
+  private final LocalFallbackLimiter fallback = new LocalFallbackLimiter();
   private long nextConnectionAttempt;
   private long lastUnavailableLog;
   private boolean unavailableLogged;
@@ -100,8 +101,11 @@ class Bucket4jRedisRateLimiter implements RateLimiter {
     }
   }
 
-  // Cualquier fallo del almacén (conexión, tiempo de espera, protocolo) deja pasar la petición: ver
-  // RateLimiter. Es la decisión inversa a la de un control de acceso, y queda medida y registrada.
+  // Cualquier fallo del almacén (conexión, tiempo de espera, protocolo) deja pasar la petición,
+  // salvo
+  // en las políticas con respaldo local (TD-068): ver RateLimiter. Es la decisión inversa a la de
+  // un
+  // control de acceso, y queda medida y registrada.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   @Override
   public RateLimitDecision tryConsume(String policyName, Policy policy, String key) {
@@ -124,7 +128,13 @@ class Bucket4jRedisRateLimiter implements RateLimiter {
     } catch (RuntimeException unavailable) {
       count(policyName, "unavailable");
       logUnavailable(unavailable);
-      return RateLimitDecision.unavailable(policy.capacity());
+      if (!policy.localFallback()) {
+        return RateLimitDecision.unavailable(policy.capacity());
+      }
+      // TD-068: lo que cuesta dinero o CPU no queda abierto mientras Redis no responde.
+      RateLimitDecision local = fallback.tryConsume(policyName, policy, key);
+      count(policyName, local.allowed() ? "fallback_allowed" : "fallback_limited");
+      return local;
     }
   }
 
