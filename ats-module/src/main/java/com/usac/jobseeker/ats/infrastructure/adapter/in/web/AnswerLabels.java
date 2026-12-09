@@ -34,17 +34,22 @@ final class AnswerLabels {
             a ->
                 new Shown(
                     a.prompt(),
-                    a.file() != null
-                        ? fileName(a.file())
-                        : a.value().isEmpty()
-                            ? "Sin respuesta"
-                            : String.join(
-                                ", ", a.value().stream().map(v -> label(a.field(), v)).toList()),
+                    answerText(a),
                     "AUTO_FILLED_FROM_PROFILE".equals(a.source())
                         ? "Del perfil"
                         : "Escrita por el candidato",
                     a.file() == null || a.file().erased() ? null : a.file().id()))
         .toList();
+  }
+
+  private static String answerText(ApplicationDetail.Answer a) {
+    if (a.file() != null) {
+      return fileName(a.file());
+    }
+    if (a.value().isEmpty()) {
+      return "Sin respuesta";
+    }
+    return String.join(", ", a.value().stream().map(v -> label(a.field(), v)).toList());
   }
 
   // BR-DATA-05: tras anonimizar el archivo no existe, pero la respuesta sigue siendo suya.

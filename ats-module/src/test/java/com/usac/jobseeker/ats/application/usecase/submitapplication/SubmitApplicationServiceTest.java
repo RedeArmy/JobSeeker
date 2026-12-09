@@ -550,10 +550,8 @@ class SubmitApplicationServiceTest {
                       .extracting(v -> v.field() + ":" + v.code())
                       .containsExactly("answers[0]:INVALID_VALUE"));
     }
-    assertThatThrownBy(
-            () ->
-                submitForm(
-                    "h1", Map.of(0, new SubmittedForm.Answer(List.of("no-es-un-id"), false))))
+    var notAnId = Map.of(0, new SubmittedForm.Answer(List.of("no-es-un-id"), false));
+    assertThatThrownBy(() -> submitForm("h1", notAnId))
         .isInstanceOf(ValidationFailedException.class);
     assertThat(store.rows).isEmpty();
     assertThat(files.rows.get(someoneElses.id()).attached()).isFalse();
@@ -585,11 +583,11 @@ class SubmitApplicationServiceTest {
   void aChangedFormIsRejectedWithoutSavingAnything() {
     form = new ApplicationFormPort.Form("h2", List.of(WHY));
 
-    assertThatThrownBy(
-            () -> submitForm("h1", Map.of(1, new SubmittedForm.Answer(List.of("x"), false))))
-        .isInstanceOf(StaleStateException.class);
+    var answered = Map.of(1, new SubmittedForm.Answer(List.of("x"), false));
+    Map<Integer, SubmittedForm.Answer> none = Map.of();
+    assertThatThrownBy(() -> submitForm("h1", answered)).isInstanceOf(StaleStateException.class);
     assertThatThrownBy(() -> submit(null)).isInstanceOf(StaleStateException.class);
-    assertThatThrownBy(() -> submitForm(null, Map.of())).isInstanceOf(StaleStateException.class);
+    assertThatThrownBy(() -> submitForm(null, none)).isInstanceOf(StaleStateException.class);
     assertThat(store.rows).isEmpty();
     assertThat(metrics).contains("stale_form");
   }

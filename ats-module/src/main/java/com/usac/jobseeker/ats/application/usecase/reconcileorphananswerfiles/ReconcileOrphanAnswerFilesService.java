@@ -89,10 +89,9 @@ public class ReconcileOrphanAnswerFilesService implements ReconcileOrphanAnswerF
   // Quita las filas y después los objetos: si el borrado del objeto falla, queda sin fila y el
   // recorrido del almacén lo encuentra en la pasada siguiente.
   private int removeExpired(Instant oldEnough) {
-    List<String> keys =
+    List<String> removed =
         transactions.execute(
             status -> files.discardUnattachedBefore(oldEnough, policy.expiredBatch()));
-    List<String> removed = keys == null ? List.of() : keys;
     for (String key : removed) {
       try {
         storage.delete(new StoredObjectKey(key));

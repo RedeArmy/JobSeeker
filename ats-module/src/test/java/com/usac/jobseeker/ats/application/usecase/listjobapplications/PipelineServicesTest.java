@@ -100,10 +100,10 @@ class PipelineServicesTest {
           store,
           (jobId, ids) -> Map.of(),
           profiles,
-          new com.usac.jobseeker.ats.application.usecase.InMemoryApplicationAnswers(),
-          new com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles(),
-          (u, o) -> metrics.add(o),
-          entry -> {});
+          new GetApplicationService.Answers(
+              new com.usac.jobseeker.ats.application.usecase.InMemoryApplicationAnswers(),
+              new com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles()),
+          new GetApplicationService.Observers((u, o) -> metrics.add(o), entry -> {}));
 
   private Application applied(long minutesAfter, Double score) {
     Application application =

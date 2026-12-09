@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @Controller
 public class AnswerFileScreenController {
 
+  private static final String NOT_FOUND_VIEW = "ats/not-found";
+
   private final DownloadAnswerFileUseCase download;
 
   public AnswerFileScreenController(DownloadAnswerFileUseCase download) {
@@ -49,19 +51,19 @@ public class AnswerFileScreenController {
   @ExceptionHandler(NotFoundException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
   String notFound() {
-    return "ats/not-found";
+    return NOT_FOUND_VIEW;
   }
 
   @ExceptionHandler(GoneException.class)
   @ResponseStatus(HttpStatus.GONE)
   String gone() {
-    return "ats/not-found";
+    return NOT_FOUND_VIEW;
   }
 
   @ExceptionHandler(UpstreamUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   String unavailable() {
-    return "ats/not-found";
+    return NOT_FOUND_VIEW;
   }
 
   private static UUID uuidOrNotFound(String raw) {

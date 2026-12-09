@@ -169,11 +169,9 @@ class AnswerFileLifecycleTest {
     AnswerFile letter = file(candidate, application.id(), NOW);
     files.eraseOf(candidate);
 
-    assertThatThrownBy(
-            () ->
-                download.execute(
-                    new DownloadAnswerFileQuery(recruiter, application.id().value(), letter.id())))
-        .isInstanceOf(GoneException.class);
+    var query = new DownloadAnswerFileQuery(recruiter, application.id().value(), letter.id());
+
+    assertThatThrownBy(() -> download.execute(query)).isInstanceOf(GoneException.class);
   }
 
   // ---- borrar al anonimizar ----
@@ -252,5 +250,36 @@ class AnswerFileLifecycleTest {
     assertThat(result.halted()).isTrue();
     assertThat(storage.objects).containsKeys(a, b);
     assertThat(metrics).contains("halted");
+  }
+
+  // Un fallo del almacén al recorrer se propaga y el recorrido continúa donde quedó.
+  @Test
+  void anUnavailableStoreFailsTheScanAndALargeStoreIsScannedInPages() {
+    storage.down = true;
+    var service = reconcile(10);
+    assertThatThrownBy(service::execute)
+        .isInstanceOf(com.usac.jobseeker.common.domain.error.UpstreamUnavailableException.class);
+    assertThat(metrics).contains("unavailable");
+
+    storage.down = false;
+    for (int i = 0; i < 5; i++) {
+      storage.objects.put("answer/" + UUID.randomUUID(), NOW);
+    }
+    storage.objects.put("answer/clave-que-no-creamos", NOW.minus(Duration.ofDays(5)));
+    var small =
+        new ReconcileOrphanAnswerFilesService(
+            storage,
+            files,
+            TransactionOperations.withoutTransaction(),
+            new AnswerFileReconciliationPolicy(Duration.ofHours(24), 2, 3, 10, 10),
+            (u, o) -> metrics.add(o),
+            Clock.fixed(NOW, ZoneOffset.UTC));
+
+    var first = small.execute();
+    var second = small.execute();
+
+    assertThat(first.scanned()).isPositive();
+    assertThat(second.scanned()).isPositive();
+    assertThat(first.halted()).isFalse();
   }
 }

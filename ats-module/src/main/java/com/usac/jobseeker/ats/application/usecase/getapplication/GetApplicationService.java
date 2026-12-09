@@ -42,25 +42,31 @@ public class GetApplicationService implements GetApplicationUseCase {
   private final UseCaseMetricsPort metrics;
   private final AuditPort audit;
 
+  /** Lo que se lee de las respuestas: el formulario y los archivos con que se respondió. */
+  public record Answers(ApplicationAnswersStorePort stored, AnswerFileStorePort files) {}
+
+  /** Lo que se emite al ejecutar: la métrica y el registro de auditoría. */
+  public record Observers(UseCaseMetricsPort metrics, AuditPort audit) {}
+
   public GetApplicationService(
       ActorCapabilityPort capabilities,
       OwnedJobPort jobs,
       ApplicationStorePort store,
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
-      ApplicationAnswersStorePort answers,
-      AnswerFileStorePort files,
-      UseCaseMetricsPort metrics,
-      AuditPort audit) {
+      Answers answers,
+      Observers observers) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.store = Objects.requireNonNull(store, "store");
     this.scores = Objects.requireNonNull(scores, "scores");
     this.profiles = Objects.requireNonNull(profiles, "profiles");
-    this.answers = Objects.requireNonNull(answers, "answers");
-    this.files = Objects.requireNonNull(files, "files");
-    this.metrics = Objects.requireNonNull(metrics, "metrics");
-    this.audit = Objects.requireNonNull(audit, "audit");
+    Objects.requireNonNull(answers, "answers");
+    Objects.requireNonNull(observers, "observers");
+    this.answers = Objects.requireNonNull(answers.stored(), "answers.stored");
+    this.files = Objects.requireNonNull(answers.files(), "answers.files");
+    this.metrics = Objects.requireNonNull(observers.metrics(), "observers.metrics");
+    this.audit = Objects.requireNonNull(observers.audit(), "observers.audit");
   }
 
   @Override

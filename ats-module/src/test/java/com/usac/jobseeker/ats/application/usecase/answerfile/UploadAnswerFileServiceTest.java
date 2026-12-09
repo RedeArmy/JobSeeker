@@ -155,8 +155,9 @@ class UploadAnswerFileServiceTest {
             UUID::randomUUID,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
-    assertThatThrownBy(() -> failing.execute(new UploadAnswerFileCommand(me, "c.pdf", PDF)))
-        .isInstanceOf(IllegalStateException.class);
+    var command = new UploadAnswerFileCommand(me, "c.pdf", PDF);
+
+    assertThatThrownBy(() -> failing.execute(command)).isInstanceOf(IllegalStateException.class);
     assertThat(storage.objects).isEmpty();
     assertThat(storage.deleted).hasSize(1);
   }

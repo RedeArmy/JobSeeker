@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 public class DownloadAnswerFileService implements DownloadAnswerFileUseCase {
 
+  private static final String NOT_FOUND = "not_found";
+
   private static final String USE_CASE = "download_answer_file";
 
   private final ActorCapabilityPort capabilities;
@@ -56,7 +58,7 @@ public class DownloadAnswerFileService implements DownloadAnswerFileUseCase {
     Application application =
         applications
             .findById(new ApplicationId(query.applicationId()))
-            .orElseThrow(() -> failed("not_found"));
+            .orElseThrow(() -> failed(NOT_FOUND));
     boolean candidate = application.candidateAccountId().equals(query.viewer());
     // BR-ACCT-05: quien es el candidato de la postulación nunca la ve como reclutador.
     boolean recruiter =
@@ -64,13 +66,13 @@ public class DownloadAnswerFileService implements DownloadAnswerFileUseCase {
             && capabilities.isRecruiter(query.viewer())
             && jobs.jobStatus(query.viewer(), application.jobPostingId()).isPresent();
     if (!candidate && !recruiter) {
-      throw failed("not_found");
+      throw failed(NOT_FOUND);
     }
     AnswerFile file =
         files
             .findById(query.fileId())
             .filter(f -> application.id().equals(f.application()))
-            .orElseThrow(() -> failed("not_found"));
+            .orElseThrow(() -> failed(NOT_FOUND));
     if (file.erased()) {
       metrics.count(USE_CASE, "gone");
       throw new GoneException();

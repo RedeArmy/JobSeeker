@@ -196,7 +196,13 @@ class AtsConfiguration {
       UseCaseMetricsPort metrics,
       AuditPort audit) {
     return new GetApplicationService(
-        capabilities, jobs, store, scores, profiles, answers, files, metrics, audit);
+        capabilities,
+        jobs,
+        store,
+        scores,
+        profiles,
+        new GetApplicationService.Answers(answers, files),
+        new GetApplicationService.Observers(metrics, audit));
   }
 
   // El flujo común de los movimientos del reclutador: autorización, versión, historial y evento.
