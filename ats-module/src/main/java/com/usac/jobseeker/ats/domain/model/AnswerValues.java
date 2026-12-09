@@ -4,6 +4,7 @@ import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.rules.FormatRules;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Normaliza la respuesta a una pregunta según su tipo. La comparten los follow-ups (BR-FUP-04) y el
@@ -57,7 +58,22 @@ public final class AnswerValues {
           options.containsAll(given)
               ? options.stream().filter(given::contains).toList()
               : invalidValue(field, violations);
+      case FILE_UPLOAD -> fileId(field, given, violations);
     };
+  }
+
+  // El valor de un archivo es el identificador de lo que subió: uno solo y en su forma canónica,
+  // para que dos escrituras del mismo identificador sean la misma respuesta. Que exista y sea suyo
+  // lo comprueba el caso de uso, que es quien ve el almacén.
+  private static List<String> fileId(
+      String field, List<String> given, List<FieldViolation> violations) {
+    try {
+      return given.size() == 1
+          ? List.of(UUID.fromString(given.get(0)).toString())
+          : invalidValue(field, violations);
+    } catch (IllegalArgumentException _) {
+      return invalidValue(field, violations);
+    }
   }
 
   private static List<String> number(

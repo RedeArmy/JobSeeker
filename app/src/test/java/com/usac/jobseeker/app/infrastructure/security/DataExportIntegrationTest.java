@@ -258,6 +258,7 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("application_follow_up_requests", List.of("followUps")),
             Map.entry("application_follow_up_items", List.of("followUps")),
             Map.entry("application_answers", List.of("answers")),
+            Map.entry("answer_files", List.of("answerFiles")),
             Map.entry("compatibility_scores_current", List.of("compatibilityScores")),
             Map.entry("compatibility_score_snapshots", List.of("compatibilityScoreHistory")),
             Map.entry("profile_view_log", List.of("shownInSuggestions", "suggestionsISaw")),

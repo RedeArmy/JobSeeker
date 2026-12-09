@@ -147,7 +147,7 @@ public class JdbcFollowUpRepository implements FollowUpStorePort {
                 + " from application_follow_up_requests r join applications a"
                 + " on a.id = r.application_id"
                 + " where i.follow_up_request_id = r.id and a.candidate_account_id = :candidate"
-                + " and i.answer_value is not null")
+                + " and i.answer_value is not null and i.type <> 'FILE_UPLOAD'")
         .param("candidate", candidate.value())
         .update();
   }

@@ -10,7 +10,11 @@ public enum QuestionType {
   YES_NO,
   NUMBER,
   SINGLE_CHOICE,
-  MULTIPLE_CHOICE;
+  MULTIPLE_CHOICE,
+  /**
+   * Un archivo que subió el candidato; el valor de la respuesta es el identificador del archivo.
+   */
+  FILE_UPLOAD;
 
   public boolean hasOptions() {
     return this == SINGLE_CHOICE || this == MULTIPLE_CHOICE;

@@ -79,7 +79,7 @@ public class JdbcApplicationAnswersRepository implements ApplicationAnswersStore
     return jdbc.sql(
             "update application_answers w set answer_value = null from applications a"
                 + " where w.application_id = a.id and a.candidate_account_id = :candidate"
-                + " and w.answer_value is not null")
+                + " and w.answer_value is not null and w.question_type <> 'FILE_UPLOAD'")
         .param("candidate", candidate.value())
         .update();
   }

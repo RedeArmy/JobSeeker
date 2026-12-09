@@ -124,6 +124,24 @@ class FollowUpRequestTest {
     assertThat(answered.items().get(5).answeredAt()).isNull();
   }
 
+  // BR-APPQ-01: la respuesta de archivo es un único identificador, normalizado.
+  @Test
+  void aFileAnswerIsOneCanonicalIdentifier() {
+    FollowUpRequest request = create(q(QuestionType.FILE_UPLOAD, true));
+    UUID file = UUID.randomUUID();
+
+    FollowUpRequest answered =
+        request.answer(Map.of(0, List.of(" " + file.toString().toUpperCase() + " ")), NOW);
+
+    assertThat(answered.items().get(0).answer()).containsExactly(file.toString());
+    for (List<String> bad :
+        List.of(List.of("no-es-un-id"), List.of(file.toString(), file.toString()))) {
+      assertThat(violations(() -> request.answer(Map.of(0, bad), NOW)))
+          .extracting(FieldViolation::code)
+          .containsExactly("INVALID_VALUE");
+    }
+  }
+
   @Test
   void aMissingRequiredOrAnInvalidValueIsRejectedAndNothingChanges() {
     FollowUpRequest request =

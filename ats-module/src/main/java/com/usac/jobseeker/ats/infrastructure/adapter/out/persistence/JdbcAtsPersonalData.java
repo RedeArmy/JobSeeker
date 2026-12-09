@@ -48,6 +48,13 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
           + " join applications a on a.id = w.application_id where a.candidate_account_id = :account"
           + " order by a.applied_at, w.application_id, w.position) t";
 
+  // Los archivos que subió para responder (BR-APPQ-01): nombre, tipo y tamaño, nunca su contenido
+  // ni la clave del almacén.
+  private static final String ANSWER_FILES =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select id, display_name, file_type,"
+          + " size_bytes, uploaded_at, application_id, erased_at is not null as erased"
+          + " from answer_files where owner_account_id = :account order by uploaded_at) t";
+
   private final JdbcClient jdbc;
 
   public JdbcAtsPersonalData(JdbcClient jdbc) {
@@ -61,6 +68,7 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
     sections.put("invitations", json(INVITATIONS, account));
     sections.put("followUps", json(FOLLOW_UPS, account));
     sections.put("answers", json(ANSWERS, account));
+    sections.put("answerFiles", json(ANSWER_FILES, account));
     return sections;
   }
 

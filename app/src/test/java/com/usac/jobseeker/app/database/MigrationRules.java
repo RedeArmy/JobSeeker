@@ -280,6 +280,7 @@ final class MigrationRules {
         "application_status_history",
         "recontact_invitations",
         "application_answers",
+        "answer_files",
         "application_follow_up_requests",
         "application_follow_up_items");
     put(
