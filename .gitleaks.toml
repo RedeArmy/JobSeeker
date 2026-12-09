@@ -20,3 +20,15 @@ paths = [
   '''^app/src/test/java/com/usac/jobseeker/app/infrastructure/security/CvFileEndpointIntegrationTest\.java$''',
 ]
 regexes = ['''^prueba-[a-z0-9-]+$''']
+
+# Un JWT de ejemplo, con carga inventada y firma sin valor, que usa la prueba del limpiador de registros
+# (TD-069) para comprobar que el token se oculta. No firma nada de nadie. La excepción exige la regla,
+# este archivo y este valor exacto, de modo que un token real en él seguiría detectándose.
+[[allowlists]]
+description = "JWT de ejemplo de la prueba del limpiador de registros"
+targetRules = ["jwt"]
+condition = "AND"
+paths = [
+  '''^app/src/test/java/com/usac/jobseeker/app/infrastructure/observability/LogScrubberTest\.java$''',
+]
+regexes = ['''^eyJhbGciOiJSUzI1NiJ9\.eyJzdWIiOiIxMjM0NTYifQ\.c2lnbmF0dXJl$''']

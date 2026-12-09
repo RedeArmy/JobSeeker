@@ -13,9 +13,22 @@ server:
   tomcat:
     remoteip:
       internal-proxies: ${TRUSTED_PROXIES:}
+    # TD-073: valores explícitos (los de Spring Boot) para poder calibrarlos con la prueba de carga
+    # en el servidor real (TD-005, TD-063) sin tocar el código. Hilos de plataforma: los hilos virtuales
+    # no resuelven por sí solos el agotamiento del pool de conexiones y no se activan sin medirlos.
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:100}
 spring:
   application:
     name: jobseeker
+  datasource:
+    hikari:
+      # TD-073: con el pooler de Supabase en modo transacción las conexiones son pocas y compartidas.
+      # Esperar 30 s (el valor por defecto) a una conexión retiene el hilo de la petición; con 5 s se
+      # responde 503 pronto en vez de agotar los hilos (ver también TD-074).
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MILLIS:5000}
   # Algo mayor que el máximo de un CV (5 MB, ADR-0021): así un archivo de 5 a 6 MB recibe el
   # FILE_REJECTED del caso de uso, y lo que pasa de 6 MB se corta antes de leerlo entero.
   servlet:
@@ -143,9 +156,11 @@ jobseeker:
     port: ${CLAMAV_PORT:3310}
   ratelimit:
     enabled: true
+    # TD-068: `local-fallback: true` mantiene el límite en memoria de la instancia si Redis cae (lo que
+    # cuesta dinero o CPU); el resto deja pasar, como fija ADR-0011.
     policies:
       # Inicio y callback del flujo OIDC, por IP (mitiga fuerza bruta; el formulario vive en Clavaris).
-      login: {capacity: 10, refill-tokens: 10, refill-period: 1m, key: IP}
+      login: {capacity: 10, refill-tokens: 10, refill-period: 1m, key: IP, local-fallback: true}
       # Receptor de webhooks, por IP: Clavaris reintenta en ráfagas, y así se acota a quien no lo es.
       webhook: {capacity: 120, refill-tokens: 120, refill-period: 1m, key: IP}
       # Mutaciones por cuenta: moderado.
@@ -154,15 +169,22 @@ jobseeker:
       read: {capacity: 120, refill-tokens: 120, refill-period: 1m, key: ACCOUNT}
       # Candidatos sugeridos: la superficie más sensible al raspado de datos (amenaza T-N1); más estricto que la
       # lectura, además de la cuota de perfiles únicos de `matching`.
-      suggestions: {capacity: 10, refill-tokens: 10, refill-period: 1m, key: ACCOUNT}
+      suggestions: {capacity: 10, refill-tokens: 10, refill-period: 1m, key: ACCOUNT, local-fallback: true}
       # Búsqueda de vacantes con texto: cada una puede costar una llamada al modelo (ADR-0023).
-      search: {capacity: 30, refill-tokens: 30, refill-period: 1m, key: ACCOUNT}
+      search: {capacity: 30, refill-tokens: 30, refill-period: 1m, key: ACCOUNT, local-fallback: true}
       # Exportar los datos propios: lee toda la cuenta y sus archivos.
-      export: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT}
+      export: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT, local-fallback: true}
       # Baja de un clic del correo (ADR-0022): pública y sin sesión, por IP.
       unsubscribe: {capacity: 20, refill-tokens: 20, refill-period: 1m, key: IP}
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
-      upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT}
+      upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT, local-fallback: true}
+
+  # TD-074: mamparo y cortacircuitos de las dependencias que retienen hilos de petición. Pasado el
+  # máximo de llamadas simultáneas, o tras `failure-threshold` fallos seguidos, se rechaza al instante
+  # (503 en las subidas; «transitorio» en la prueba de vida) en vez de esperar su tiempo de espera.
+  resilience:
+    malware-scan: {max-concurrent: 8, failure-threshold: 5, open-for: 15s}
+    identity-refresh: {max-concurrent: 16, failure-threshold: 5, open-for: 15s}
 
   # Bandeja de salida (ADR-0016): sondeo, reintentos con retroceso y tope de intentos.
   outbox:
@@ -204,3 +226,6 @@ logging:
     format:
       # ADR-0012 (enmendado): registro JSON con el soporte nativo de Spring Boot, sin PII (BR-DATA-01).
       console: logstash
+    json:
+      # TD-069: red de seguridad contra datos personales y valores de la base en mensajes y trazas.
+      customizer: com.usac.jobseeker.app.infrastructure.observability.ScrubbingJsonCustomizer

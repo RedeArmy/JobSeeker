@@ -17,6 +17,14 @@ class StorageConfigurationTest {
   private final StorageConfiguration configuration = new StorageConfiguration();
 
   // Sin configuración la aplicación arranca, pero nada finge guardar ni escanear (ADR-0021 §7).
+  private static final com.usac.jobseeker.common.application.resilience.DependencyGuard GUARD =
+      new com.usac.jobseeker.common.application.resilience.DependencyGuard(
+          "malware_scan",
+          new com.usac.jobseeker.common.application.resilience.DependencyGuard.Settings(
+              8, 5, Duration.ofSeconds(15)),
+          System::nanoTime,
+          com.usac.jobseeker.common.application.resilience.DependencyGuard.Listener.NONE);
+
   @Test
   void withoutConfigurationEveryOperationIsUnavailable() {
     var storage = configuration.objectStorage(storage(null));
@@ -24,7 +32,8 @@ class StorageConfigurationTest {
         configuration.malwareScanner(
             new MalwareScanProperties(
                 null, 3310, Duration.ofSeconds(1), Duration.ofSeconds(1), 1024),
-            new SimpleMeterRegistry());
+            new SimpleMeterRegistry(),
+            GUARD);
     var key = StoredObjectKey.random(FilePurpose.CV);
     var content = new byte[] {1};
 
@@ -46,7 +55,8 @@ class StorageConfigurationTest {
     var scanner =
         configuration.malwareScanner(
             new MalwareScanProperties("", 3310, Duration.ofSeconds(1), Duration.ofSeconds(1), 1024),
-            new SimpleMeterRegistry());
+            new SimpleMeterRegistry(),
+            GUARD);
 
     assertThat(configuration.storageHealthIndicator(storage).health(true).getStatus())
         .isEqualTo(Status.UNKNOWN);
@@ -64,7 +74,8 @@ class StorageConfigurationTest {
         configuration.malwareScanner(
             new MalwareScanProperties(
                 "127.0.0.1", closed, Duration.ofMillis(300), Duration.ofSeconds(1), 1024),
-            new SimpleMeterRegistry());
+            new SimpleMeterRegistry(),
+            GUARD);
 
     assertThat(configuration.malwareScanHealthIndicator(scanner).health(true).getStatus())
         .isEqualTo(Status.DOWN);

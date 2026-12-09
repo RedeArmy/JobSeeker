@@ -87,7 +87,18 @@ mvn -Pmutation -pl app -am test-compile org.pitest:pitest-maven:mutationCoverage
 
 Resultado de referencia (22-nov-2026, mutadores `STRONGER`): `common` 100 % (6 de 6), `auth-module` 100 % de lo cubierto, y la capa de seguridad de `app` pasó de 79 % a **90 %** (386 de 429 mutantes) tras escribir las pruebas que los supervivientes señalaban. Lo que queda son sobre todo mutantes equivalentes (un `null` donde el llamador ya trata «no es vivo» como cerrado), bucles de espera sensibles al reloj y devoluciones de métodos de cableado de Spring; no se persigue el 100 % a cualquier precio.
 
-El informe queda en `<módulo>/target/pit-reports/index.html`. Se usan los mutadores `STRONGER`. No corre en el CI por lentitud (decenas de minutos con las pruebas que levantan Spring); se ejecuta al cerrar cada sub-paso de seguridad y al tocar el dominio, y el resultado se anota en el documento de diseño del módulo.
+**En el CI (TD-070):** el flujo semanal `mutation.yml` (domingo de madrugada y a mano) ejecuta PIT por módulo, publica el puntaje en el resumen del trabajo y guarda el informe HTML 30 días (`scripts/mutation-score.py` calcula el puntaje sobre los mutantes que las pruebas alcanzan). El umbral solo se exige donde hay una medida: `common` quedó en **88,5 %** el 9-dic-2026 (379 mutantes; la referencia de 100 % sobre 6 mutantes de arriba es de cuando `common` era mucho más pequeño) y su umbral es 85 %. Los demás módulos solo informan hasta fijar su línea base (TD-086).
+
+El informe queda en `<módulo>/target/pit-reports/index.html`. Se usan los mutadores `STRONGER`. No corre en cada PR por lentitud (decenas de minutos con las pruebas que levantan Spring); se ejecuta al cerrar cada sub-paso de seguridad y al tocar el dominio, y el resultado se anota en el documento de diseño del módulo.
+
+### 5.4 Análisis estático y escaneo de dependencias (TD-070)
+
+Corren con `mvn verify` y rompen el build:
+
+- **PMD** (`config/pmd-ruleset.xml`): la categoría `errorprone` completa, la de `security` completa y cinco reglas de `multithreading` que detectan fallos (`DoubleCheckedLocking`, `NonThreadSafeSingleton`, `UnsynchronizedStaticFormatter`, `AvoidThreadGroup`, `DontCallThreadRun`). El resto de `multithreading` y `performance` se dejó fuera con la medida a la vista: 105 avisos de `UseConcurrentHashMap` que marcan cualquier variable `Map` y reglas de estilo para un servidor de aplicaciones.
+- **SpotBugs con FindSecBugs** (umbral Medium, `config/spotbugs-exclude.xml`): revisa el bytecode y ve flujos de datos que PMD no (inyección, rutas, criptografía débil, regex vulnerables). La primera pasada dio 455 avisos; 234 eran de dos reglas de ruido arquitectónico (`EI_EXPOSE_REP*`) y 198 de `CT_CONSTRUCTOR_THROW`, y el resto se revisó uno a uno. Cada entrada del archivo de excepciones lleva su motivo; una entrada nueva se justifica en la PR o se arregla el código.
+
+Con cada PR, además, `trivy fs` (job `dependency-scan` de `repo-checks`) revisa las dependencias de los `pom.xml`, secretos y la configuración del `Dockerfile`; una vulnerabilidad corregible de severidad ALTA o CRÍTICA rompe la PR.
 
 ## 6. Trazabilidad de pruebas a reglas de negocio
 

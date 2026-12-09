@@ -3,6 +3,7 @@ package com.usac.jobseeker.app.infrastructure.ratelimit;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
@@ -33,9 +34,24 @@ public record RateLimitProperties(
   /**
    * @param capacity fichas del cubo: la ráfaga máxima que se tolera
    * @param refillTokens fichas que se reponen cada {@code refillPeriod}
+   * @param localFallback si Redis falla, aplicar este mismo límite en memoria de esta instancia
+   *     (TD-068) en lugar de dejar pasar: para lo que cuesta dinero o CPU (inicio de sesión,
+   *     subidas, búsqueda)
    */
-  public record Policy(int capacity, int refillTokens, Duration refillPeriod, KeyKind key) {
+  public record Policy(
+      int capacity,
+      int refillTokens,
+      Duration refillPeriod,
+      KeyKind key,
+      @DefaultValue("false") boolean localFallback) {
 
+    /** Sin respaldo local: si el almacén falla, la petición pasa (ver {@link RateLimiter}). */
+    public Policy(int capacity, int refillTokens, Duration refillPeriod, KeyKind key) {
+      this(capacity, refillTokens, refillPeriod, key, false);
+    }
+
+    // Un solo constructor enlazable: con dos, Spring no sabría cuál usar al leer la configuración.
+    @ConstructorBinding
     public Policy {
       if (capacity < 1 || refillTokens < 1) {
         throw new IllegalArgumentException("capacity y refill-tokens deben ser positivos");

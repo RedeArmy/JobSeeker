@@ -42,8 +42,13 @@ class LivenessConfiguration {
 
   @Bean
   RefreshTokenClient refreshTokenClient(
-      ClientRegistrationRepository clients, LivenessProperties liveness) {
-    return new ClavarisRefreshTokenClient(clients, liveness);
+      ClientRegistrationRepository clients,
+      LivenessProperties liveness,
+      @org.springframework.beans.factory.annotation.Qualifier(
+              com.usac.jobseeker.app.infrastructure.resilience.ResilienceConfiguration
+                  .IDENTITY_REFRESH_GUARD)
+          com.usac.jobseeker.common.application.resilience.DependencyGuard guard) {
+    return new ClavarisRefreshTokenClient(clients, liveness, guard);
   }
 
   @Bean

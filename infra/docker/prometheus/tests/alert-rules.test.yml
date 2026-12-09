@@ -131,3 +131,60 @@ tests:
       - eval_time: 20m
         alertname: IdentityErasureOverdue
         exp_alerts: []
+  # ---- límite de tasa: Redis caído (TD-068) ----
+  - interval: 15s
+    input_series:
+      - series: 'jobseeker_ratelimit_total{job="jobseeker", policy="read", outcome="unavailable"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RateLimitStoreUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: RateLimitStoreUnavailable
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "El almacén del límite de tasa no responde"
+              description: "Redis no atiende al límite de tasa desde hace más de 2 minutos: lo común se deja pasar y las subidas, la búsqueda, el inicio de sesión y la exportación usan el límite local de cada instancia."
+  - interval: 15s
+    # Sin fallos del almacén no debe alertar, aunque haya mucho tráfico limitado.
+    input_series:
+      - series: 'jobseeker_ratelimit_total{job="jobseeker", policy="read", outcome="limited"}'
+        values: "0+50x40"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: RateLimitStoreUnavailable
+        exp_alerts: []
+  # ---- protección de dependencias (TD-074) ----
+  - interval: 15s
+    input_series:
+      - series: 'jobseeker_dependency_circuit_open{job="jobseeker", dependency="malware_scan"}'
+        values: "0+0x4 1+0x40"
+      - series: 'jobseeker_dependency_circuit_open{job="jobseeker", dependency="identity_refresh"}'
+        values: "0+0x44"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: DependencyCircuitOpen
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: DependencyCircuitOpen
+        exp_alerts:
+          - exp_labels: { severity: warning, dependency: malware_scan }
+            exp_annotations:
+              summary: "El circuito de una dependencia lleva más de un minuto abierto"
+              description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan, sesiones en su margen sin Clavaris si es identity_refresh."
+  - interval: 15s
+    input_series:
+      - series: 'jobseeker_dependency_rejected_total{job="jobseeker", dependency="malware_scan", reason="bulkhead_full"}'
+        values: "0+5x60"
+      - series: 'jobseeker_dependency_rejected_total{job="jobseeker", dependency="malware_scan", reason="circuit_open"}'
+        values: "0+50x60"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DependencyBulkheadFull
+        exp_alerts:
+          - exp_labels: { severity: warning, dependency: malware_scan }
+            exp_annotations:
+              summary: "Una dependencia agota su límite de llamadas simultáneas"
+              description: "Durante 5 minutos se rechazaron llamadas por tener el máximo en curso (etiqueta dependency): la dependencia está lenta o el tráfico supera el límite configurado en jobseeker.resilience."

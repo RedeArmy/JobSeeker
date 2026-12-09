@@ -85,13 +85,19 @@ class StorageConfiguration {
   }
 
   @Bean
-  MalwareScanPort malwareScanner(MalwareScanProperties properties, MeterRegistry meters) {
+  MalwareScanPort malwareScanner(
+      MalwareScanProperties properties,
+      MeterRegistry meters,
+      @org.springframework.beans.factory.annotation.Qualifier(
+              com.usac.jobseeker.app.infrastructure.resilience.ResilienceConfiguration
+                  .MALWARE_SCAN_GUARD)
+          com.usac.jobseeker.common.application.resilience.DependencyGuard guard) {
     if (!properties.configured()) {
       LOG.warn(
           "event=malware_scan_not_configured Antivirus sin configurar: las subidas responderán 503");
       return new UnavailableMalwareScanner();
     }
-    return new ClamAvScanner(properties, meters);
+    return new ClamAvScanner(properties, meters, guard);
   }
 
   // ADR-0021 §6: el borrado físico de lo anonimizado llega por la bandeja, con reintentos.

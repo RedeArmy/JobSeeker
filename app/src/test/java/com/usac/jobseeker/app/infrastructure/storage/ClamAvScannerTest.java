@@ -3,6 +3,7 @@ package com.usac.jobseeker.app.infrastructure.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.application.resilience.DependencyGuard;
 import com.usac.jobseeker.common.application.storage.MalwareScanPort.ScanVerdict;
 import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -126,6 +127,82 @@ class ClamAvScannerTest {
             e ->
                 assertThat(((UpstreamUnavailableException) e).dependency())
                     .isEqualTo("malware_scan"));
+  }
+
+  // TD-074: tras varios fallos seguidos el circuito se abre y el antivirus ni se intenta: la subida
+  // recibe «no disponible» al instante en vez de esperar el tiempo de conexión.
+  @Test
+  void afterRepeatedFailuresTheCircuitRejectsWithoutConnecting() throws Exception {
+    int port;
+    try (ServerSocket probe = new ServerSocket(0)) {
+      port = probe.getLocalPort();
+    }
+    var guard =
+        new DependencyGuard(
+            "malware_scan",
+            new DependencyGuard.Settings(4, 2, Duration.ofMinutes(5)),
+            System::nanoTime,
+            DependencyGuard.Listener.NONE);
+    var scanner =
+        new ClamAvScanner(
+            new MalwareScanProperties(
+                "127.0.0.1", port, Duration.ofMillis(500), Duration.ofSeconds(1), 1024),
+            meters,
+            guard);
+    var content = new byte[10];
+    for (int i = 0; i < 2; i++) {
+      assertThatThrownBy(() -> scanner.scan(content))
+          .isInstanceOf(UpstreamUnavailableException.class);
+    }
+    assertThat(guard.isOpen()).isTrue();
+
+    assertThatThrownBy(() -> scanner.scan(content))
+        .isInstanceOf(UpstreamUnavailableException.class)
+        .hasCauseInstanceOf(DependencyGuard.Rejected.class);
+  }
+
+  // TD-074: con el máximo de escaneos en curso, el siguiente se rechaza de inmediato.
+  @Test
+  void whenEveryScanSlotIsBusyTheNextOneIsRejectedAtOnce() throws Exception {
+    server = new ServerSocket(0);
+    CompletableFuture.runAsync(this::acceptAndHang);
+    var guard =
+        new DependencyGuard(
+            "malware_scan",
+            new DependencyGuard.Settings(1, 5, Duration.ofSeconds(30)),
+            System::nanoTime,
+            DependencyGuard.Listener.NONE);
+    var scanner =
+        new ClamAvScanner(
+            new MalwareScanProperties(
+                "127.0.0.1",
+                server.getLocalPort(),
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(3),
+                1024),
+            meters,
+            guard);
+    var content = new byte[10];
+    CompletableFuture<Object> slow =
+        CompletableFuture.supplyAsync(
+            () -> {
+              try {
+                return scanner.scan(content);
+              } catch (UpstreamUnavailableException e) {
+                return e;
+              }
+            });
+    while (guard.inFlight() == 0) {
+      java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+    }
+
+    long start = System.nanoTime();
+    assertThatThrownBy(() -> scanner.scan(content))
+        .isInstanceOf(UpstreamUnavailableException.class)
+        .hasCauseInstanceOf(DependencyGuard.Rejected.class);
+
+    assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isLessThan(500);
+    slow.get(10, TimeUnit.SECONDS);
   }
 
   @Test

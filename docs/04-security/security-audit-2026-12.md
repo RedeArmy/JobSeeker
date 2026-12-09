@@ -17,7 +17,7 @@ La postura de seguridad **del diseño y del código es sólida**: no se encontr�
 |---|---|---|
 | S1 Crítica | 0 | — |
 | S2 Alta | 1 | TD-066 |
-| S3 Media | 6 de seguridad y privacidad | TD-067 ✅, TD-068, TD-069, TD-070, TD-071 ✅, TD-074 |
+| S3 Media | 6 de seguridad y privacidad | TD-067 ✅, TD-068 ✅, TD-069 ✅, TD-070 ✅, TD-071 ✅, TD-074 ✅ |
 | S4 Baja | 1 | TD-079 ✅ |
 
 ✅ = pagado el 9 de diciembre de 2026 (TD-R72, TD-R73, TD-R74). El pago de TD-071 dejó dos pendientes nuevos: TD-083 (firma de imagen, sin registro) y TD-084 (reporte privado apagado en el repositorio).
@@ -74,11 +74,11 @@ Cada hallazgo tiene su ficha en el registro de deuda, con evidencia, interés, d
 |---|---|---|---|---|
 | TD-066 | Sin RLS ni revocación de permisos: la API de datos de Supabase podría exponer las tablas | S2 | A05 Configuración | Hipótesis |
 | TD-067 | `/actuator/prometheus` y `health` públicos en el puerto de la aplicación (**resuelto**, TD-R72) | S3 | A05 Configuración | Leída |
-| TD-068 | El límite de tasa deja pasar todo si Redis cae, sin respaldo local | S3 | A04 Diseño, A07 Autenticación | Leída |
-| TD-069 | Excepciones completas en los registros y sin red de seguridad contra PII | S3 | A09 Registro | Leída |
-| TD-070 | Análisis estático sin seguridad ni concurrencia; mutación fuera del CI | S3 | A04, A06 | Medida |
+| TD-068 ✅ | El límite de tasa deja pasar todo si Redis cae, sin respaldo local | S3 | A04 Diseño, A07 Autenticación | Leída |
+| TD-069 ✅ | Excepciones completas en los registros y sin red de seguridad contra PII | S3 | A09 Registro | Leída |
+| TD-070 ✅ | Análisis estático sin seguridad ni concurrencia; mutación fuera del CI | S3 | A04, A06 | Medida |
 | TD-071 | Sin SBOM, firma de imagen, `SECURITY` (política de reporte, en la raíz); `htmx` copiado a mano (**resuelto salvo la firma**, TD-R74, TD-083). *Corrección:* la huella de htmx ya la fijaba `VendoredAssetsTest`; faltaba vigilar versiones nuevas | S3 | A06, A08 Integridad | Medida |
-| TD-074 | Sin mamparos ni cortacircuitos: una dependencia lenta agota hilos | S3 | A04 Diseño | Leída |
+| TD-074 ✅ | Sin mamparos ni cortacircuitos: una dependencia lenta agota hilos | S3 | A04 Diseño | Leída |
 | TD-079 | Contenedor sin `read_only`, `cap_drop` ni `HEALTHCHECK` (**resuelto**, TD-R73) | S4 | A05 | Leída |
 
 **Cobertura de OWASP Top 10 (2021)**

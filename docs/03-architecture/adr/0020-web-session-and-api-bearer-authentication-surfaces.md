@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | ✅ Aprobado — 18-nov-2026, por el responsable del proyecto, tras la validación completa descrita al final de este documento |
-| **Versión** | 1.2 — enmienda 1 del 1-dic-2026: portada pública para quien no tiene sesión (ver §«Enmienda 1») |
+| **Versión** | 1.3 — enmienda 2 del 9-dic-2026: memoria entre peticiones de la resolución de actor y protección de la renovación del token (ver §«Enmienda 2») |
 | **Fecha** | Noviembre 2026 |
 | **Documento relacionado** | ADR-0005 (Thymeleaf + HTMX), ADR-0008, ADR-0010, ADR-0011, ADR-0014, `security-architecture.md` §2, `api-contract-overview.md` §3 y §7, Clavaris ADR-0003 |
 
@@ -161,3 +161,10 @@ El ADR enviaba a quien no tiene sesión directo al login de Clavaris. Ese login 
 **Coste aceptado:** quien tenía la sesión de JobSeeker caducada pero la de Clavaris viva ya no entra solo: pulsa «Iniciar sesión» una vez.
 
 **Alternativa no elegida:** añadir el enlace de registro en el login de Clavaris. Es otro repositorio y no daría una portada propia; sigue siendo útil para quien llega a ese login por otra vía.
+
+## Enmienda 2 (9-dic-2026): memoria de actores entre peticiones y protección de la renovación (TD-073, TD-074)
+
+1. **La cuenta resuelta se recuerda unos segundos entre peticiones** (`jobseeker.auth.actor-cache.ttl`, 5 s por defecto, `0` la apaga). Ahorra la transacción de lectura que cada petición autenticada pagaba. Solo se recuerda una cuenta *resuelta*, nunca un rechazo.
+2. **Obsolescencia máxima aceptada.** Un cambio hecho por *esta* instancia (capacidades, borrado, estado de la identidad) invalida al instante, porque lo avisa el adaptador que escribe. Un cambio hecho por *otra* instancia se ve, como mucho, tras `ttl`. Es el tiempo máximo que una capacidad revocada o una cuenta suspendida puede seguir actuando en una instancia que no hizo el cambio; con una sola instancia (ADR-0026) es cero salvo la carrera del commit, acotada por el mismo plazo.
+3. **No sustituye a la prueba de vida.** La comprobación contra Clavaris (regla 12) sigue su propio calendario; esto solo afecta a la cuenta *local*.
+4. **La renovación del token tiene mamparo y cortacircuitos** (`jobseeker.resilience.identity-refresh`): con muchas sesiones a la vez, un Clavaris lento retenía un hilo por sesión (el cerrojo es por sesión, no global). Un rechazo del protector se trata como «transitorio»: la sesión sigue por su margen sin Clavaris, como ante cualquier fallo transitorio, y no se cierra.

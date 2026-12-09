@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Excepciones de SpotBugs y FindSecBugs (TD-070). El umbral es Medium y el análisis falla el build:
+  cada entrada de aquí es una decisión revisada con su motivo, no un silencio. Una entrada nueva se
+  justifica en el PR; si no se puede justificar en una línea, se arregla el código.
+-->
+<FindBugsFilter>
+
+  <!-- Ruido arquitectónico: no son fallos en este diseño. -->
+  <!-- Constructores que lanzan para validar (records y objetos de valor): el ataque del finalizador
+       no existe en una aplicación de servidor cerrada. -->
+  <Match><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
+  <!-- Los `record` de configuración y los puertos exponen listas y mapas ya inmutables
+       (`List.copyOf`/`Map.copyOf` en el constructor compacto); el aviso no los distingue. -->
+  <Match><Bug pattern="EI_EXPOSE_REP"/></Match>
+  <Match><Bug pattern="EI_EXPOSE_REP2"/></Match>
+
+  <!-- Expresiones regulares: ya usan cuantificadores posesivos o están ancladas sobre texto acotado
+       (nombres de campo de un formulario, el texto de contacto de un perfil, texto ya acotado). -->
+  <Match>
+    <Bug pattern="REDOS"/>
+    <Or>
+      <Class name="com.usac.jobseeker.cv.domain.model.ContactInfo"/>
+      <Class name="com.usac.jobseeker.job.infrastructure.adapter.in.web.JobMessages"/>
+      <Class name="com.usac.jobseeker.matching.domain.service.PiiRedactor"/>
+      <Class name="com.usac.jobseeker.app.infrastructure.observability.LogScrubber"/>
+    </Or>
+  </Match>
+
+  <!-- Comparar huellas que no son secretos: la de la petición (idempotencia) y la del contenido de un
+       CV (detectar «sin cambios»). No hay clave que un atacante pueda adivinar por tiempo. -->
+  <Match>
+    <Bug pattern="UNSAFE_HASH_EQUALS"/>
+    <Or>
+      <Class name="com.usac.jobseeker.app.infrastructure.idempotency.JdbcIdempotencyKeys"/>
+      <Class name="com.usac.jobseeker.cv.application.usecase.uploadcv.UploadCvService"/>
+    </Or>
+  </Match>
+
+  <!-- Redirecciones a rutas fijas del propio sitio (la pantalla de aceptación y la portada), no a un
+       destino que escriba quien llama. -->
+  <Match>
+    <Bug pattern="UNVALIDATED_REDIRECT"/>
+    <Or>
+      <Class name="com.usac.jobseeker.app.infrastructure.security.LegalAcceptanceFilter"/>
+      <Class name="com.usac.jobseeker.app.infrastructure.security.SecurityConfiguration"/>
+    </Or>
+  </Match>
+
+  <!-- CSRF desactivado solo en las cadenas sin cookie de sesión (API Bearer, webhook con firma y la
+       cerrada), ADR-0020. El aviso está dentro de lambdas, así que no se puede acotar por método: lo
+       que impide desactivarlo en la cadena web es `WebSecurityIntegrationTest`, que comprueba el
+       rechazo de un POST sin token. -->
+  <Match>
+    <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+    <Class name="com.usac.jobseeker.app.infrastructure.security.SecurityConfiguration"/>
+  </Match>
+
+  <!-- El sobre de error es JSON serializado con Jackson (escapa el contenido) y con Content-Type
+       application/json: no es HTML. -->
+  <Match>
+    <Bug pattern="XSS_SERVLET"/>
+    <Class name="com.usac.jobseeker.app.infrastructure.security.ErrorEnvelope"/>
+  </Match>
+
+  <!-- Aleatoriedad sin valor criptográfico: la variación del reintento de la bandeja. -->
+  <Match>
+    <Bug pattern="PREDICTABLE_RANDOM"/>
+    <Class name="com.usac.jobseeker.app.infrastructure.outbox.OutboxPoller"/>
+  </Match>
+
+  <!-- `clamd` habla TCP sin cifrar por diseño, dentro de la red interna (ADR-0021 §2). -->
+  <Match>
+    <Bug pattern="UNENCRYPTED_SOCKET"/>
+    <Class name="com.usac.jobseeker.app.infrastructure.storage.ClamAvScanner"/>
+  </Match>
+
+  <!-- El importador de ESCO termina el proceso al acabar (perfil sin planificadores). -->
+  <Match>
+    <Bug pattern="DM_EXIT"/>
+    <Class name="com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner"/>
+  </Match>
+
+  <!-- Posibles nulos que el código ya descarta antes: la contraseña de Redis se comprueba, el refresh
+       token se exige arriba, y un archivo de una ruta siempre tiene nombre. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    <Or>
+      <Class name="com.usac.jobseeker.app.infrastructure.ratelimit.RateLimitConfiguration"/>
+      <Class name="com.usac.jobseeker.app.infrastructure.security.liveness.VaultingAuthorizedClientRepository"/>
+      <Class name="com.usac.jobseeker.cv.infrastructure.adapter.out.esco.EscoZipTaxonomySource"/>
+    </Or>
+  </Match>
+
+  <!-- Reencajonado de un `Integer` en un comparador y una fusión: sin efecto medible. -->
+  <Match><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+</FindBugsFilter>
