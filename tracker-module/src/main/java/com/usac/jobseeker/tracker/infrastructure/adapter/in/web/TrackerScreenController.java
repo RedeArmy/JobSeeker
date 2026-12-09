@@ -1,6 +1,7 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.ListMyApplicationAnswersUseCase;
+import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.MyApplicationAnswer;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -133,20 +134,23 @@ public class TrackerScreenController {
                 a ->
                     new Answered(
                         a.prompt(),
-                        a.file() != null
-                            ? (a.file().erased() ? "Archivo eliminado" : a.file().name())
-                            : a.value().isEmpty()
-                                ? "Sin respuesta"
-                                : String.join(
-                                    ", ",
-                                    a.value().stream()
-                                        .map(v -> ApplicationFormLines.label(a.field(), v))
-                                        .toList()),
+                        answerText(a),
                         "AUTO_FILLED_FROM_PROFILE".equals(a.source())
                             ? "Tomada de tu perfil"
                             : "Escrita por ti",
                         a.file() == null || a.file().erased() ? null : a.file().id()))
             .toList());
+  }
+
+  private static String answerText(MyApplicationAnswer a) {
+    if (a.file() != null) {
+      return a.file().erased() ? "Archivo eliminado" : a.file().name();
+    }
+    if (a.value().isEmpty()) {
+      return "Sin respuesta";
+    }
+    return String.join(
+        ", ", a.value().stream().map(v -> ApplicationFormLines.label(a.field(), v)).toList());
   }
 
   /** Una respuesta del formulario de postulación ya lista para mostrar. */

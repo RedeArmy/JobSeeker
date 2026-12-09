@@ -217,8 +217,10 @@ class ApplicationFormIntegrationTest extends SharedIssuerIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    String fingerprint =
-        html.replaceAll("(?s).*name=\"fingerprint\" value=\"([0-9a-f]+)\".*", "$1");
+    var found =
+        java.util.regex.Pattern.compile("name=\"fingerprint\" value=\"([0-9a-f]+)\"").matcher(html);
+    org.junit.jupiter.api.Assertions.assertTrue(found.find());
+    String fingerprint = found.group(1);
 
     mvc.perform(
             post("/app/jobs/" + job + "/application")

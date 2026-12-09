@@ -72,7 +72,7 @@ public class FollowUpAnswerScreenController {
     AccountId candidate = caller(principal);
     UUID application = uuidOrNotFound(id);
     // BR-APPQ-01: el archivo se sube aparte y su id es el valor de la respuesta.
-    AnswerUploads.apply(upload, candidate, form, files, "file-", "answer-");
+    AnswerUploads.apply(upload, candidate, form, files, "file-", ANSWER_PREFIX);
     answering.execute(
         new AnswerFollowUpCommand(candidate, uuidOrNotFound(followUpId), answersOf(form)));
     fill(model, candidate, application);

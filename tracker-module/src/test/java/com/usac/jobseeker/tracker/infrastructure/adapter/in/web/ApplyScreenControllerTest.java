@@ -123,9 +123,10 @@ class ApplyScreenControllerTest {
   void aBlankKeyIsNoKeyAndAJobThatIsNotAUuidDoesNotExist() {
     controller.apply(principal, job.toString(), " ", params(), null, new ExtendedModelMap());
     var model = new ExtendedModelMap();
+    var noParams = params();
 
     assertThat(sent.get(0).idempotencyKey()).isNull();
-    assertThatThrownBy(() -> controller.apply(principal, "x", null, params(), null, model))
+    assertThatThrownBy(() -> controller.apply(principal, "x", null, noParams, null, model))
         .isInstanceOf(NotFoundException.class);
   }
 

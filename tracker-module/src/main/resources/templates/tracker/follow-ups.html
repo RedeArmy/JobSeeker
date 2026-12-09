@@ -43,7 +43,7 @@
           <input id="answer-number" th:id="|answer-${f.id()}-${q.position()}|" type="number" step="any" th:name="|answer-${q.position()}|"/>
         </th:block>
         <th:block th:if="${q.type() == 'SINGLE_CHOICE'}">
-          <label th:each="o : ${q.options()}"><input type="radio" th:name="|answer-${q.position()}|" th:value="${o}"/>
+          <label th:each="o, on : ${q.options()}" th:for="|answer-${f.id()}-${q.position()}-${on.index}|"><input type="radio" th:id="|answer-${f.id()}-${q.position()}-${on.index}|" th:name="|answer-${q.position()}|" th:value="${o}"/>
             <span th:text="${o}">opción</span></label>
         </th:block>
         <th:block th:if="${q.type() == 'FILE_UPLOAD'}">
@@ -52,7 +52,7 @@
                  accept=".pdf,.docx,.png,.jpg,.jpeg"/>
         </th:block>
         <th:block th:if="${q.type() == 'MULTIPLE_CHOICE'}">
-          <label th:each="o : ${q.options()}"><input type="checkbox" th:name="|answer-${q.position()}|" th:value="${o}"/>
+          <label th:each="o, on : ${q.options()}" th:for="|answer-${f.id()}-${q.position()}-${on.index}|"><input type="checkbox" th:id="|answer-${f.id()}-${q.position()}-${on.index}|" th:name="|answer-${q.position()}|" th:value="${o}"/>
             <span th:text="${o}">opción</span></label>
         </th:block>
       </fieldset>
