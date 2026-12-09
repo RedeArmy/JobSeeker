@@ -141,6 +141,7 @@ final class JobLabels {
       case NUMBER -> "Número";
       case SINGLE_CHOICE -> "Una opción";
       case MULTIPLE_CHOICE -> "Varias opciones";
+      case FILE_UPLOAD -> "Archivo";
     };
   }
 

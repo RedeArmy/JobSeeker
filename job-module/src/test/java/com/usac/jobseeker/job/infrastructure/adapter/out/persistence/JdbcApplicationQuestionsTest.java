@@ -70,7 +70,9 @@ class JdbcApplicationQuestionsTest {
                 "en",
                 MappingSource.AI_SUGGESTED_ACCEPTED),
             new ApplicationQuestionDraft(
-                QuestionType.TEXT, "¿Por qué\nte interesa?", false, null, null, null, null)));
+                QuestionType.TEXT, "¿Por qué\nte interesa?", false, null, null, null, null),
+            new ApplicationQuestionDraft(
+                QuestionType.FILE_UPLOAD, "Adjunta tu carta", true, null, null, null, null)));
   }
 
   @Test
@@ -143,6 +145,17 @@ class JdbcApplicationQuestionsTest {
                     .param("posting", posting.value())
                     .param("position", 2)
                     .param("type", "FILE_UPLOAD")
+                    .param("options", "[\"a\", \"b\"]")
+                    .param("field", null)
+                    .param("source", null)
+                    .update())
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.sql(insert)
+                    .param("posting", posting.value())
+                    .param("position", 3)
+                    .param("type", "VIDEO")
                     .param("options", null)
                     .param("field", null)
                     .param("source", null)

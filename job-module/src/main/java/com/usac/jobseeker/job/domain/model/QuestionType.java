@@ -9,7 +9,9 @@ public enum QuestionType {
   YES_NO,
   NUMBER,
   SINGLE_CHOICE,
-  MULTIPLE_CHOICE;
+  MULTIPLE_CHOICE,
+  /** Un archivo que sube el candidato (BR-APPQ-01); nunca se vincula al perfil ni se prellena. */
+  FILE_UPLOAD;
 
   /** Solo las de opción llevan una lista de opciones escrita por el reclutador. */
   public boolean hasOptions() {

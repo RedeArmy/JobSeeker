@@ -49,6 +49,19 @@ class ApplicationQuestionsTest {
     assertThat(built.get(1).linked()).isFalse();
   }
 
+  // BR-APPQ-01: la carga de archivo no lleva opciones, como las de texto, número o sí/no.
+  @Test
+  void aFileUploadQuestionTakesNoOptions() {
+    List<ApplicationQuestion> built =
+        ApplicationQuestions.of(List.of(free(QuestionType.FILE_UPLOAD, "Adjunta tu carta")));
+
+    assertThat(built.get(0).type()).isEqualTo(QuestionType.FILE_UPLOAD);
+    assertThat(built.get(0).options()).isEmpty();
+    assertThat(violationsOf(List.of(free(QuestionType.FILE_UPLOAD, "Adjunta tu carta", "a", "b"))))
+        .extracting(FieldViolation::field)
+        .containsExactly("questions[0].options");
+  }
+
   // BR-APPQ-14: el campo fija el tipo y la pregunta no guarda opciones propias.
   @Test
   void aLinkedQuestionTakesTheTypeOfItsFieldAndAManualSource() {
