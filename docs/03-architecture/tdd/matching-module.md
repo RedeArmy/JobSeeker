@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión — depende de ADR-0017 y ADR-0019, **aprobados con condiciones el 23-nov-2026**; sus controles de aceptación (C1 a C5 y D1 a D4) entran en el orden de entrega |
-| **Versión** | 1.3 — §15: la experiencia relevante al puesto (TD-038) |
+| **Versión** | 1.4 — §16: la sugerencia del vínculo de una pregunta (BR-APPQ-04) |
 | **Fecha** | 23-nov-2026 |
 | **Documentos relacionados** | ADR-0017 (diseño del motor), ADR-0018 (embeddings), ADR-0019 (taxonomía), ADR-0016 (bandeja de salida), ADR-0003, `03-lld.md` §2, `02-hld-system-design.md` §4 y §5, `tdd/cv-module.md` §7, BR-MATCH-01 a 10, BR-VIS-01 a 08, BR-ELIG-06, BR-CAND-07, NFR-PERF-01, 04 y 07, NFR-AVAIL-02 |
 
@@ -327,3 +327,6 @@ Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del p
 - **De noche, con el modelo real (`matching-eval`):** el conjunto dorado incluye perfiles con años de sobra **en otra área**. El arnés embebe también sus experiencias, informa NDCG@10 y P@3 con y sin ponderación, y **falla si la ponderación empeora NDCG@10 en más de 2 puntos**. Mejorarlo es el criterio de cierre de esta parte de TD-038; hasta que esa ejecución lo confirme, la ponderación se publica dentro del puntaje preliminar (ADR-0030).
 - **Calibración:** los `τ` se reajustan por modelo con el protocolo de 300 pares (TD-037), igual que Platt. No se inventan a partir de etiquetas sintéticas.
 
+## 16. Sugerencia del vínculo de una pregunta (8-dic-2026, BR-APPQ-04)
+
+`job` pide, por `QuestionFieldSuggestionPort`, los campos del perfil parecidos al texto de una pregunta de postulación. `matching` lo responde con `suggestprofilefields`: compara el vector de la pregunta con los de unas descripciones fijas de cada campo y devuelve hasta 3 por encima de un umbral. No lee ni escribe la base. El diseño y lo construido están en `tdd/job-module.md` §10.9 (sub-paso 5); el umbral es provisional (TD-064).

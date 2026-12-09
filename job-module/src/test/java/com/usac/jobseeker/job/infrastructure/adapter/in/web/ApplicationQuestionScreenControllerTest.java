@@ -17,12 +17,14 @@ import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSav
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.RemoveSavedQuestionCommand;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.SaveQuestionCommand;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.UpdateSavedQuestionCommand;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.QuestionLinkSuggestions;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestions;
 import com.usac.jobseeker.job.domain.model.JobDetails;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
+import com.usac.jobseeker.job.domain.model.MappingSource;
 import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionCategory;
 import com.usac.jobseeker.job.domain.model.QuestionOrigin;
@@ -47,6 +49,13 @@ class ApplicationQuestionScreenControllerTest {
   private final String id = UUID.randomUUID().toString();
   private final List<ManageApplicationQuestionsCommand> changes = new ArrayList<>();
   private boolean configurable = true;
+  private final List<String> asked = new ArrayList<>();
+  private QuestionLinkSuggestions suggestion =
+      new QuestionLinkSuggestions(
+          true,
+          List.of(
+              new QuestionLinkSuggestions.Suggested(ProfileField.DESIRED_MODALITY, 0.71),
+              new QuestionLinkSuggestions.Suggested(ProfileField.LANGUAGE_PROFICIENCY, 0.62)));
   private List<ApplicationQuestion> stored =
       ApplicationQuestions.of(
           List.of(
@@ -144,6 +153,10 @@ class ApplicationQuestionScreenControllerTest {
           recruiter -> List.of(start, language),
           recruiter -> new SavedQuestionsView(savedBank, true, true, false),
           manageSaved,
+          command -> {
+            asked.add(command.prompt());
+            return suggestion;
+          },
           page);
 
   private static ApplicationQuestionScreenController.QuestionForm free(
@@ -352,5 +365,38 @@ class ApplicationQuestionScreenControllerTest {
                 "Una vacante admite como mucho 20 preguntas.",
                 "Esa pregunta ya está en el formulario, o ya hay otra que se prellena con el mismo"
                     + " dato."));
+  }
+
+  // BR-APPQ-04: sugerir no cambia nada; aceptar vincula con origen AI_SUGGESTED_ACCEPTED.
+  @Test
+  void aSuggestedLinkIsShownUnderItsQuestionAndOnlyAppliedWhenAccepted() {
+    var model = new ExtendedModelMap();
+
+    controller.suggestLink(principal, id, 0, model);
+
+    assertThat(asked).containsExactly("¿Por qué te interesa?");
+    assertThat(changes).isEmpty();
+    var shown = (ApplicationQuestionScreenController.LinkSuggestions) model.get("linkSuggestions");
+    assertThat(shown.position()).isZero();
+    assertThat(shown.choices())
+        .extracting(
+            ApplicationQuestionScreenController.LinkChoice::field,
+            ApplicationQuestionScreenController.LinkChoice::needsParameter)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple("DESIRED_MODALITY", false),
+            org.assertj.core.groups.Tuple.tuple("LANGUAGE_PROFICIENCY", true));
+    // Una pregunta ya vinculada no pide sugerencia.
+    assertThatThrownBy(() -> controller.suggestLink(principal, id, 1, new ExtendedModelMap()))
+        .isInstanceOf(StaleStateException.class);
+
+    controller.acceptLink(
+        principal, id, 0, ProfileField.LANGUAGE_PROFICIENCY, " en ", 1L, new ExtendedModelMap());
+
+    ApplicationQuestion linked = stored.get(0);
+    assertThat(linked.field()).isEqualTo(ProfileField.LANGUAGE_PROFICIENCY);
+    assertThat(linked.fieldParameter()).isEqualTo("en");
+    assertThat(linked.mappingSource()).isEqualTo(MappingSource.AI_SUGGESTED_ACCEPTED);
+    assertThat(linked.type()).isEqualTo(QuestionType.SINGLE_CHOICE);
+    assertThat(linked.required()).isTrue();
   }
 }

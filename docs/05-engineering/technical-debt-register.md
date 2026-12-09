@@ -4,8 +4,8 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.45 — TD-026 resuelta (taxonomía ESCO enlazada); TD-038 se acota a comparar por concepto |
-| **Fecha** | 4 de diciembre de 2026 |
+| **Versión** | 1.46 — TD-064: el umbral de la sugerencia del vínculo de una pregunta es provisional |
+| **Fecha** | 8 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
 | **Documentos relacionados** | `docs/05-engineering/definition-of-done.md`, `docs/05-engineering/test-strategy.md`, `docs/05-engineering/coding-standards.md`, `docs/01-product/roadmap-and-release-plan.md` |
@@ -52,11 +52,11 @@ Corte: 8-dic-2026.
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 5 |
-| S3 Media | 7 |
+| S3 Media | 8 |
 | S4 Baja | 3 |
 | **Total** | **15** |
 
-- **Abiertas:** 9 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
+- **Abiertas:** 10 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -76,6 +76,7 @@ Corte: 8-dic-2026.
 | TD-059 | Sin rebotes ni quejas del correo: se sigue escribiendo a direcciones que fallan | Operación | S3 | M | Leída | Abierta | Con tráfico real de correo, o al subir de plan |
 | TD-060 | Los correos son texto plano; el HTML con plantilla espera a la nueva interfaz | Producto | S4 | S | Leída | Planificada | Refactorización de las páginas (después de la Ola 3) |
 | TD-063 | NFR-SCAL-01 (100 personas a la vez) sin verificar fuera de la VM de desarrollo | Rendimiento | S3 | S | Medida | Abierta | El servidor real (ADR-0026) |
+| TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -168,6 +169,17 @@ Corte: 8-dic-2026.
 - **Remediación propuesta:** repetir `load-testing/` en el servidor con el generador en otra máquina; ajustar el dimensionamiento con TD-005.
 - **Criterio de cierre:** una ejecución a 100 personas en el servidor real que cumple los umbrales, registrada en `load-testing.md` con su fecha y su máquina.
 - **Referencias:** `docs/05-engineering/load-testing.md`, NFR-SCAL-01, TD-005
+
+#### TD-064 — La sugerencia del vínculo de una pregunta no está calibrada
+
+**Calidad** · **S3 Media** · esfuerzo **S** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `jobseeker.matching.question-link.min-similarity` vale 0,45, el mismo valor inicial que la búsqueda, y las descripciones de `matching-module/src/main/resources/question-link/profile-fields.tsv` se escribieron sin medir (TDD de job §10.9, sub-paso 5). Las pruebas usan un modelo falso: comprueban el camino, no la calidad de lo sugerido.
+- **Interés (qué cuesta no pagarla):** con un umbral alto no se sugiere nada; con uno bajo se sugieren campos que no corresponden. El reclutador siempre confirma (BR-APPQ-04), así que el riesgo es de utilidad, no de datos mal vinculados.
+- **Disparador:** hardware con AVX2 (TD-029) para correr el modelo real, antes de encender la bandera `application-questions` para todos.
+- **Remediación propuesta:** etiquetar unas 100 preguntas reales o de la bolsa estándar con su campo (o ninguno), medir con el modelo vigente de ADR-0018 la precisión del primer sugerido y la tasa de «ninguno» a varios umbrales, y ajustar el umbral y las descripciones.
+- **Criterio de cierre:** el umbral elegido y su medición registrados en el TDD de `job` §10.9, con el modelo y la fecha.
+- **Referencias:** BR-APPQ-04, `docs/03-architecture/tdd/job-module.md` §10.9, ADR-0018, TD-029
 
 #### TD-060 — Los correos son texto plano
 
@@ -385,6 +397,7 @@ Corte: 8-dic-2026.
 | 1.43 | 2026-12-04 | Se paga TD-017 (TD-R69): de 21 contextos de Spring a 11 con tres bases de prueba por grupo de configuración. Quedan 17 abiertas o planificadas (5 S2, 8 S3, 4 S4), 69 resueltas y 7 aceptadas. |
 | 1.44 | 2026-12-04 | Se paga TD-061 (TD-R70). TD-038 se acota a la taxonomía: la experiencia relevante ya pondera los años por afinidad con la vacante (`tdd/matching-module.md` §15). TD-026 sigue a la espera de la descarga de ESCO. Quedan 16 abiertas o planificadas, 70 resueltas y 7 aceptadas. |
 | 1.45 | 2026-12-08 | Se paga TD-026 (TD-R71): taxonomía ESCO importada por entorno y enlace guardado en `cv` y `job`, con los controles D1, D2 y D4. TD-038 se acota a comparar por concepto y al escalón de embeddings (D3); TD-A03 se reescribe en ese sentido, y TD-A02 suma las 4 excepciones de squawk de sus dos migraciones. El tablero se recuenta contra las fichas (en la 1.44 decía 17 abiertas y 69 resueltas; eran 16 y 70). Quedan 15 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
+| 1.46 | 2026-12-08 | Entra TD-064: el umbral y las descripciones de la sugerencia del vínculo de una pregunta (BR-APPQ-04) son provisionales. Quedan 16 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 
 ## 9. Plantilla de ficha
 

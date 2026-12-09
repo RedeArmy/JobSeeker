@@ -383,7 +383,7 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 | 2 | ✅ Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador (08-dic-2026, ver abajo) |
 | 3 | ✅ Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor (08-dic-2026, ver abajo) |
 | 4 | ✅ `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6; 08-dic-2026, ver abajo) |
-| 5 | La sugerencia del vínculo (`matching` implementa el puerto) |
+| 5 | ✅ La sugerencia del vínculo (`matching` implementa el puerto; 08-dic-2026, ver abajo) |
 | 6 | Carga de archivo para preguntas y follow-ups (ADR-0021), que hoy ninguno de los dos admite |
 
 **Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
@@ -423,6 +423,15 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 - **Opciones de una vinculada.** `ProfileField.catalog()` da los mismos códigos que guarda el perfil. Los países son los ISO 3166 de la JVM.
 - **La huella** (`FormFingerprint`) es un SHA-256 del tipo, el texto, si es obligatoria, las opciones, el campo y su parámetro de cada pregunta, en orden. No incluye el origen ni los identificadores: guardar el mismo conjunto otra vez no invalida un formulario abierto.
 - **`prefillapplicationform`** responde `404` si la vacante no es visible para candidatos o una regla se la oculta a este candidato. La bandera se mira en el dueño. El resto (envío, pantallas, anonimización) está en `tdd/ats-tracker-modules.md` §10.6.
+
+**Sub-paso 5, construido (08-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Los nombres.** En `job`, el puerto es `QuestionFieldSuggestionPort` (en `suggestquestionlink`); en `matching`, el caso de uso es `suggestprofilefields` y el adaptador que implementa el puerto está en `infrastructure/adapter/in/questionlink`, registrado por exploración como el de la búsqueda (ARCH-04). Sin `matching`, `job` usa un puerto que nunca sugiere.
+- **Las descripciones** están en `matching-module/src/main/resources/question-link/profile-fields.tsv`: tres por campo, dos en español y una en inglés; cuenta la más parecida. Una prueba exige que describan exactamente los campos de `ProfileField`. Sus vectores se calculan la primera vez que alguien pide una sugerencia y quedan en memoria por modelo. La pregunta va con la instrucción de consulta del modelo; las descripciones, sin ella.
+- **La pregunta sí pasa por la redacción.** `EmbeddableText` es la única entrada al modelo (ADR-0017), así que también la redacta. Es inocuo para un texto del reclutador.
+- **Límites propios** en `jobseeker.matching.question-link`: 3 s por llamada al modelo (un reclutador esperando, no la búsqueda), hasta 3 sugerencias, umbral 0,45, 2 llamadas a la vez y 30 s de espera tras una caída. El umbral y las descripciones son provisionales: **TD-064**.
+- **La API** responde `available: false` sin el modelo y una lista vacía si nada pasa el umbral. Un campo que `job` no conoce se ignora. Pide la bandera `application-questions` como el resto de la configuración y valida el texto con las mismas reglas que una pregunta.
+- **Pantalla.** Cada pregunta sin vínculo de una vacante que se puede editar tiene «Sugerir vínculo» (`POST /app/jobs/{id}/questions/{posición}/link-suggestions`, no cambia la vacante). La pantalla se repinta con las sugerencias debajo de esa pregunta; cada una tiene «Vincular a …» y, si el campo lo necesita, una caja para la habilidad, el idioma o el país. Aceptar (`PUT …/{posición}/link`) reemplaza el conjunto con la versión vista: la pregunta conserva su texto, si es obligatoria y su origen, toma el tipo del campo y queda `AI_SUGGESTED_ACCEPTED`. Una pregunta ya vinculada es `409`.
 
 ## 11. Decisiones abiertas
 

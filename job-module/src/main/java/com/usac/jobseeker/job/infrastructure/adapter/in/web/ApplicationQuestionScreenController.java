@@ -20,7 +20,12 @@ import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.Man
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.RemoveSavedQuestionCommand;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.SaveQuestionCommand;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.QuestionLinkSuggestions;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.SuggestQuestionLinkCommand;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.SuggestQuestionLinkUseCase;
+import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestionDraft;
+import com.usac.jobseeker.job.domain.model.MappingSource;
 import com.usac.jobseeker.job.domain.model.ProfileField;
 import com.usac.jobseeker.job.domain.model.QuestionType;
 import com.usac.jobseeker.job.domain.model.SavedQuestion;
@@ -61,6 +66,7 @@ public class ApplicationQuestionScreenController {
   private final GetApplicationQuestionsUseCase get;
   private final ManageApplicationQuestionsUseCase manage;
   private final Banks banks;
+  private final SuggestQuestionLinkUseCase suggest;
   private final ManagePage page;
 
   public ApplicationQuestionScreenController(
@@ -69,10 +75,12 @@ public class ApplicationQuestionScreenController {
       ListStandardQuestionsUseCase standard,
       ListSavedQuestionsUseCase saved,
       ManageSavedQuestionsUseCase manageSaved,
+      SuggestQuestionLinkUseCase suggest,
       ManagePage page) {
     this.get = get;
     this.manage = manage;
     this.banks = new Banks(standard, saved, manageSaved);
+    this.suggest = suggest;
     this.page = page;
   }
 
@@ -269,6 +277,91 @@ public class ApplicationQuestionScreenController {
         },
         model,
         "Orden actualizado.");
+  }
+
+  /**
+   * BR-APPQ-04: los campos del perfil parecidos a una pregunta sin vínculo. No cambia la vacante:
+   * vuelve a pintar la pantalla con las sugerencias debajo de esa pregunta.
+   */
+  @PostMapping(ONE + "/{position}/link-suggestions")
+  String suggestLink(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable(POSITION) int position,
+      Model model) {
+    ApplicationQuestionsView current =
+        get.execute(new GetApplicationQuestionsQuery(caller(principal), postingId(id)));
+    checkPosition(current.questions(), position);
+    ApplicationQuestion question = current.questions().get(position);
+    if (question.linked()) {
+      throw new StaleStateException();
+    }
+    QuestionLinkSuggestions found =
+        suggest.execute(new SuggestQuestionLinkCommand(caller(principal), question.prompt()));
+    model.addAttribute("linkSuggestions", LinkSuggestions.of(position, found));
+    return page.content(principal, model, page.owned(principal, id), null);
+  }
+
+  /** Lo sugerido para la pregunta de una posición, listo para pintar. */
+  record LinkSuggestions(int position, boolean available, List<LinkChoice> choices) {
+
+    static LinkSuggestions of(int position, QuestionLinkSuggestions found) {
+      return new LinkSuggestions(
+          position,
+          found.available(),
+          found.suggestions().stream()
+              .map(
+                  s ->
+                      new LinkChoice(
+                          s.field().name(),
+                          JobLabels.fieldName(s.field()),
+                          s.field().parameter() != ProfileField.Parameter.NONE))
+              .toList());
+    }
+  }
+
+  /** Un campo sugerido; si necesita parámetro (habilidad, idioma o país), se pide al aceptar. */
+  record LinkChoice(String field, String label, boolean needsParameter) {}
+
+  /**
+   * El reclutador acepta una sugerencia: la pregunta queda vinculada con origen
+   * `AI_SUGGESTED_ACCEPTED` y toma el formato del campo (BR-APPQ-04 y 14).
+   */
+  @PutMapping(ONE + "/{position}/link")
+  String acceptLink(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @PathVariable(POSITION) int position,
+      @RequestParam("field") ProfileField field,
+      @RequestParam(name = "fieldParameter", required = false) String parameter,
+      @RequestParam(name = VERSION, required = false) Long expected,
+      Model model) {
+    return replace(
+        principal,
+        id,
+        version(expected),
+        current -> {
+          checkPosition(current, position);
+          ApplicationQuestionDraft was = current.get(position);
+          if (was.field() != null) {
+            throw new StaleStateException();
+          }
+          current.set(
+              position,
+              new ApplicationQuestionDraft(
+                  null,
+                  was.prompt(),
+                  was.required(),
+                  null,
+                  field,
+                  parameter == null || parameter.isBlank() ? null : parameter.strip(),
+                  MappingSource.AI_SUGGESTED_ACCEPTED,
+                  was.origin(),
+                  was.originId()));
+          return current;
+        },
+        model,
+        "Pregunta vinculada al perfil.");
   }
 
   // ---- rechazos: solo se reemplaza la zona de avisos, para no perder lo escrito ----

@@ -295,6 +295,22 @@
             <button type="button" th:if="${questionsConfigurable and !savedFull}"
                     th:attr="hx-post=@{/app/jobs/{id}/questions/{position}/saved(id=${job.id()}, position=${i.index})}"
                     hx-target="#job-content" hx-swap="outerHTML">Guardar en la bolsa</button>
+            <!-- BR-APPQ-04: la sugerencia del vínculo nunca se aplica sola; el reclutador elige. -->
+            <button type="button" th:if="${questionsConfigurable and job.editable() and q.prefilledFrom() == null}"
+                    th:attr="hx-post=@{/app/jobs/{id}/questions/{position}/link-suggestions(id=${job.id()}, position=${i.index})}"
+                    hx-target="#job-content" hx-swap="outerHTML">Sugerir vínculo</button>
+            <div th:if="${linkSuggestions != null and linkSuggestions.position() == i.index}">
+              <p class="hint" th:unless="${linkSuggestions.available()}">La sugerencia no está disponible ahora. Puedes vincular la pregunta a mano.</p>
+              <p class="hint" th:if="${linkSuggestions.available() and linkSuggestions.choices().isEmpty()}">Ningún dato del perfil se parece a esta pregunta.</p>
+              <form th:each="c : ${linkSuggestions.choices()}"
+                    th:attr="hx-put=@{/app/jobs/{id}/questions/{position}/link(id=${job.id()}, position=${i.index}, version=${job.version()})}"
+                    hx-target="#job-content" hx-swap="outerHTML">
+                <input type="hidden" name="field" th:value="${c.field()}"/>
+                <input th:if="${c.needsParameter()}" type="text" name="fieldParameter" required
+                       th:attr="aria-label=${c.label()}" th:placeholder="${c.label()}"/>
+                <button type="submit" th:text="|Vincular a «${c.label()}»|">Vincular a «Años de experiencia»</button>
+              </form>
+            </div>
           </li>
         </ol>
         <!-- BR-APPQ-12: la bolsa de la empresa activa o, sin empresa, la personal. -->
