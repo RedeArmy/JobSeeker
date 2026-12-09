@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.47 — TD-065: `RestTemplate` marcado para eliminación en la validación de tokens |
+| **Versión** | 1.48 — revisión técnica y de seguridad de diciembre de 2026: TD-066 a TD-082 |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -51,13 +51,13 @@ Corte: 9-dic-2026.
 | Severidad | Abiertas o planificadas |
 |---|---|
 | S1 Crítica | 0 |
-| S2 Alta | 5 |
-| S3 Media | 8 |
-| S4 Baja | 4 |
-| **Total** | **17** |
+| S2 Alta | 6 |
+| S3 Media | 16 |
+| S4 Baja | 12 |
+| **Total** | **34** |
 
-- **Abiertas:** 11 · **Planificadas:** 6 · **Resueltas:** 71 · **Aceptadas:** 7.
-- **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales).
+- **Abiertas:** 27 · **Planificadas:** 7 · **Resueltas:** 71 · **Aceptadas:** 7.
+- **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
 ## 5. Registro de deuda abierta
@@ -78,6 +78,23 @@ Corte: 9-dic-2026.
 | TD-063 | NFR-SCAL-01 (100 personas a la vez) sin verificar fuera de la VM de desarrollo | Rendimiento | S3 | S | Medida | Abierta | El servidor real (ADR-0026) |
 | TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
 | TD-065 | La validación de tokens de Clavaris usa `RestTemplate`, marcado para eliminación en Spring Framework 7 | Plataforma | S4 | M | Leída | Abierta | Que Spring Security acepte un `RestClient` en `NimbusJwtDecoder`, o el aviso de la próxima versión mayor de Spring Framework |
+| TD-066 | Sin RLS ni revocación de permisos sobre las tablas: la API de datos de Supabase podría exponerlas | Seguridad | S2 | M | Hipótesis | Abierta | Antes de crear el proyecto de Supabase de *staging* (ADR-0026) |
+| TD-067 | `/actuator/prometheus` y `health` son públicos en el mismo puerto que la aplicación | Seguridad | S3 | S | Leída | Abierta | Antes del primer despliegue con un proxy inverso (ADR-0026) |
+| TD-068 | El límite de tasa deja pasar todo si Redis cae, sin respaldo local | Seguridad | S3 | M | Leída | Abierta | Antes de usuarios reales, o la primera caída de Redis |
+| TD-069 | Los registros adjuntan la excepción completa y no hay red de seguridad contra datos personales en sus mensajes | Privacidad | S3 | M | Leída | Abierta | Antes de usuarios reales (BR-DATA-01) |
+| TD-070 | El análisis estático y las pruebas de mutación no cubren seguridad ni concurrencia, y no corren en el CI | Calidad | S3 | M | Medida | Abierta | Antes de usuarios reales |
+| TD-071 | Cadena de suministro sin SBOM, sin firma de la imagen, sin `SECURITY` (política de reporte, en la raíz) y con `htmx` copiado a mano | Seguridad | S3 | M | Medida | Abierta | Antes del primer despliegue (ADR-0026) |
+| TD-072 | Los trabajos programados no están protegidos para dos instancias a la vez (ni en un despliegue sin corte) | Operación | S3 | M | Leída | Abierta | Un despliegue sin corte, o una segunda instancia (ADR-0026) |
+| TD-073 | Cada petición paga una transacción a la base para resolver al actor, más viajes a Redis, y no hay modelo de capacidad | Rendimiento | S3 | M | Leída | Abierta | Medir en el servidor real (TD-005, TD-063) |
+| TD-074 | Sin mamparos ni cortacircuitos: una dependencia lenta puede agotar los hilos de las peticiones | Resiliencia | S3 | M | Leída | Abierta | Antes de usuarios reales, o el primer incidente de ClamAV, Clavaris u Ollama |
+| TD-075 | La caché de banderas no tiene una sola recarga a la vez ni memoria negativa | Rendimiento | S4 | XS | Leída | Abierta | Cuando las banderas se consulten en una ruta caliente |
+| TD-076 | Diez claves foráneas sin índice que empiece por su columna | Rendimiento | S4 | S | Medida | Abierta | Una tabla que supere unas decenas de miles de filas |
+| TD-077 | Clases demasiado grandes: un repositorio de 679 líneas, un controlador de 617 y configuraciones de 500 a 580 | Mantenibilidad | S4 | M | Medida | Abierta | Al tocar esas clases en la siguiente ola |
+| TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
+| TD-079 | La imagen y el contenedor no están endurecidos para producción (sistema de archivos, capacidades, `HEALTHCHECK`) | Seguridad | S4 | S | Leída | Abierta | Antes del primer despliegue (ADR-0026) |
+| TD-080 | Tablas que crecen sin una retención definida (`notification_deliveries`) y lecturas sin tope | Datos | S4 | S | Leída | Abierta | Con tráfico real, o al definir la política de retención |
+| TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
+| TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -192,6 +209,193 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** esperar al cambio de Spring Security; si no llega antes de TD-049, pasar a `withJwkSource` con un `JWKSource` de Nimbus que conserve los tiempos de espera obligatorios (ADR-0020, regla 12), la caché del conjunto de claves y la validación de `aud`.
 - **Criterio de cierre:** `ClavarisJwtDecoder` sin `RestTemplate`, con las pruebas de ADR-0020 (JWKS colgado, rotación de claves, `aud`) en verde y SonarCloud sin la incidencia.
 - **Referencias:** ADR-0020, TD-049
+
+#### TD-066 — Sin RLS ni revocación de permisos: la API de datos de Supabase podría exponer las tablas
+
+**Seguridad** · **S2 Alta** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
+
+- **Evidencia:** las 53 migraciones crean 58 tablas en el esquema por defecto (`public`) y ninguna habilita *row level security* ni revoca permisos a los roles `anon` y `authenticated`; una búsqueda de `RLS`, `PostgREST` y `anon key` en migraciones y documentos no da ningún resultado. El perfil `prod` se conecta con credenciales directas de Postgres, así que la aplicación no depende de esos roles. Lo que no se verificó es qué permisos concede por defecto un proyecto real de Supabase (el spike R13 nunca usó uno, ver `application-prod.yml`).
+- **Interés (qué cuesta no pagarla):** si la API de datos de Supabase está activa y esos roles heredan permisos sobre las tablas, quien tenga la clave pública del proyecto podría leer o escribir datos personales (cuentas, contactos, perfiles, postulaciones) sin pasar por ninguna regla de la aplicación. Es la clase de fallo que no deja rastro en los registros de la aplicación.
+- **Disparador:** antes de crear el proyecto de Supabase de *staging* (ADR-0026).
+- **Remediación propuesta:** (1) desactivar la API de datos del proyecto, que la aplicación no usa; (2) una migración que ejecute `alter table … enable row level security` en todas las tablas, sin políticas, y `revoke all … from anon, authenticated` más `alter default privileges … revoke`; (3) una prueba en el CI que falle si una migración nueva crea una tabla sin esas dos líneas; (4) comprobar el resultado contra el proyecto real con `has_table_privilege('anon', …)`.
+- **Criterio de cierre:** la consulta de permisos de `anon` y `authenticated` sobre todas las tablas devuelve falso en *staging*, y la prueba del CI protege las tablas nuevas.
+- **Referencias:** ADR-0026, ADR-0027, `docs/04-security/security-audit-2026-12.md` §4
+
+#### TD-067 — `/actuator/prometheus` y `health` son públicos en el mismo puerto que la aplicación
+
+**Seguridad** · **S3 Media** · esfuerzo **S** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `SecurityConfiguration.java:234` declara `permitAll` para `/actuator/health/**`, `/actuator/info` y `/actuator/prometheus` en la cadena web, y `application.yml` no define `management.server.port`: salen por el mismo puerto 8080 que las pantallas. Ni ADR-0012 ni ADR-0026 dicen que el proxy los bloquee.
+- **Interés (qué cuesta no pagarla):** las métricas no llevan datos personales (BR-DATA-01), pero revelan versiones, tamaños de cola, resultados por caso de uso y estado de las dependencias a cualquiera que llegue a la dirección pública: reconocimiento gratuito para un atacante.
+- **Disparador:** antes del primer despliegue con un proxy inverso (ADR-0026).
+- **Remediación propuesta:** mover actuator a un puerto de gestión (`management.server.port`) que solo escuche en la red interna y que solo Prometheus alcance, o que el proxy bloquee `/actuator` desde fuera; dejar público únicamente lo que necesita el balanceador, y `health` sin detalles.
+- **Criterio de cierre:** desde fuera de la red interna, `GET /actuator/prometheus` responde 404 o 403, con una prueba de humo en `smoke-test-stack.sh`.
+- **Referencias:** ADR-0012, ADR-0026, NFR-SEC
+
+#### TD-068 — El límite de tasa deja pasar todo si Redis cae, sin respaldo local
+
+**Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `Bucket4jRedisRateLimiter.tryConsume` captura cualquier fallo del almacén y permite la petición (decisión de ADR-0011, medida y registrada). No hay un segundo límite en memoria que actúe mientras Redis no responde.
+- **Interés (qué cuesta no pagarla):** durante una caída de Redis desaparecen a la vez el límite del inicio de sesión, el de las subidas (cada una cuesta un escaneo de ClamAV y almacenamiento) y el de la búsqueda (puede llamar a Ollama). Una caída accidental o provocada abre los tres frentes.
+- **Disparador:** antes de usuarios reales, o la primera caída de Redis.
+- **Remediación propuesta:** un limitador local de respaldo (Bucket4j en memoria, con cubos por clave y expiración) que se activa solo cuando Redis falla, con límites por instancia más estrictos en las políticas que cuestan dinero o CPU (subidas, búsqueda, exportación), manteniendo la decisión de dejar pasar el resto.
+- **Criterio de cierre:** una prueba con Redis detenido demuestra que el décimo intento de subida en un minuto recibe 429, y la métrica del respaldo aparece en Grafana.
+- **Referencias:** ADR-0011, `docs/04-security/threat-model-stride.md`
+
+#### TD-069 — Los registros adjuntan la excepción completa y no hay red de seguridad contra datos personales
+
+**Privacidad** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `ApiExceptionHandler.java:360` registra `LOG.error("event=unhandled_error …", exception)` con la excepción completa, y un recuento de una sola línea encuentra siete llamadas a `LOG.warn/error` con la excepción adjunta, esa incluida. PostgreSQL repite en sus mensajes los valores que rechaza (`invalid input syntax for type …: "<texto>"` y `Key (…)=(…) already exists`), y esos textos viajan en la excepción. No existe ningún filtro ni conversor de Logback que enmascare correos, tokens o valores.
+- **Interés (qué cuesta no pagarla):** BR-DATA-01 prohíbe datos personales en los registros, pero hoy lo garantiza solo la disciplina de cada mensaje; un error de base de datos con un valor escrito por una persona (nombre de habilidad, texto libre) lo rompe sin que nadie lo decida.
+- **Disparador:** antes de usuarios reales (BR-DATA-01).
+- **Remediación propuesta:** un conversor de Logback que, para `DataAccessException` y `SQLException`, escriba la clase y el `SQLState` pero no el mensaje; un filtro que enmascare correos y cabeceras `Authorization` en cualquier mensaje; y una prueba que provoque un error de base con un valor identificable y compruebe que no sale en el registro.
+- **Criterio de cierre:** la prueba pasa y el conversor está en `logback` para todos los perfiles.
+- **Referencias:** BR-DATA-01, NFR-OBS-01, ADR-0012
+
+#### TD-070 — El análisis estático y las pruebas de mutación no cubren seguridad ni concurrencia y no corren en el CI
+
+**Calidad** · **S3 Media** · esfuerzo **M** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** PMD corre solo la categoría `errorprone` (`pom.xml:273`); no hay SpotBugs con FindSecBugs ni las categorías `security`, `multithreading` o `performance`. El perfil de mutación (PIT) existe, pero se invoca a mano y solo se documenta para dos módulos (`pom.xml:307`); no hay puntaje de mutación publicado. Trivy se ejecuta sobre la imagen, no sobre el código ni las dependencias en cada PR (en esta revisión, un escaneo del sistema de archivos y del JAR no dio hallazgos MEDIUM o superiores). Hay 28 supresiones de PMD (24 son `AvoidCatchingGenericException`), 5 `NOSONAR` y 42 `squawk-ignore`.
+- **Interés (qué cuesta no pagarla):** con 93 % de cobertura de líneas, nada mide si las pruebas detectan un cambio de comportamiento; el análisis de seguridad depende de SonarCloud.
+- **Disparador:** antes de usuarios reales.
+- **Remediación propuesta:** añadir a PMD las categorías `security`, `multithreading` y `performance` con una línea base de excepciones; SpotBugs con FindSecBugs en `verify`; PIT semanal en el CI sobre `matching`, `ats` y `auth` con un umbral de puntaje y su tendencia; `trivy fs` en cada PR.
+- **Criterio de cierre:** los tres controles corren en el CI y el puntaje de mutación de cada módulo está registrado en `test-strategy.md`.
+- **Referencias:** `docs/05-engineering/test-strategy.md`, ADR-0015
+
+#### TD-071 — Cadena de suministro sin SBOM, sin firma de la imagen, sin `SECURITY` (política de reporte, en la raíz) y con `htmx` copiado a mano
+
+**Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** el CI de la imagen solo ejecuta Trivy (`ci-backend.yml:134`); no genera un SBOM, no firma la imagen ni emite una atestación de procedencia. No existen `SECURITY` (política de reporte, en la raíz) (cómo reportar una vulnerabilidad) ni `CODEOWNERS`. `htmx.min.js` (versión 2.0.11) está copiado en `static/js` sin una suma de verificación registrada, y Dependabot no cubre archivos estáticos (`dependabot.yml` solo tiene `github-actions`, `maven`, `docker` y `docker-compose`). `cd-staging.yml` es un marcador de posición sin pasos.
+- **Interés (qué cuesta no pagarla):** ante un incidente en una dependencia no hay forma rápida de saber qué imagen la contiene, ni de probar que lo desplegado salió del CI; y una actualización de seguridad de `htmx` pasaría desapercibida.
+- **Disparador:** antes del primer despliegue (ADR-0026).
+- **Remediación propuesta:** SBOM CycloneDX generado con Maven y adjunto a la imagen; firma con `cosign` y atestación de procedencia; `SECURITY` (política de reporte, en la raíz) y `CODEOWNERS`; un script que compare `htmx.min.js` con la suma publicada y una tarea mensual o un paquete npm de solo lectura que Dependabot vigile.
+- **Criterio de cierre:** cada imagen publicada lleva SBOM y firma verificables, y el repositorio publica su política de reporte de vulnerabilidades.
+- **Referencias:** ADR-0026, `.github/workflows/ci-backend.yml`
+
+#### TD-072 — Los trabajos programados no están protegidos para dos instancias a la vez
+
+**Operación** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** diez componentes usan `@Scheduled`: la bandeja, `IdempotencyRetentionJob`, `AuditRetentionJob`, `AccountAnonymizationJob`, `OrphanCvReconciliationJob`, `OrphanAnswerFilesJob`, `IdentityErasureRetryJob`, `ProfileViewRetentionJob`, `EmbeddingWorker` y `ScoreMaintenanceWorker`. Solo la bandeja y las colas de embeddings reclaman con `FOR UPDATE SKIP LOCKED` o un bloqueo de aviso; los demás no tienen ningún candado. ADR-0026 prevé una sola máquina, pero un despliegue sin corte (la instancia nueva arranca antes de parar la vieja) ejecuta dos instancias durante un rato.
+- **Interés (qué cuesta no pagarla):** la anonimización y el reintento del borrado de identidad en Clavaris (BR-DATA-06) correrían dos veces sobre la misma cuenta; las purgas son idempotentes, pero la reconciliación de huérfanos podría borrar un objeto que la otra instancia está registrando.
+- **Disparador:** un despliegue sin corte, o una segunda instancia (ADR-0026).
+- **Remediación propuesta:** un bloqueo de aviso de Postgres por trabajo (`pg_try_advisory_lock`) tomado antes de cada pasada, en un envoltorio común de los trabajos; o ShedLock sobre una tabla. Añadir a cada trabajo una prueba con dos instancias contra la misma base.
+- **Criterio de cierre:** una prueba arranca dos contextos y comprueba que cada trabajo corre una sola vez por pasada.
+- **Referencias:** ADR-0016, ADR-0026, BR-DATA-04 a 06
+
+#### TD-073 — Cada petición paga una transacción para resolver al actor, más viajes a Redis, y no hay modelo de capacidad
+
+**Rendimiento** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `ActorFilter.java:95` ejecuta `resolveActor.execute(...)` en cada petición autenticada, y `ResolveActorService` abre una transacción de solo lectura (`@Transactional(readOnly = true)`) para una consulta por clave primaria; `LegalAcceptanceFilter.java:51` añade otra consulta cuando hay textos legales vigentes. Además hay un límite de tasa por IP y otro por cuenta (Redis) y, en la web, la prueba de vida de la sesión. Hay 33 declaraciones de dependencia en `app/pom.xml`, ningún tamaño explícito del pool de Hikari ni de los hilos de Tomcat (TD-005) y los hilos virtuales no están activados.
+- **Interés (qué cuesta no pagarla):** con el pooler de Supabase en modo transacción, ese viaje no es gratis: son uno o dos viajes de red a la base (la consulta y el cierre de la transacción) antes de que el caso de uso empiece, y compiten con el pool por defecto de 10 conexiones. La prueba de carga midió 100 usuarios en la VM de desarrollo, no en el servidor real (TD-063).
+- **Disparador:** medir en el servidor real (TD-005, TD-063).
+- **Remediación propuesta:** una caché de actores de 5 a 10 segundos (Caffeine) invalidada por los eventos de capacidad y de borrado de cuenta que ya publica `auth`, con la obsolescencia máxima escrita en ADR-0020; evaluar hilos virtuales con un pool de conexiones acotado y un semáforo para las rutas que llaman a servicios externos; y una prueba de carga con el pooler real.
+- **Criterio de cierre:** el p95 de una ruta de lectura simple baja medido, y la obsolescencia máxima de una revocación de capacidad está documentada y probada.
+- **Referencias:** ADR-0020, TD-005, TD-063, `docs/05-engineering/load-testing.md`
+
+#### TD-074 — Sin mamparos ni cortacircuitos: una dependencia lenta puede agotar los hilos de las peticiones
+
+**Resiliencia** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** todos los clientes tienen tiempo de espera (Clavaris 2 s y 10 s, correo 5 s y 10 s, ClamAV 2 s y 30 s, Ollama por petición), pero no hay Resilience4j ni equivalente en ningún `pom.xml`. Una subida mantiene su hilo de Tomcat hasta 30 segundos esperando a ClamAV. Los hilos de Tomcat son de plataforma (200 por defecto) y no se fija ningún límite a las llamadas concurrentes por dependencia.
+- **Interés (qué cuesta no pagarla):** un antivirus o un Clavaris lentos, sin llegar a caídos, pueden ocupar los 200 hilos y dejar sin servicio también las rutas que no los usan; el límite de tasa por cuenta no lo evita porque son muchas cuentas.
+- **Disparador:** antes de usuarios reales, o el primer incidente de ClamAV, Clavaris u Ollama.
+- **Remediación propuesta:** un mamparo (semáforo) por dependencia con un máximo de llamadas simultáneas y respuesta inmediata 503 al superarlo, y un cortacircuitos que abra tras *N* fallos con las métricas en Grafana; las subidas, la prueba de vida y la búsqueda semántica son las primeras. Validarlo con una prueba de caos (Toxiproxy) que añada latencia a cada dependencia.
+- **Criterio de cierre:** con ClamAV respondiendo en 25 s, una ruta de lectura sigue por debajo de su objetivo de latencia.
+- **Referencias:** ADR-0011, ADR-0021, ADR-0020, TD-029
+
+#### TD-075 — La caché de banderas no tiene una sola recarga a la vez ni memoria negativa
+
+**Rendimiento** · **S4 Baja** · esfuerzo **XS** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `CachedFeatureFlags.current()` (líneas 80 a 98): al vencer el TTL, todos los hilos que llegan a la vez recargan desde la base; `invalidate()` pone el instantáneo en nulo con el mismo efecto; y si la base falla, cada llamada reintenta la recarga porque no se guarda cuándo falló.
+- **Interés (qué cuesta no pagarla):** una ráfaga de recargas al vencer el TTL y, durante una caída de la base, una consulta fallida por cada comprobación de bandera, que además espera el tiempo de espera de la conexión.
+- **Disparador:** cuando las banderas se consulten en una ruta caliente.
+- **Remediación propuesta:** que solo un hilo recargue (los demás reciben el valor anterior) y recordar el instante del último fallo para no reintentar durante unos segundos.
+- **Criterio de cierre:** una prueba con 50 hilos y TTL vencido hace una sola consulta; otra con la base caída hace una por ventana.
+- **Referencias:** ADR-0033
+
+#### TD-076 — Diez claves foráneas sin un índice que empiece por su columna
+
+**Rendimiento** · **S4 Baja** · esfuerzo **S** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** un análisis de las 49 claves foráneas de las migraciones encuentra diez sin índice líder: `applications.cv_file_id`, `application_follow_up_requests.requested_by_account_id`, `candidate_invitations.invited_by_account_id`, `job_posting_transfers.job_posting_id` y `to_account_id`, `recontact_invitations.application_id`, `job_posting_id` y `recruiter_account_id`, `recruiter_backups.company_id` y `skills.replaced_by`. El análisis es una heurística sobre el texto de las migraciones; se confirmó a mano con `cv_file_id`, `recontact_invitations`, `job_posting_transfers`, `recruiter_backups` y `candidate_invitations`.
+- **Interés (qué cuesta no pagarla):** cada borrado o actualización de la fila referenciada recorre la tabla hija entera; hoy son tablas pequeñas.
+- **Disparador:** una de esas tablas supera unas decenas de miles de filas.
+- **Remediación propuesta:** una migración con `create index concurrently` para los que se consultan o borran (`applications.cv_file_id` y `recontact_invitations`), y una prueba en el CI que liste las claves foráneas sin índice para que la lista sea una decisión y no un olvido.
+- **Criterio de cierre:** la lista de la prueba está vacía o cada excepción tiene su razón escrita.
+- **Referencias:** ADR-0027
+
+#### TD-077 — Clases demasiado grandes
+
+**Mantenibilidad** · **S4 Baja** · esfuerzo **M** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** `JdbcEmbeddingRepository` (679 líneas, 8 consultas de lista), `JobManagementScreenController` (617), `JobConfiguration` (583), `AuthConfiguration` (564), `CvConfiguration` (558) y `AtsConfiguration` (519). Solo 5 métodos pasan de 60 líneas (el mayor, `NoticeTexts.build`, 83), así que el problema es la agrupación y no la complejidad de los métodos.
+- **Interés (qué cuesta no pagarla):** cada cambio toca un archivo que todos los casos de uso comparten, con conflictos de fusión y revisiones largas.
+- **Disparador:** al tocar esas clases en la siguiente ola.
+- **Remediación propuesta:** partir el repositorio de embeddings por consulta (vectorial, cola y mantenimiento) y cada `*Configuration` por grupo de casos de uso, sin cambiar el comportamiento; el controlador de gestión de vacantes, por pantalla.
+- **Criterio de cierre:** ninguna clase de producción pasa de 400 líneas sin una nota que lo justifique.
+- **Referencias:** `docs/05-engineering/coding-standards.md`
+
+#### TD-078 — Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones
+
+**Producto** · **S4 Baja** · esfuerzo **M** · confianza **Medida** · **Planificada**
+
+- **Evidencia:** las 59 plantillas son documentos HTML completos y solo 5 usan fragmentos compartidos; cada una declara su propia cabecera y 13 repiten la `<meta name="_csrf">`. Hay 53 con `<main>` pero solo 3 con `<nav>`, ninguna con `<header>` ni un enlace para saltar al contenido, y la hoja de estilos mide 2,8 KB. En `job/manage.html` hay 6 `hx-delete` sin ningún `hx-confirm`, mientras que el perfil y la visibilidad sí lo piden. No hay estilos ni controladores de eventos en línea: la CSP estricta se cumple.
+- **Interés (qué cuesta no pagarla):** un cambio de cabecera exige editar 59 archivos; la navegación con teclado y lectores de pantalla es pobre; y una pulsación accidental borra un requisito, una regla o una pregunta del borrador sin avisar.
+- **Disparador:** la refactorización de las páginas (después de la Ola 3, TD-060).
+- **Remediación propuesta:** un diseño base con fragmentos (cabecera, navegación, mensajes, CSRF), un enlace de salto, puntos de referencia, `hx-confirm` en los seis borrados y una revisión con un lector de pantalla; las pruebas de accesibilidad automáticas (axe) en el CI.
+- **Criterio de cierre:** una sola declaración de cabecera, cero alertas de axe de nivel serio y los borrados con confirmación.
+- **Referencias:** ADR-0005, TD-060
+
+#### TD-079 — La imagen y el contenedor no están endurecidos para producción
+
+**Seguridad** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** el `Dockerfile` corre como usuario sin privilegios (bien), pero no tiene `HEALTHCHECK`; el servicio `app` de `docker-compose.yml` no declara `read_only`, `cap_drop: [ALL]`, `security_opt: no-new-privileges` ni `pids_limit`. Sí tiene puertos solo en `127.0.0.1`, secretos obligatorios y sondas de salud.
+- **Interés (qué cuesta no pagarla):** si alguien ejecuta código dentro del contenedor, puede escribir en todo el sistema de archivos y usar capacidades que la aplicación no necesita.
+- **Disparador:** antes del primer despliegue (ADR-0026).
+- **Remediación propuesta:** `read_only: true` con `tmpfs` para `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, un límite de procesos y un `HEALTHCHECK` en la imagen; verificarlo en `smoke-test-stack.sh`.
+- **Criterio de cierre:** el contenedor arranca así y el smoke test pasa.
+- **Referencias:** ADR-0026
+
+#### TD-080 — Tablas que crecen sin una retención definida y lecturas sin tope
+
+**Datos** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** `notification_deliveries` no tiene ninguna purga (la auditoría, la bandeja, las claves de idempotencia, las vistas de perfil y los *snapshots* de puntaje sí la tienen). `JdbcApplicationRepository.findByCandidate` lee todas las postulaciones de una persona sin límite y el historial de estados de todas ellas en una sola consulta. Quince repositorios tienen consultas de lista sin `limit`; se revisaron las de notificaciones y postulaciones, y las demás se juzgaron acotadas por su dominio (preguntas por vacante, versiones de CV, reglas) sin leerlas una a una.
+- **Interés (qué cuesta no pagarla):** crecimiento indefinido de una tabla con un identificador de cuenta por fila, y una pantalla de seguimiento cuyo coste crece con la actividad de la persona.
+- **Disparador:** tráfico real, o al definir la política de retención (política de privacidad, `docs/06-operational/`).
+- **Remediación propuesta:** una retención configurable para `notification_deliveries` (por ejemplo 90 días, en la política de privacidad) y paginar el tracker del candidato.
+- **Criterio de cierre:** el trabajo de purga y una prueba de paginación en el tracker.
+- **Referencias:** BR-DATA-01, ADR-0022
+
+#### TD-081 — El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global
+
+**Rendimiento** · **S4 Baja** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
+
+- **Evidencia:** `OutboxStore.claim` toma `pg_advisory_xact_lock` en cada pasada y su consulta calcula, con `distinct on`, el primer evento de cada agregado sobre todas las filas pendientes antes de aplicar el `limit`. Con una cola corta es barato; con una ráfaga (por ejemplo, una migración de `CODE_VERSION` que recalcula todos los puntajes) cada pasada cuesta lo que la cola entera. No hay una medición con una cola grande.
+- **Interés (qué cuesta no pagarla):** después de una ráfaga, el tiempo por pasada crece y retrasa el recálculo de todos los puntajes; con dos instancias, el bloqueo global las serializa.
+- **Disparador:** una ráfaga que deje más de unos miles de eventos pendientes.
+- **Remediación propuesta:** medirlo con 50 000 eventos pendientes en una base de pruebas; si el plan lo confirma, acotar el conjunto elegible antes del `distinct on` (ventana por `available_at`) o partir el bloqueo por tipo de agregado.
+- **Criterio de cierre:** el tiempo de una pasada con una cola de 50 000 eventos medido y dentro del objetivo, o descartada la hipótesis con esa medición.
+- **Referencias:** ADR-0016, TD-018
+
+#### TD-082 — La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector
+
+**Calidad** · **S4 Baja** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
+
+- **Evidencia:** la recuperación de sugeridos ordena por distancia con `limit` sobre el índice HNSW y aplica después la visibilidad, la disponibilidad y la completitud (`JdbcEmbeddingRepository`); el repositorio fija `hnsw.ef_search` (tope `MAX_EF_SEARCH`) pero no `hnsw.iterative_scan`, que pgvector 0.8 ofrece para este caso (la imagen es `pgvector/pgvector:0.8.7`). El control C1 mide el *recall* con un corpus de pruebas.
+- **Interés (qué cuesta no pagarla):** con un corpus grande y filtros muy restrictivos, el índice puede devolver pocos candidatos que cumplan las condiciones y las sugerencias salen incompletas sin error.
+- **Disparador:** un corpus de más de 100 000 perfiles, o filtros muy restrictivos.
+- **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
+- **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
+- **Referencias:** ADR-0017, ADR-0002, TD-R68
 
 #### TD-060 — Los correos son texto plano
 
@@ -411,6 +615,7 @@ Corte: 9-dic-2026.
 | 1.45 | 2026-12-08 | Se paga TD-026 (TD-R71): taxonomía ESCO importada por entorno y enlace guardado en `cv` y `job`, con los controles D1, D2 y D4. TD-038 se acota a comparar por concepto y al escalón de embeddings (D3); TD-A03 se reescribe en ese sentido, y TD-A02 suma las 4 excepciones de squawk de sus dos migraciones. El tablero se recuenta contra las fichas (en la 1.44 decía 17 abiertas y 69 resueltas; eran 16 y 70). Quedan 15 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.46 | 2026-12-08 | Entra TD-064: el umbral y las descripciones de la sugerencia del vínculo de una pregunta (BR-APPQ-04) son provisionales. Quedan 16 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.47 | 2026-12-09 | Entra TD-065 (`RestTemplate` marcado para eliminación en la validación de tokens; única incidencia abierta de SonarCloud en `main`). Se corrige el total del tablero, que decía 15 con 16 filas. Quedan 17 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
+| 1.48 | 2026-12-09 | Revisión técnica y de seguridad completa (`docs/04-security/security-audit-2026-12.md`, `docs/05-engineering/senior-code-review-2026-12.md`): entran TD-066 a TD-082 (17 deudas: 1 de severidad S2, 8 de S3 y 8 de S4). Quedan 34 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 
 ## 9. Plantilla de ficha
 
