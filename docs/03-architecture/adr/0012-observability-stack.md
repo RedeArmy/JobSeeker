@@ -54,6 +54,10 @@ Stack de observabilidad basado enteramente en herramientas **open-source, autoho
 - ¿Qué canal concreto de notificación usa Alertmanager (correo, Slack, webhook genérico) dado que no hay equipo de guardia?
 - ¿Qué retención de métricas en Prometheus es suficiente para la operación continua del producto (más allá de una ventana de validación acotada), sin necesitar almacenamiento de largo plazo (p. ej. Thanos/Mimir)?
 
+## Enmienda 1 (9-dic-2026): puerto de gestión aparte (TD-067)
+
+Salud y métricas (`/actuator/**`) se sirven por un **puerto de gestión** (`management.server.port`, 8081 por defecto) y no por el de la aplicación (8080). Motivo: un proxy que publica solo el 8080 no expone así las métricas, que sin datos personales revelan versiones, colas y estado de las dependencias. La dirección de escucha se fija por perfil: `prod` solo en el bucle local (`MANAGEMENT_ADDRESS`), `dev` y el contenedor en toda la red de Compose sin publicarlo al anfitrión. Prometheus consulta `:8081` y la sonda de Docker (`HEALTHCHECK` de la imagen) también. No cambia la elección del stack.
+
 ## Validación previa a la aprobación (20-nov-2026)
 
 - Enmienda previa a la aprobación: el *logging* estructurado usa el soporte nativo de Spring Boot (`logging.structured.format.console=logstash`, mismo esquema JSON, verificado en `07-…` §6) en lugar de la dependencia `logstash-logback-encoder`.

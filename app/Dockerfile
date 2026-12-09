@@ -42,6 +42,12 @@ COPY --from=build --chown=10001:10001 /layers/application/ ./
 # Usuario sin privilegios (UID numérico, para que Kubernetes y similares puedan verificarlo).
 USER 10001:10001
 EXPOSE 8080
+# TD-079: la sonda vive en la imagen para que cualquier orquestador la herede. No hay curl ni wget a
+# propósito (menos superficie de ataque): bash y /dev/tcp bastan. Consulta el puerto de gestión
+# (TD-067) por el bucle local, que siempre escucha aunque se cambie `MANAGEMENT_ADDRESS`.
+ENV MANAGEMENT_PORT=8081
+HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=12 \
+  CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${MANAGEMENT_PORT} && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
 # --enable-native-access evita los avisos de la JVM 24+ (hallazgo 3 del spike R13). El 75 % de la
 # memoria del contenedor para el heap deja margen al resto de la JVM.
 ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]

@@ -179,6 +179,12 @@ springdoc:
     enabled: false
 
 management:
+  # TD-067: salud y métricas salen por un puerto de gestión aparte, no por el de la aplicación, para
+  # que un proxy que solo publica el 8080 no las exponga. La dirección de escucha se fija por perfil
+  # (`prod`: bucle local; `dev`: todas) y no aquí, porque Spring rechaza una dirección sin puerto aparte
+  # y las pruebas con MockMvc necesitan quitar el puerto (`config/application.properties`).
+  server:
+    port: ${MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
