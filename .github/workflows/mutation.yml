@@ -1,0 +1,59 @@
+# Pruebas de mutación semanales (TD-070, test-strategy.md §5.3). La cobertura dice qué líneas
+# ejecutan las pruebas; PIT cambia el código de producción y comprueba que alguna prueba falle. Es
+# lento (decenas de minutos con las pruebas que levantan Spring), por eso va de noche y a mano, no en
+# cada PR. Publica el puntaje de cada módulo en el resumen y guarda el informe HTML.
+#
+# El umbral solo se exige donde hay un puntaje medido: common (88,5 % el 9-dic-2026, umbral 85 %).
+# En los demás módulos solo se informa hasta tener una línea base (TD-086); no se inventa un umbral
+# sin medida.
+name: mutation
+
+on:
+  schedule:
+    - cron: "0 5 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pit:
+    name: Mutation testing (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { module: common, threshold: 85 }
+          - { module: auth-module, threshold: 0 }
+          - { module: matching-module, threshold: 0 }
+          - { module: ats-module, threshold: 0 }
+          - { module: job-module, threshold: 0 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+      - name: Run PIT
+        run: >-
+          mvn -B -ntp -Pmutation -pl ${{ matrix.module }} -am test-compile
+          org.pitest:pitest-maven:mutationCoverage -Djacoco.skip=true
+      - name: Publish the score
+        if: always()
+        run: |
+          {
+            echo "| Módulo | Mutantes | Muertos | Puntaje |"
+            echo "|---|---|---|---|"
+            python3 -I scripts/mutation-score.py "${{ matrix.module }}" "${{ matrix.threshold }}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload the PIT report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pit-${{ matrix.module }}
+          path: ${{ matrix.module }}/target/pit-reports
+          if-no-files-found: ignore
+          retention-days: 30

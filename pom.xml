@@ -50,6 +50,8 @@
         <google-java-format.version>1.36.1</google-java-format.version>
         <pmd-plugin.version>3.28.0</pmd-plugin.version>
         <pmd.version>7.30.0</pmd.version>
+        <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
+        <findsecbugs.version>1.14.0</findsecbugs.version>
 
         <!-- Pruebas de mutación (perfil `mutation`, fuera del build normal). Versiones con más de dos
              semanas de publicadas, como el resto de las herramientas. -->
@@ -270,7 +272,7 @@
                 <version>${pmd-plugin.version}</version>
                 <configuration>
                     <rulesets>
-                        <ruleset>category/java/errorprone.xml</ruleset>
+                        <ruleset>${maven.multiModuleProjectDirectory}/config/pmd-ruleset.xml</ruleset>
                     </rulesets>
                     <printFailingErrors>true</printFailingErrors>
                     <failOnViolation>true</failOnViolation>
@@ -287,6 +289,34 @@
                         <version>${pmd.version}</version>
                     </dependency>
                 </dependencies>
+                <executions>
+                    <execution>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- TD-070: SpotBugs con FindSecBugs. Revisa el bytecode (flujos de datos que PMD, que lee
+                 el código fuente, no ve: inyección, deserialización, rutas, criptografía débil). -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>${spotbugs-plugin.version}</version>
+                <configuration>
+                    <effort>Max</effort>
+                    <threshold>Medium</threshold>
+                    <failOnError>true</failOnError>
+                    <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
+                    <plugins>
+                        <plugin>
+                            <groupId>com.h3xstream.findsecbugs</groupId>
+                            <artifactId>findsecbugs-plugin</artifactId>
+                            <version>${findsecbugs.version}</version>
+                        </plugin>
+                    </plugins>
+                </configuration>
                 <executions>
                     <execution>
                         <phase>verify</phase>

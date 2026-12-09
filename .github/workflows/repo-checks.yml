@@ -105,6 +105,23 @@ jobs:
       - name: Validate the stack configuration
         run: bash scripts/check-infra-config.sh
 
+  # TD-070: vulnerabilidades de las dependencias (pom.xml), secretos y configuración insegura del
+  # Dockerfile, sobre el repositorio y no solo sobre la imagen ya construida. Una vulnerabilidad
+  # corregible de severidad ALTA o CRÍTICA rompe la PR.
+  dependency-scan:
+    name: Dependency and configuration scan (trivy fs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Trivy (pinned version and checksum)
+        run: bash scripts/fetch-ci-tool.sh trivy "$RUNNER_TEMP/bin"
+      - name: Scan the repository
+        run: >-
+          "$RUNNER_TEMP/bin/trivy" fs --scanners vuln,secret,misconfig
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --skip-dirs '**/target' --skip-dirs docs --skip-version-check .
+
   # Un solo nombre estable para exigir en la protección de rama (cuando el plan del repositorio la
   # permita) en vez de enumerar cada job; `if: always()` evita que un job omitido cuente como éxito.
   eval-harness:
@@ -120,7 +137,7 @@ jobs:
   repo-checks-passed:
     name: repo-checks passed
     runs-on: ubuntu-latest
-    needs: [secrets-scan, workflow-lint, docs-and-config, sql-lint, migration-immutability, infra-config, eval-harness]
+    needs: [secrets-scan, workflow-lint, docs-and-config, sql-lint, migration-immutability, infra-config, eval-harness, dependency-scan]
     if: always()
     steps:
       - name: Fail if any required job did not succeed
