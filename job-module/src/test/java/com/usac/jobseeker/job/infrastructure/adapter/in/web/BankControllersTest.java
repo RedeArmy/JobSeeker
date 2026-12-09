@@ -76,8 +76,7 @@ class BankControllersTest {
 
             @Override
             public StandardQuestion restore(StandardQuestionStatusCommand command) {
-              commands.add(command);
-              return standard;
+              return retire(command);
             }
           });
 

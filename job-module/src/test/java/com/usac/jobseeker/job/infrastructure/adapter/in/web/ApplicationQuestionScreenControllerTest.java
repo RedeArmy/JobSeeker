@@ -223,7 +223,7 @@ class ApplicationQuestionScreenControllerTest {
     assertThat(added.required()).isTrue();
     assertThat(added.origin()).isEqualTo(QuestionOrigin.STANDARD);
     assertThat(added.originId()).isEqualTo(language.id());
-    assertThat(model.get("notice")).isEqualTo("Pregunta añadida de la bolsa.");
+    assertThat(model).containsEntry("notice", "Pregunta añadida de la bolsa.");
     @SuppressWarnings("unchecked")
     var bank = (Map<String, List<ManagePage.BankOption>>) model.get("bank");
     assertThat(bank.keySet()).containsExactly("Idiomas", "Disponibilidad");
@@ -245,7 +245,7 @@ class ApplicationQuestionScreenControllerTest {
     controller.save(principal, id, 1, model);
 
     assertThat(changes).isEmpty();
-    assertThat(model.get("notice")).isEqualTo("Pregunta guardada en la bolsa.");
+    assertThat(model).containsEntry("notice", "Pregunta guardada en la bolsa.");
     SavedQuestion java = savedBank.getFirst();
     assertThat(java.question().fieldParameter()).isEqualTo("Java");
     @SuppressWarnings("unchecked")
@@ -271,7 +271,7 @@ class ApplicationQuestionScreenControllerTest {
 
     controller.unsave(principal, id, java.id().toString(), 0L, model);
     assertThat(savedBank).isEmpty();
-    assertThat(model.get("notice")).isEqualTo("Pregunta quitada de la bolsa.");
+    assertThat(model).containsEntry("notice", "Pregunta quitada de la bolsa.");
     assertThatThrownBy(() -> controller.save(principal, id, 5, model))
         .isInstanceOf(StaleStateException.class);
     assertThatThrownBy(() -> controller.unsave(principal, id, "x", 0L, model))
@@ -293,8 +293,10 @@ class ApplicationQuestionScreenControllerTest {
                 new ValidationFailedException(List.of(new FieldViolation("standardId", "UNKNOWN"))),
                 model))
         .isEqualTo("job/manage :: errors");
-    assertThat(model.get("errors"))
-        .isEqualTo(List.of("Esa pregunta ya no está en la bolsa. Recarga la página y elige otra."));
+    assertThat(model)
+        .containsEntry(
+            "errors",
+            List.of("Esa pregunta ya no está en la bolsa. Recarga la página y elige otra."));
   }
 
   @Test
@@ -334,9 +336,9 @@ class ApplicationQuestionScreenControllerTest {
 
     page.fill(principal, model, new JobPostingView(posting(), List.of(), true));
 
-    assertThat(model.get("questionsConfigurable")).isEqualTo(false);
+    assertThat(model).containsEntry("questionsConfigurable", false);
     assertThat((List<?>) model.get("questions")).hasSize(2);
-    assertThat(model.get("questionsFull")).isEqualTo(false);
+    assertThat(model).containsEntry("questionsFull", false);
   }
 
   @Test
@@ -354,8 +356,9 @@ class ApplicationQuestionScreenControllerTest {
 
     controller.invalid(failure, model);
 
-    assertThat(model.get("errors"))
-        .isEqualTo(
+    assertThat(model)
+        .containsEntry(
+            "errors",
             List.of(
                 "Una pregunta de opción lleva de 2 a 10 opciones distintas, una por línea.",
                 "Una pregunta repite una opción.",

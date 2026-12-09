@@ -90,9 +90,11 @@ class AnswerFileApiTest {
     assertThat(calls)
         .singleElement()
         .isEqualTo(new DownloadAnswerFileQuery(new AccountId(caller), application, file));
-    assertThatThrownBy(() -> api.downloadFile(principal, "x", file.toString()))
+    String fileId = file.toString();
+    String applicationId = application.toString();
+    assertThatThrownBy(() -> api.downloadFile(principal, "x", fileId))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> api.downloadFile(principal, application.toString(), "y"))
+    assertThatThrownBy(() -> api.downloadFile(principal, applicationId, "y"))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -102,7 +104,8 @@ class AnswerFileApiTest {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
     assertThat(response.getHeaders().getCacheControl()).contains("no-store");
-    assertThatThrownBy(() -> screen.file(principal, "x", file.toString()))
+    String fileId = file.toString();
+    assertThatThrownBy(() -> screen.file(principal, "x", fileId))
         .isInstanceOf(NotFoundException.class);
     assertThat(screen.notFound()).isEqualTo("ats/not-found");
     assertThat(screen.gone()).isEqualTo("ats/not-found");

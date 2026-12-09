@@ -150,7 +150,9 @@ class JdbcSavedQuestionsTest {
 
     String section = new JdbcJobPersonalData(jdbc).sections(ana).get("savedQuestions");
 
-    assertThat(section).contains("¿Exportada?").contains("\"in_company\":true");
-    assertThat(section).doesNotContain(company.toString());
+    assertThat(section)
+        .contains("¿Exportada?")
+        .contains("\"in_company\":true")
+        .doesNotContain(company.toString());
   }
 }

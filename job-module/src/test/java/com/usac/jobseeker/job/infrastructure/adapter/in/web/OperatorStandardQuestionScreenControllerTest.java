@@ -93,9 +93,10 @@ class OperatorStandardQuestionScreenControllerTest {
               assertThat(r.seed()).isTrue();
               assertThat(r.active()).isFalse();
             });
-    assertThat(model.get("notice"))
-        .isEqualTo("Pregunta retirada: ya no se ofrece, pero las copias la conservan.");
-    assertThat(model.get("configurable")).isEqualTo(true);
+    assertThat(model)
+        .containsEntry(
+            "notice", "Pregunta retirada: ya no se ofrece, pero las copias la conservan.");
+    assertThat(model).containsEntry("configurable", true);
   }
 
   // BR-APPQ-14: con un dato del perfil, el tipo que el formulario envía siempre se ignora.
@@ -157,8 +158,9 @@ class OperatorStandardQuestionScreenControllerTest {
             model);
 
     assertThat(view).isEqualTo("job/operator-standard-questions");
-    assertThat(model.get("errors"))
-        .isEqualTo(
+    assertThat(model)
+        .containsEntry(
+            "errors",
             List.of(
                 "Elegir la categoría es obligatorio.",
                 "Una pregunta de opción lleva de 2 a 10 opciones distintas, una por línea."));

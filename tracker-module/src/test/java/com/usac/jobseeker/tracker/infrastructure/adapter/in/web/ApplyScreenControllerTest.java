@@ -184,7 +184,7 @@ class ApplyScreenControllerTest {
 
     var lines = (List<ApplicationFormLines.Line>) model.get("questions");
     assertThat(model).containsEntry("fingerprint", "h1").containsEntry("idempotencyKey", "clave-1");
-    assertThat(model.get("action")).isEqualTo("/app/jobs/" + job + "/application");
+    assertThat(model).containsEntry("action", "/app/jobs/" + job + "/application");
     ApplicationFormLines.Line modality = lines.get(0);
     assertThat(modality.kind()).isEqualTo("single");
     assertThat(modality.fromProfile()).isTrue();

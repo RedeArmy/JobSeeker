@@ -19,10 +19,10 @@ public record UploadAnswerFileCommand(AccountId candidate, String originalName, 
   // imprime: es el archivo de una persona (BR-DATA-01).
   @Override
   public boolean equals(Object other) {
-    return other instanceof UploadAnswerFileCommand that
-        && candidate.equals(that.candidate)
-        && Objects.equals(originalName, that.originalName)
-        && Arrays.equals(content, that.content);
+    return other instanceof UploadAnswerFileCommand(var who, var name, var bytes)
+        && candidate.equals(who)
+        && Objects.equals(originalName, name)
+        && Arrays.equals(content, bytes);
   }
 
   @Override

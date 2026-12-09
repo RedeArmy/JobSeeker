@@ -18,8 +18,10 @@ class UploadAnswerFileCommandTest {
     var a = new UploadAnswerFileCommand(me, "c.pdf", new byte[] {1, 2});
     var same = new UploadAnswerFileCommand(me, "c.pdf", new byte[] {1, 2});
 
-    assertThat(a).isEqualTo(same).hasSameHashCodeAs(same).isEqualTo(a);
     assertThat(a)
+        .isEqualTo(same)
+        .hasSameHashCodeAs(same)
+        .isEqualTo(a)
         .isNotEqualTo(new UploadAnswerFileCommand(me, "c.pdf", new byte[] {1, 3}))
         .isNotEqualTo(new UploadAnswerFileCommand(me, "otro.pdf", new byte[] {1, 2}))
         .isNotEqualTo(

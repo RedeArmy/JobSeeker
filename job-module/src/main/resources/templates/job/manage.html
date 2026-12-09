@@ -306,8 +306,8 @@
                     th:attr="hx-put=@{/app/jobs/{id}/questions/{position}/link(id=${job.id()}, position=${i.index}, version=${job.version()})}"
                     hx-target="#job-content" hx-swap="outerHTML">
                 <input type="hidden" name="field" th:value="${c.field()}"/>
-                <label th:if="${c.needsParameter()}" th:for="|link-parameter-${i.index}-${cn.index}|" th:text="${c.label()}">Habilidad</label>
-                <input th:if="${c.needsParameter()}" type="text" th:id="|link-parameter-${i.index}-${cn.index}|" name="fieldParameter" required
+                <label th:if="${c.needsParameter()}" for="link-parameter" th:for="|link-parameter-${i.index}-${cn.index}|" th:text="${c.label()}">Habilidad</label>
+                <input th:if="${c.needsParameter()}" type="text" id="link-parameter" th:id="|link-parameter-${i.index}-${cn.index}|" name="fieldParameter" required
                        th:placeholder="${c.label()}"/>
                 <button type="submit" th:text="|Vincular a «${c.label()}»|">Vincular a «Años de experiencia»</button>
               </form>
