@@ -81,6 +81,9 @@ import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAc
 import com.usac.jobseeker.job.application.usecase.setacceptingapplications.SetAcceptingApplicationsUseCase;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageService;
 import com.usac.jobseeker.job.application.usecase.setrecruitingstage.SetRecruitingStageUseCase;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.QuestionFieldSuggestionPort;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.SuggestQuestionLinkService;
+import com.usac.jobseeker.job.application.usecase.suggestquestionlink.SuggestQuestionLinkUseCase;
 import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingService;
 import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPostingService;
@@ -322,6 +325,20 @@ class JobConfiguration {
         postings,
         questions,
         new PrefillApplicationFormService.Eligibility(rules, invitations, facts),
+        flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
+        metrics);
+  }
+
+  // BR-APPQ-04: `matching` aporta el puerto; sin él no hay sugerencia y configurar sigue igual.
+  @Bean
+  SuggestQuestionLinkUseCase suggestQuestionLinkUseCase(
+      ObjectProvider<QuestionFieldSuggestionPort> suggestions,
+      JobChange change,
+      ObjectProvider<FeatureFlagsPort> flags,
+      UseCaseMetricsPort metrics) {
+    return new SuggestQuestionLinkService(
+        suggestions.getIfAvailable(() -> QuestionFieldSuggestionPort.NONE),
+        change,
         flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
         metrics);
   }
