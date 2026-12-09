@@ -25,8 +25,11 @@ RUN --mount=type=cache,target=/root/.m2 \
 # ---- etapa de ejecución ----
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5 AS runtime
 # Fuentes empaquetadas: la generación de PDF (openhtmltopdf) no debe depender de las del anfitrión.
+# `libc-bin` se nombra para actualizarlo al parche de seguridad de Ubuntu (CVE-2026-136270, HIGH) que
+# la imagen base fijada aún no trae; el escaneo de CI (Trivy) falla con vulnerabilidades corregibles.
+# Se puede quitar cuando Dependabot suba el digest a una base que ya lo incluya.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+ && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core libc-bin \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 jobseeker \
  && useradd --system --uid 10001 --gid jobseeker --no-create-home --shell /usr/sbin/nologin jobseeker
