@@ -46,6 +46,7 @@ class ActorCacheIntegrationTest {
     jdbc.update("update accounts set is_recruiter_enabled = true where id = ?", id.value());
     ActorResolution cached = resolve.execute(new ResolveActorQuery(id));
     assertThat(((ActorResolution.Resolved) cached).actor().capabilities())
+        .isNotEmpty()
         .as("sigue la versión recordada")
         .doesNotContain(com.usac.jobseeker.common.domain.model.Capability.RECRUITER);
 

@@ -10,6 +10,8 @@ import io.micrometer.core.instrument.MeterRegistry;
  */
 public final class GuardMeters {
 
+  private static final String TAG_DEPENDENCY = "dependency";
+
   private GuardMeters() {}
 
   /** Crea el protector y registra sus medidores. */
@@ -27,7 +29,7 @@ public final class GuardMeters {
                 meters
                     .counter(
                         "jobseeker_dependency_rejected_total",
-                        "dependency",
+                        TAG_DEPENDENCY,
                         dependency,
                         "reason",
                         reason.name().toLowerCase(java.util.Locale.ROOT))
@@ -41,11 +43,11 @@ public final class GuardMeters {
             });
     Gauge.builder("jobseeker_dependency_in_flight", guard, DependencyGuard::inFlight)
         .description("Llamadas en curso a una dependencia externa (TD-074)")
-        .tag("dependency", dependency)
+        .tag(TAG_DEPENDENCY, dependency)
         .register(meters);
     Gauge.builder("jobseeker_dependency_circuit_open", guard, g -> g.isOpen() ? 1 : 0)
         .description("1 si el cortacircuitos de la dependencia está abierto (TD-074)")
-        .tag("dependency", dependency)
+        .tag(TAG_DEPENDENCY, dependency)
         .register(meters);
     return guard;
   }

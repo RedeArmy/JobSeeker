@@ -14,7 +14,7 @@ public final class LogScrubber {
   private static final Pattern JWT =
       Pattern.compile("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*");
   private static final Pattern AUTHORIZATION =
-      Pattern.compile("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}");
+      Pattern.compile("(?i)\\b(bearer|basic)\\s+[a-z0-9._~+/=-]{8,}");
   // Cuantificadores posesivos: sin retroceso, así una línea larga sin `@` no cuesta tiempo
   // cuadrático.
   private static final Pattern EMAIL =

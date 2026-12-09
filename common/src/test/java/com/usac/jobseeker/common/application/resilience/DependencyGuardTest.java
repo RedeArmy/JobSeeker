@@ -212,9 +212,10 @@ class DependencyGuardTest {
 
   @Test
   void rejectsInvalidSettings() {
-    assertThatThrownBy(() -> new Settings(0, 1, Duration.ofSeconds(1)))
+    Duration oneSecond = Duration.ofSeconds(1);
+    assertThatThrownBy(() -> new Settings(0, 1, oneSecond))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new Settings(1, 0, Duration.ofSeconds(1)))
+    assertThatThrownBy(() -> new Settings(1, 0, oneSecond))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new Settings(1, 1, Duration.ZERO))
         .isInstanceOf(IllegalArgumentException.class);
@@ -223,7 +224,7 @@ class DependencyGuardTest {
   private static void await(CountDownLatch latch) {
     try {
       latch.await(5, TimeUnit.SECONDS);
-    } catch (InterruptedException e) {
+    } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
     }
   }

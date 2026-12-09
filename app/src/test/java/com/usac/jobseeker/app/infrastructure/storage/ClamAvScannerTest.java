@@ -193,7 +193,7 @@ class ClamAvScannerTest {
               }
             });
     while (guard.inFlight() == 0) {
-      Thread.sleep(10);
+      java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
     }
 
     long start = System.nanoTime();

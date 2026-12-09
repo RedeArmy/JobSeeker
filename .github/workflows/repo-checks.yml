@@ -114,8 +114,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
       - name: Install Trivy (pinned version and checksum)
         run: bash scripts/fetch-ci-tool.sh trivy "$RUNNER_TEMP/bin"
+      # Trivy resuelve los BOM importados de los pom contra Maven Central y esa IP queda bloqueada
+      # (429) tras pocas peticiones. Con el repositorio local ya poblado por Maven (y cacheado) lee de
+      # ahí y no consulta nada.
+      - name: Populate the local Maven repository
+        run: mvn -B -ntp -q validate
       - name: Scan the repository
         run: >-
           "$RUNNER_TEMP/bin/trivy" fs --scanners vuln,secret,misconfig

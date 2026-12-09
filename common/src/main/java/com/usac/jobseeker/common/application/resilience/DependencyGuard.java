@@ -129,7 +129,7 @@ public final class DependencyGuard {
     } finally {
       activeCalls.decrementAndGet();
       slots.release();
-      record(!failed, probe);
+      recordOutcome(!failed, probe);
     }
   }
 
@@ -172,7 +172,7 @@ public final class DependencyGuard {
     }
   }
 
-  private void record(boolean success, boolean probe) {
+  private void recordOutcome(boolean success, boolean probe) {
     boolean changed = false;
     boolean nowOpen;
     synchronized (lock) {
