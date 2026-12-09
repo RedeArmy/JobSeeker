@@ -15,8 +15,9 @@ class FollowUpAnswersErasureConsumerTest {
 
   private final List<EraseFollowUpAnswersCommand> erased = new ArrayList<>();
   private final List<AccountId> formsErased = new ArrayList<>();
+  private final List<AccountId> filesErased = new ArrayList<>();
   private final FollowUpAnswersErasureConsumer consumer =
-      new FollowUpAnswersErasureConsumer(erased::add, formsErased::add);
+      new FollowUpAnswersErasureConsumer(erased::add, formsErased::add, filesErased::add);
 
   @Test
   void itHandlesOnlyTheAnonymizationEvent() {
@@ -32,6 +33,8 @@ class FollowUpAnswersErasureConsumerTest {
     assertThat(erased).containsExactly(new EraseFollowUpAnswersCommand(new AccountId(account)));
     // Las del formulario de postulación también (TDD de ats y tracker §10.6).
     assertThat(formsErased).containsExactly(new AccountId(account));
+    // Y los archivos que subió para responder (BR-DATA-05, ADR-0021 §6).
+    assertThat(filesErased).containsExactly(new AccountId(account));
   }
 
   @Test

@@ -16,7 +16,9 @@ public interface ApplicationAnswersStorePort {
 
   /**
    * BR-DATA-05: vacía las respuestas de un candidato anonimizado y conserva la pregunta, el origen
-   * y la fecha, para que el reclutador siga viendo qué preguntó.
+   * y la fecha, para que el reclutador siga viendo qué preguntó. Las de archivo conservan el
+   * identificador (no es un dato personal): el archivo en sí se borra aparte y la vista dice
+   * «archivo eliminado por el titular».
    *
    * @return cuántas respuestas se vaciaron
    */

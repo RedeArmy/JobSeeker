@@ -101,6 +101,7 @@ class PipelineServicesTest {
           (jobId, ids) -> Map.of(),
           profiles,
           new com.usac.jobseeker.ats.application.usecase.InMemoryApplicationAnswers(),
+          new com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles(),
           (u, o) -> metrics.add(o),
           entry -> {});
 

@@ -1,5 +1,6 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.event;
 
+import com.usac.jobseeker.ats.application.usecase.eraseanswerfiles.EraseAnswerFilesUseCase;
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersCommand;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
@@ -25,13 +26,17 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
 
   private final EraseFollowUpAnswersUseCase erase;
   private final EraseApplicationAnswersUseCase eraseForms;
+  private final EraseAnswerFilesUseCase eraseFiles;
 
-  // Un solo consumidor para las dos clases de respuesta: las dos se vacían por el mismo motivo y
-  // cada paso es idempotente, así que una reentrega no hace daño.
+  // Un solo consumidor para las respuestas y sus archivos: se vacían por el mismo motivo y cada
+  // paso es idempotente, así que una reentrega no hace daño.
   public FollowUpAnswersErasureConsumer(
-      EraseFollowUpAnswersUseCase erase, EraseApplicationAnswersUseCase eraseForms) {
+      EraseFollowUpAnswersUseCase erase,
+      EraseApplicationAnswersUseCase eraseForms,
+      EraseAnswerFilesUseCase eraseFiles) {
     this.erase = erase;
     this.eraseForms = eraseForms;
+    this.eraseFiles = eraseFiles;
   }
 
   @Override
@@ -53,6 +58,7 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
     }
     erase.execute(new EraseFollowUpAnswersCommand(account.get()));
     eraseForms.execute(account.get());
+    eraseFiles.execute(account.get());
   }
 
   private static Optional<AccountId> accountOf(String payload) {

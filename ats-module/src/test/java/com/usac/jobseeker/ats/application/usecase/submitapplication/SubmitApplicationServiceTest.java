@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
+import com.usac.jobseeker.ats.application.usecase.InMemoryAnswerFiles;
 import com.usac.jobseeker.ats.application.usecase.InMemoryApplicationAnswers;
 import com.usac.jobseeker.ats.domain.event.ApplicationEvents;
+import com.usac.jobseeker.ats.domain.model.AnswerFile;
 import com.usac.jobseeker.ats.domain.model.AnswerSource;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
@@ -31,6 +33,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.FileType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -64,6 +67,7 @@ class SubmitApplicationServiceTest {
   private RuntimeException snapshotFailure;
   private ApplicationFormPort.Form form = new ApplicationFormPort.Form("vacio", List.of());
   private final InMemoryApplicationAnswers answers = new InMemoryApplicationAnswers();
+  private final InMemoryAnswerFiles files = new InMemoryAnswerFiles();
   private final List<OutboxEvent> events = new ArrayList<>();
   private final List<String> metrics = new ArrayList<>();
 
@@ -105,7 +109,7 @@ class SubmitApplicationServiceTest {
               store,
               snapshotPort,
               events::add),
-          new SubmitApplicationService.Forms((account, jobId) -> form, answers),
+          new SubmitApplicationService.Forms((account, jobId) -> form, answers, files),
           (useCase, outcome) -> metrics.add(outcome),
           UUID::randomUUID,
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -479,6 +483,101 @@ class SubmitApplicationServiceTest {
     assertThat(store.rows).isEmpty();
     assertThat(answers.byApplication).isEmpty();
     assertThat(metrics).contains("invalid_answers");
+  }
+
+  private static final FormQuestion LETTER =
+      new FormQuestion(
+          0, QuestionType.FILE_UPLOAD, "Adjunta tu carta", true, List.of(), null, null, List.of());
+
+  private AnswerFile uploaded(AccountId owner) {
+    return files.put(
+        new AnswerFile(
+            UUID.randomUUID(),
+            owner,
+            "answer/" + UUID.randomUUID(),
+            "carta.pdf",
+            FileType.PDF,
+            1024,
+            "a".repeat(64),
+            NOW,
+            null,
+            false));
+  }
+
+  // BR-APPQ-01: el valor es el identificador del archivo; al enviar queda de esa postulación.
+  @Test
+  void aFileAnswerBindsTheCandidatesUploadToTheApplication() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile letter = uploaded(candidate);
+
+    SubmittedApplication sent =
+        submitForm(
+            "h1",
+            Map.of(
+                0, new SubmittedForm.Answer(List.of(letter.id().toString().toUpperCase()), false)));
+
+    assertThat(files.rows.get(letter.id()).application())
+        .isEqualTo(new ApplicationId(sent.applicationId()));
+    assertThat(answers.findByApplication(new ApplicationId(sent.applicationId())))
+        .singleElement()
+        .satisfies(
+            a -> {
+              assertThat(a.value()).containsExactly(letter.id().toString());
+              assertThat(a.source()).isEqualTo(AnswerSource.CANDIDATE_PROVIDED);
+            });
+  }
+
+  // Un identificador de otra cuenta, uno ya usado o uno inventado no sirven, y nada se guarda.
+  @Test
+  void aFileThatIsNotTheCandidatesOrIsAlreadyUsedIsRejected() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile someoneElses = uploaded(new AccountId(UUID.randomUUID()));
+    AnswerFile mine = uploaded(candidate);
+    submitForm("h1", Map.of(0, new SubmittedForm.Answer(List.of(mine.id().toString()), false)));
+    store.rows.clear();
+    store.history.clear();
+    keys.claimed.clear();
+
+    for (UUID id : List.of(someoneElses.id(), mine.id(), UUID.randomUUID())) {
+      assertThatThrownBy(
+              () ->
+                  submitForm(
+                      "h1", Map.of(0, new SubmittedForm.Answer(List.of(id.toString()), false))))
+          .isInstanceOfSatisfying(
+              ValidationFailedException.class,
+              e ->
+                  assertThat(e.violations())
+                      .extracting(v -> v.field() + ":" + v.code())
+                      .containsExactly("answers[0]:INVALID_VALUE"));
+    }
+    assertThatThrownBy(
+            () ->
+                submitForm(
+                    "h1", Map.of(0, new SubmittedForm.Answer(List.of("no-es-un-id"), false))))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThat(store.rows).isEmpty();
+    assertThat(files.rows.get(someoneElses.id()).attached()).isFalse();
+  }
+
+  // Si entre comprobar y vincular otra respuesta usó el archivo, la sentencia condicional lo
+  // detecta y el envío falla entero (la transacción real deshace lo escrito).
+  @Test
+  void aFileUsedByAnotherAnswerInTheMeantimeFailsTheSubmission() {
+    form = new ApplicationFormPort.Form("h1", List.of(LETTER));
+    AnswerFile letter = uploaded(candidate);
+    files.loseTheRace = true;
+
+    assertThatThrownBy(
+            () ->
+                submitForm(
+                    "h1",
+                    Map.of(0, new SubmittedForm.Answer(List.of(letter.id().toString()), false))))
+        .isInstanceOfSatisfying(
+            ValidationFailedException.class,
+            e ->
+                assertThat(e.violations())
+                    .extracting(v -> v.code())
+                    .containsExactly("INVALID_VALUE"));
   }
 
   // BR-APPQ-13: si el formulario cambió desde que se leyó, no se guarda nada.

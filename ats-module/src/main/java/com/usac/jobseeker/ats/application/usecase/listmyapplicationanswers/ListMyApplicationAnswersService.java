@@ -1,8 +1,12 @@
 package com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers;
 
+import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
+import com.usac.jobseeker.ats.application.support.AnswerFileViews;
 import com.usac.jobseeker.ats.application.support.ApplicationAnswersStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
+import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
@@ -17,12 +21,17 @@ public class ListMyApplicationAnswersService implements ListMyApplicationAnswers
 
   private final ApplicationStorePort store;
   private final ApplicationAnswersStorePort answers;
+  private final AnswerFileStorePort files;
   private final UseCaseMetricsPort metrics;
 
   public ListMyApplicationAnswersService(
-      ApplicationStorePort store, ApplicationAnswersStorePort answers, UseCaseMetricsPort metrics) {
+      ApplicationStorePort store,
+      ApplicationAnswersStorePort answers,
+      AnswerFileStorePort files,
+      UseCaseMetricsPort metrics) {
     this.store = Objects.requireNonNull(store, "store");
     this.answers = Objects.requireNonNull(answers, "answers");
+    this.files = Objects.requireNonNull(files, "files");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
@@ -39,6 +48,16 @@ public class ListMyApplicationAnswersService implements ListMyApplicationAnswers
               return new NotFoundException();
             });
     metrics.count(USE_CASE, "found");
-    return answers.findByApplication(id).stream().map(MyApplicationAnswer::of).toList();
+    List<ApplicationAnswer> stored = answers.findByApplication(id);
+    var shown =
+        AnswerFileViews.lookup(
+            files,
+            stored.stream()
+                .filter(a -> a.question().type() == QuestionType.FILE_UPLOAD)
+                .map(ApplicationAnswer::value)
+                .toList());
+    return stored.stream()
+        .map(a -> MyApplicationAnswer.of(a).withFile(AnswerFileViews.of(shown, a.value())))
+        .toList();
   }
 }

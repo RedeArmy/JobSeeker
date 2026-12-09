@@ -1,18 +1,24 @@
 package com.usac.jobseeker.ats.application.usecase.listfollowups;
 
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
+import com.usac.jobseeker.ats.application.support.AnswerFileViews;
 import com.usac.jobseeker.ats.application.support.ApplicationStorePort;
 import com.usac.jobseeker.ats.application.support.FollowUpStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.AnswerFileView;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.FollowUpItem;
 import com.usac.jobseeker.ats.domain.model.FollowUpRequest;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +34,7 @@ public class ListFollowUpsService implements ListFollowUpsUseCase {
   private final OwnedJobPort jobs;
   private final ApplicationStorePort applications;
   private final FollowUpStorePort store;
+  private final AnswerFileStorePort files;
   private final UseCaseMetricsPort metrics;
 
   public ListFollowUpsService(
@@ -35,11 +42,13 @@ public class ListFollowUpsService implements ListFollowUpsUseCase {
       OwnedJobPort jobs,
       ApplicationStorePort applications,
       FollowUpStorePort store,
+      AnswerFileStorePort files,
       UseCaseMetricsPort metrics) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
     this.applications = Objects.requireNonNull(applications, "applications");
     this.store = Objects.requireNonNull(store, "store");
+    this.files = Objects.requireNonNull(files, "files");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
@@ -56,9 +65,16 @@ public class ListFollowUpsService implements ListFollowUpsUseCase {
                   return new NotFoundException();
                 });
     metrics.count(USE_CASE, "found");
-    return store.findByApplication(application.id()).stream()
-        .map(ListFollowUpsService::view)
-        .toList();
+    List<FollowUpRequest> requests = store.findByApplication(application.id());
+    var shown =
+        AnswerFileViews.lookup(
+            files,
+            requests.stream()
+                .flatMap(r -> r.items().stream())
+                .filter(i -> i.type() == QuestionType.FILE_UPLOAD)
+                .map(FollowUpItem::answer)
+                .toList());
+    return requests.stream().map(r -> view(r, shown)).toList();
   }
 
   private boolean mayRead(AccountId actor, Application application) {
@@ -69,7 +85,7 @@ public class ListFollowUpsService implements ListFollowUpsUseCase {
         && jobs.jobStatus(actor, application.jobPostingId()).isPresent();
   }
 
-  private static FollowUpView view(FollowUpRequest request) {
+  private static FollowUpView view(FollowUpRequest request, Map<UUID, AnswerFileView> shown) {
     List<FollowUpItem> items = request.items();
     return new FollowUpView(
         request.id(),
@@ -86,7 +102,10 @@ public class ListFollowUpsService implements ListFollowUpsUseCase {
                       item.type().name(),
                       item.required(),
                       item.options(),
-                      item.answer());
+                      item.answer(),
+                      item.type() == QuestionType.FILE_UPLOAD
+                          ? AnswerFileViews.of(shown, item.answer())
+                          : null);
                 })
             .toList());
   }

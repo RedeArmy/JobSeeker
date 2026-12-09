@@ -5,6 +5,7 @@ import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.usecase.getapplication.ApplicationDetail;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelineItem;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelinePage;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.AnswerFileView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -148,7 +149,13 @@ interface PipelineResponses {
               .map(
                   a ->
                       new Answer(
-                          a.position(), a.type(), a.prompt(), a.field(), a.value(), a.source()))
+                          a.position(),
+                          a.type(),
+                          a.prompt(),
+                          a.field(),
+                          a.value(),
+                          a.source(),
+                          a.file() == null ? null : AnswerFile.from(a.file())))
               .toList());
     }
   }
@@ -161,7 +168,28 @@ interface PipelineResponses {
    */
   @Schema(name = "ApplicationAnswer")
   record Answer(
-      int position, String type, String prompt, String field, List<String> value, String source) {}
+      int position,
+      String type,
+      String prompt,
+      String field,
+      List<String> value,
+      String source,
+      AnswerFile file) {}
+
+  /**
+   * El archivo con que se respondió una pregunta de archivo. Se descarga por
+   * `/api/v1/ats/applications/{id}/answer-files/{file}/download`; nunca lleva la clave del almacén.
+   *
+   * @param erased el titular fue anonimizado: el archivo ya no existe
+   */
+  @Schema(name = "ApplicationAnswerFile")
+  record AnswerFile(UUID id, String name, String mediaType, long sizeBytes, boolean erased) {
+
+    static AnswerFile from(AnswerFileView view) {
+      return new AnswerFile(
+          view.id(), view.name(), view.mediaType(), view.sizeBytes(), view.erased());
+    }
+  }
 
   /** El candidato con su contacto: al postular deja de estar enmascarado (REQ-C-07). */
   @Schema(name = "ApplicantContact")

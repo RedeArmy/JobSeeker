@@ -2,6 +2,7 @@ package com.usac.jobseeker.ats.application.usecase.getapplication;
 
 import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.AnswerFileView;
 import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
 import com.usac.jobseeker.ats.domain.model.FormQuestion;
 import java.time.Instant;
@@ -67,6 +68,7 @@ public record ApplicationDetail(
    *
    * @param value vacío si quedó sin responder o el candidato fue anonimizado (BR-DATA-05)
    * @param source `CANDIDATE_PROVIDED` o `AUTO_FILLED_FROM_PROFILE`
+   * @param file el archivo, si la pregunta es de archivo y todavía hay fila; nunca su clave
    */
   public record Answer(
       int position,
@@ -76,11 +78,30 @@ public record ApplicationDetail(
       String field,
       String fieldParameter,
       List<String> value,
-      String source) {
+      String source,
+      AnswerFileView file) {
 
     public Answer {
       options = List.copyOf(options);
       value = List.copyOf(value);
+    }
+
+    /** Sin archivo: la respuesta no es de tipo archivo. */
+    public Answer(
+        int position,
+        String type,
+        String prompt,
+        List<String> options,
+        String field,
+        String fieldParameter,
+        List<String> value,
+        String source) {
+      this(position, type, prompt, options, field, fieldParameter, value, source, null);
+    }
+
+    public Answer withFile(AnswerFileView shown) {
+      return new Answer(
+          position, type, prompt, options, field, fieldParameter, value, source, shown);
     }
 
     public static Answer of(ApplicationAnswer answer) {

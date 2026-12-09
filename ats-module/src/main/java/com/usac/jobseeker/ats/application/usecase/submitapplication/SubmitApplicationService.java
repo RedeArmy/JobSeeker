@@ -1,6 +1,8 @@
 package com.usac.jobseeker.ats.application.usecase.submitapplication;
 
 import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.AnswerFileBinding;
+import com.usac.jobseeker.ats.application.support.AnswerFileStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationAnswersStorePort;
 import com.usac.jobseeker.ats.application.support.ApplicationOutbox;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
@@ -11,6 +13,7 @@ import com.usac.jobseeker.ats.domain.model.ApplicationAnswer;
 import com.usac.jobseeker.ats.domain.model.ApplicationAnswers;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.GivenAnswer;
+import com.usac.jobseeker.ats.domain.model.QuestionType;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
@@ -80,11 +83,13 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
   }
 
   /** El formulario de `job` y dónde se guardan sus respuestas (TDD de ats y tracker §10.6). */
-  public record Forms(ApplicationFormPort forms, ApplicationAnswersStorePort answers) {
+  public record Forms(
+      ApplicationFormPort forms, ApplicationAnswersStorePort answers, AnswerFileStorePort files) {
 
     public Forms {
       Objects.requireNonNull(forms, "forms");
       Objects.requireNonNull(answers, "answers");
+      Objects.requireNonNull(files, "files");
     }
   }
 
@@ -136,6 +141,10 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
     Application application = submitted.application();
     if (!answers.isEmpty()) {
       forms.answers().insertAll(application.id(), answers);
+      // BR-APPQ-01: los archivos que respondió quedan de esta postulación; si otro envío usó alguno
+      // entretanto, la sentencia condicional lo detecta y todo se deshace.
+      AnswerFileBinding.attach(
+          forms.files(), command.candidate(), application.id(), fileUses(answers), clock.instant());
     }
     ports
         .snapshots()
@@ -211,10 +220,24 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
       sent.answers()
           .forEach(
               (position, a) -> given.put(position, new GivenAnswer(a.values(), a.confirmed())));
-      return ApplicationAnswers.answer(form.questions(), given, clock.instant());
+      List<ApplicationAnswer> answered =
+          ApplicationAnswers.answer(form.questions(), given, clock.instant());
+      AnswerFileBinding.verify(forms.files(), command.candidate(), fileUses(answered));
+      return answered;
     } catch (ValidationFailedException invalid) {
       throw failed("invalid_answers", invalid);
     }
+  }
+
+  // Las respuestas de archivo no vacías, con la posición donde se reportaría un error.
+  private static List<AnswerFileBinding.Use> fileUses(List<ApplicationAnswer> answers) {
+    return answers.stream()
+        .filter(a -> a.question().type() == QuestionType.FILE_UPLOAD && !a.value().isEmpty())
+        .map(
+            a ->
+                new AnswerFileBinding.Use(
+                    "answers[" + a.question().position() + "]", UUID.fromString(a.value().get(0))))
+        .toList();
   }
 
   // Lo guardado es el identificador; se devuelve la postulación como está ahora.

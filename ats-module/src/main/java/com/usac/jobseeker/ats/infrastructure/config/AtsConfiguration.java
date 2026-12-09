@@ -18,6 +18,10 @@ import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeA
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationService;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.downloadanswerfile.DownloadAnswerFileService;
+import com.usac.jobseeker.ats.application.usecase.downloadanswerfile.DownloadAnswerFileUseCase;
+import com.usac.jobseeker.ats.application.usecase.eraseanswerfiles.EraseAnswerFilesService;
+import com.usac.jobseeker.ats.application.usecase.eraseanswerfiles.EraseAnswerFilesUseCase;
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersService;
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersService;
@@ -45,6 +49,9 @@ import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCan
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesUseCase;
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateService;
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateUseCase;
+import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.AnswerFileReconciliationPolicy;
+import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.ReconcileOrphanAnswerFilesService;
+import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.ReconcileOrphanAnswerFilesUseCase;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
@@ -60,10 +67,15 @@ import com.usac.jobseeker.ats.application.usecase.submitapplication.JobApplicati
 import com.usac.jobseeker.ats.application.usecase.submitapplication.JobEligibilityPort;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationService;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.AnswerFilePolicy;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileService;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationService;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.ats.infrastructure.adapter.in.event.ApplicationUpdateNoticeConsumer;
 import com.usac.jobseeker.ats.infrastructure.adapter.in.event.FollowUpAnswersErasureConsumer;
+import com.usac.jobseeker.ats.infrastructure.adapter.in.scheduled.OrphanAnswerFilesJob;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAnswerFileRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationAnswersRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
@@ -75,12 +87,17 @@ import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
 import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.storage.MalwareScanPort;
+import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Cableado de `ats` (ADR-0015, ARCH-02): los casos de uso no llevan estereotipos y se registran
@@ -88,6 +105,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * los puertos propios de `ats`.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(AnswerFileProperties.class)
 class AtsConfiguration {
 
   @Bean
@@ -115,11 +133,12 @@ class AtsConfiguration {
       DomainEventPublisherPort events,
       ApplicationFormPort forms,
       JdbcApplicationAnswersRepository answers,
+      JdbcAnswerFileRepository files,
       UseCaseMetricsPort metrics) {
     return new SubmitApplicationService(
         new SubmitApplicationService.Ports(
             capabilities, idempotency, gate, eligibility, readiness, store, snapshots, events),
-        new SubmitApplicationService.Forms(forms, answers),
+        new SubmitApplicationService.Forms(forms, answers, files),
         metrics,
         UUID::randomUUID,
         Clock.systemUTC());
@@ -173,10 +192,11 @@ class AtsConfiguration {
       ApplicantScoresPort scores,
       ApplicantProfilesPort profiles,
       JdbcApplicationAnswersRepository answers,
+      JdbcAnswerFileRepository files,
       UseCaseMetricsPort metrics,
       AuditPort audit) {
     return new GetApplicationService(
-        capabilities, jobs, store, scores, profiles, answers, metrics, audit);
+        capabilities, jobs, store, scores, profiles, answers, files, metrics, audit);
   }
 
   // El flujo común de los movimientos del reclutador: autorización, versión, historial y evento.
@@ -364,10 +384,12 @@ class AtsConfiguration {
   @Bean
   AnswerFollowUpUseCase answerFollowUpUseCase(
       FollowUpStorePort store,
+      JdbcAnswerFileRepository files,
       JdbcApplicationRepository applications,
       RecontactNoticePort notices,
       UseCaseMetricsPort metrics) {
-    return new AnswerFollowUpService(store, applications, notices, metrics, Clock.systemUTC());
+    return new AnswerFollowUpService(
+        store, files, applications, notices, metrics, Clock.systemUTC());
   }
 
   @Bean
@@ -376,8 +398,9 @@ class AtsConfiguration {
       OwnedJobPort jobs,
       JdbcApplicationRepository applications,
       FollowUpStorePort store,
+      JdbcAnswerFileRepository files,
       UseCaseMetricsPort metrics) {
-    return new ListFollowUpsService(capabilities, jobs, applications, store, metrics);
+    return new ListFollowUpsService(capabilities, jobs, applications, store, files, metrics);
   }
 
   @Bean
@@ -391,8 +414,9 @@ class AtsConfiguration {
   ListMyApplicationAnswersUseCase listMyApplicationAnswersUseCase(
       JdbcApplicationRepository store,
       JdbcApplicationAnswersRepository answers,
+      JdbcAnswerFileRepository files,
       UseCaseMetricsPort metrics) {
-    return new ListMyApplicationAnswersService(store, answers, metrics);
+    return new ListMyApplicationAnswersService(store, answers, files, metrics);
   }
 
   @Bean
@@ -403,8 +427,83 @@ class AtsConfiguration {
 
   @Bean
   FollowUpAnswersErasureConsumer followUpAnswersErasureConsumer(
-      EraseFollowUpAnswersUseCase erase, EraseApplicationAnswersUseCase eraseForms) {
-    return new FollowUpAnswersErasureConsumer(erase, eraseForms);
+      EraseFollowUpAnswersUseCase erase,
+      EraseApplicationAnswersUseCase eraseForms,
+      EraseAnswerFilesUseCase eraseFiles) {
+    return new FollowUpAnswersErasureConsumer(erase, eraseForms, eraseFiles);
+  }
+
+  // ---- archivos de respuesta (BR-APPQ-01, ADR-0021, sub-paso 6 del TDD de job §10.9) ----
+
+  @Bean
+  JdbcAnswerFileRepository jdbcAnswerFileRepository(JdbcClient jdbc) {
+    return new JdbcAnswerFileRepository(jdbc);
+  }
+
+  // TD-044: la subida solo abre una transacción corta para registrar el archivo; el escaneo y el
+  // `put` van antes y no retienen una conexión del pool.
+  @Bean
+  UploadAnswerFileUseCase uploadAnswerFileUseCase(
+      ActorCapabilityPort capabilities,
+      JdbcAnswerFileRepository files,
+      ObjectStoragePort storage,
+      MalwareScanPort scanner,
+      PlatformTransactionManager transactions,
+      AnswerFileProperties properties,
+      UseCaseMetricsPort metrics) {
+    return new UploadAnswerFileService(
+        capabilities,
+        new UploadAnswerFileService.Sources(
+            files, storage, scanner, new TransactionTemplate(transactions)),
+        new AnswerFilePolicy(properties.maxSize().toBytes(), properties.pendingMax()),
+        metrics,
+        UUID::randomUUID,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  DownloadAnswerFileUseCase downloadAnswerFileUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository applications,
+      JdbcAnswerFileRepository files,
+      ObjectStoragePort storage,
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new DownloadAnswerFileService(
+        capabilities, jobs, applications, files, storage, metrics, audit);
+  }
+
+  @Bean
+  EraseAnswerFilesUseCase eraseAnswerFilesUseCase(
+      JdbcAnswerFileRepository files, DomainEventPublisherPort events, UseCaseMetricsPort metrics) {
+    return new EraseAnswerFilesService(files, events, metrics, UUID::randomUUID);
+  }
+
+  @Bean
+  ReconcileOrphanAnswerFilesUseCase reconcileOrphanAnswerFilesUseCase(
+      ObjectStoragePort storage,
+      JdbcAnswerFileRepository files,
+      PlatformTransactionManager transactions,
+      AnswerFileProperties properties,
+      UseCaseMetricsPort metrics) {
+    return new ReconcileOrphanAnswerFilesService(
+        storage,
+        files,
+        new TransactionTemplate(transactions),
+        new AnswerFileReconciliationPolicy(
+            properties.orphanGrace(),
+            properties.orphanPageSize(),
+            properties.orphanScanLimit(),
+            properties.orphanDeleteLimit(),
+            properties.orphanExpiredBatch()),
+        metrics,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  OrphanAnswerFilesJob orphanAnswerFilesJob(ReconcileOrphanAnswerFilesUseCase reconcile) {
+    return new OrphanAnswerFilesJob(reconcile);
   }
 
   @Bean
