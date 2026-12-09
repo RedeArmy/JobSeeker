@@ -8,9 +8,13 @@ import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvit
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedForm;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.AnswerFileView;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileCommand;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
+import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.multipart.MultipartFile;
 
 /** Postular desde la pantalla: llama a `ats` con la clave y traduce cada rechazo a un mensaje. */
 class ApplyScreenControllerTest {
@@ -38,6 +43,15 @@ class ApplyScreenControllerTest {
   private final List<RespondInvitationCommand> responses = new ArrayList<>();
   private ApplicationForm form = new ApplicationForm("vacio", List.of());
 
+  private final List<UploadAnswerFileCommand> uploads = new ArrayList<>();
+  private final UUID storedFile = UUID.randomUUID();
+  private final UploadAnswerFileUseCase upload =
+      command -> {
+        uploads.add(command);
+        return new AnswerFileView(
+            storedFile, "carta.pdf", "application/pdf", 10, Instant.EPOCH, false);
+      };
+
   private final ApplyScreenController controller =
       new ApplyScreenController(
           command -> {
@@ -50,7 +64,8 @@ class ApplyScreenControllerTest {
           command -> {
             responses.add(command);
             return Optional.of(application);
-          });
+          },
+          upload);
 
   private static final ApplicationForm.AskedQuestion MODALITY =
       new ApplicationForm.AskedQuestion(
@@ -88,7 +103,7 @@ class ApplyScreenControllerTest {
   void applyingSendsTheCallerTheJobAndTheKeyAndAnswersWithTheApplication() {
     var model = new ExtendedModelMap();
 
-    assertThat(controller.apply(principal, job.toString(), "clave-1", params(), model))
+    assertThat(controller.apply(principal, job.toString(), "clave-1", params(), null, model))
         .isEqualTo("tracker/apply :: done");
 
     assertThat(model).containsEntry("applicationId", application);
@@ -106,11 +121,11 @@ class ApplyScreenControllerTest {
 
   @Test
   void aBlankKeyIsNoKeyAndAJobThatIsNotAUuidDoesNotExist() {
-    controller.apply(principal, job.toString(), " ", params(), new ExtendedModelMap());
+    controller.apply(principal, job.toString(), " ", params(), null, new ExtendedModelMap());
     var model = new ExtendedModelMap();
 
     assertThat(sent.get(0).idempotencyKey()).isNull();
-    assertThatThrownBy(() -> controller.apply(principal, "x", null, params(), model))
+    assertThatThrownBy(() -> controller.apply(principal, "x", null, params(), null, model))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -190,6 +205,7 @@ class ApplyScreenControllerTest {
         job.toString(),
         null,
         params("fingerprint", "h1", "a0", "HYBRID", "c0", "true", "a1", "Me interesa", "c9", "x"),
+        null,
         new ExtendedModelMap());
 
     SubmittedForm sentForm = sent.get(0).form();
@@ -237,7 +253,11 @@ class ApplyScreenControllerTest {
     var model = new ExtendedModelMap();
     assertThat(
             controller.acceptWithAnswers(
-                principal, invitation.toString(), params("fingerprint", "h1", "a0", "x"), model))
+                principal,
+                invitation.toString(),
+                params("fingerprint", "h1", "a0", "x"),
+                null,
+                model))
         .isEqualTo("tracker/apply :: done");
     assertThat(responses)
         .singleElement()
@@ -246,5 +266,84 @@ class ApplyScreenControllerTest {
               assertThat(r.accept()).isTrue();
               assertThat(r.form().fingerprint()).isEqualTo("h1");
             });
+  }
+
+  // BR-APPQ-01: el archivo se sube aparte y su identificador pasa a ser la respuesta de esa
+  // posición; un campo de archivo vacío no sube nada.
+  @Test
+  void aChosenFileIsUploadedAndItsIdBecomesTheAnswer() {
+    var files = new org.springframework.util.LinkedMultiValueMap<String, MultipartFile>();
+    files.add("f0", new Stub("mi carta.pdf", "%PDF-1.7".getBytes()));
+    files.add("f1", new Stub("", new byte[0]));
+
+    controller.apply(
+        principal,
+        job.toString(),
+        null,
+        params("fingerprint", "h1", "a1", "texto"),
+        files,
+        new ExtendedModelMap());
+
+    assertThat(uploads)
+        .singleElement()
+        .satisfies(u -> assertThat(u.originalName()).isEqualTo("mi carta.pdf"));
+    assertThat(sent.get(0).form().answers().get(0).values()).containsExactly(storedFile.toString());
+    assertThat(sent.get(0).form().answers().get(1).values()).containsExactly("texto");
+  }
+
+  @Test
+  void aRejectedFileExplainsWhy() {
+    var model = new ExtendedModelMap();
+
+    assertThat(
+            controller.fileRejected(
+                new FileRejectedException(FileRejectedException.Reason.TOO_LARGE), model))
+        .isEqualTo("tracker/apply :: errors");
+    assertThat(model.get("errors").toString()).contains("5 MB");
+    assertThat(controller.storageDown(model)).isEqualTo("tracker/apply :: errors");
+  }
+
+  /** Un archivo recibido, sin servidor: lo mínimo que lee `AnswerUploads`. */
+  private record Stub(String originalFilename, byte[] content) implements MultipartFile {
+
+    @Override
+    public String getName() {
+      return "f";
+    }
+
+    @Override
+    public String getOriginalFilename() {
+      return originalFilename;
+    }
+
+    @Override
+    public String getContentType() {
+      return null;
+    }
+
+    @Override
+    public boolean isEmpty() {
+      return content.length == 0;
+    }
+
+    @Override
+    public long getSize() {
+      return content.length;
+    }
+
+    @Override
+    public byte[] getBytes() {
+      return content;
+    }
+
+    @Override
+    public java.io.InputStream getInputStream() {
+      return new java.io.ByteArrayInputStream(content);
+    }
+
+    @Override
+    public void transferTo(java.io.File dest) {
+      throw new UnsupportedOperationException();
+    }
   }
 }

@@ -133,21 +133,29 @@ public class TrackerScreenController {
                 a ->
                     new Answered(
                         a.prompt(),
-                        a.value().isEmpty()
-                            ? "Sin respuesta"
-                            : String.join(
-                                ", ",
-                                a.value().stream()
-                                    .map(v -> ApplicationFormLines.label(a.field(), v))
-                                    .toList()),
+                        a.file() != null
+                            ? (a.file().erased() ? "Archivo eliminado" : a.file().name())
+                            : a.value().isEmpty()
+                                ? "Sin respuesta"
+                                : String.join(
+                                    ", ",
+                                    a.value().stream()
+                                        .map(v -> ApplicationFormLines.label(a.field(), v))
+                                        .toList()),
                         "AUTO_FILLED_FROM_PROFILE".equals(a.source())
                             ? "Tomada de tu perfil"
-                            : "Escrita por ti"))
+                            : "Escrita por ti",
+                        a.file() == null || a.file().erased() ? null : a.file().id()))
             .toList());
   }
 
   /** Una respuesta del formulario de postulación ya lista para mostrar. */
-  record Answered(String prompt, String answer, String origin) {}
+  record Answered(String prompt, String answer, String origin, UUID fileId) {
+
+    Answered(String prompt, String answer, String origin) {
+      this(prompt, answer, origin, null);
+    }
+  }
 
   // `sub` ya fue validado como UUID por el decodificador de la cadena.
   private static AccountId caller(Principal principal) {

@@ -50,7 +50,8 @@ public class FollowUpScreenController {
           "YES_NO", "Sí o no",
           "NUMBER", "Número",
           "SINGLE_CHOICE", "Una opción",
-          "MULTIPLE_CHOICE", "Varias opciones");
+          "MULTIPLE_CHOICE", "Varias opciones",
+          "FILE_UPLOAD", "Archivo");
 
   private final RequestFollowUpUseCase request;
   private final ListFollowUpsUseCase list;
@@ -63,7 +64,12 @@ public class FollowUpScreenController {
   /** Una solicitud como se muestra: cada pregunta con su respuesta legible. */
   public record Shown(String status, String askedOn, String answeredOn, List<Line> lines) {}
 
-  public record Line(String prompt, String answer) {}
+  public record Line(String prompt, String answer, UUID file) {
+
+    public Line(String prompt, String answer) {
+      this(prompt, answer, null);
+    }
+  }
 
   @GetMapping(BASE)
   String followUps(Principal principal, @PathVariable("id") String id, Model model) {
@@ -140,10 +146,20 @@ public class FollowUpScreenController {
         "PENDING".equals(view.status()) ? "Pendiente" : "Respondida",
         PipelineLabels.day(view.createdAt()),
         PipelineLabels.day(view.respondedAt()),
-        view.items().stream().map(i -> new Line(i.prompt(), answer(i))).toList());
+        view.items().stream()
+            .map(
+                i ->
+                    new Line(
+                        i.prompt(),
+                        answer(i),
+                        i.file() == null || i.file().erased() ? null : i.file().id()))
+            .toList());
   }
 
   static String answer(FollowUpView.Item item) {
+    if (item.file() != null) {
+      return AnswerLabels.fileName(item.file());
+    }
     if (item.answer().isEmpty()) {
       return "—";
     }

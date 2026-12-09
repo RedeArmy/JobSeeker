@@ -20,7 +20,8 @@
 <section id="apply" th:fragment="form">
   <h2>Postular</h2>
   <div id="apply-errors" role="alert" aria-live="polite"></div>
-  <form th:attr="hx-post=@{${action}}" hx-target="#apply" hx-swap="outerHTML">
+  <form th:attr="hx-post=@{${action}}" hx-target="#apply" hx-swap="outerHTML"
+        hx-encoding="multipart/form-data">
     <input type="hidden" name="idempotencyKey" th:if="${idempotencyKey != null}" th:value="${idempotencyKey}"/>
     <input type="hidden" name="fingerprint" th:unless="${questions.isEmpty()}" th:value="${fingerprint}"/>
     <fieldset th:each="q, n : ${questions}">
@@ -35,6 +36,9 @@
         <option th:each="c : ${q.choices()}" th:value="${c.value()}" th:text="${c.label()}"
                 th:selected="${c.selected()}">Remoto</option>
       </select>
+      <input th:if="${q.kind() == 'file'}" type="file" th:name="${'f' + #strings.substringAfter(q.name(), 'a')}"
+             accept=".pdf,.docx,.png,.jpg,.jpeg" th:attr="aria-label=${q.prompt()}"/>
+      <p class="hint" th:if="${q.kind() == 'file'}">PDF, DOCX sin macros, PNG o JPEG, hasta 5 MB.</p>
       <th:block th:if="${q.kind() == 'yesno' or q.kind() == 'multiple'}">
         <label th:each="c : ${q.choices()}">
           <input th:type="${q.kind() == 'yesno' ? 'radio' : 'checkbox'}" th:name="${q.name()}"

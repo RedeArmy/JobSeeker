@@ -1,6 +1,8 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedForm;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * El formulario de postulación en pantalla (TDD de ats y tracker §10.6): las preguntas listas para
@@ -27,7 +30,7 @@ final class ApplicationFormLines {
   /**
    * Una pregunta en pantalla.
    *
-   * @param kind `text`, `number`, `yesno`, `single` o `multiple`: decide el control
+   * @param kind `text`, `number`, `yesno`, `single`, `multiple` o `file`: decide el control
    * @param fromProfile el perfil ya la responde; se pide confirmarla (BR-APPQ-06)
    */
   record Line(
@@ -71,11 +74,21 @@ final class ApplicationFormLines {
       case "YES_NO" -> "yesno";
       case "SINGLE_CHOICE" -> "single";
       case "MULTIPLE_CHOICE" -> "multiple";
+      case "FILE_UPLOAD" -> "file";
       default -> "text";
     };
   }
 
   // Las mismas palabras que el perfil del candidato (ProfileLabels de `cv`) para los catálogos.
+  // Los archivos viajan en `f{posición}` y su id pasa a ser la respuesta `a{posición}`.
+  static void attachUploads(
+      UploadAnswerFileUseCase upload,
+      AccountId candidate,
+      MultiValueMap<String, String> params,
+      MultiValueMap<String, MultipartFile> files) {
+    AnswerUploads.apply(upload, candidate, params, files, "f", ANSWER);
+  }
+
   static String label(String field, String value) {
     if (field == null) {
       return switch (value) {

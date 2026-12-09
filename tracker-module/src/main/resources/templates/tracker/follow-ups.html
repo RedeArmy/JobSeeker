@@ -14,12 +14,18 @@
     <dl th:unless="${f.pending()}">
       <th:block th:each="q : ${f.items()}">
         <dt th:text="${q.prompt()}">¿Pregunta?</dt>
-        <dd th:text="${q.answer().isEmpty() ? '—' : (q.type() == 'YES_NO' ? (q.answer()[0] == 'true' ? 'Sí' : 'No') : #strings.listJoin(q.answer(), ', '))}">—</dd>
+        <dd th:if="${q.file() == null}" th:text="${q.answer().isEmpty() ? '—' : (q.type() == 'YES_NO' ? (q.answer()[0] == 'true' ? 'Sí' : 'No') : #strings.listJoin(q.answer(), ', '))}">—</dd>
+        <dd th:if="${q.file() != null}">
+          <span th:text="${q.file().erased() ? 'Archivo eliminado' : q.file().name()}">carta.pdf</span>
+          <a th:if="${!q.file().erased()}"
+             th:href="@{/app/applications/{id}/answer-files/{f}/download(id=${applicationId},f=${q.file().id()})}">Descargar</a>
+        </dd>
       </th:block>
     </dl>
 
     <form th:if="${f.pending()}"
           th:attr="hx-post=@{/app/applications/{id}/follow-ups/{f}/answers(id=${applicationId},f=${f.id()})}"
+          hx-encoding="multipart/form-data"
           hx-target="#follow-ups" hx-swap="outerHTML">
       <fieldset th:each="q : ${f.items()}">
         <legend><span th:text="${q.prompt()}">¿Pregunta?</span>
@@ -39,6 +45,11 @@
         <th:block th:if="${q.type() == 'SINGLE_CHOICE'}">
           <label th:each="o : ${q.options()}"><input type="radio" th:name="|answer-${q.position()}|" th:value="${o}"/>
             <span th:text="${o}">opción</span></label>
+        </th:block>
+        <th:block th:if="${q.type() == 'FILE_UPLOAD'}">
+          <label th:for="|file-${f.id()}-${q.position()}|">Tu archivo (PDF, DOCX, PNG o JPEG, hasta 5 MB)</label>
+          <input type="file" th:id="|file-${f.id()}-${q.position()}|" th:name="|file-${q.position()}|"
+                 accept=".pdf,.docx,.png,.jpg,.jpeg"/>
         </th:block>
         <th:block th:if="${q.type() == 'MULTIPLE_CHOICE'}">
           <label th:each="o : ${q.options()}"><input type="checkbox" th:name="|answer-${q.position()}|" th:value="${o}"/>

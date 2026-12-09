@@ -6,15 +6,18 @@ import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvit
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
+import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
+import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
@@ -34,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Postular desde la pantalla de una vacante (TD-050). `tracker` no escribe postulaciones: llama a
@@ -67,6 +71,7 @@ public class ApplyScreenController {
   private final SubmitApplicationUseCase submit;
   private final PrefillApplicationFormUseCase prefill;
   private final Invitations invitations;
+  private final UploadAnswerFileUseCase upload;
 
   /** Aceptar una invitación también es postular (BR-VIS-10 y 12), con el mismo formulario. */
   record Invitations(ListMyInvitationsUseCase list, RespondInvitationUseCase respond) {}
@@ -75,7 +80,9 @@ public class ApplyScreenController {
       SubmitApplicationUseCase submit,
       PrefillApplicationFormUseCase prefill,
       ListMyInvitationsUseCase invitations,
-      RespondInvitationUseCase respond) {
+      RespondInvitationUseCase respond,
+      UploadAnswerFileUseCase upload) {
+    this.upload = upload;
     this.submit = submit;
     this.prefill = prefill;
     this.invitations = new Invitations(invitations, respond);
@@ -103,11 +110,15 @@ public class ApplyScreenController {
       @PathVariable("id") String id,
       @RequestParam(name = "idempotencyKey", required = false) String key,
       @RequestParam MultiValueMap<String, String> params,
+      @RequestParam(required = false) MultiValueMap<String, MultipartFile> files,
       Model model) {
+    // BR-APPQ-01: los archivos se suben antes y su id es el valor de la respuesta.
+    AccountId candidate = caller(principal);
+    ApplicationFormLines.attachUploads(upload, candidate, params, files);
     SubmittedApplication sent =
         submit.execute(
             new SubmitApplicationCommand(
-                caller(principal),
+                candidate,
                 uuidOrNotFound(id),
                 key == null || key.isBlank() ? null : key,
                 ApplicationFormLines.submitted(params)));
@@ -143,16 +154,16 @@ public class ApplyScreenController {
       Principal principal,
       @PathVariable("id") String id,
       @RequestParam MultiValueMap<String, String> params,
+      @RequestParam(required = false) MultiValueMap<String, MultipartFile> files,
       Model model) {
+    AccountId candidate = caller(principal);
+    ApplicationFormLines.attachUploads(upload, candidate, params, files);
     UUID application =
         invitations
             .respond()
             .execute(
                 new RespondInvitationCommand(
-                    caller(principal),
-                    uuidOrNotFound(id),
-                    true,
-                    ApplicationFormLines.submitted(params)))
+                    candidate, uuidOrNotFound(id), true, ApplicationFormLines.submitted(params)))
             .orElseThrow();
     model.addAttribute("applicationId", application);
     return DONE_FRAGMENT;
@@ -202,6 +213,19 @@ public class ApplyScreenController {
       return error(model, "Ya postulaste a esta vacante.");
     }
     return error(model, "No puedes postular a una vacante tuya.");
+  }
+
+  @ExceptionHandler(FileRejectedException.class)
+  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+  String fileRejected(FileRejectedException rejected, Model model) {
+    return error(model, AnswerUploads.message(rejected));
+  }
+
+  // ADR-0021 §7: sin almacén o sin antivirus no se acepta nada; se puede reintentar.
+  @ExceptionHandler(UpstreamUnavailableException.class)
+  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+  String storageDown(Model model) {
+    return error(model, "No pudimos guardar el archivo ahora. Inténtalo de nuevo en unos minutos.");
   }
 
   @ExceptionHandler(InvalidStateException.class)

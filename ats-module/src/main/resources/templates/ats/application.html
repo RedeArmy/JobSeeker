@@ -109,7 +109,10 @@
       <dl>
         <th:block th:each="a : ${answers}">
           <dt th:text="${a.prompt()}">¿Por qué?</dt>
-          <dd><span th:text="${a.answer()}">Respuesta</span> · <em th:text="${a.origin()}">Del perfil</em></dd>
+          <dd><span th:text="${a.answer()}">Respuesta</span>
+            <a th:if="${a.fileId() != null}"
+               th:href="@{/app/applications/{id}/answer-files/{f}/download(id=${app.id()},f=${a.fileId()})}">Descargar</a>
+            · <em th:text="${a.origin()}">Del perfil</em></dd>
         </th:block>
       </dl>
     </section>

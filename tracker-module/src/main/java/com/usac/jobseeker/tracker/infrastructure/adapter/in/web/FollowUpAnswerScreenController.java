@@ -5,8 +5,11 @@ import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpU
 import com.usac.jobseeker.ats.application.usecase.listfollowups.FollowUpView;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsQuery;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsUseCase;
+import com.usac.jobseeker.ats.application.usecase.uploadanswerfile.UploadAnswerFileUseCase;
+import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.security.Principal;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Las solicitudes de información que recibió el candidato sobre una postulación, y su respuesta
@@ -39,8 +43,11 @@ public class FollowUpAnswerScreenController {
 
   private final ListFollowUpsUseCase list;
   private final AnswerFollowUpUseCase answering;
+  private final UploadAnswerFileUseCase upload;
 
-  public FollowUpAnswerScreenController(ListFollowUpsUseCase list, AnswerFollowUpUseCase answer) {
+  public FollowUpAnswerScreenController(
+      ListFollowUpsUseCase list, AnswerFollowUpUseCase answer, UploadAnswerFileUseCase upload) {
+    this.upload = upload;
     this.list = list;
     this.answering = answer;
   }
@@ -60,9 +67,12 @@ public class FollowUpAnswerScreenController {
       @PathVariable("id") String id,
       @PathVariable("followUpId") String followUpId,
       @RequestParam MultiValueMap<String, String> form,
+      @RequestParam(required = false) MultiValueMap<String, MultipartFile> files,
       Model model) {
     AccountId candidate = caller(principal);
     UUID application = uuidOrNotFound(id);
+    // BR-APPQ-01: el archivo se sube aparte y su id es el valor de la respuesta.
+    AnswerUploads.apply(upload, candidate, form, files, "file-", "answer-");
     answering.execute(
         new AnswerFollowUpCommand(candidate, uuidOrNotFound(followUpId), answersOf(form)));
     fill(model, candidate, application);
@@ -108,6 +118,18 @@ public class FollowUpAnswerScreenController {
   String invalid(Model model) {
     return error(
         model, "Revisa tus respuestas: responde las obligatorias y usa un número donde se pide.");
+  }
+
+  @ExceptionHandler(FileRejectedException.class)
+  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+  String fileRejected(FileRejectedException rejected, Model model) {
+    return error(model, AnswerUploads.message(rejected));
+  }
+
+  @ExceptionHandler(UpstreamUnavailableException.class)
+  @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+  String storageDown(Model model) {
+    return error(model, "No pudimos guardar el archivo ahora. Inténtalo de nuevo en unos minutos.");
   }
 
   @ExceptionHandler(InvalidStateException.class)
