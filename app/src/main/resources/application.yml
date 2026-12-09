@@ -185,6 +185,10 @@ jobseeker:
   resilience:
     malware-scan: {max-concurrent: 8, failure-threshold: 5, open-for: 15s}
     identity-refresh: {max-concurrent: 16, failure-threshold: 5, open-for: 15s}
+    # TD-085: el almacén de objetos (subidas y descargas de la petición) y el correo (trabajador de la
+    # bandeja, uno solo: aquí manda el cortacircuitos, no el mamparo).
+    storage: {max-concurrent: 16, failure-threshold: 5, open-for: 15s}
+    mail: {max-concurrent: 4, failure-threshold: 5, open-for: 30s}
 
   # Bandeja de salida (ADR-0016): sondeo, reintentos con retroceso y tope de intentos.
   outbox:

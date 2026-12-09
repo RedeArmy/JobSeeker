@@ -77,7 +77,7 @@ groups:
           severity: warning
         annotations:
           summary: "El circuito de una dependencia lleva más de un minuto abierto"
-          description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan, sesiones en su margen sin Clavaris si es identity_refresh."
+          description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan o storage, sesiones en su margen sin Clavaris si es identity_refresh, avisos que reintentan después si es mail."
       - alert: DependencyBulkheadFull
         expr: sum by (dependency) (rate(jobseeker_dependency_rejected_total{job="jobseeker", reason="bulkhead_full"}[5m])) > 0
         for: 5m

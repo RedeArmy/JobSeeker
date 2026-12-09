@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.common.application.mail.EmailDeliveryException;
 import com.usac.jobseeker.common.application.mail.EmailMessage;
+import com.usac.jobseeker.common.application.resilience.DependencyGuard;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -58,12 +59,25 @@ class SmtpEmailSenderTest {
     return sender;
   }
 
+  private static DependencyGuard permissive() {
+    return guard(1_000, Integer.MAX_VALUE);
+  }
+
+  private static DependencyGuard guard(int maxConcurrent, int failureThreshold) {
+    return new DependencyGuard(
+        "mail",
+        new DependencyGuard.Settings(maxConcurrent, failureThreshold, Duration.ofSeconds(30)),
+        System::nanoTime,
+        DependencyGuard.Listener.NONE);
+  }
+
   private static SmtpEmailSender smtp(int maxPerMinute, Clock clock) {
     return new SmtpEmailSender(
         sender(MAILPIT.getHost(), MAILPIT.getMappedPort(1025)),
         "no-reply@jobseeker.test",
         maxPerMinute,
-        clock);
+        clock,
+        permissive());
   }
 
   // El primer mensaje del listado de Mailpit; se lee el JSON, no se busca con una expresión
@@ -116,7 +130,7 @@ class SmtpEmailSenderTest {
   void anUnreachableProviderBecomesADeliveryErrorWithoutTheAddress() {
     var sender =
         new SmtpEmailSender(
-            sender("127.0.0.1", 1), "no-reply@jobseeker.test", 0, Clock.systemUTC());
+            sender("127.0.0.1", 1), "no-reply@jobseeker.test", 0, Clock.systemUTC(), permissive());
 
     var message = new EmailMessage("secreto@example.test", "Asunto", "Cuerpo", Map.of());
 
@@ -156,6 +170,54 @@ class SmtpEmailSenderTest {
 
     now.set(now.get().plus(Duration.ofSeconds(61)));
     limited.send(message);
+  }
+
+  // TD-085: con el proveedor caído el circuito se abre y los avisos siguientes fallan al instante,
+  // sin
+  // gastar su tiempo de espera en el trabajador de la bandeja.
+  @Test
+  void anUnreachableProviderOpensTheCircuitAndTheNextSendFailsAtOnce() {
+    var guard = guard(4, 2);
+    var sender =
+        new SmtpEmailSender(
+            sender("127.0.0.1", 1), "no-reply@jobseeker.test", 0, Clock.systemUTC(), guard);
+    var message = new EmailMessage("a@example.test", "Asunto", "Cuerpo", Map.of());
+
+    assertThatThrownBy(() -> sender.send(message)).isInstanceOf(EmailDeliveryException.class);
+    assertThatThrownBy(() -> sender.send(message)).isInstanceOf(EmailDeliveryException.class);
+    assertThat(guard.isOpen()).isTrue();
+
+    long start = System.nanoTime();
+    assertThatThrownBy(() -> sender.send(message))
+        .isInstanceOf(EmailDeliveryException.class)
+        .hasMessageContaining("protegido");
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(100));
+  }
+
+  // Una dirección rechazada es un fallo del mensaje, no del proveedor: no debe abrir el circuito.
+  @Test
+  void rejectedAddressesDoNotOpenTheCircuit() throws Exception {
+    var provider = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
+    org.mockito.Mockito.when(provider.createMimeMessage())
+        .thenAnswer(
+            _ ->
+                new jakarta.mail.internet.MimeMessage(
+                    jakarta.mail.Session.getInstance(new Properties())));
+    org.mockito.Mockito.doThrow(
+            new org.springframework.mail.MailSendException(
+                "rechazada", new jakarta.mail.SendFailedException("550 no existe")))
+        .when(provider)
+        .send(org.mockito.ArgumentMatchers.any(jakarta.mail.internet.MimeMessage.class));
+    var guard = guard(4, 2);
+    var sender =
+        new SmtpEmailSender(provider, "no-reply@jobseeker.test", 0, Clock.systemUTC(), guard);
+    var message = new EmailMessage("a@example.test", "Asunto", "Cuerpo", Map.of());
+
+    for (int i = 0; i < 5; i++) {
+      assertThatThrownBy(() -> sender.send(message)).isInstanceOf(EmailDeliveryException.class);
+    }
+
+    assertThat(guard.isOpen()).isFalse();
   }
 
   @Test
