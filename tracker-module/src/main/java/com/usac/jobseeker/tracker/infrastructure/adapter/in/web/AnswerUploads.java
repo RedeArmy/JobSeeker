@@ -50,6 +50,10 @@ final class AnswerUploads {
         });
   }
 
+  // ADR-0021 §7: sin almacén o sin antivirus no se acepta nada; se puede reintentar.
+  static final String STORAGE_DOWN =
+      "No pudimos guardar el archivo ahora. Inténtalo de nuevo en unos minutos.";
+
   /** El motivo del rechazo de un archivo, dicho a quien lo subió. */
   static String message(FileRejectedException rejected) {
     return switch (rejected.reason()) {

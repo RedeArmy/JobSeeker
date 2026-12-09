@@ -1,7 +1,8 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
-import com.usac.jobseeker.common.domain.error.NotFoundException;
-import com.usac.jobseeker.common.domain.model.AccountId;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyApplicationQuery;
 import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyApplicationUseCase;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsQuery;
@@ -14,7 +15,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.Principal;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -89,19 +89,5 @@ public class TrackerController {
   public MyApplicationResponse getMyApplication(Principal principal, @PathVariable String id) {
     return MyApplicationResponse.from(
         get.execute(new GetMyApplicationQuery(caller(principal), uuidOrNotFound(id))));
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  // Un identificador que no es un UUID no puede existir.
-  private static UUID uuidOrNotFound(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

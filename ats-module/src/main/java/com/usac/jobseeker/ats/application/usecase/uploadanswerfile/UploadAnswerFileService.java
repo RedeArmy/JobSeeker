@@ -15,11 +15,8 @@ import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import com.usac.jobseeker.common.domain.rules.FileContentRules;
 import com.usac.jobseeker.common.domain.rules.FileType;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.EnumSet;
-import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -106,7 +103,7 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
             FileContentRules.displayName(command.originalName(), type),
             type,
             content.length,
-            sha256(content),
+            FileContentRules.sha256(content),
             clock.instant(),
             null,
             false);
@@ -157,14 +154,5 @@ public class UploadAnswerFileService implements UploadAnswerFileUseCase {
   private FileRejectedException rejected(Reason reason, String outcome) {
     metrics.count(USE_CASE, outcome);
     return new FileRejectedException(reason);
-  }
-
-  private static String sha256(byte[] content) {
-    try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-    } catch (NoSuchAlgorithmException e) {
-      // Toda JVM está obligada a ofrecer SHA-256: esto no puede pasar.
-      throw new IllegalStateException(e);
-    }
   }
 }

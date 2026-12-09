@@ -1,5 +1,8 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.ListMyApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.MyApplicationAnswer;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationCommand;
@@ -158,19 +161,6 @@ public class TrackerScreenController {
 
     Answered(String prompt, String answer, String origin) {
       this(prompt, answer, origin, null);
-    }
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena.
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuidOrNotFound(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
     }
   }
 

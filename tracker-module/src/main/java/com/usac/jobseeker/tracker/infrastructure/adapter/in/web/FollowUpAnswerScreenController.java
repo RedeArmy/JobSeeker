@@ -1,5 +1,8 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpCommand;
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpUseCase;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.FollowUpView;
@@ -129,7 +132,7 @@ public class FollowUpAnswerScreenController {
   @ExceptionHandler(UpstreamUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   String storageDown(Model model) {
-    return error(model, "No pudimos guardar el archivo ahora. Inténtalo de nuevo en unos minutos.");
+    return error(model, AnswerUploads.STORAGE_DOWN);
   }
 
   @ExceptionHandler(InvalidStateException.class)
@@ -147,17 +150,5 @@ public class FollowUpAnswerScreenController {
   private static String error(Model model, String message) {
     model.addAttribute("errors", List.of(message));
     return "tracker/follow-ups :: errors";
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuidOrNotFound(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

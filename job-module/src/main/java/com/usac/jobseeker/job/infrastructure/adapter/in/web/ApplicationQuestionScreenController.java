@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.job.infrastructure.adapter.in.web.JobMessages.rejected;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.caller;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.postingId;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.version;
@@ -61,7 +62,6 @@ public class ApplicationQuestionScreenController {
   private static final String ID = "id";
   private static final String POSITION = "position";
   private static final String VERSION = "version";
-  private static final String ERRORS = "job/manage :: errors";
 
   private final GetApplicationQuestionsUseCase get;
   private final ManageApplicationQuestionsUseCase manage;
@@ -375,7 +375,7 @@ public class ApplicationQuestionScreenController {
   @ExceptionHandler(BindException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String unreadable(Model model) {
-    return rejected(model, List.of("Revisa los valores del formulario."));
+    return rejected(model, JobMessages.UNREADABLE_FORM);
   }
 
   @ExceptionHandler(InvalidStateException.class)
@@ -387,9 +387,7 @@ public class ApplicationQuestionScreenController {
   @ExceptionHandler(StaleStateException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
   String stale(Model model) {
-    return rejected(
-        model,
-        List.of("La vacante cambió desde que la abriste. Recarga la página y repite tu cambio."));
+    return rejected(model, JobMessages.STALE_POSTING);
   }
 
   @ExceptionHandler(NotFoundException.class)
@@ -426,10 +424,5 @@ public class ApplicationQuestionScreenController {
     if (position < 0 || position >= current.size()) {
       throw new StaleStateException();
     }
-  }
-
-  private static String rejected(Model model, List<String> messages) {
-    model.addAttribute("errors", messages);
-    return ERRORS;
   }
 }

@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.domain.error.PublishingDeniedException;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.springframework.ui.Model;
 
 /** Los rechazos de la gestión de vacantes, en frases que digan qué arreglar. */
 final class JobMessages {
@@ -15,6 +16,15 @@ final class JobMessages {
 
   private static final Pattern QUESTION_FIELD =
       Pattern.compile("^questions(?:\\[\\d+])?(?:\\.(\\w+))?(?:\\[\\d+])?$");
+
+  /** Lo que se dice cuando el formulario trae un valor que no se puede leer. */
+  static final List<String> UNREADABLE_FORM = List.of("Revisa los valores del formulario.");
+
+  /** Lo que se dice cuando otra persona cambió la vacante mientras esta página estaba abierta. */
+  static final List<String> STALE_POSTING =
+      List.of("La vacante cambió desde que la abriste. Recarga la página y repite tu cambio.");
+
+  private static final String ERRORS_FRAGMENT = "job/manage :: errors";
 
   private static final String OPTIONS = "options";
   private static final String TOO_MANY = "TOO_MANY";
@@ -164,5 +174,14 @@ final class JobMessages {
       return "La búsqueda es demasiado larga o tiene caracteres que no se permiten.";
     }
     return FIELDS.getOrDefault(v.field(), "El dato") + " " + RULES.getOrDefault(v.code(), INVALID);
+  }
+
+  /**
+   * Los avisos de un rechazo en la zona de errores de la página: solo se reemplaza esa zona, para
+   * no perder lo que la persona había escrito.
+   */
+  static String rejected(Model model, List<String> messages) {
+    model.addAttribute("errors", messages);
+    return ERRORS_FRAGMENT;
   }
 }

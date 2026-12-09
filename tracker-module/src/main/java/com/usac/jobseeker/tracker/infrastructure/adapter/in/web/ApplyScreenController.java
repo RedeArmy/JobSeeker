@@ -1,5 +1,8 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.caller;
+import static com.usac.jobseeker.tracker.infrastructure.adapter.in.web.ScreenRequests.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
@@ -221,11 +224,10 @@ public class ApplyScreenController {
     return error(model, AnswerUploads.message(rejected));
   }
 
-  // ADR-0021 §7: sin almacén o sin antivirus no se acepta nada; se puede reintentar.
   @ExceptionHandler(UpstreamUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   String storageDown(Model model) {
-    return error(model, "No pudimos guardar el archivo ahora. Inténtalo de nuevo en unos minutos.");
+    return error(model, AnswerUploads.STORAGE_DOWN);
   }
 
   @ExceptionHandler(InvalidStateException.class)
@@ -299,18 +301,6 @@ public class ApplyScreenController {
   private static String error(Model model, String message) {
     model.addAttribute(ERRORS, List.of(message));
     return ERRORS_FRAGMENT;
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuidOrNotFound(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 
   /** Un enlace para completar lo que falta. */

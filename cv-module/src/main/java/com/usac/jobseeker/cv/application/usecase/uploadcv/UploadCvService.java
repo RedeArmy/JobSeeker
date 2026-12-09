@@ -18,9 +18,6 @@ import com.usac.jobseeker.cv.application.usecase.getmycv.CvFileView;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.CandidateProfileStorePort;
 import com.usac.jobseeker.cv.domain.model.CandidateProfile;
 import com.usac.jobseeker.cv.domain.model.CvFile;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -88,7 +85,7 @@ public class UploadCvService implements UploadCvUseCase {
         FileContentRules.detect(content)
             .filter(CvFile.ACCEPTED_TYPES::contains)
             .orElseThrow(() -> rejected(Reason.UNSUPPORTED_TYPE, "unsupported_type"));
-    String sha256 = sha256(content);
+    String sha256 = FileContentRules.sha256(content);
     Optional<CvFile> current = files.current(profile.id());
     if (current.isPresent() && current.get().sha256().equals(sha256)) {
       metrics.count(USE_CASE, "unchanged");
@@ -183,14 +180,5 @@ public class UploadCvService implements UploadCvUseCase {
   private NotFoundException notFound() {
     metrics.count(USE_CASE, "no_profile");
     return new NotFoundException();
-  }
-
-  private static String sha256(byte[] content) {
-    try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-    } catch (NoSuchAlgorithmException e) {
-      // Toda JVM está obligada a ofrecer SHA-256: esto no puede pasar.
-      throw new IllegalStateException(e);
-    }
   }
 }

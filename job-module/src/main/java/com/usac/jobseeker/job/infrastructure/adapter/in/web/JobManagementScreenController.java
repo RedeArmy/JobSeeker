@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.job.infrastructure.adapter.in.web.JobMessages.rejected;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.caller;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.postingId;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.required;
@@ -84,8 +85,6 @@ public class JobManagementScreenController {
   private static final String ONE = BASE + "/{id}";
   private static final String ID = "id";
   private static final String PAGE_VIEW = "job/manage";
-  private static final String ERRORS = "job/manage :: errors";
-  private static final String ERRORS_ATTRIBUTE = "errors";
   private static final String VERSION = "version";
   private static final String HX_REDIRECT = "HX-Redirect";
 
@@ -446,7 +445,7 @@ public class JobManagementScreenController {
   @ExceptionHandler(BindException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String unreadable(Model model) {
-    return rejected(model, List.of("Revisa los valores del formulario."));
+    return rejected(model, JobMessages.UNREADABLE_FORM);
   }
 
   @ExceptionHandler(PublishingDeniedException.class)
@@ -464,9 +463,7 @@ public class JobManagementScreenController {
   @ExceptionHandler(StaleStateException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
   String stale(Model model) {
-    return rejected(
-        model,
-        List.of("La vacante cambió desde que la abriste. Recarga la página y repite tu cambio."));
+    return rejected(model, JobMessages.STALE_POSTING);
   }
 
   @ExceptionHandler(NotFoundException.class)
@@ -553,11 +550,6 @@ public class JobManagementScreenController {
 
   private static ResponseEntity<Void> redirect(String path) {
     return ResponseEntity.noContent().header(HX_REDIRECT, path).build();
-  }
-
-  private static String rejected(Model model, List<String> messages) {
-    model.addAttribute(ERRORS_ATTRIBUTE, messages);
-    return ERRORS;
   }
 
   /** Las opciones de los desplegables, comunes al alta y a la gestión. */
