@@ -8,7 +8,6 @@ import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
-import org.springframework.ui.Model;
 import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 
 class UploadRejectionsTest {
@@ -32,19 +31,16 @@ class UploadRejectionsTest {
 
   @Test
   void eachScreenShowsTheNoticeInItsOwnErrorsZone() {
-    var rejections =
-        new UploadRejections() {
-          @Override
-          public String error(Model model, String message) {
-            model.addAttribute("errors", List.of(message));
-            return "zona";
-          }
+    UploadRejections rejections =
+        (model, message) -> {
+          model.addAttribute("errors", List.of(message));
+          return "zona";
         };
-    var model = new ExtendedModelMap();
+    var page = new ExtendedModelMap();
 
-    assertThat(rejections.storageDown(model)).isEqualTo("zona");
-    assertThat(model).containsEntry("errors", List.of(AnswerUploads.STORAGE_DOWN));
-    assertThat(rejections.fileRejected(new FileRejectedException(Reason.TOO_LARGE), model))
+    assertThat(rejections.storageDown(page)).isEqualTo("zona");
+    assertThat(page).containsEntry("errors", List.of(AnswerUploads.STORAGE_DOWN));
+    assertThat(rejections.fileRejected(new FileRejectedException(Reason.TOO_LARGE), page))
         .isEqualTo("zona");
   }
 }
