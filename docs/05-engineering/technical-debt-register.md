@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.50 — se pagan TD-069, TD-068, TD-074, TD-073 y TD-070 (TD-R75 a TD-R79); entran TD-085 y TD-086 |
+| **Versión** | 1.51 — se pagan TD-085, TD-086 y TD-072 (TD-R80 a TD-R82); TD-066 avanza (migración de RLS y permisos hecha, falta el proyecto real) |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -52,11 +52,11 @@ Corte: 9-dic-2026.
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
-| S3 Media | 10 |
-| S4 Baja | 14 |
-| **Total** | **30** |
+| S3 Media | 9 |
+| S4 Baja | 12 |
+| **Total** | **27** |
 
-- **Abiertas:** 23 · **Planificadas:** 7 · **Resueltas:** 79 · **Aceptadas:** 7.
+- **Abiertas:** 20 · **Planificadas:** 7 · **Resueltas:** 82 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -79,7 +79,6 @@ Corte: 9-dic-2026.
 | TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
 | TD-065 | La validación de tokens de Clavaris usa `RestTemplate`, marcado para eliminación en Spring Framework 7 | Plataforma | S4 | M | Leída | Abierta | Que Spring Security acepte un `RestClient` en `NimbusJwtDecoder`, o el aviso de la próxima versión mayor de Spring Framework |
 | TD-066 | Sin RLS ni revocación de permisos sobre las tablas: la API de datos de Supabase podría exponerlas | Seguridad | S2 | M | Hipótesis | Abierta | Antes de crear el proyecto de Supabase de *staging* (ADR-0026) |
-| TD-072 | Los trabajos programados no están protegidos para dos instancias a la vez (ni en un despliegue sin corte) | Operación | S3 | M | Leída | Abierta | Un despliegue sin corte, o una segunda instancia (ADR-0026) |
 | TD-075 | La caché de banderas no tiene una sola recarga a la vez ni memoria negativa | Rendimiento | S4 | XS | Leída | Abierta | Cuando las banderas se consulten en una ruta caliente |
 | TD-076 | Diez claves foráneas sin índice que empiece por su columna | Rendimiento | S4 | S | Medida | Abierta | Una tabla que supere unas decenas de miles de filas |
 | TD-077 | Clases demasiado grandes: un repositorio de 679 líneas, un controlador de 617 y configuraciones de 500 a 580 | Mantenibilidad | S4 | M | Medida | Abierta | Al tocar esas clases en la siguiente ola |
@@ -89,8 +88,6 @@ Corte: 9-dic-2026.
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
 | TD-084 | El reporte privado de vulnerabilidades está apagado en el repositorio | Seguridad | S4 | XS | Medida | Abierta | Antes de abrir el piloto |
-| TD-085 | El almacenamiento de objetos (S3) y el correo no tienen mamparo ni cortacircuitos | Resiliencia | S4 | S | Leída | Abierta | Primer incidente de Supabase Storage o Resend |
-| TD-086 | Las pruebas de mutación de `auth`, `matching`, `ats` y `job` no tienen línea base ni umbral | Calidad | S4 | S | Medida | Abierta | Tras la primera ejecución semanal de `mutation.yml` |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -213,20 +210,10 @@ Corte: 9-dic-2026.
 - **Evidencia:** las 53 migraciones crean 58 tablas en el esquema por defecto (`public`) y ninguna habilita *row level security* ni revoca permisos a los roles `anon` y `authenticated`; una búsqueda de `RLS`, `PostgREST` y `anon key` en migraciones y documentos no da ningún resultado. El perfil `prod` se conecta con credenciales directas de Postgres, así que la aplicación no depende de esos roles. Lo que no se verificó es qué permisos concede por defecto un proyecto real de Supabase (el spike R13 nunca usó uno, ver `application-prod.yml`).
 - **Interés (qué cuesta no pagarla):** si la API de datos de Supabase está activa y esos roles heredan permisos sobre las tablas, quien tenga la clave pública del proyecto podría leer o escribir datos personales (cuentas, contactos, perfiles, postulaciones) sin pasar por ninguna regla de la aplicación. Es la clase de fallo que no deja rastro en los registros de la aplicación.
 - **Disparador:** antes de crear el proyecto de Supabase de *staging* (ADR-0026).
+- **Avance (9-dic-2026):** los pasos 2 y 3 están hechos: la migración `V20261209100000__app_enable_rls_and_revoke_api_roles` activa la RLS en todas las tablas y revoca todo a `anon` y `authenticated` (también por defecto para lo que se cree después), `MigrationsIntegrationTest` falla si una tabla nueva no activa su RLS y `SupabaseRolesMigrationTest` reproduce los roles de Supabase con sus permisos por defecto y comprueba que quedan sin ninguno. Condición: la aplicación y Flyway deben conectarse con el mismo rol, el dueño de las tablas. Faltan los pasos 1 y 4, que dependen del proyecto real.
 - **Remediación propuesta:** (1) desactivar la API de datos del proyecto, que la aplicación no usa; (2) una migración que ejecute `alter table … enable row level security` en todas las tablas, sin políticas, y `revoke all … from anon, authenticated` más `alter default privileges … revoke`; (3) una prueba en el CI que falle si una migración nueva crea una tabla sin esas dos líneas; (4) comprobar el resultado contra el proyecto real con `has_table_privilege('anon', …)`.
 - **Criterio de cierre:** la consulta de permisos de `anon` y `authenticated` sobre todas las tablas devuelve falso en *staging*, y la prueba del CI protege las tablas nuevas.
 - **Referencias:** ADR-0026, ADR-0027, `docs/04-security/security-audit-2026-12.md` §4
-
-#### TD-072 — Los trabajos programados no están protegidos para dos instancias a la vez
-
-**Operación** · **S3 Media** · esfuerzo **M** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** diez componentes usan `@Scheduled`: la bandeja, `IdempotencyRetentionJob`, `AuditRetentionJob`, `AccountAnonymizationJob`, `OrphanCvReconciliationJob`, `OrphanAnswerFilesJob`, `IdentityErasureRetryJob`, `ProfileViewRetentionJob`, `EmbeddingWorker` y `ScoreMaintenanceWorker`. Solo la bandeja y las colas de embeddings reclaman con `FOR UPDATE SKIP LOCKED` o un bloqueo de aviso; los demás no tienen ningún candado. ADR-0026 prevé una sola máquina, pero un despliegue sin corte (la instancia nueva arranca antes de parar la vieja) ejecuta dos instancias durante un rato.
-- **Interés (qué cuesta no pagarla):** la anonimización y el reintento del borrado de identidad en Clavaris (BR-DATA-06) correrían dos veces sobre la misma cuenta; las purgas son idempotentes, pero la reconciliación de huérfanos podría borrar un objeto que la otra instancia está registrando.
-- **Disparador:** un despliegue sin corte, o una segunda instancia (ADR-0026).
-- **Remediación propuesta:** un bloqueo de aviso de Postgres por trabajo (`pg_try_advisory_lock`) tomado antes de cada pasada, en un envoltorio común de los trabajos; o ShedLock sobre una tabla. Añadir a cada trabajo una prueba con dos instancias contra la misma base.
-- **Criterio de cierre:** una prueba arranca dos contextos y comprueba que cada trabajo corre una sola vez por pasada.
-- **Referencias:** ADR-0016, ADR-0026, BR-DATA-04 a 06
 
 #### TD-075 — La caché de banderas no tiene una sola recarga a la vez ni memoria negativa
 
@@ -405,28 +392,6 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** Aplicación en la última versión menor soportada.
 - **Referencias:** `docs/03-architecture/adr/0014-baseline-spring-boot-4-and-dependency-hygiene.md`
 
-#### TD-085 — El almacenamiento de objetos (S3) y el correo no tienen mamparo ni cortacircuitos
-
-**Resiliencia** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** TD-R78 protege con `DependencyGuard` a ClamAV y a la renovación de Clavaris, las dos dependencias síncronas con tiempos de espera largos en la ruta de la petición. `S3ObjectStorage` y el envío de correo (Resend) quedan sin él: el de correo corre en el trabajador de la bandeja, no en un hilo de petición, y el de almacenamiento tiene tiempos de conexión y lectura configurados.
-- **Interés (qué cuesta no pagarla):** un Supabase Storage lento, sin caer, puede retener hilos de subida y descarga hasta su tiempo de espera.
-- **Disparador:** el primer incidente de Supabase Storage o de Resend, o la primera medición con tráfico real.
-- **Remediación propuesta:** otro `DependencyGuard` en `StorageConfiguration` con su bloque en `jobseeker.resilience`; las métricas y alertas ya genéricas lo recogen.
-- **Criterio de cierre:** una prueba con el almacenamiento lento rechaza la subida siguiente con 503 inmediato.
-- **Referencias:** TD-R78, ADR-0021
-
-#### TD-086 — Las pruebas de mutación de `auth`, `matching`, `ats` y `job` no tienen línea base ni umbral
-
-**Calidad** · **S4 Baja** · esfuerzo **S** · confianza **Medida** · **Abierta**
-
-- **Evidencia:** `mutation.yml` (TD-R79) informa el puntaje de cada módulo cada semana, pero solo exige umbral en `common` (85 %, medido 88,5 %). Fijar uno en los demás sin medida sería inventarlo.
-- **Interés (qué cuesta no pagarla):** una caída de la calidad de las pruebas en `matching` o `ats` no rompe nada.
-- **Disparador:** tras la primera ejecución semanal.
-- **Remediación propuesta:** con el puntaje publicado, fijar el umbral de cada módulo cinco puntos por debajo de su medida y subirlo cuando se escriban las pruebas de los mutantes que sobreviven.
-- **Criterio de cierre:** todos los módulos de la matriz tienen umbral distinto de cero.
-- **Referencias:** TD-R79, `docs/05-engineering/test-strategy.md` §5.3
-
 ## 6. Deuda resuelta
 
 | ID | Título | Tipo | Sev | Fecha | PR o decisión | Cómo se resolvió |
@@ -510,6 +475,9 @@ Corte: 9-dic-2026.
 | TD-R77 | Cada petición pagaba una transacción para resolver al actor y no había dimensionamiento (TD-073) | Rendimiento | S3 | 2026-12-09 | Rama `feat/resilience-and-observability-hardening` | Caché del actor con vigencia corta (`jobseeker.auth.actor-cache.ttl`, 5 s; 0 la apaga) que solo guarda resoluciones correctas y se invalida al instante cuando esta instancia escribe un cambio de cuenta; ADR-0020 enmienda 2 recoge el límite (otra instancia ve el cambio tras `ttl`). Tomcat y Hikari quedan explícitos y configurables por entorno. Pendiente de medir en el servidor real: TD-005 y TD-063; los hilos virtuales NO se activaron porque no se midieron. |
 | TD-R78 | Sin mamparos ni cortacircuitos para ClamAV y Clavaris (TD-074) | Resiliencia | S3 | 2026-12-09 | Rama `feat/resilience-and-observability-hardening` | `DependencyGuard` (semáforo sin espera más cortacircuitos por fallos consecutivos con sonda de recuperación) protege el antivirus (la subida responde 503 al instante) y la renovación del token (resultado «transitorio»); métricas `jobseeker_dependency_*` y alertas `DependencyCircuitOpen` y `DependencyBulkheadFull`. Corrección a la ficha: las rutas de Ollama ya tenían semáforo y enfriamiento, y el trabajador es asíncrono, así que no se tocaron. La prueba de caos con Toxiproxy no se hizo (las pruebas simulan la lentitud). Resto: TD-085. |
 | TD-R79 | El análisis estático y las pruebas de mutación no cubrían seguridad ni concurrencia y no corrían en el CI (TD-070) | Calidad | S3 | 2026-12-09 | Rama `feat/resilience-and-observability-hardening` | PMD con `errorprone` y `security` completas más cinco reglas de concurrencia (`config/pmd-ruleset.xml`); SpotBugs con FindSecBugs en `verify` (455 avisos revisados, excepciones con motivo en `config/spotbugs-exclude.xml`); `trivy fs` en cada PR (`dependency-scan`); PIT semanal en `mutation.yml` con `common` en 88,5 % y umbral 85 %. Corrección: se pidió también `performance`, pero solo daba ruido (25 `AvoidInstantiatingObjectsInLoops`); se dejó fuera con la medida a la vista. Resto: TD-086. |
+| TD-R80 | El almacenamiento de objetos y el correo sin mamparo ni cortacircuitos (TD-085) | Resiliencia | S4 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | `DependencyGuard` en las operaciones de red de `S3ObjectStorage` (firmar una URL es local y queda fuera) y en `SmtpEmailSender`; bloques `jobseeker.resilience.storage` y `.mail`. En el correo el valor está en el cortacircuitos: el trabajador de la bandeja es uno solo y con el proveedor caído cada aviso gastaría su tiempo de espera completo. Una dirección rechazada (`SendFailedException`) no cuenta como fallo del proveedor. Las alertas de TD-R78 lo cubren. |
+| TD-R81 | Pruebas de mutación sin línea base ni umbral en cuatro módulos (TD-086) | Calidad | S4 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | Línea base medida con PIT (`STRONGER`) el 9-dic-2026: `auth` 88,0 %, `matching` 83,2 %, `ats` 82,3 %, `job` 79,3 % (con `common` 88,5 %); `mutation.yml` exige cinco puntos menos en cada uno (83, 78, 77 y 74 %) y la tabla vive en `test-strategy.md` §5.3. Los mutantes sin cobertura (75 a 88 por módulo) no cuentan en el puntaje. Un umbral solo sube. |
+| TD-R82 | Trabajos programados sin protección para dos instancias (TD-072) | Operación | S3 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | `LeasedTaskScheduler` arrienda cada `@Scheduled` en `scheduled_job_leases` (una sentencia condicional con el reloj de la base; un bloqueo de aviso no sirve con el pooler de Supabase en modo transacción) antes de cada pasada y lo libera al terminar o fallar. Se saltan solo el sondeo de la bandeja y el trabajador de embeddings, que ya reclaman con `SKIP LOCKED`. Límite: si una instancia muere a mitad de pasada, ese trabajo no corre en ninguna hasta que venza el arrendamiento (`jobseeker.scheduling.lease`, 30 min). La prueba usa dos planificadores sobre la misma base real y no dos contextos de Spring (TD-017). |
 
 ## 7. Deuda aceptada
 
@@ -578,6 +546,7 @@ Corte: 9-dic-2026.
 | 1.48 | 2026-12-09 | Revisión técnica y de seguridad completa (`docs/04-security/security-audit-2026-12.md`, `docs/05-engineering/senior-code-review-2026-12.md`): entran TD-066 a TD-082 (17 deudas: 1 de severidad S2, 8 de S3 y 8 de S4). Quedan 34 abiertas o planificadas, 71 resueltas y 7 aceptadas. |
 | 1.49 | 2026-12-09 | Se pagan TD-067 (puerto de gestión), TD-079 (contenedor y `HEALTHCHECK`) y TD-071 (SBOM, política de reporte, responsables y vigilancia de htmx) como TD-R72 a TD-R74. Entran TD-083 (firma y atestación, a la espera de un registro de imágenes) y TD-084 (reporte privado apagado). Se corrige la ficha original de TD-071: la huella de htmx ya estaba fijada por `VendoredAssetsTest`. Quedan 33 abiertas o planificadas. |
 | 1.50 | 2026-12-09 | Se pagan TD-069 (limpieza de registros), TD-068 (respaldo local del límite de tasa), TD-074 (mamparos y cortacircuitos), TD-073 (caché del actor y dimensionamiento) y TD-070 (PMD, SpotBugs, Trivy y PIT en el CI) como TD-R75 a TD-R79. Entran TD-085 (mamparo de almacenamiento y correo) y TD-086 (línea base de mutación). |
+| 1.51 | 2026-12-09 | Se pagan TD-085 (mamparo del almacenamiento y del correo), TD-086 (línea base de mutación de `auth`, `matching`, `ats` y `job`) y TD-072 (arrendamiento de trabajos programados) como TD-R80 a TD-R82. TD-066 avanza: la migración de RLS y permisos y sus pruebas están hechas; siguen abiertos la API de datos de Supabase y la comprobación en el proyecto real. |
 
 ## 9. Plantilla de ficha
 
