@@ -384,14 +384,14 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 | 3 | ✅ Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor (08-dic-2026, ver abajo) |
 | 4 | ✅ `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6; 08-dic-2026, ver abajo) |
 | 5 | ✅ La sugerencia del vínculo (`matching` implementa el puerto; 08-dic-2026, ver abajo) |
-| 6 | Carga de archivo para preguntas y follow-ups (ADR-0021), que hoy ninguno de los dos admite |
+| 6 | ✅ Carga de archivo para preguntas y follow-ups (ADR-0021; 09-dic-2026, ver abajo) |
 
 **Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
 
 - **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto. (Llegaron con el sub-paso 2.)
 - **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común. **Resuelto en el sub-paso 4:** lo común era el normalizador de **respuestas** (`AnswerValues` en `ats`); la validación de las preguntas sigue siendo de cada módulo.
 - **`mapping_source` es nulo sin vínculo.** `data-model.md` lo pedía `NOT NULL DEFAULT 'MANUAL'`, pero un origen sin vínculo no significa nada; `ck_aq_link` exige que vayan juntos.
-- **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` no está en el `CHECK` hasta el sub-paso 6.
+- **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` entró en el `CHECK` con el sub-paso 6.
 - **El tipo de una vinculada se puede omitir.** Lo pone el campo; uno distinto es `400 TYPE_NOT_FOR_FIELD`. También son `400` la misma pregunta dos veces y dos preguntas por el mismo dato del perfil (`DUPLICATE`).
 - **La bandera.** Con ella apagada para la cuenta, `PUT` es `404` y la pantalla muestra las preguntas sin poder cambiarlas. `GET` dice si se pueden cambiar (`configurable`).
 - **Pantalla.** La sección está en `/app/jobs/{id}/manage`, con dos formularios: «Pregunta propia» (una opción por línea) y «Pregunta que se prellena desde el perfil». Cada pregunta tiene «Subir» y «Quitar». Las rutas son `POST /app/jobs/{id}/questions`, `PUT …/{posición}/up` y `DELETE …/{posición}`. El armado de la pantalla pasó a `ManagePage`, que comparten el controlador de gestión y el de preguntas, para que cada cambio repinte la pantalla entera con la versión nueva.
@@ -432,6 +432,17 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 - **Límites propios** en `jobseeker.matching.question-link`: 3 s por llamada al modelo (un reclutador esperando, no la búsqueda), hasta 3 sugerencias, umbral 0,45, 2 llamadas a la vez y 30 s de espera tras una caída. El umbral y las descripciones son provisionales: **TD-064**.
 - **La API** responde `available: false` sin el modelo y una lista vacía si nada pasa el umbral. Un campo que `job` no conoce se ignora. Pide la bandera `application-questions` como el resto de la configuración y valida el texto con las mismas reglas que una pregunta.
 - **Pantalla.** Cada pregunta sin vínculo de una vacante que se puede editar tiene «Sugerir vínculo» (`POST /app/jobs/{id}/questions/{posición}/link-suggestions`, no cambia la vacante). La pantalla se repinta con las sugerencias debajo de esa pregunta; cada una tiene «Vincular a …» y, si el campo lo necesita, una caja para la habilidad, el idioma o el país. Aceptar (`PUT …/{posición}/link`) reemplaza el conjunto con la versión vista: la pregunta conserva su texto, si es obligatoria y su origen, toma el tipo del campo y queda `AI_SUGGESTED_ACCEPTED`. Una pregunta ya vinculada es `409`.
+
+**Sub-paso 6, construido (09-dic-2026).** Desvíos y precisiones respecto a lo de arriba:
+
+- **Dos fases, no un campo con el archivo dentro.** El archivo se sube primero (`ats`, `POST /api/v1/ats/answer-files`) y la respuesta lleva su identificador. Así el envío sigue siendo JSON y una transacción corta, el antivirus no corre dentro de ella (ADR-0021 §2) y reintentar un envío no vuelve a subir nada. Diseño y tabla: `tdd/ats-tracker-modules.md` §10.6 y `data-model.md` §4.17.1.
+- **El propósito es `ANSWER`**, el que ya traía ADR-0021 (no `APPLICATION_ATTACHMENT`, como se escribió antes de leerlo). Mismos límites: PDF, DOCX sin macros, PNG o JPEG hasta 5 MB.
+- **`job` solo conoce el tipo.** Una pregunta `FILE_UPLOAD` no tiene opciones, no se vincula a un campo del perfil, no se prellena ni se sugiere vínculo. Las tres tablas (`application_questions`, `standard_questions`, `saved_questions`) aceptan el tipo; la bolsa estándar no incluye ninguna de archivo, pero un operador puede añadirla.
+- **Quién usa qué.** Solo el dueño usa su archivo y una sola vez; un identificador ajeno, ya usado o inventado es `INVALID_VALUE` en esa posición. Se comprueba al validar y se impone con la sentencia condicional al vincular.
+- **Higiene.** Un archivo sin usar caduca a las 24 h (tarea cada 6 h, `jobseeker.ats.files.*`); la misma tarea borra objetos del almacén sin fila y se detiene sin borrar si encuentra más de lo esperado. Tope de 20 sin usar por cuenta (`LIMIT_REACHED`, `422 FILE_REJECTED`).
+- **Anonimización (BR-DATA-05).** Al anonimizar (`profile.anonymized`) se marcan todos los archivos de la cuenta, se pide borrar los objetos por la bandeja y el reclutador ve «archivo eliminado por el titular»; la respuesta conserva el identificador.
+- **Pantallas.** Aplicar, aceptar una invitación y responder un follow-up llevan el campo de archivo (`hx-encoding="multipart/form-data"`); el recruiter puede pedir un archivo en un follow-up (tipo «Archivo»). Ambos detalles enlazan la descarga (`/app/applications/{id}/answer-files/{file}/download`). Sin revisar en un navegador real (la revisión visual queda para el final).
+- **Pendiente.** Un archivo de respuesta no se escanea otra vez al descargar; la firma de 5 minutos y `no-store` son lo único que lo protege, como el CV.
 
 ## 11. Decisiones abiertas
 

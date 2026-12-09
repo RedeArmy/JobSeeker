@@ -734,7 +734,7 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 | position | int | NOT NULL DEFAULT 0 | Orden de despliegue del formulario de postulación |
 | created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación |
 
-> **Construida el 08-dic-2026 (TDD de `job` §10.9, sub-paso 1)** con `question_type`, `profile_field` y `field_parameter` como nombres de columna, y `mapping_source` nulo si no hay vínculo (`ck_aq_link` exige que vayan juntos). `FILE_UPLOAD` entra en el `CHECK` con el sub-paso 6.
+> **Construida el 08-dic-2026 (TDD de `job` §10.9, sub-paso 1)** con `question_type`, `profile_field` y `field_parameter` como nombres de columna, y `mapping_source` nulo si no hay vínculo (`ck_aq_link` exige que vayan juntos). `FILE_UPLOAD` entró en el `CHECK` con el sub-paso 6 (09-dic-2026).
 
 > **Diseño del 08-dic-2026 (TDD de `job` §10.9), con las bolsas.** Se añaden `origin_kind` (`STANDARD`, `SAVED` o nulo) y `origin_id` (sin clave foránea: la bolsa se puede retirar y la copia sigue, BR-APPQ-11). Hay un `CHECK` por tipo: las preguntas de opción sin vínculo llevan de 2 a 10 opciones, y una vinculada no lleva opciones, porque las toma del catálogo del campo (BR-APPQ-14). También se añade `uq_aq_position (job_posting_id, position)`; el conjunto se reemplaza entero con la versión de la vacante.
 
@@ -768,7 +768,7 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 | application_id | uuid | FK → applications.id | Postulación a la que pertenece; vive junto a `Application`, no junto a `ApplicationQuestion` (distinto bounded context) |
 | position | integer | NOT NULL, ≥ 0 | Posición de la pregunta en el formulario. Identifica la respuesta: `job` regenera los identificadores de las preguntas al reemplazar el conjunto, así que no se guarda una referencia a la pregunta (construido el 08-dic-2026, `tdd/ats-tracker-modules.md` §10.6) |
 | question_type / question_prompt / question_required / question_options / profile_field / field_parameter | — | NOT NULL salvo opciones, campo y parámetro | La pregunta tal como se le hizo al candidato (BR-APPQ-13); las opciones son las propias o las del catálogo del campo vinculado |
-| answer_value | jsonb | NULL | Valor de la respuesta, cuya forma depende de `question_type` (texto, booleano, número, arreglo de textos, o `{"objectKey": "...", "fileName": "..."}` para `FILE_UPLOAD`: la clave del almacén de ADR-0021, nunca una URL); nulo para una opcional sin responder y tras anonimizar (BR-DATA-05) |
+| answer_value | jsonb | NULL | Valor de la respuesta, cuya forma depende de `question_type` (texto, booleano, número, arreglo de textos, o, para `FILE_UPLOAD`, el identificador de la fila de `answer_files` (§4.17.1): ni la clave del almacén ni una URL; el archivo se guarda aparte); nulo para una opcional sin responder y tras anonimizar (BR-DATA-05) |
 | source | varchar | NOT NULL, CHECK IN ('CANDIDATE_PROVIDED','AUTO_FILLED_FROM_PROFILE') | Origen de la respuesta (BR-APPQ-05/07) |
 | confirmed_by_candidate | boolean | NOT NULL DEFAULT false | El candidato vio y confirmó esta respuesta antes de enviar la postulación (BR-APPQ-06). Es `true` en toda fila guardada: una respuesta igual a la prellenada exige «Confirmo» y lo escrito se confirma al enviarlo |
 | answered_at | timestamptz | NOT NULL | Momento del envío |
@@ -792,11 +792,31 @@ Restricción de unicidad `(application_id, position)` — una respuesta por preg
 | application_follow_up_items.answer_value | jsonb | NULL | Respuesta del candidato; `NULL` mientras no responda |
 | application_follow_up_items.answered_at | timestamptz | NULL | Momento de la respuesta |
 
-**Construida el 4-dic-2026** (`tdd/ats-tracker-modules.md` §10.5): `type` admite los tipos de BR-APPQ-01 salvo `FILE_UPLOAD`, que llega con el almacén de adjuntos; `options` y `answer_value` son arreglos JSON de textos (`ck_fui_options`, `ck_fui_answer`); `uq_fui_position` fija el orden; `ck_fur_responded` exige `responded_at` si y solo si está respondida. **Anonimización (BR-DATA-05):** `answer_value` a nulo; preguntas, estado y fechas se conservan.
+**Construida el 4-dic-2026** (`tdd/ats-tracker-modules.md` §10.5): `type` admite los tipos de BR-APPQ-01 (`FILE_UPLOAD` desde el sub-paso 6 de `tdd/job-module.md` §10.9: su respuesta es el identificador de un archivo de `answer_files`); `options` y `answer_value` son arreglos JSON de textos (`ck_fui_options`, `ck_fui_answer`); `uq_fui_position` fija el orden; `ck_fur_responded` exige `responded_at` si y solo si está respondida. **Anonimización (BR-DATA-05):** `answer_value` a nulo; preguntas, estado y fechas se conservan.
 
 `application_follow_up_items` fusiona pregunta y respuesta en una sola fila (a diferencia de `application_questions`/`application_answers`, separadas) porque cada ítem es de un solo uso, para una sola postulación — no se reutiliza contra otros candidatos.
 
 > **`refresh_tokens` ya no vive en este esquema.** La emisión, rotación y revocación de tokens es responsabilidad exclusiva de Clavaris (repositorio separado, proyecto `Clavaris`) — JobSeeker nunca emite ni almacena sus propios tokens. Lo que antes era ADR-0009 (JWT HS256 propio de JobSeeker) quedó retirado de este repositorio; el diseño equivalente (RS256, rotación de un solo uso, `refresh_tokens` con detección de reutilización) ahora vive como ADR-0002 de Clavaris.
+
+### 4.17.1 `answer_files` (contexto `ats`)
+
+Los archivos con que el candidato responde una pregunta de archivo (BR-APPQ-01). Se suben **antes** de enviar el formulario o de responder un follow-up y se vinculan a una postulación al usarse.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| id | uuid | PK | Es el valor de la respuesta |
+| owner_account_id | uuid | NOT NULL, FK → accounts | Quien lo subió; solo él puede usarlo |
+| object_key | text | NOT NULL, UNIQUE | Clave aleatoria `answer/{uuid}` del almacén (ADR-0021); nunca sale por la API |
+| display_name | text | NOT NULL | Nombre saneado; dato personal: pasa a `archivo` al anonimizar |
+| file_type | text | NOT NULL, CHECK IN (PDF, DOCX, PNG, JPEG) | Detectado por contenido |
+| size_bytes | bigint | NOT NULL, CHECK > 0 | |
+| sha256 | text | NOT NULL, CHECK `^[0-9a-f]{64}$` | |
+| uploaded_at | timestamptz | NOT NULL | |
+| application_id | uuid | NULL, FK → applications | Nula mientras nadie lo use; una sola, nunca dos |
+| attached_at | timestamptz | NULL | `ck_af_attached`: va con `application_id` |
+| erased_at | timestamptz | NULL | BR-DATA-05: el objeto se pidió borrar; la fila se conserva |
+
+**Vincular es una sentencia condicional** (`application_id is null and owner = :dueño and erased_at is null`): un archivo se usa una vez y solo su dueño lo usa, aunque dos envíos compitan. **Sin usar** se borra solo pasadas 24 h (`orphanAnswerFilesJob`, que además reconcilia objetos sin fila, con un tope por corrida para no vaciar el almacén ante una anomalía). Hay un tope de 20 sin usar por cuenta. **Anonimización:** `eraseOf` marca todo lo de la cuenta y pide borrar los objetos por la bandeja (`FileDeletionRequested`); las filas de `application_answers` y de follow-ups conservan el identificador.
 
 ### 4.18 `outbox_events`, `processed_events`, `idempotency_keys` y `audit_log` (módulo `app`)
 
@@ -897,7 +917,7 @@ Tamaños: tabla ≈ 110 MB en total (los vectores van a TOAST) y índice HNSW de
 - ¿`archivalDelayDays` (BR-JOB-06) se lee de `application.yml`/variables de entorno (constante de sistema, sin tabla propia) o se modela como tabla de configuración editable en runtime? Determina si `job_postings` es la única tabla nueva de este cambio o si se requiere una tabla `system_configuration` de propósito general.
 - ¿El batch de archivado (`ArchiveExpiredClosedJobPostingsUseCase`) corre como `@Scheduled` dentro del propio proceso Spring Boot, o requiere un mecanismo de cron/job runner externo? Afecta si se necesita una tabla de auditoría de ejecuciones del batch (`job_archival_runs`) para observabilidad (NFR-OBS-01).
 - ¿El batch de transiciones programadas (`ExecuteScheduledJobPostingTransitionsUseCase`) se unifica con el batch de archivado en un mismo proceso periódico, dado que ambos recorren `job_postings`/entidades hijas por tiempo vencido, o se mantienen como dos casos de uso independientes en `application/usecase/` de `job-module`?
-- **[Resuelta 08-dic-2026: el almacén de ADR-0021, con el propósito `APPLICATION_ATTACHMENT`; `answer_value` guarda la clave del objeto, TDD de `job` §10.9]** ¿Dónde se almacenan físicamente los archivos de `answer_value` para preguntas `FILE_UPLOAD`?
+- **[Resuelta 09-dic-2026: el almacén de ADR-0021, con el propósito `ANSWER`; `answer_value` guarda el identificador de la fila de `answer_files` y esa fila la clave del objeto, TDD de `job` §10.9]** ¿Dónde se almacenan físicamente los archivos de `answer_value` para preguntas `FILE_UPLOAD`?
 - **[Resuelta 08-dic-2026: con un `CHECK` por tipo, como `application_follow_up_items`, §4.15]** ¿`application_questions.options` (jsonb) se valida con una constraint `CHECK` o solo en la capa de aplicación?
 - **[Resuelta 23-nov-2026: la fila se conserva y deja de ser descubrible; `tdd/cv-module.md` §5]** ¿Qué ocurre con `candidate_profiles`/`recruiter_profiles` si la cuenta deshabilita esa capacidad — se conservan (`is_candidate_enabled`/`is_recruiter_enabled` en `false` pero la fila permanece, permitiendo reactivar sin perder datos) o requieren su propio soft-delete, análogo a `job_postings.deleted_at` (BR-JOB-09)? `professional_profiles` en cualquier caso permanece mientras exista al menos una capacidad habilitada (CHECK de `accounts`).
 - **[Resuelta 23-nov-2026: el disparo es el evento, condicionado a la capacidad de candidato; §4.2]** ¿`professional_profiles.updated_at` dispara `ProfileUpdatedEvent` incluso cuando la cuenta **no** tiene `is_candidate_enabled` (p. ej. solo tiene capacidad de reclutador)? La emisión debería quedar condicionada a esa capacidad para no generar recálculos de score inexistentes (ver fila del evento en `domain-model.md` §6).
