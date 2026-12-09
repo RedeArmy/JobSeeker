@@ -382,14 +382,14 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 | 1 | ✅ Preguntas de la vacante: migración, dominio, `manageapplicationquestions`, `getapplicationquestions`, API, sección de la pantalla y bandera (08-dic-2026, ver abajo) |
 | 2 | ✅ Bolsa estándar: migración con la semilla, `liststandardquestions`, `managestandardquestions` y la pantalla del operador (08-dic-2026, ver abajo) |
 | 3 | ✅ Preguntas guardadas: `saved_questions`, sus casos de uso, `company.member_joined` en `auth` y el consumidor (08-dic-2026, ver abajo) |
-| 4 | `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6) |
+| 4 | ✅ `prefillapplicationform`, el formulario y el envío con respuestas (`tdd/ats-tracker-modules.md` §10.6; 08-dic-2026, ver abajo) |
 | 5 | La sugerencia del vínculo (`matching` implementa el puerto) |
 | 6 | Carga de archivo para preguntas y follow-ups (ADR-0021), que hoy ninguno de los dos admite |
 
 **Sub-paso 1, construido (08-dic-2026).** Desvíos respecto a lo de arriba:
 
 - **Sin origen todavía.** `origin_kind` y `origin_id` llegan con las bolsas (sub-pasos 2 y 3), con su migración. Guardarlos antes obligaría a aceptar del cliente un origen que nadie comprueba, o a perderlo al reenviar el conjunto. (Llegaron con el sub-paso 2.)
-- **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común.
+- **El validador no se comparte aún con `ats`.** `ApplicationQuestions` usa los mismos límites que los follow-ups, pero es propio de `job`. Se unifica en el sub-paso 4, cuando `ats` necesite el mismo normalizador para las respuestas: entonces se sabe qué parte es realmente común. **Resuelto en el sub-paso 4:** lo común era el normalizador de **respuestas** (`AnswerValues` en `ats`); la validación de las preguntas sigue siendo de cada módulo.
 - **`mapping_source` es nulo sin vínculo.** `data-model.md` lo pedía `NOT NULL DEFAULT 'MANUAL'`, pero un origen sin vínculo no significa nada; `ck_aq_link` exige que vayan juntos.
 - **La base repite la forma.** Hay un `CHECK` por tipo y vínculo. La primera prueba contra Postgres encontró que un `CHECK` que da nulo deja pasar la fila: cada rama da ahora verdadero o falso. `FILE_UPLOAD` no está en el `CHECK` hasta el sub-paso 6.
 - **El tipo de una vinculada se puede omitir.** Lo pone el campo; uno distinto es `400 TYPE_NOT_FOR_FIELD`. También son `400` la misma pregunta dos veces y dos preguntas por el mismo dato del perfil (`DUPLICATE`).
@@ -416,6 +416,13 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 - **Exportación de datos.** La sección `savedQuestions` lleva lo que guardó la cuenta, personal o de empresa, sin el identificador de la empresa.
 - **API.** `PUT`/`DELETE` llevan la versión vista (`DELETE …/{id}?version=`); las de otra bolsa son `404`.
 - **Pantalla.** En `/app/jobs/{id}/manage`, cada pregunta tiene «Guardar en la bolsa» (`POST /app/jobs/{id}/questions/{posición}/saved`, no cambia la vacante). «Añadir de una bolsa» ofrece primero las guardadas y después la estándar, en un solo selector (`choice` con `saved:` o `standard:`). Una lista plegable muestra las guardadas con «Quitar de la bolsa» (`DELETE /app/jobs/{id}/saved-questions/{id}`). Corregir una guardada solo se puede por la API.
+
+**Sub-paso 4, construido (08-dic-2026).** La parte de `job`:
+
+- **Prellenado.** `AnswerPrefiller` sigue la tabla de arriba. `CandidateFacts` ganó las habilidades declaradas, con la clave de `SkillNames`. Una habilidad no declarada **no** se prellena con «no», porque no declararla no dice que no se tenga: se pregunta. La autorización de trabajo sí da «no», como la regla de elegibilidad. Los años salen con un decimal.
+- **Opciones de una vinculada.** `ProfileField.catalog()` da los mismos códigos que guarda el perfil. Los países son los ISO 3166 de la JVM.
+- **La huella** (`FormFingerprint`) es un SHA-256 del tipo, el texto, si es obligatoria, las opciones, el campo y su parámetro de cada pregunta, en orden. No incluye el origen ni los identificadores: guardar el mismo conjunto otra vez no invalida un formulario abierto.
+- **`prefillapplicationform`** responde `404` si la vacante no es visible para candidatos o una regla se la oculta a este candidato. La bandera se mira en el dueño. El resto (envío, pantallas, anonimización) está en `tdd/ats-tracker-modules.md` §10.6.
 
 ## 11. Decisiones abiertas
 

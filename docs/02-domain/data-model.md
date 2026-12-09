@@ -766,16 +766,16 @@ Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PEN
 |---|---|---|---|
 | id | uuid | PK | Identificador de la respuesta |
 | application_id | uuid | FK → applications.id | Postulación a la que pertenece; vive junto a `Application`, no junto a `ApplicationQuestion` (distinto bounded context) |
-| application_question_id | uuid | NOT NULL, **sin FK** | Pregunta respondida. Referencia entre contextos solo por id (ADR-0027); la pregunta puede cambiar o borrarse después y la respuesta conserva su copia (BR-APPQ-13) |
-| question_prompt / question_type / question_options / profile_field_mapping / position | — | NOT NULL salvo opciones y vínculo | La pregunta tal como se le hizo al candidato (BR-APPQ-13; diseño del 08-dic-2026, `tdd/ats-tracker-modules.md` §10.6) |
+| position | integer | NOT NULL, ≥ 0 | Posición de la pregunta en el formulario. Identifica la respuesta: `job` regenera los identificadores de las preguntas al reemplazar el conjunto, así que no se guarda una referencia a la pregunta (construido el 08-dic-2026, `tdd/ats-tracker-modules.md` §10.6) |
+| question_type / question_prompt / question_required / question_options / profile_field / field_parameter | — | NOT NULL salvo opciones, campo y parámetro | La pregunta tal como se le hizo al candidato (BR-APPQ-13); las opciones son las propias o las del catálogo del campo vinculado |
 | answer_value | jsonb | NULL | Valor de la respuesta, cuya forma depende de `question_type` (texto, booleano, número, arreglo de textos, o `{"objectKey": "...", "fileName": "..."}` para `FILE_UPLOAD`: la clave del almacén de ADR-0021, nunca una URL); nulo para una opcional sin responder y tras anonimizar (BR-DATA-05) |
 | source | varchar | NOT NULL, CHECK IN ('CANDIDATE_PROVIDED','AUTO_FILLED_FROM_PROFILE') | Origen de la respuesta (BR-APPQ-05/07) |
-| confirmed_by_candidate | boolean | NOT NULL DEFAULT false | El candidato vio y confirmó esta respuesta antes de enviar la postulación (BR-APPQ-06); obligatorio `true` para cualquier respuesta, sea cual sea su `source`, antes de que la `Application` pueda enviarse |
-| answered_at | timestamptz | NOT NULL DEFAULT now() | Momento de la confirmación |
+| confirmed_by_candidate | boolean | NOT NULL DEFAULT false | El candidato vio y confirmó esta respuesta antes de enviar la postulación (BR-APPQ-06). Es `true` en toda fila guardada: una respuesta igual a la prellenada exige «Confirmo» y lo escrito se confirma al enviarlo |
+| answered_at | timestamptz | NOT NULL | Momento del envío |
 
 `source` lo decide el servidor comparando con el prellenado, nunca el cliente (`tdd/ats-tracker-modules.md` §10.6).
 
-Restricción de unicidad `(application_id, application_question_id)` — una respuesta por pregunta y postulación.
+Restricción de unicidad `(application_id, position)` — una respuesta por pregunta y postulación. Se guarda una fila por pregunta, también las opcionales sin responder.
 
 ### 4.17 `application_follow_up_requests` y `application_follow_up_items` (contexto `ats`)
 
@@ -841,7 +841,7 @@ Medición de producto (REQ-P-07, `tdd/product-measurement.md`). Sin claves forá
 | `job_postings (status)` | Filtra el listado/búsqueda general de candidatos a solo `PUBLISHED`/`CLOSED` (BR-JOB-11) en cada consulta |
 | `job_posting_scheduled_transitions (state, scheduled_at)` parcial (`WHERE state = 'PENDING'`) | El batch de ejecución de transiciones programadas (BR-JOB-16) recorre solo las pendientes vencidas (`scheduled_at <= now()`) sin escanear toda la tabla |
 | `application_questions (job_posting_id, position)` | Recupera el formulario de postulación completo en el orden de despliegue configurado por el reclutador |
-| `application_answers (application_id)` | Recupera todas las respuestas de una postulación para mostrarlas en el pipeline (BR-APPQ-09) |
+| `application_answers (application_id, position)` (único `uq_aa_position`) | Recupera todas las respuestas de una postulación para mostrarlas en el pipeline (BR-APPQ-09) |
 | `application_follow_up_requests (application_id, status)` | Filtra solicitudes `PENDING` de una postulación, tanto en el tracker del candidato como en el pipeline del reclutador |
 | `experiences (professional_profile_id)`, `education_entries (professional_profile_id)`, `certifications (professional_profile_id)`, `projects (professional_profile_id)` | Cargar el `ProfessionalProfile` completo (perfil de candidato o de reclutador, ADR-0008) en una sola consulta por tabla |
 | `accounts (deletion_status, scheduled_anonymization_at)` parcial (`WHERE deletion_status = 'PENDING_DELETION'`) | El batch `AnonymizeExpiredAccountDeletionsUseCase` (ADR-0013) recorre solo cuentas pendientes vencidas, mismo patrón que el índice de archivado de `job_postings` |

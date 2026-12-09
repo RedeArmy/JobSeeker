@@ -277,6 +277,7 @@ public class PipelineScreenController {
             .map(code -> Map.entry(code, PipelineLabels.stage(code)))
             .toList());
     model.addAttribute("reasons", PipelineLabels.REASONS);
+    model.addAttribute("answers", AnswerLabels.shown(d.answers()));
   }
 
   // BR-MATCH-02: cada dimensión con su explicación; sin desglose (puntaje pendiente), ninguna.

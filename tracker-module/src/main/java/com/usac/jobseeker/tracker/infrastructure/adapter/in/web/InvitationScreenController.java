@@ -9,6 +9,7 @@ import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingExce
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.rules.IdentifierRules;
 import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsQuery;
@@ -95,13 +96,17 @@ public class InvitationScreenController {
 
   @PostMapping(PATH + "/{id}/acceptance")
   String accept(Principal principal, @PathVariable("id") String id) {
-    var application =
-        respond.execute(
-            new RespondInvitationCommand(
-                AccountId.fromSubject(principal.getName()),
-                IdentifierRules.uuidOrNotFound(id),
-                true));
-    return "redirect:/app/applications/" + application.orElseThrow();
+    UUID invitation = IdentifierRules.uuidOrNotFound(id);
+    try {
+      var application =
+          respond.execute(
+              new RespondInvitationCommand(
+                  AccountId.fromSubject(principal.getName()), invitation, true));
+      return "redirect:/app/applications/" + application.orElseThrow();
+    } catch (StaleStateException _) {
+      // BR-APPQ-02: la vacante tiene preguntas; se responden antes de aceptar.
+      return "redirect:/app/invitations/" + invitation + "/acceptance-form";
+    }
   }
 
   @PostMapping(PATH + "/{id}/rejection")

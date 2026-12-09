@@ -133,7 +133,9 @@ class FollowUpAnswerScreenControllerTest {
 
   @Test
   void applyingWhileNotEligibleListsTheRulesWithTheirLinks() {
-    var apply = new ApplyScreenController(command -> null);
+    var apply =
+        new ApplyScreenController(
+            command -> null, query -> null, candidate -> List.of(), command -> null);
     var model = new ExtendedModelMap();
     var denied =
         new ApplicationNotEligibleException(

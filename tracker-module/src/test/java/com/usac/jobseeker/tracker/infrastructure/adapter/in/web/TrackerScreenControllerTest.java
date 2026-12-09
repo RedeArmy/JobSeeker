@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.CandidateApplication;
+import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.MyApplicationAnswer;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationCommand;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
@@ -53,7 +54,18 @@ class TrackerScreenControllerTest {
             withdrawn.add(command);
             return new CandidateApplication(
                 id, UUID.randomUUID(), "WITHDRAWN", "NEW", 3, AT, AT, List.of());
-          });
+          },
+          (candidate, application) ->
+              List.of(
+                  new MyApplicationAnswer(
+                      0,
+                      "SINGLE_CHOICE",
+                      "¿Modalidad?",
+                      "DESIRED_MODALITY",
+                      List.of("REMOTE"),
+                      "AUTO_FILLED_FROM_PROFILE"),
+                  new MyApplicationAnswer(
+                      1, "TEXT", "Portafolio", null, List.of(), "CANDIDATE_PROVIDED")));
 
   @Test
   void theListShowsTheColumnInSpanishAndMarksAPostingThatIsNoLongerPublished() {
@@ -89,6 +101,13 @@ class TrackerScreenControllerTest {
         .containsExactly(
             org.assertj.core.groups.Tuple.tuple("Recibida", "Tú"),
             org.assertj.core.groups.Tuple.tuple("Entrevista", "El reclutador"));
+    // BR-APPQ-09: sus respuestas al postular, con su origen y los catálogos en español.
+    @SuppressWarnings("unchecked")
+    var answers = (List<TrackerScreenController.Answered>) model.get("answers");
+    assertThat(answers)
+        .containsExactly(
+            new TrackerScreenController.Answered("¿Modalidad?", "Remoto", "Tomada de tu perfil"),
+            new TrackerScreenController.Answered("Portafolio", "Sin respuesta", "Escrita por ti"));
   }
 
   @Test

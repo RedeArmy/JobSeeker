@@ -1,5 +1,6 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.ListMyApplicationAnswersUseCase;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationUseCase;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -44,14 +45,17 @@ public class TrackerScreenController {
   private final ListMyApplicationsUseCase list;
   private final GetMyApplicationUseCase get;
   private final WithdrawApplicationUseCase withdrawal;
+  private final ListMyApplicationAnswersUseCase answers;
 
   public TrackerScreenController(
       ListMyApplicationsUseCase list,
       GetMyApplicationUseCase get,
-      WithdrawApplicationUseCase withdrawal) {
+      WithdrawApplicationUseCase withdrawal,
+      ListMyApplicationAnswersUseCase answers) {
     this.list = list;
     this.get = get;
     this.withdrawal = withdrawal;
+    this.answers = answers;
   }
 
   @GetMapping(BASE)
@@ -121,7 +125,29 @@ public class TrackerScreenController {
                         "CANDIDATE".equals(c.by()) ? "Tú" : "El reclutador",
                         ApplicationLabels.day(c.changedAt())))
             .toList());
+    // BR-APPQ-09: lo que respondió al postular, con su origen, igual que lo ve el reclutador.
+    model.addAttribute(
+        "answers",
+        answers.execute(candidate, application).stream()
+            .map(
+                a ->
+                    new Answered(
+                        a.prompt(),
+                        a.value().isEmpty()
+                            ? "Sin respuesta"
+                            : String.join(
+                                ", ",
+                                a.value().stream()
+                                    .map(v -> ApplicationFormLines.label(a.field(), v))
+                                    .toList()),
+                        "AUTO_FILLED_FROM_PROFILE".equals(a.source())
+                            ? "Tomada de tu perfil"
+                            : "Escrita por ti"))
+            .toList());
   }
+
+  /** Una respuesta del formulario de postulación ya lista para mostrar. */
+  record Answered(String prompt, String answer, String origin) {}
 
   // `sub` ya fue validado como UUID por el decodificador de la cadena.
   private static AccountId caller(Principal principal) {

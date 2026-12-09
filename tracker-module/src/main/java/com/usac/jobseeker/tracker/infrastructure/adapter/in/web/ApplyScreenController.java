@@ -1,17 +1,25 @@
 package com.usac.jobseeker.tracker.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
+import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
+import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.IdempotencyKeyReusedException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
+import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormQuery;
+import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormUseCase;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +27,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,6 +48,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class ApplyScreenController {
 
   private static final String DONE_FRAGMENT = "tracker/apply :: done";
+  private static final String FORM_FRAGMENT = "tracker/apply :: form";
+  private static final String ANSWERS = "answers";
   private static final String ERRORS_FRAGMENT = "tracker/apply :: errors";
   private static final String ERRORS = "errors";
   private static final String LINKS = "links";
@@ -53,9 +65,36 @@ public class ApplyScreenController {
           "CV", new Link("Un CV subido", "/app/candidate-cv"));
 
   private final SubmitApplicationUseCase submit;
+  private final PrefillApplicationFormUseCase prefill;
+  private final Invitations invitations;
 
-  public ApplyScreenController(SubmitApplicationUseCase submit) {
+  /** Aceptar una invitación también es postular (BR-VIS-10 y 12), con el mismo formulario. */
+  record Invitations(ListMyInvitationsUseCase list, RespondInvitationUseCase respond) {}
+
+  public ApplyScreenController(
+      SubmitApplicationUseCase submit,
+      PrefillApplicationFormUseCase prefill,
+      ListMyInvitationsUseCase invitations,
+      RespondInvitationUseCase respond) {
     this.submit = submit;
+    this.prefill = prefill;
+    this.invitations = new Invitations(invitations, respond);
+  }
+
+  /**
+   * El formulario de la vacante (TDD de ats y tracker §10.6), que la pantalla de la vacante carga
+   * en su zona de postular. Sin preguntas es el botón de un clic de siempre.
+   */
+  @GetMapping("/app/jobs/{id}/application-form")
+  String form(
+      Principal principal,
+      @PathVariable("id") String id,
+      @RequestParam(name = "idempotencyKey", required = false) String key,
+      Model model) {
+    UUID job = uuidOrNotFound(id);
+    fillForm(model, caller(principal), job, "/app/jobs/" + job + "/application");
+    model.addAttribute("idempotencyKey", key);
+    return FORM_FRAGMENT;
   }
 
   @PostMapping("/app/jobs/{id}/application")
@@ -63,15 +102,67 @@ public class ApplyScreenController {
       Principal principal,
       @PathVariable("id") String id,
       @RequestParam(name = "idempotencyKey", required = false) String key,
+      @RequestParam MultiValueMap<String, String> params,
       Model model) {
     SubmittedApplication sent =
         submit.execute(
             new SubmitApplicationCommand(
-                new AccountId(UUID.fromString(principal.getName())),
+                caller(principal),
                 uuidOrNotFound(id),
-                key == null || key.isBlank() ? null : key));
+                key == null || key.isBlank() ? null : key,
+                ApplicationFormLines.submitted(params)));
     model.addAttribute("applicationId", sent.applicationId());
     return DONE_FRAGMENT;
+  }
+
+  /**
+   * Aceptar una invitación a una vacante con preguntas: la lista de invitaciones lleva aquí cuando
+   * el envío de un clic no basta (BR-APPQ-02).
+   */
+  @GetMapping("/app/invitations/{id}/acceptance-form")
+  String invitationForm(Principal principal, @PathVariable("id") String id, Model model) {
+    AccountId candidate = caller(principal);
+    UUID invitation = uuidOrNotFound(id);
+    // Una página entera, no un fragmento: si ya no existe se vuelve a la lista con su aviso.
+    try {
+      UUID job =
+          invitations.list().execute(candidate).stream()
+              .filter(i -> i.invitationId().equals(invitation))
+              .findFirst()
+              .orElseThrow(NotFoundException::new)
+              .jobPostingId();
+      fillForm(model, candidate, job, "/app/invitations/" + invitation + "/answers");
+    } catch (NotFoundException _) {
+      return "redirect:/app/invitations?message=gone";
+    }
+    return "tracker/invitation-form";
+  }
+
+  @PostMapping("/app/invitations/{id}/answers")
+  String acceptWithAnswers(
+      Principal principal,
+      @PathVariable("id") String id,
+      @RequestParam MultiValueMap<String, String> params,
+      Model model) {
+    UUID application =
+        invitations
+            .respond()
+            .execute(
+                new RespondInvitationCommand(
+                    caller(principal),
+                    uuidOrNotFound(id),
+                    true,
+                    ApplicationFormLines.submitted(params)))
+            .orElseThrow();
+    model.addAttribute("applicationId", application);
+    return DONE_FRAGMENT;
+  }
+
+  private void fillForm(Model model, AccountId candidate, UUID job, String action) {
+    ApplicationForm form = prefill.execute(new PrefillApplicationFormQuery(candidate, job));
+    model.addAttribute("action", action);
+    model.addAttribute(ApplicationFormLines.FINGERPRINT, form.fingerprint());
+    model.addAttribute("questions", ApplicationFormLines.of(form));
   }
 
   // ---- rechazos: un 422 con su mensaje ----
@@ -131,8 +222,51 @@ public class ApplyScreenController {
     return error(model, "Para postular, tu cuenta necesita la capacidad de candidato.");
   }
 
+  // BR-APPQ-13: las preguntas cambiaron desde que se cargó la página; no se guardó nada.
+  @ExceptionHandler(StaleStateException.class)
+  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+  String formChanged(Model model) {
+    return error(
+        model, "Las preguntas de esta vacante cambiaron. Recarga la página para responderlas.");
+  }
+
+  // BR-APPQ-02 y 06: qué le falta a cada pregunta, por su número en el formulario.
+  @ExceptionHandler(ValidationFailedException.class)
+  @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+  String invalid(ValidationFailedException invalid, Model model) {
+    List<String> messages =
+        invalid.violations().stream()
+            .map(ApplyScreenController::answerMessage)
+            .filter(m -> m != null)
+            .toList();
+    if (messages.isEmpty()) {
+      return reload(model);
+    }
+    model.addAttribute(ERRORS, messages);
+    return ERRORS_FRAGMENT;
+  }
+
+  private static String answerMessage(FieldViolation violation) {
+    if (!violation.field().startsWith(ANSWERS)) {
+      return null;
+    }
+    String field = violation.field();
+    String which =
+        field.length() > ANSWERS.length() + 1
+            ? "Pregunta "
+                + (Integer.parseInt(field.substring(ANSWERS.length() + 1, field.length() - 1)) + 1)
+                + ": "
+            : "";
+    return which
+        + switch (violation.code()) {
+          case "REQUIRED" -> "falta la respuesta.";
+          case "NOT_CONFIRMED" -> "confirma la respuesta tomada de tu perfil, o cámbiala.";
+          default -> "la respuesta no es válida.";
+        };
+  }
+
   // Una clave rota o reutilizada solo sale de una página vieja o manipulada: recargar da otra.
-  @ExceptionHandler({ValidationFailedException.class, IdempotencyKeyReusedException.class})
+  @ExceptionHandler(IdempotencyKeyReusedException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String reload(Model model) {
     return error(model, "No se pudo enviar. Recarga la página e inténtalo de nuevo.");
@@ -141,6 +275,10 @@ public class ApplyScreenController {
   private static String error(Model model, String message) {
     model.addAttribute(ERRORS, List.of(message));
     return ERRORS_FRAGMENT;
+  }
+
+  private static AccountId caller(Principal principal) {
+    return new AccountId(UUID.fromString(principal.getName()));
   }
 
   private static UUID uuidOrNotFound(String raw) {

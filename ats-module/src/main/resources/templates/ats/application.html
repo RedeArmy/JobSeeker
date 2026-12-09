@@ -103,6 +103,17 @@
       </form>
     </section>
 
+    <!-- BR-APPQ-09: lo que respondió al postular y de dónde salió; nunca decide nada (BR-APPQ-08). -->
+    <section th:unless="${answers.isEmpty()}">
+      <h2>Respuestas al postular</h2>
+      <dl>
+        <th:block th:each="a : ${answers}">
+          <dt th:text="${a.prompt()}">¿Por qué?</dt>
+          <dd><span th:text="${a.answer()}">Respuesta</span> · <em th:text="${a.origin()}">Del perfil</em></dd>
+        </th:block>
+      </dl>
+    </section>
+
     <!-- Se carga aparte para que sus errores tengan sus propios textos. -->
     <div th:attr="hx-get=@{/app/pipeline/applications/{id}/follow-ups(id=${app.id()})}"
          hx-trigger="load" hx-swap="outerHTML"></div>

@@ -302,9 +302,9 @@ La autorización sigue siendo por dueño de la vacante, así que un traspaso mue
 - **Datos personales:** la exportación incluye `followUps` (pregunta y respuesta, sin quién la pidió); al anonimizar, el consumidor de `profile.anonymized` vacía `answer_value` y conserva preguntas, estado y fechas (BR-DATA-05).
 - **API:** `POST`/`GET /api/v1/ats/applications/{id}/follow-ups`, `POST /api/v1/ats/follow-ups/{id}/answers` (`204`). **Pantallas:** una sección del detalle de la postulación para cada parte (`/app/pipeline/applications/{id}/follow-ups` en `ats`, `/app/applications/{id}/follow-ups` en `tracker`), cargada con `hx-get` y con su propio controlador para que sus errores no usen los textos del pipeline. El formulario del reclutador ofrece tres preguntas; la API admite diez.
 
-### 10.6 Formulario de postulación y respuestas (diseño, 08-dic-2026, Ola 2)
+### 10.6 Formulario de postulación y respuestas (construido el 08-dic-2026, Ola 2)
 
-**Diseño, no construido.** Es la mitad de BR-APPQ-05 a 09 y 13 que toca a `ats` y `tracker`. Las preguntas, sus bolsas y el prellenado son de `job`, en `tdd/job-module.md` §10.9.
+**Construido el 08-dic-2026** (sub-paso 4 de `tdd/job-module.md` §10.9); los desvíos están al final de esta sección. Es la mitad de BR-APPQ-05 a 09 y 13 que toca a `ats` y `tracker`. Las preguntas, sus bolsas y el prellenado son de `job`, en `tdd/job-module.md` §10.9.
 
 - **El formulario.** `tracker` lo arma con `prefillapplicationform` de `job` (`getapplicationform` no hace falta como caso de uso propio: `tracker` solo pinta), que devuelve las preguntas en orden, el valor prellenado de cada una y la huella del formulario.
   - Cada respuesta prellenada lleva su casilla «Confirmo» (BR-APPQ-06). Editarla la convierte en escrita por el candidato.
@@ -320,6 +320,22 @@ La autorización sigue siendo por dueño de la vacante, así que un traspaso mue
 - **El pipeline** (BR-APPQ-09). `getapplication` añade las respuestas con su origen, y el detalle `/app/pipeline/applications/{id}` las muestra con la etiqueta «Del perfil» o «Escrita por el candidato». El candidato las ve en el detalle de su postulación en `tracker`.
 - **Datos personales.** La exportación incluye `answers` (pregunta y respuesta). Al anonimizar, el consumidor de `profile.anonymized` vacía `answer_value` y conserva la pregunta, el origen y las fechas (BR-DATA-05), igual que los follow-ups.
 - **Carga de archivo.** Llega en el sub-paso 6 de `tdd/job-module.md` §10.9, compartida con los follow-ups. Usa el almacén y el escaneo de ADR-0021 con un propósito nuevo (`APPLICATION_ATTACHMENT`). La respuesta guarda la clave del objeto, nunca una URL. La descarga se firma solo después de que `ats` autorice, como el CV (§10.3).
+
+**Lo construido y sus desvíos (08-dic-2026).**
+
+- **Las respuestas van por posición, no por `questionId`.** `job` regenera los identificadores de las preguntas cada vez que reemplaza el conjunto, así que no identifican una pregunta entre ediciones. La huella ya garantiza que el formulario es el mismo, y la posición basta. `application_answers` no tiene `application_question_id`: es única por `(application_id, position)`.
+- **Se guarda una fila por pregunta**, también las opcionales sin responder (`answer_value` nulo), para que el reclutador vea qué se preguntó.
+- **Confirmar.** Solo una respuesta **igual** a la prellenada necesita «Confirmo» (`400 NOT_CONFIRMED`). Si el candidato la cambia, es suya y no hace falta. `confirmed_by_candidate` es `true` en todas las filas guardadas: lo escrito se confirma al enviarlo.
+- **El normalizador** se extrajo de los follow-ups a `AnswerValues`, en el dominio de `ats`. El tipo de pregunta de `ats` pasó a llamarse `QuestionType` porque ya no es solo de los follow-ups. La validación de las **preguntas** sigue siendo propia de cada módulo: comparten los límites, no el código.
+- **Sin preguntas o sin la bandera.** El formulario mira la bandera `application-questions` en el **dueño** de la vacante. Sin ella, o sin preguntas, se postula con un clic, sin cuerpo. Si la vacante tiene formulario y el envío no trae la huella, es `409 STALE_STATE`.
+- **El formulario oculta lo que el candidato no ve.** `prefillapplicationform` responde `404` si la vacante no es visible para candidatos o una regla se la oculta (BR-ELIG-04).
+- **API.** `GET /api/v1/ats/jobs/{id}/application-form` devuelve el formulario. El envío acepta un cuerpo opcional `{fingerprint, answers: [{position, values, confirmed}]}`. El detalle del reclutador (`GET /api/v1/ats/applications/{id}`) trae `answers`. El detalle del candidato en la API de `tracker` todavía no las trae: solo la pantalla.
+- **Pantallas.**
+  - La vacante (`/app/jobs/{id}`) carga el formulario de `tracker` (`GET /app/jobs/{id}/application-form`) en su zona de postular. Cada respuesta va en `a{posición}` y su «Confirmo» en `c{posición}`. Los errores salen por número de pregunta.
+  - Aceptar una invitación a una vacante con preguntas lleva a `/app/invitations/{id}/acceptance-form`. Ese formulario envía a `POST /app/invitations/{id}/answers`, y `respondinvitation` pasa las respuestas al envío.
+  - El detalle del reclutador muestra «Respuestas al postular» con «Del perfil» o «Escrita por el candidato». El del candidato muestra «Tus respuestas al postular».
+- **Casos de uso nuevos.** `listmyapplicationanswers` (el candidato ve las suyas, solo si la postulación es suya) y `eraseapplicationanswers`. Este último lo llama el mismo consumidor `ats-follow-up-erasure` con `profile.anonymized`; los dos pasos son idempotentes.
+- **Exportación.** La sección `answers` lleva la pregunta, la respuesta, el origen y la fecha.
 
 ## 11. Decisiones abiertas
 
