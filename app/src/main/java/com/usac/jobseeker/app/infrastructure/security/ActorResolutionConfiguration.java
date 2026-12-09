@@ -2,7 +2,9 @@ package com.usac.jobseeker.app.infrastructure.security;
 
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -14,21 +16,34 @@ import org.springframework.context.annotation.Primary;
  * original sigue disponible por su nombre.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(ActorCacheProperties.class)
 class ActorResolutionConfiguration {
 
   /**
-   * Las dos escrituras de `accounts` (aprovisionar y el estado de la identidad) avisan aquí, y el
-   * ámbito de la petición olvida esa cuenta.
+   * Las escrituras de `accounts` avisan aquí (aprovisionar, estado de la identidad, capacidades,
+   * borrado): se olvida esa cuenta en la memoria de la petición y en la de entre peticiones.
    */
   @Bean
-  AccountChangeObserver actorResolutionInvalidation() {
-    return ActorResolutionScope::forget;
+  AccountChangeObserver actorResolutionInvalidation(ActorCache cache) {
+    return accountId -> {
+      ActorResolutionScope.forget(accountId);
+      cache.forget(accountId);
+    };
+  }
+
+  // TD-073: memoria de unos segundos entre peticiones, debajo de la de cada petición. El almacén va
+  // aparte del caso de uso para que el aviso de cambio no cree un ciclo con quien escribe.
+  @Bean
+  ActorCache actorCache(ActorCacheProperties properties) {
+    return new ActorCache(properties, System::nanoTime);
   }
 
   @Bean
   @Primary
   ResolveActorUseCase requestScopedResolveActor(
-      @Qualifier("resolveActorUseCase") ResolveActorUseCase original) {
-    return new RequestScopedActorResolution(original);
+      @Qualifier("resolveActorUseCase") ResolveActorUseCase original,
+      ActorCache cache,
+      MeterRegistry meters) {
+    return new RequestScopedActorResolution(new CachedActorResolution(original, cache, meters));
   }
 }

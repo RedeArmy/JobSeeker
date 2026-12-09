@@ -54,3 +54,35 @@ groups:
         annotations:
           summary: "No se cumple el objetivo de frescura de matching"
           description: "El p95 del tiempo entre una edición y su vector supera los 120 s (ADR-0017, decisión 10) desde hace 15 minutos."
+  # Límite de tasa (ADR-0011, TD-068): si Redis no responde, lo común deja pasar y lo que cuesta
+  # dinero o CPU pasa al límite local de cada instancia; en los dos casos hay que enterarse.
+  - name: rate-limit
+    rules:
+      - alert: RateLimitStoreUnavailable
+        expr: sum(rate(jobseeker_ratelimit_total{job="jobseeker", outcome="unavailable"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El almacén del límite de tasa no responde"
+          description: "Redis no atiende al límite de tasa desde hace más de 2 minutos: lo común se deja pasar y las subidas, la búsqueda, el inicio de sesión y la exportación usan el límite local de cada instancia."
+  # Protección de dependencias (TD-074): el cortacircuitos abierto o el mamparo lleno significan que
+  # el antivirus o Clavaris están lentos o caídos y la aplicación ya está rechazando llamadas.
+  - name: dependency-protection
+    rules:
+      - alert: DependencyCircuitOpen
+        expr: max by (dependency) (jobseeker_dependency_circuit_open{job="jobseeker"}) == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El circuito de una dependencia lleva más de un minuto abierto"
+          description: "Tras varios fallos seguidos, la aplicación rechaza de inmediato las llamadas a esa dependencia (etiqueta dependency): subidas con 503 si es malware_scan, sesiones en su margen sin Clavaris si es identity_refresh."
+      - alert: DependencyBulkheadFull
+        expr: sum by (dependency) (rate(jobseeker_dependency_rejected_total{job="jobseeker", reason="bulkhead_full"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Una dependencia agota su límite de llamadas simultáneas"
+          description: "Durante 5 minutos se rechazaron llamadas por tener el máximo en curso (etiqueta dependency): la dependencia está lenta o el tráfico supera el límite configurado en jobseeker.resilience."

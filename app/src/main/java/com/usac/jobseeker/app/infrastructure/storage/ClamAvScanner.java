@@ -1,5 +1,6 @@
 package com.usac.jobseeker.app.infrastructure.storage;
 
+import com.usac.jobseeker.common.application.resilience.DependencyGuard;
 import com.usac.jobseeker.common.application.storage.MalwareScanPort;
 import com.usac.jobseeker.common.domain.error.UpstreamUnavailableException;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -35,11 +36,27 @@ final class ClamAvScanner implements MalwareScanPort {
   private static final int MAX_REPLY = 1024;
 
   private final MalwareScanProperties properties;
+  private final DependencyGuard guard;
   private final Timer cleanTimer;
   private final Timer infectedTimer;
   private final Timer unavailableTimer;
 
+  /** Sin límite práctico de llamadas: para quien no necesita el mamparo (pruebas de contrato). */
   ClamAvScanner(MalwareScanProperties properties, MeterRegistry meters) {
+    this(
+        properties,
+        meters,
+        new DependencyGuard(
+            DEPENDENCY,
+            new DependencyGuard.Settings(1_000, Integer.MAX_VALUE, java.time.Duration.ofSeconds(1)),
+            System::nanoTime,
+            DependencyGuard.Listener.NONE));
+  }
+
+  // TD-074: el mamparo y el cortacircuitos evitan que un `clamd` lento retenga los hilos de las
+  // peticiones; un rechazo es «no disponible», nunca «limpio» (ADR-0021 §7, fail-closed).
+  ClamAvScanner(MalwareScanProperties properties, MeterRegistry meters, DependencyGuard guard) {
+    this.guard = Objects.requireNonNull(guard, "guard");
     this.properties = Objects.requireNonNull(properties, "properties");
     this.cleanTimer = timer(meters, "clean");
     this.infectedTimer = timer(meters, "infected");
@@ -50,16 +67,26 @@ final class ClamAvScanner implements MalwareScanPort {
   public ScanVerdict scan(byte[] content) {
     long start = System.nanoTime();
     try {
-      ScanVerdict verdict = verdictOf(exchange(content));
+      ScanVerdict verdict = guard.call(() -> verdictOfExchange(content));
       (verdict instanceof ScanVerdict.Clean ? cleanTimer : infectedTimer)
           .record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
       return verdict;
-    } catch (IOException e) {
+    } catch (DependencyGuard.Rejected rejected) {
       unavailableTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
-      throw new UpstreamUnavailableException(DEPENDENCY, e);
+      throw new UpstreamUnavailableException(DEPENDENCY, rejected);
     } catch (UpstreamUnavailableException e) {
       unavailableTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
       throw e;
+    }
+  }
+
+  // Dentro del protector: un fallo de red o de protocolo es un fallo de la dependencia (cuenta para
+  // abrir el circuito) y sale como «no disponible».
+  private ScanVerdict verdictOfExchange(byte[] content) {
+    try {
+      return verdictOf(exchange(content));
+    } catch (IOException e) {
+      throw new UpstreamUnavailableException(DEPENDENCY, e);
     }
   }
 

@@ -1,7 +1,10 @@
 package com.usac.jobseeker.app.infrastructure.security.liveness;
 
 import com.usac.jobseeker.app.infrastructure.security.LazyClavarisClientRegistrationRepository;
+import com.usac.jobseeker.common.application.resilience.DependencyGuard;
 import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -39,9 +42,28 @@ public final class ClavarisRefreshTokenClient implements RefreshTokenClient {
   private final ClientRegistrationRepository clients;
   private final RestClient http;
   private final boolean retryOnceOnTimeout;
+  private final DependencyGuard guard;
 
+  /** Sin límite práctico de llamadas: para quien no necesita el mamparo (pruebas). */
   public ClavarisRefreshTokenClient(
       ClientRegistrationRepository clients, LivenessProperties properties) {
+    this(
+        clients,
+        properties,
+        new DependencyGuard(
+            "identity_refresh",
+            new DependencyGuard.Settings(1_000, Integer.MAX_VALUE, Duration.ofSeconds(1)),
+            System::nanoTime,
+            DependencyGuard.Listener.NONE));
+  }
+
+  // TD-074: con muchas sesiones a la vez, un Clavaris lento retendría un hilo por sesión (el
+  // cerrojo
+  // es por sesión, no global). El mamparo y el cortacircuitos lo convierten en «transitorio»
+  // inmediato y la sesión sigue por su margen sin Clavaris (ADR-0020).
+  public ClavarisRefreshTokenClient(
+      ClientRegistrationRepository clients, LivenessProperties properties, DependencyGuard guard) {
+    this.guard = Objects.requireNonNull(guard, "guard");
     this.clients = clients;
     this.retryOnceOnTimeout = properties.retryOnceWithinGrace();
     JdkClientHttpRequestFactory factory =
@@ -58,7 +80,7 @@ public final class ClavarisRefreshTokenClient implements RefreshTokenClient {
     if (registration == null) {
       return new Result.Transient("registro_no_disponible");
     }
-    Result result = attemptRefresh(registration, refreshToken);
+    Result result = guardedAttempt(registration, refreshToken);
     // Regla 12: el reintento único va dentro del mismo intento y solo con la ventana de
     // reutilización
     // de Clavaris configurada; un token rotado cuya respuesta se perdió se recupera dentro de ella.
@@ -66,7 +88,7 @@ public final class ClavarisRefreshTokenClient implements RefreshTokenClient {
         && result instanceof Result.Transient(var reason)
         && NETWORK_OR_TIMEOUT.equals(reason)) {
       pause();
-      result = attemptRefresh(registration, refreshToken);
+      result = guardedAttempt(registration, refreshToken);
     }
     return result;
   }
@@ -84,17 +106,35 @@ public final class ClavarisRefreshTokenClient implements RefreshTokenClient {
     form.add("token", refreshToken);
     form.add("token_type_hint", REFRESH_TOKEN);
     try {
-      http.post()
-          .uri(endpoint)
-          .headers(h -> h.setBasicAuth(registration.getClientId(), registration.getClientSecret()))
-          .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-          .body(form)
-          .retrieve()
-          .toBodilessEntity();
+      guard.call(
+          () ->
+              http.post()
+                  .uri(endpoint)
+                  .headers(
+                      h ->
+                          h.setBasicAuth(
+                              registration.getClientId(), registration.getClientSecret()))
+                  .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                  .body(form)
+                  .retrieve()
+                  .toBodilessEntity());
       return true;
     } catch (RuntimeException failure) {
       LOG.warn("event=refresh_token_revoke_failed reason={}", failure.getClass().getSimpleName());
       return false;
+    }
+  }
+
+  // Un rechazo del protector no es un fallo de Clavaris ni de la sesión: es «reintentar luego».
+  private Result guardedAttempt(ClientRegistration registration, String refreshToken) {
+    try {
+      return guard.call(
+          () -> attemptRefresh(registration, refreshToken), r -> r instanceof Result.Transient);
+    } catch (DependencyGuard.Rejected rejected) {
+      return new Result.Transient(
+          rejected.reason() == DependencyGuard.Reason.CIRCUIT_OPEN
+              ? "circuito_abierto"
+              : "mamparo_lleno");
     }
   }
 

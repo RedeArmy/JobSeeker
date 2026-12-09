@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import com.usac.jobseeker.app.infrastructure.security.liveness.ClavarisRefreshTokenClient;
 import com.usac.jobseeker.app.infrastructure.security.liveness.LivenessProperties;
 import com.usac.jobseeker.app.infrastructure.security.liveness.RefreshTokenClient.Result;
+import com.usac.jobseeker.common.application.resilience.DependencyGuard;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
@@ -35,6 +36,11 @@ class ClavarisRefreshTokenClientTest {
   }
 
   private ClavarisRefreshTokenClient client(boolean retryOnce, Duration readTimeout) {
+    return client(retryOnce, readTimeout, null);
+  }
+
+  private ClavarisRefreshTokenClient client(
+      boolean retryOnce, Duration readTimeout, DependencyGuard guard) {
     ClavarisProperties clavaris =
         new ClavarisProperties(
             issuer.issuerUri(),
@@ -55,8 +61,32 @@ class ClavarisRefreshTokenClientTest {
             Duration.ofSeconds(10),
             Duration.ofSeconds(2),
             readTimeout);
-    return new ClavarisRefreshTokenClient(
-        new LazyClavarisClientRegistrationRepository(clavaris, Clock.systemUTC()), liveness);
+    var registrations = new LazyClavarisClientRegistrationRepository(clavaris, Clock.systemUTC());
+    return guard == null
+        ? new ClavarisRefreshTokenClient(registrations, liveness)
+        : new ClavarisRefreshTokenClient(registrations, liveness, guard);
+  }
+
+  // TD-074: un Clavaris que falla repetidamente abre el circuito y deja de recibir llamadas; la
+  // sesión lo ve como «transitorio» (sigue por su margen sin Clavaris), no como sesión muerta.
+  @Test
+  void repeatedServerErrorsOpenTheCircuitAndStopCallingClavaris() {
+    issuer.tokenStatus = 503;
+    issuer.tokenBody = "{}";
+    var guard =
+        new DependencyGuard(
+            "identity_refresh",
+            new DependencyGuard.Settings(4, 2, Duration.ofMinutes(5)),
+            System::nanoTime,
+            DependencyGuard.Listener.NONE);
+    ClavarisRefreshTokenClient client = client(false, Duration.ofSeconds(5), guard);
+
+    client.refresh("rt");
+    client.refresh("rt");
+    Result rejected = client.refresh("rt");
+
+    assertThat(rejected).isEqualTo(new Result.Transient("circuito_abierto"));
+    assertThat(issuer.tokenRequests).as("la tercera no llegó a Clavaris").hasSize(2);
   }
 
   @Test
