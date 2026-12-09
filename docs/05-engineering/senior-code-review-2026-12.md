@@ -32,10 +32,10 @@ La base es **sobresaliente para un proyecto de un solo desarrollador**: la arqui
 
 Ordenados por el impacto que espero, no por facilidad.
 
-### 3.1 Resolución del actor en cada petición (TD-073)
+### 3.1 Resolución del actor en cada petición (TD-073 ✅, TD-R77)
 `ActorFilter` ejecuta una transacción de lectura por petición autenticada, y `LegalAcceptanceFilter` otra consulta más. Con el pooler de Supabase en modo transacción y un pool por defecto, es el primer punto que compite por conexiones. **Mejora:** caché de 5 a 10 segundos (Caffeine) invalidada por los eventos de capacidad y de borrado de cuenta; documentar la obsolescencia máxima aceptada en ADR-0020. Es el cambio de mejor relación impacto/coste.
 
-### 3.2 Hilos sin mamparos (TD-074)
+### 3.2 Hilos sin mamparos (TD-074 ✅, TD-R78)
 Tomcat usa hilos de plataforma y una subida sostiene su hilo hasta 30 s esperando a ClamAV. Dos caminos, que se pueden combinar: hilos virtuales (`spring.threads.virtual.enabled`) con el pool de Hikari como límite real, o un semáforo por dependencia con 503 inmediato al llenarse. Los hilos virtuales no resuelven por sí solos el agotamiento del pool de conexiones, por eso el mamparo sigue haciendo falta.
 
 ### 3.3 Embeddings de uno en uno
@@ -61,10 +61,10 @@ Cambios pequeños y localizados; ver sus fichas.
 |---|---|---|
 | Tamaño de clases | Seis clases entre 500 y 680 líneas, casi todas de cableado o de repositorios con muchas consultas | TD-077 |
 | Supresiones | 28 de PMD (24 son `AvoidCatchingGenericException`), 5 `NOSONAR`, 42 `squawk-ignore` | Revisar en TD-070 que cada una conserve su razón |
-| Análisis estático | PMD solo `errorprone` | TD-070 |
-| Mutación | PIT existe pero manual | TD-070 |
+| Análisis estático | PMD solo `errorprone` | TD-070 ✅ (TD-R79: PMD ampliado, SpotBugs y FindSecBugs) |
+| Mutación | PIT existe pero manual | TD-070 ✅ (semanal en el CI) |
 | Plantillas | 59 páginas completas, 5 con fragmentos | TD-078 |
-| Registros | Sin PII por convención, pero sin red de seguridad | TD-069 |
+| Registros | Sin PII por convención, pero sin red de seguridad | TD-069 ✅ |
 
 ## 5. Puntos de mejora (más allá de la deuda)
 
