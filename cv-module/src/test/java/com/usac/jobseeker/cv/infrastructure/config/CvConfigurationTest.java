@@ -63,6 +63,19 @@ class CvConfigurationTest {
   }
 
   @Test
+  void theExperienceUseCaseIsBuiltWithItsClock() {
+    var change =
+        config.profileChange(
+            config.jdbcProfessionalProfileRepository(jdbc),
+            config.jdbcProfileCollectionsRepository(jdbc),
+            account -> true,
+            event -> {},
+            (useCase, outcome) -> {});
+
+    assertThat(config.manageExperiencesUseCase(jdbc, change)).isNotNull();
+  }
+
+  @Test
   void theSnapshotUseCaseIsBuiltFromTheReadAdapters() {
     assertThat(
             config.getProfileSnapshotService(

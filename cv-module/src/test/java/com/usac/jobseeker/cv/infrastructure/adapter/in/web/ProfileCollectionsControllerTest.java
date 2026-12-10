@@ -23,7 +23,10 @@ import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUs
 import com.usac.jobseeker.cv.application.usecase.manageprojects.RemoveProjectCommand;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.UpdateProjectCommand;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
+import com.usac.jobseeker.cv.domain.model.Experience;
 import com.usac.jobseeker.cv.domain.model.ProfileCollections;
+import com.usac.jobseeker.cv.domain.model.ProfileItemId;
 import com.usac.jobseeker.cv.domain.model.ProjectType;
 import java.security.Principal;
 import java.time.Instant;
@@ -146,6 +149,30 @@ class ProfileCollectionsControllerTest {
                 JAN,
                 DEC,
                 "desc"));
+  }
+
+  @Test
+  void theResponseCarriesTheTermCodeAndLeavesItNullWhenThereIsNone() {
+    var temporary =
+        new Experience(
+            new ProfileItemId(item), "Acme", "Dev", JAN, DEC, null, EmploymentTerm.SEASONAL);
+    var permanent = new Experience(new ProfileItemId(caller), "Otra", "Lead", JAN, null, null);
+
+    var response =
+        ProfessionalProfileResponse.from(
+            new ProfessionalProfileView(
+                UUID.fromString("00000000-0000-0000-0000-000000000009"),
+                "Ana",
+                null,
+                null,
+                5,
+                Instant.parse("2026-11-23T10:00:00Z"),
+                new ProfileCollections(
+                    List.of(temporary, permanent), List.of(), List.of(), List.of())));
+
+    assertThat(response.experiences())
+        .extracting(ProfessionalProfileResponse.ExperienceItem::term)
+        .containsExactly("SEASONAL", null);
   }
 
   @Test
