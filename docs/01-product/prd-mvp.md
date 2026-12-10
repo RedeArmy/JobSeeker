@@ -40,6 +40,7 @@ Plataforma web (ATS + CRM de postulaciones) que calcula un **score de compatibil
 - Detección/inferencia automática de "quién es el empleador actual del candidato" — el candidato oculta su estado "Open to Work" manualmente vía lista de exclusión (BR-CAND-05), el sistema no infiere esa relación automáticamente
 - Exclusión de estado a nivel de empresa/organización — el MVP no modela una entidad "empresa" independiente de la cuenta; la lista de exclusión (BR-CAND-05) opera por cuenta individual, sea reclutador o candidato
 - Una vista de perfil público entre candidatos ("candidato ve el perfil de otro candidato") — la lista de exclusión admite agregar cuentas candidato desde el día uno (BR-CAND-05), pero ese control no tiene, hoy, un canal donde surta efecto visible
+- Mensajería directa entre reclutador y candidato: no forma parte del MVP de las Olas 1 y 2. Entra en la Ola 3 (`roadmap-and-release-plan.md` §5), con la identidad del sugerido visible y un botón «Mensaje directo» en la vacante, empezando por un análisis que reescribe las reglas de visibilidad que cambian (BR-VIS-04, BR-VIS-12, BR-VIS-13, BR-DATA-03, BR-CAND-05/06)
 - Reglas de elegibilidad basadas en edad, género u otras categorías protegidas — el catálogo de tipos de excepción (BR-ELIG-01) es cerrado y curado por diseño, no un campo de regla arbitrario, para evitar habilitar screening discriminatorio
 
 ## 5. Usuarios objetivo (personas)
@@ -140,7 +141,7 @@ flowchart TD
 - ¿Se necesita definir un caso de uso de "candidato ve el perfil de otro candidato" para que excluir una cuenta candidato (BR-CAND-05) tenga efecto visible, o se mantiene como control preventivo sin canal actual? (misma pregunta abierta de `domain-model.md` §8)
 - ¿El candidato ve, en el listado general de vacantes, alguna indicación de que ciertas vacantes existen pero le fueron ocultadas por elegibilidad (BR-ELIG-04), o la ocultación es completamente silenciosa (la vacante simplemente no aparece)?
 - ¿El mensaje de rechazo por elegibilidad (BR-ELIG-03) expone el criterio exacto de la regla (p. ej. "requiere autorización de trabajo en Colombia") o un mensaje genérico por categoría, para no exponer del todo la configuración de screening del reclutador?
-- ¿Cómo se entera un candidato de que fue invitado (BR-ELIG-09)? ¿Basta la notificación de `tracker-module` (paridad con BR-TRACK-02), o se requiere un canal de contacto/mensajería explícito entre reclutador y candidato, hoy fuera de alcance del MVP?
+- ¿Cómo se entera un candidato de que fue invitado (BR-ELIG-09)? ¿Basta la notificación de `tracker-module` (paridad con BR-TRACK-02), o se requiere un canal de contacto/mensajería explícito (planificado en la Ola 3, `roadmap-and-release-plan.md` §5) entre reclutador y candidato, hoy fuera de alcance del MVP?
 - ¿El reclutador puede revocar una invitación ya otorgada? Si el candidato ya vio la vacante oculta gracias a ella (BR-VIS-08), ¿pierde el acceso de inmediato al revocarse, o conserva la visibilidad de lo que ya vio?
 - ¿El valor por defecto de `archivalDelayDays` (propuesto: 4 días, BR-JOB-06) se calibra empíricamente durante la validación con la cohorte USAC, o se fija de entrada sin revisión posterior?
 - ¿El reclutador recibe alguna alerta antes de que una vacante `CLOSED` se archive automáticamente (p. ej. "se archivará en 1 día"), o el archivado ocurre sin aviso previo?

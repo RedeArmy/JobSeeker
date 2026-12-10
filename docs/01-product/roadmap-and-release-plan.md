@@ -4,8 +4,8 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 2.1 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12) |
-| **Fecha** | Agosto 2026 · actualizado el 20-nov-2026 |
+| **Versión** | 2.2 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026 |
+| **Fecha** | Agosto 2026 · actualizado el 10-dic-2026 |
 | **Documentos relacionados** | PRD-MVP, Project Charter (marco de tiempo ajustado, §6) |
 
 ---
@@ -27,9 +27,9 @@ Dos decisiones explícitas del negocio para esta versión:
 |---|---|---|---|
 | **Ola 1 — Cimiento production-grade** | Auth completo, infraestructura transversal no negociable, perfil profesional + de candidato, vacante con ciclo de vida manual, motor de matching completo, postulación y pipeline mínimos | Un candidato puede crear su perfil, ver su score explicado por vacante y postular; un reclutador puede publicar una vacante y ver su pipeline ordenado por score | ~23 (19 + ≈ 4 de la revisión de nov-2026, §12; incluye el Sprint 0) |
 | **Ola 2 — Screening + ATS completo** | Reglas de elegibilidad, invitación directa, preguntas de postulación, solicitudes de información adicional, ATS y tracker completos | El producto ya es competitivo frente a un ATS real: filtra candidatos, prellena respuestas desde el perfil, deja invitar pese a una excepción, deja pedir más información sin reabrir el proceso | ~13 (≈ 15 con §12) |
-| **Ola 3 — Automatización y profundidad** | Temporizador de transición + archivado automático, perfil de reclutador completo, generador de CV (propio + de marca), calibración operativa con tráfico real | El producto opera con menos intervención manual del reclutador y cubre el caso de uso de las agencias de outsourcing (CV de marca) | ~8 |
+| **Ola 3 — Automatización y profundidad** | Temporizador de transición + archivado automático, perfil de reclutador completo, generador de CV (propio + de marca), calibración operativa con tráfico real, **mensajería directa** reclutador ↔ candidato, también antes de que exista un proceso | El producto opera con menos intervención manual del reclutador, cubre el caso de uso de las agencias de outsourcing (CV de marca) y deja conversar dentro de la plataforma, en ambos sentidos, antes y después de postular | ~18 |
 
-**Total: ~45–47 sprints (~10-11 meses) tras el ajuste de noviembre de 2026 (§12).** La estimación original de este documento era ~40 (~9-10 meses). Es más que la estimación de 29 sprints de la versión anterior de este documento — no por alcance nuevo, sino por dos costos reales que antes no se contaban explícitamente: (1) construir auth e infraestructura transversal a nivel de rigor de producto real, no de prototipo académico, y (2) el costo de "costura" de entregar el pipeline/tracker en dos pasadas (una mínima en la Ola 1, la completa en la Ola 2) en vez de una sola vez al final. Ver sección 6 para el desglose de por qué se acepta ese costo.
+**Total: ~55–57 sprints (~12-13 meses) tras el ajuste de noviembre de 2026 (§12) y la mensajería directa de la Ola 3 (+9.5, 10-dic-2026).** La estimación original de este documento era ~40 (~9-10 meses). Es más que la estimación de 29 sprints de la versión anterior de este documento — no por alcance nuevo, sino por dos costos reales que antes no se contaban explícitamente: (1) construir auth e infraestructura transversal a nivel de rigor de producto real, no de prototipo académico, y (2) el costo de "costura" de entregar el pipeline/tracker en dos pasadas (una mínima en la Ola 1, la completa en la Ola 2) en vez de una sola vez al final. Ver sección 6 para el desglose de por qué se acepta ese costo.
 
 ## 3. Ola 1 — Cimiento production-grade y usable de extremo a extremo
 
@@ -78,8 +78,16 @@ Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS rea
 | Perfil de reclutador completo | Empresa/agencia, especialización, vista pública (BR-ACCT-07/08) | 1 |
 | Generador de CV | CV propio en PDF, plantillas de marca, CV de marca del reclutador (BR-CVGEN-01 a 03) | 3 |
 | Endurecimiento operativo | Calibración de políticas de rate limiting y pesos de scoring con tráfico real, ajuste de dashboards/alertas, revisión de retención y respaldo de datos | 2 |
+| Mensajería directa — análisis *(añadido el 10-dic-2026)* | ADR del módulo `messaging`, diseño detallado, reglas `BR-MSG-*`, reescritura de las reglas de visibilidad que cambian y ampliación del modelo de amenazas | 1 |
+| Verificación del reclutador | Correo corporativo, aval entre colegas con límite, insignia de independiente (enmienda de ADR-0029) | 1.5 |
+| Descubrimiento con identidad | Estados de disponibilidad nuevos que filtran los sugeridos, detección del empleador actual, exclusión por empresa del candidato y por candidato del reclutador, vista con nombre y perfil, procesos activos y terminados compartidos por la empresa, candidatos guardados | 3.5 |
+| Mensajería directa | Conversaciones en ambos sentidos, botón «Mensaje directo» en la vacante, solicitud con nota, bandeja, avisos por correo, bloquear y reportar, moderación, retención; todo tras una bandera nacida `OFF` (ADR-0033) | 2.5 |
+| Contratado → experiencia | Al contratar se propone la experiencia en el perfil y el candidato la confirma | 0.5 |
+| Notas de perfil | Notas de reclutadores fijadas al perfil, con alcance amplio o de empresa, que el candidato no ve | 0.5 |
 
-**Subtotal: 8 sprints (~2 meses).**
+**Subtotal: ~17.5 sprints (~4 meses).** Los 9.5 de la mensajería y el descubrimiento son una estimación inicial que el análisis debe confirmar; el bloque de descubrimiento toca código ya probado (`matching`, `cv`, `ats`) y es el de mayor riesgo, por lo que la mensajería y la contratación pueden salir después sin deshacerlo.
+
+**Mensajería directa y descubrimiento con identidad.** Los requisitos que fijó el responsable el 10-dic-2026 (el reclutador ve nombre, perfil y puntaje; botón «Mensaje directo» en la vacante; estados de disponibilidad; detección del empleador y listas de exclusión; historial compartido por empresa; guardados; contratado → experiencia; agencias), las reglas ya aprobadas que cambian y los riesgos aceptados están en `docs/03-architecture/tdd/direct-messaging-and-talent-discovery.md`. No se construye nada antes del ADR y del diseño detallado.
 
 ## 6. Por qué el total creció frente a la versión anterior (29 → 40 sprints)
 
@@ -106,6 +114,8 @@ flowchart LR
     Matching --> Tracker[tracker-module]
     CV --> CVGen[Generador de CV de marca]
     ATS --> CVGen
+    Auth --> Msg[Mensajería directa]
+    ATS --> Msg
 ```
 
 - `auth-module` ya no construye su propio motor de autenticación — es un **cliente OIDC de Clavaris**, un proyecto externo con repositorio y roadmap propios. Esto es una dependencia entre proyectos, no solo entre módulos: la Ola 1 de JobSeeker asume que el núcleo de login/tokens de Clavaris existe primero (ver sección 3).
@@ -114,6 +124,7 @@ flowchart LR
 - `matching-module` depende de que `cv-module` y `job-module` tengan datos estructurados reales, no mockeados; no depende del alcance de elegibilidad/screening (Ola 2) para funcionar — por eso vive completo en la Ola 1.
 - `ats-module` es cliente directo de `job-module` (elegibilidad, invitaciones, preguntas de postulación) y de `cv-module` (prellenado de respuestas) — de ahí que su versión completa espere a que Ola 2 haya construido esas dependencias, aunque una versión mínima ya exista desde la Ola 1.
 - El generador de CV de marca depende de `cv-module` (datos) y se consume desde `ats-module` — por eso vive en la Ola 3, después de que ambos ya estén maduros.
+- La mensajería directa depende de las cuentas de `auth`, de los datos del perfil de `cv` (para mostrar la identidad de un sugerido) y de los contactos que hoy nacen en `ats` (postulación, invitación, solicitud de contacto); por eso vive en la Ola 3 y empieza por un análisis que decide dónde se aloja (§5).
 
 ## 8. Estrategia de lanzamiento (release strategy)
 
@@ -128,7 +139,7 @@ flowchart LR
 |---|---|
 | Ola 1 | Login funcional vía integración OIDC con Clavaris (capacidades de cuenta gestionadas localmente); OpenAPI agregado sirviéndose y validado en CI; rate limiting activo; métricas y dashboards base visibles en Grafana; perfil profesional/candidato completo; una vacante puede publicarse, cerrarse, reabrirse y eliminarse manualmente; score de compatibilidad calculado y explicado con precisión preliminar medida; un candidato puede postular y un reclutador ver su pipeline ordenado por score — **de extremo a extremo, con usuarios reales, no solo en staging** |
 | Ola 2 | Reglas de elegibilidad configurables y evaluadas al postular, con ocultamiento donde aplique; invitación directa como bypass; preguntas de postulación con detección híbrida y prellenado confirmable; pipeline con desglose de elegibilidad, invitación e información de seguimiento; tracker completo — el producto es funcionalmente competitivo frente a un ATS real |
-| Ola 3 | Archivado automático y temporizador de transición operando sin intervención manual; CV propio y CV de marca generados correctamente en PDF; políticas de rate limiting y pesos de scoring calibrados contra tráfico real, no solo valores iniciales |
+| Ola 3 | Archivado automático y temporizador de transición operando sin intervención manual; CV propio y CV de marca generados correctamente en PDF; políticas de rate limiting y pesos de scoring calibrados contra tráfico real, no solo valores iniciales; un reclutador y un candidato intercambian mensajes dentro de la plataforma, desde la solicitud del reclutador o desde el botón de la vacante, con avisos, bloqueo y reporte, sin que nadie pueda escribir libremente a quien no ha aceptado, con la identidad mostrada solo con el consentimiento que decida el análisis, y los mensajes se anonimizan con la cuenta |
 
 ## 10. Medición continua (reemplaza la "fase de validación" única)
 
@@ -161,11 +172,12 @@ La revisión de `03-architecture/architecture-review-2026-11/` (resumen en `00-r
 | Búsqueda de vacantes | 1 | +0.5 | Adoptado |
 | Verificación de reclutador y cuotas | 1 | +0.5 | Adoptado |
 | **Subtotal Ola 1** | | **≈ +4** (19 → ~23) | |
+| Mensajería directa reclutador ↔ candidato en ambos sentidos, con identidad visible y botón en la vacante (análisis 1 + verificación 1.5 + descubrimiento 3.5 + mensajería 2.5 + contratación 0.5 + notas de perfil 0.5) | 3 | +9.5 | Pedido del responsable el 10-dic-2026; estimación a confirmar en el análisis |
 | Diferir a la Ola 2 el efecto visible de `AvailabilityExclusion` para candidatos y el `RecruitingStage` automático (sin canal de uso en la Ola 1) | 1→2 | −1 | **Propuesta**, pendiente de confirmar |
 | ATS: etapas configurables, notas, motivos de rechazo, acciones masivas | 2 | +2 | Candidato natural a recorte |
 | `Organization`/equipos reutilizando el modelo de Clavaris (el esquema, con `organization_id` nulo, entra en la Ola 1 sin costo) | 2–3 | +2 | Candidato natural a recorte |
 
-**Total revisado: ≈ 45–47 sprints** (40 + 4 − 1 + 2 + 2). El **punto de control de defensa** sigue siendo el cierre de la Ola 2: ≈ 37–38 sprints, unos 8.7 meses (a ~4.3 sprints por mes, la misma razón que usaba la estimación original). Son estimaciones, **no mediciones**: se vuelven a calcular al cerrar el Sprint 0 con la velocidad real.
+**Total revisado: ≈ 55–57 sprints** (40 + 4 − 1 + 2 + 2 + 9.5). El **punto de control de defensa** sigue siendo el cierre de la Ola 2: ≈ 37–38 sprints, unos 8.7 meses (a ~4.3 sprints por mes, la misma razón que usaba la estimación original). Son estimaciones, **no mediciones**: se vuelven a calcular al cerrar el Sprint 0 con la velocidad real.
 
 **Criterio de salida del Sprint 0:** login real contra Clavaris con la cuenta espejada en `accounts`; un caso de uso completo de punta a punta con todas las transversales (límite de tasa, OpenAPI anotado y validado, métrica de negocio, log estructurado y prueba de autorización) que sirva de plantilla; CI en verde con ArchUnit y Testcontainers; las migraciones del ADR-0027 con sus comprobaciones; y el resultado del spike R13 documentado antes de escribir módulos. El despliegue a staging depende de los datos del ADR-0026, aún en revisión.
 
