@@ -37,8 +37,8 @@ Plataforma web (ATS + CRM de postulaciones) que calcula un **score de compatibil
 - Aplicación móvil nativa (solo web responsiva)
 - Prevención avanzada de fraude/perfiles falsos (se evalúa post-MVP)
 - Traducción/soporte multi-idioma
-- Detección/inferencia automática de "quién es el empleador actual del candidato" — el candidato oculta su estado "Open to Work" manualmente vía lista de exclusión (BR-CAND-05), el sistema no infiere esa relación automáticamente
-- Exclusión de estado a nivel de empresa/organización — el MVP no modela una entidad "empresa" independiente de la cuenta; la lista de exclusión (BR-CAND-05) opera por cuenta individual, sea reclutador o candidato
+- Detección/inferencia automática de "quién es el empleador actual del candidato" — el candidato oculta su estado "Open to Work" manualmente vía lista de exclusión (BR-CAND-05), el sistema no infiere esa relación automáticamente. **Entra en la Ola 3** (`tdd/direct-messaging-and-talent-discovery.md`, D3 y D4)
+- Exclusión de estado a nivel de empresa/organización — el MVP no modela una entidad "empresa" independiente de la cuenta; la lista de exclusión (BR-CAND-05) opera por cuenta individual, sea reclutador o candidato. **Entra en la Ola 3** (mismo TDD, D5)
 - Una vista de perfil público entre candidatos ("candidato ve el perfil de otro candidato") — la lista de exclusión admite agregar cuentas candidato desde el día uno (BR-CAND-05), pero ese control no tiene, hoy, un canal donde surta efecto visible
 - Mensajería directa entre reclutador y candidato: no forma parte del MVP de las Olas 1 y 2. Entra en la Ola 3 (`roadmap-and-release-plan.md` §5), con la identidad del sugerido visible y un botón «Mensaje directo» en la vacante, empezando por un análisis que reescribe las reglas de visibilidad que cambian (BR-VIS-04, BR-VIS-12, BR-VIS-13, BR-DATA-03, BR-CAND-05/06)
 - Reglas de elegibilidad basadas en edad, género u otras categorías protegidas — el catálogo de tipos de excepción (BR-ELIG-01) es cerrado y curado por diseño, no un campo de regla arbitrario, para evitar habilitar screening discriminatorio
