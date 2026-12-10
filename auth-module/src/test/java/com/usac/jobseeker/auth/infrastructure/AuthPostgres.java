@@ -33,7 +33,13 @@ public final class AuthPostgres {
           new DriverManagerDataSource(
               POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
       // Solo se migra lo de este módulo: en su classpath únicamente está su propia carpeta.
+      // Como en `app` (ADR-0027, decisión 8): con el bloqueo transaccional de Flyway, un
+      // CREATE INDEX CONCURRENTLY (TD-080) espera a la propia transacción de Flyway y no termina.
       Flyway.configure()
+          .configuration(java.util.Map.of("flyway.postgresql.transactional.lock", "false"))
+          // Como en producción (ADR-0027): un bloqueo que no llega falla en segundos en vez de
+          // colgar la prueba horas.
+          .initSql("SET lock_timeout = '30s'")
           .dataSource(dataSource)
           .locations("classpath:db/migration")
           .load()

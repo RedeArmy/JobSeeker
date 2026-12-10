@@ -243,6 +243,11 @@ class SendNoticeEmailServiceTest {
       status = newStatus;
       reason = why;
     }
+
+    @Override
+    public int purgeClosedBefore(Instant cutoff, int limit) {
+      return 0;
+    }
   }
 
   private static final class FakePreferences implements NotificationPreferencesStorePort {

@@ -26,6 +26,12 @@ public interface NotificationDeliveryStorePort {
   /** Cierra la entrega; `reason` es un código en mayúsculas cuando es `SKIPPED`. */
   void finish(UUID noticeId, DeliveryStatus status, String reason, Instant now);
 
+  /**
+   * Borra hasta `limit` entregas cerradas (`SENT` o `SKIPPED`) cuya última actualización es
+   * anterior a `cutoff`; las `PENDING` nunca se tocan (TD-080). Devuelve cuántas borró.
+   */
+  int purgeClosedBefore(Instant cutoff, int limit);
+
   /** Un aviso pendiente de entregar. */
   record NoticeToDeliver(UUID id, AccountId account, NoticeType type) {}
 }
