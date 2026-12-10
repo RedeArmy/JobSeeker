@@ -47,6 +47,9 @@ public final class AtsPostgres {
       // Como en `app` (ADR-0027, decisión 8): `matching` crea un índice CONCURRENTLY.
       Flyway.configure()
           .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
+          // Como en producción (ADR-0027): un bloqueo que no llega falla en segundos en vez de
+          // colgar la prueba horas.
+          .initSql("SET lock_timeout = '30s'")
           .dataSource(dataSource)
           .locations("classpath:db/migration")
           .load()

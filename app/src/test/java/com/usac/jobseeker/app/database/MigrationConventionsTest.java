@@ -123,7 +123,7 @@ class MigrationConventionsTest {
   }
 
   /** La raíz del repositorio: el primer directorio ascendente que contiene `auth-module`. */
-  private static Path repositoryRoot() {
+  static Path repositoryRoot() {
     Path current = Path.of("").toAbsolutePath();
     while (current != null && !Files.isDirectory(current.resolve("auth-module"))) {
       current = current.getParent();
