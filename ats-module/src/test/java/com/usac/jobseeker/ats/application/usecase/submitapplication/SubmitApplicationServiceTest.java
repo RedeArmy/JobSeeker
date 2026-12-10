@@ -355,7 +355,12 @@ class SubmitApplicationServiceTest {
     }
 
     @Override
-    public List<Application> findByCandidate(AccountId candidate) {
+    public List<Application> findByCandidate(AccountId candidate, int limit, int offset) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public long countByCandidate(AccountId candidate) {
       throw new UnsupportedOperationException();
     }
 

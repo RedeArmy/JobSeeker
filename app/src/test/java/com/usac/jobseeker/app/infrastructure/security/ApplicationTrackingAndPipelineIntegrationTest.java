@@ -152,11 +152,23 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
 
     mvc.perform(authed(get(TRACKER), candidate))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(2))
-        .andExpect(jsonPath("$[0].id").value(second))
-        .andExpect(jsonPath("$[0].job.title").value("Backend Java"))
-        .andExpect(jsonPath("$[0].job.status").value("PUBLISHED"))
-        .andExpect(jsonPath("$[1].status").value("WITHDRAWN"));
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.page").value(0))
+        .andExpect(jsonPath("$.size").value(20))
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[0].id").value(second))
+        .andExpect(jsonPath("$.content[0].job.title").value("Backend Java"))
+        .andExpect(jsonPath("$.content[0].job.status").value("PUBLISHED"))
+        .andExpect(jsonPath("$.content[1].status").value("WITHDRAWN"));
+    // TD-080: la segunda página sigue a la primera, y un tamaño fuera de rango se rechaza.
+    mvc.perform(authed(get(TRACKER + "?page=1&size=1"), candidate))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].status").value("WITHDRAWN"));
+    mvc.perform(authed(get(TRACKER + "?size=101"), candidate))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath(ERROR_CODE).value("VALIDATION_FAILED"));
     assertThat(
             jdbc.queryForObject(
                 "select count(*) from outbox_events where event_type ="

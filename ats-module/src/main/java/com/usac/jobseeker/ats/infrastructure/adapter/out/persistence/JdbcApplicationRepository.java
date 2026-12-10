@@ -124,12 +124,24 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
   }
 
   @Override
-  public List<Application> findByCandidate(AccountId candidate) {
+  public List<Application> findByCandidate(AccountId candidate, int limit, int offset) {
     return jdbc.sql(
-            SELECT + " where candidate_account_id = :account" + " order by applied_at desc, id")
+            SELECT
+                + " where candidate_account_id = :account"
+                + " order by applied_at desc, id limit :limit offset :offset")
         .param("account", candidate.value())
+        .param("limit", limit)
+        .param("offset", offset)
         .query((rows, n) -> applicationOf(rows))
         .list();
+  }
+
+  @Override
+  public long countByCandidate(AccountId candidate) {
+    return jdbc.sql("select count(*) from applications where candidate_account_id = :account")
+        .param("account", candidate.value())
+        .query(Long.class)
+        .single();
   }
 
   @Override

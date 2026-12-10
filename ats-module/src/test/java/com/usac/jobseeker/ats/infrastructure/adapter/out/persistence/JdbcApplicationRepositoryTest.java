@@ -246,9 +246,20 @@ class JdbcApplicationRepositoryTest {
             NOW.plusSeconds(60));
     insert(second);
 
-    assertThat(store.findByCandidate(new AccountId(parties.account())))
+    assertThat(store.findByCandidate(new AccountId(parties.account()), 10, 0))
         .extracting(Application::id)
         .containsExactly(second.application().id(), first.application().id());
+    // TD-080: el tope recorta por las más recientes y no por las más antiguas.
+    assertThat(store.findByCandidate(new AccountId(parties.account()), 1, 0))
+        .extracting(Application::id)
+        .containsExactly(second.application().id());
+    // La segunda página empieza donde acaba la primera y no repite ni se salta ninguna.
+    assertThat(store.findByCandidate(new AccountId(parties.account()), 1, 1))
+        .extracting(Application::id)
+        .containsExactly(first.application().id());
+    assertThat(store.findByCandidate(new AccountId(parties.account()), 1, 2)).isEmpty();
+    assertThat(store.countByCandidate(new AccountId(parties.account()))).isEqualTo(2);
+    assertThat(store.countByCandidate(new AccountId(UUID.randomUUID()))).isZero();
     assertThat(store.findByJob(parties.job(), 10)).containsExactly(first.application());
     assertThat(store.findByJob(otherJob, 0)).isEmpty();
     assertThat(store.historyOf(List.of())).isEmpty();

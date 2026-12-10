@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
+import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
 import com.usac.jobseeker.tracker.application.support.MyApplications;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +40,7 @@ class MyApplicationsTest {
   private final MyApplications mine =
       new MyApplications(
           account -> isCandidate,
-          account -> stored,
+          new StoredApplications(),
           ids -> {
             postingReads.add(ids);
             return Map.of(
@@ -47,6 +49,22 @@ class MyApplicationsTest {
                 deletedJob,
                 new PostingSummariesPort.Summary("Frontend", "DELETED"));
           });
+  private final List<int[]> reads = new ArrayList<>();
+
+  /** Lo que `ats` devolvería: el almacén en su orden, con límite y desplazamiento. */
+  private final class StoredApplications implements CandidateApplicationsPort {
+    @Override
+    public Slice of(AccountId account, int limit, int offset) {
+      reads.add(new int[] {limit, offset});
+      return new Slice(stored.stream().skip(offset).limit(limit).toList(), stored.size());
+    }
+
+    @Override
+    public Optional<Tracked> one(AccountId account, UUID applicationId) {
+      return stored.stream().filter(a -> a.applicationId().equals(applicationId)).findFirst();
+    }
+  }
+
   private final ListMyApplicationsService list =
       new ListMyApplicationsService(mine, (u, o) -> metrics.add(o));
   private final GetMyApplicationService get =
@@ -75,7 +93,7 @@ class MyApplicationsTest {
     tracked(openJob, "ACTIVE");
     tracked(deletedJob, "ACTIVE");
 
-    List<MyApplication> result = list.execute(new ListMyApplicationsQuery(candidate));
+    List<MyApplication> result = list.execute(ListMyApplicationsQuery.first(candidate)).items();
 
     assertThat(result).extracting(MyApplication::jobTitle).containsExactly("Backend", "Frontend");
     assertThat(result).extracting(MyApplication::jobStatus).containsExactly("PUBLISHED", "DELETED");
@@ -84,9 +102,62 @@ class MyApplicationsTest {
     assertThat(metrics).containsExactly("found");
   }
 
+  // TD-080: la segunda página sigue a la primera y el total es el de todas, no el de la página.
+  @Test
+  void aPageContinuesWhereTheLastEndedAndKnowsIfThereIsANextOne() {
+    for (int i = 0; i < 5; i++) {
+      tracked(openJob, "ACTIVE");
+    }
+
+    var first = list.execute(new ListMyApplicationsQuery(candidate, 0, 2));
+    var last = list.execute(new ListMyApplicationsQuery(candidate, 2, 2));
+
+    assertThat(first.items()).hasSize(2);
+    assertThat(first.hasNext()).isTrue();
+    assertThat(last.items()).hasSize(1);
+    assertThat(last.hasNext()).isFalse();
+    assertThat(first.totalElements()).isEqualTo(5);
+    assertThat(reads).containsExactly(new int[] {2, 0}, new int[] {2, 4});
+    assertThat(last.items().getFirst().applicationId()).isEqualTo(stored.getLast().applicationId());
+  }
+
+  @Test
+  void anExactFullPageHasNoNextOne() {
+    tracked(openJob, "ACTIVE");
+    tracked(openJob, "ACTIVE");
+
+    assertThat(list.execute(new ListMyApplicationsQuery(candidate, 0, 2)).hasNext()).isFalse();
+  }
+
+  @Test
+  void anOutOfRangePageOrSizeIsRejected() {
+    assertThatThrownBy(() -> new ListMyApplicationsQuery(candidate, -1, 20))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThatThrownBy(() -> new ListMyApplicationsQuery(candidate, 0, 0))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThatThrownBy(() -> new ListMyApplicationsQuery(candidate, 0, 101))
+        .isInstanceOf(ValidationFailedException.class);
+    assertThatThrownBy(
+            () -> new ListMyApplicationsQuery(candidate, ListMyApplicationsQuery.MAX_PAGE + 1, 20))
+        .isInstanceOf(ValidationFailedException.class);
+  }
+
+  // TD-080: el detalle no depende de la página en que caiga la postulación.
+  @Test
+  void theDetailOfAnOldApplicationIsFoundEvenIfItIsFarFromTheFirstPage() {
+    UUID oldest = tracked(openJob, "ACTIVE");
+    for (int i = 0; i < 30; i++) {
+      tracked(openJob, "ACTIVE");
+    }
+
+    assertThat(get.execute(new GetMyApplicationQuery(candidate, oldest)).applicationId())
+        .isEqualTo(oldest);
+    assertThat(reads).as("el detalle no recorre la lista").isEmpty();
+  }
+
   @Test
   void withoutApplicationsJobIsNotAsked() {
-    assertThat(list.execute(new ListMyApplicationsQuery(candidate))).isEmpty();
+    assertThat(list.execute(ListMyApplicationsQuery.first(candidate)).items()).isEmpty();
     assertThat(postingReads).isEmpty();
     assertThat(metrics).containsExactly("empty");
   }
@@ -106,7 +177,7 @@ class MyApplicationsTest {
   void withoutTheCandidateCapabilityNothingIsRead() {
     tracked(openJob, "ACTIVE");
     isCandidate = false;
-    ListMyApplicationsQuery query = new ListMyApplicationsQuery(candidate);
+    ListMyApplicationsQuery query = ListMyApplicationsQuery.first(candidate);
 
     assertThatThrownBy(() -> list.execute(query)).isInstanceOf(ForbiddenCapabilityException.class);
     assertThat(postingReads).isEmpty();

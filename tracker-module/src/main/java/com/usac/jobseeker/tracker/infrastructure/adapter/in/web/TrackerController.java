@@ -14,9 +14,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.Principal;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -43,9 +43,17 @@ public class TrackerController {
       summary = "Mis postulaciones",
       description =
           "De la más reciente a la más antigua, con la vacante (también si se cerró o se eliminó),"
-              + " el estado, la columna pública y el historial. Nunca el motivo de un descarte.",
+              + " el estado, la columna pública y el historial. Nunca el motivo de un descarte."
+              + " Paginada: `page` desde 0 y `size` de 1 a 100.",
       security = @SecurityRequirement(name = "bearer"))
-  @ApiResponse(responseCode = "200", description = "Las postulaciones del candidato.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Una página de las postulaciones del candidato.",
+      content = @Content(schema = @Schema(implementation = MyApplicationPageResponse.class)))
+  @ApiResponse(
+      responseCode = "422",
+      description = "`page` o `size` fuera de rango (`VALIDATION_FAILED`).",
+      content = @Content(schema = @Schema(ref = ERROR_ENVELOPE)))
   @ApiResponse(
       responseCode = "401",
       description = "Falta el token, o no vale.",
@@ -58,10 +66,12 @@ public class TrackerController {
       responseCode = "429",
       description = "Se superó el límite de peticiones; reintentar tras `Retry-After`.",
       content = @Content(schema = @Schema(ref = ERROR_ENVELOPE)))
-  public List<MyApplicationResponse> listMyApplications(Principal principal) {
-    return list.execute(new ListMyApplicationsQuery(caller(principal))).stream()
-        .map(MyApplicationResponse::from)
-        .toList();
+  public MyApplicationPageResponse listMyApplications(
+      Principal principal,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "" + ListMyApplicationsQuery.DEFAULT_SIZE) int size) {
+    return MyApplicationPageResponse.from(
+        list.execute(new ListMyApplicationsQuery(caller(principal), page, size)));
   }
 
   @GetMapping(PATH + "/{id}")

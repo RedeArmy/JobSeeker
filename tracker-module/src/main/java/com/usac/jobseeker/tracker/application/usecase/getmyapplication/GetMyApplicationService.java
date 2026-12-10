@@ -9,8 +9,9 @@ import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Se registra como bean en `infrastructure.config` (ADR-0015, ARCH-02). Busca entre las propias:
- * así la de otro candidato no se lee nunca, y no hace falta una consulta que autorice aparte.
+ * Se registra como bean en `infrastructure.config` (ADR-0015, ARCH-02). Lee por identificador y
+ * solo entre las propias: la de otro candidato no se lee nunca, y una antigua se encuentra aunque
+ * caiga lejos de la primera página de la lista (TD-080).
  */
 public class GetMyApplicationService implements GetMyApplicationUseCase {
 
@@ -29,10 +30,7 @@ public class GetMyApplicationService implements GetMyApplicationUseCase {
   public MyApplication execute(GetMyApplicationQuery query) {
     try {
       MyApplication found =
-          mine.of(query.candidate()).stream()
-              .filter(a -> a.applicationId().equals(query.applicationId()))
-              .findFirst()
-              .orElseThrow(NotFoundException::new);
+          mine.one(query.candidate(), query.applicationId()).orElseThrow(NotFoundException::new);
       metrics.count(USE_CASE, "found");
       return found;
     } catch (NotFoundException missing) {

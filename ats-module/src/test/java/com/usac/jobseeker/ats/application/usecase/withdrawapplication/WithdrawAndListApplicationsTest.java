@@ -155,7 +155,8 @@ class WithdrawAndListApplicationsTest {
             NOW));
     applied(new AccountId(UUID.randomUUID()), APPLIED);
 
-    List<CandidateApplication> mine = list.execute(new ListCandidateApplicationsQuery(candidate));
+    List<CandidateApplication> mine =
+        list.execute(ListCandidateApplicationsQuery.all(candidate)).items();
 
     assertThat(mine)
         .extracting(CandidateApplication::applicationId)
@@ -165,9 +166,57 @@ class WithdrawAndListApplicationsTest {
     assertThat(mine.toString()).doesNotContain("CANDIDATE_UNRESPONSIVE");
   }
 
+  // TD-080: la lista y su historial se acotan por el tope, quedándose con las más recientes.
+  @Test
+  void theListIsCappedKeepingTheNewestApplications() {
+    for (int day = 0; day < 5; day++) {
+      applied(candidate, APPLIED.plusSeconds(86_400L * day));
+    }
+
+    List<CandidateApplication> capped =
+        list.execute(ListCandidateApplicationsQuery.page(candidate, 2, 0)).items();
+
+    assertThat(capped).hasSize(2);
+    assertThat(capped.getFirst().appliedAt()).isEqualTo(APPLIED.plusSeconds(86_400L * 4));
+    assertThat(list.execute(ListCandidateApplicationsQuery.all(candidate)).items()).hasSize(5);
+    assertThatThrownBy(() -> new ListCandidateApplicationsQuery(candidate, 0, 0, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ListCandidateApplicationsQuery.page(candidate, 1, -1))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  // La segunda página sigue a la primera; una sola postulación se lee por id, caiga donde caiga, y
+  // la de otro candidato no existe (BR-TRACK-01).
+  @Test
+  void aPageContinuesWhereTheLastEndedAndOneApplicationIsReadByIdentifier() {
+    Application oldest = applied(candidate, APPLIED);
+    applied(candidate, APPLIED.plusSeconds(86_400));
+    Application newest = applied(candidate, APPLIED.plusSeconds(2 * 86_400L));
+    Application foreign = applied(new AccountId(UUID.randomUUID()), APPLIED);
+
+    assertThat(list.execute(ListCandidateApplicationsQuery.page(candidate, 2, 0)).items())
+        .extracting(CandidateApplication::applicationId)
+        .hasSize(2)
+        .startsWith(newest.id().value());
+    assertThat(list.execute(ListCandidateApplicationsQuery.page(candidate, 2, 2)).items())
+        .extracting(CandidateApplication::applicationId)
+        .containsExactly(oldest.id().value());
+    assertThat(
+            list.execute(ListCandidateApplicationsQuery.one(candidate, oldest.id().value()))
+                .items())
+        .hasSize(1);
+    assertThat(
+            list.execute(ListCandidateApplicationsQuery.one(candidate, foreign.id().value()))
+                .items())
+        .isEmpty();
+    assertThat(list.execute(ListCandidateApplicationsQuery.page(candidate, 2, 0)).total())
+        .as("el total es de todas, no de la página")
+        .isEqualTo(3);
+  }
+
   @Test
   void aCandidateWithoutApplicationsGetsAnEmptyList() {
-    assertThat(list.execute(new ListCandidateApplicationsQuery(candidate))).isEmpty();
+    assertThat(list.execute(ListCandidateApplicationsQuery.all(candidate)).items()).isEmpty();
     assertThat(metrics).containsExactly("empty");
   }
 }

@@ -1,11 +1,9 @@
 package com.usac.jobseeker.tracker.application.usecase.listmyapplications;
 
-import java.util.List;
-
 /**
- * Mis postulaciones, de la más reciente a la más antigua. Lanza {@code
+ * Una página de mis postulaciones, de la más reciente a la más antigua. Lanza {@code
  * ForbiddenCapabilityException} sin la capacidad de candidato.
  */
 public interface ListMyApplicationsUseCase {
-  List<MyApplication> execute(ListMyApplicationsQuery query);
+  MyApplicationsPage execute(ListMyApplicationsQuery query);
 }

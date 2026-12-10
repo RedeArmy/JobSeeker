@@ -5,7 +5,8 @@ import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.List
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsUseCase;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
-import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,10 +23,20 @@ public class AtsCandidateApplications implements CandidateApplicationsPort {
   }
 
   @Override
-  public List<Tracked> of(AccountId candidate) {
-    return list.execute(new ListCandidateApplicationsQuery(candidate)).stream()
+  public Slice of(AccountId candidate, int limit, int offset) {
+    var page = list.execute(ListCandidateApplicationsQuery.page(candidate, limit, offset));
+    return new Slice(
+        page.items().stream().map(AtsCandidateApplications::tracked).toList(), page.total());
+  }
+
+  @Override
+  public Optional<Tracked> one(AccountId candidate, UUID applicationId) {
+    return list
+        .execute(ListCandidateApplicationsQuery.one(candidate, applicationId))
+        .items()
+        .stream()
         .map(AtsCandidateApplications::tracked)
-        .toList();
+        .findFirst();
   }
 
   private static Tracked tracked(CandidateApplication a) {

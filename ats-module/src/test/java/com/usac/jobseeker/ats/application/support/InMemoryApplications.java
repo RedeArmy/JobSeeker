@@ -80,11 +80,18 @@ public final class InMemoryApplications implements ApplicationStorePort {
   }
 
   @Override
-  public List<Application> findByCandidate(AccountId candidate) {
+  public List<Application> findByCandidate(AccountId candidate, int limit, int offset) {
     return rows.values().stream()
         .filter(a -> a.candidateAccountId().equals(candidate))
         .sorted(Comparator.comparing(Application::appliedAt).reversed())
+        .skip(offset)
+        .limit(limit)
         .toList();
+  }
+
+  @Override
+  public long countByCandidate(AccountId candidate) {
+    return rows.values().stream().filter(a -> a.candidateAccountId().equals(candidate)).count();
   }
 
   @Override

@@ -3,6 +3,7 @@ package com.usac.jobseeker.tracker.application.support;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -36,6 +37,21 @@ public interface CandidateApplicationsPort {
       String by,
       Instant changedAt) {}
 
-  /** De la más reciente a la más antigua. */
-  List<Tracked> of(AccountId candidate);
+  /**
+   * Una porción de la lista y cuántas hay en total.
+   *
+   * @param total todas las del candidato, no solo las de esta porción
+   */
+  record Slice(List<Tracked> items, long total) {
+
+    public Slice {
+      items = List.copyOf(items);
+    }
+  }
+
+  /** De la más reciente a la más antigua: `limit` postulaciones tras saltar `offset`. */
+  Slice of(AccountId candidate, int limit, int offset);
+
+  /** Una postulación del candidato por su identificador; la de otro candidato no existe. */
+  Optional<Tracked> one(AccountId candidate, UUID applicationId);
 }

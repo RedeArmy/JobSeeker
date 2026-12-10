@@ -17,6 +17,7 @@ import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyAppl
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsQuery;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsUseCase;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplication;
+import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplicationsPage;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
@@ -63,12 +65,18 @@ public class TrackerScreenController {
   }
 
   @GetMapping(BASE)
-  String applications(Principal principal, Model model) {
-    model.addAttribute(
-        "applications",
-        list.execute(new ListMyApplicationsQuery(caller(principal))).stream()
-            .map(Row::of)
-            .toList());
+  String applications(
+      Principal principal, @RequestParam(name = "page", defaultValue = "0") int page, Model model) {
+    // En la pantalla un `page` torcido se corrige a la primera o a la última posible, en vez de
+    // mostrar un error por algo que escribió quien edita la dirección.
+    int shown = Math.max(0, Math.min(page, ListMyApplicationsQuery.MAX_PAGE));
+    MyApplicationsPage found =
+        list.execute(
+            new ListMyApplicationsQuery(
+                caller(principal), shown, ListMyApplicationsQuery.DEFAULT_SIZE));
+    model.addAttribute("applications", found.items().stream().map(Row::of).toList());
+    model.addAttribute("previous", shown > 0 ? shown - 1 : null);
+    model.addAttribute("next", found.hasNext() ? shown + 1 : null);
     return LIST_VIEW;
   }
 

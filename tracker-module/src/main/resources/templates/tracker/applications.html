@@ -16,7 +16,8 @@
   <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/candidate-cv}">Mi CV</a></p>
   <h1>Mis postulaciones</h1>
 
-  <p th:if="${applications.isEmpty()}">Aún no has postulado a ninguna vacante.</p>
+  <p th:if="${applications.isEmpty() and previous == null}">Aún no has postulado a ninguna vacante.</p>
+  <p th:if="${applications.isEmpty() and previous != null}">No hay postulaciones en esta página.</p>
 
   <!-- BR-TRACK-03: el candidato ve la columna del tablero o el final, nunca el motivo de un descarte. -->
   <ul class="card-list" th:unless="${applications.isEmpty()}">
@@ -27,6 +28,12 @@
         · postulaste el <span th:text="${a.appliedOn()}">2026-11-28</span></p>
     </li>
   </ul>
+
+  <!-- TD-080: de 20 en 20; «Siguientes» solo aparece si hay postulaciones más antiguas. -->
+  <nav class="pager" th:if="${previous != null or next != null}">
+    <a th:if="${previous != null}" th:href="@{/app/applications(page=${previous})}">Más recientes</a>
+    <a th:if="${next != null}" th:href="@{/app/applications(page=${next})}">Más antiguas</a>
+  </nav>
 </main>
 </body>
 </html>
