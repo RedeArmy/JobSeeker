@@ -24,7 +24,7 @@ La base es **sobresaliente para un proyecto de un solo desarrollador**: la arqui
 | Métodos de más de 60 líneas | 5 (el mayor, 83) |
 | Clases de más de 500 líneas | 6 (TD-077) |
 | Tareas programadas | 10, solo 2 con candado de base (TD-072) |
-| Claves foráneas sin índice líder | 10 de 49 (TD-076) |
+| Claves foráneas sin índice líder | 10 de 49 (TD-076; ✅ pagado el 10-dic-2026: la prueba halló 11, cuatro indexadas y siete con razón escrita) |
 | Posibles N+1 por heurística | 2, ambos descartados al leerlos (la lectura ya es por lote) |
 | Pruebas basadas en propiedades | no se encontró una biblioteca dedicada; el control C3 se prueba con casos enumerados |
 
@@ -96,10 +96,10 @@ Lo que distingue al proyecto, y cómo reforzarlo. Están ordenados por valor par
 | Momento | Paquete | Deudas |
 |---|---|---|
 | Antes de crear Supabase | Seguridad de base de datos | TD-066 |
-| Antes del primer despliegue | Endurecimiento y cadena de suministro | ~~TD-067, TD-071, TD-079~~ pagados el 9-dic-2026; quedan TD-083 y TD-084 |
+| Antes del primer despliegue | Endurecimiento y cadena de suministro | ~~TD-067, TD-071, TD-079~~ pagados el 9-dic-2026; TD-084 también (TD-R83); queda TD-083 |
 | Antes de usuarios reales | Resiliencia y observabilidad | TD-068, TD-069, TD-074, TD-070, TD-073 |
 | Con la segunda instancia | Concurrencia | TD-072, TD-081 |
-| Con tráfico real | Datos y rendimiento | TD-076, TD-080, TD-082, TD-075 |
+| Con tráfico real | Datos y rendimiento | ~~TD-076, TD-080, TD-075~~ pagados el 10-dic-2026 (TD-R84 a TD-R86); queda TD-082 |
 | Después de la Ola 3 | Páginas y estructura | TD-077, TD-078 |
 
 ## 8. Historial de cambios

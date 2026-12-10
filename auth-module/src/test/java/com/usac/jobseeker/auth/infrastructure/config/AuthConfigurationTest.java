@@ -110,7 +110,14 @@ class AuthConfigurationTest {
             new AuthProperties.Legal(
                 new AuthProperties.Document(null, null), new AuthProperties.Document(" ", null)),
             new AuthProperties.Notifications(
-                null, null, true, false, java.time.Duration.ofHours(1)));
+                null,
+                null,
+                true,
+                false,
+                java.time.Duration.ofHours(1),
+                java.time.Duration.ofDays(90),
+                1000,
+                50));
     var metrics =
         (com.usac.jobseeker.common.application.observability.UseCaseMetricsPort)
             (useCase, outcome) -> {};
@@ -154,6 +161,10 @@ class AuthConfigurationTest {
         configuration.retryPendingIdentityErasuresUseCase(deletions, erase, properties, metrics);
     assertThat(configuration.identityErasureRetryJob(retry)).isNotNull();
     assertThat(configuration.identityErasureMetrics(deletions)).isNotNull();
+    var purge =
+        configuration.purgeNotificationDeliveriesUseCase(
+            configuration.jdbcNotificationRepository(jdbc), properties, metrics);
+    assertThat(configuration.notificationDeliveriesRetentionJob(purge)).isNotNull();
     new com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob(() -> null)
         .run();
   }
@@ -201,7 +212,14 @@ class AuthConfigurationTest {
                             new AuthProperties.Document(null, null),
                             new AuthProperties.Document(null, null)),
                         new AuthProperties.Notifications(
-                            null, null, true, false, java.time.Duration.ofHours(1))))
+                            null,
+                            null,
+                            true,
+                            false,
+                            java.time.Duration.ofHours(1),
+                            java.time.Duration.ofDays(90),
+                            1000,
+                            50)))
                 .enabled())
         .isFalse();
   }
@@ -238,7 +256,14 @@ class AuthConfigurationTest {
                             new AuthProperties.Document(null, null),
                             new AuthProperties.Document(null, null)),
                         new AuthProperties.Notifications(
-                            null, null, true, false, java.time.Duration.ofHours(1))))))
+                            null,
+                            null,
+                            true,
+                            false,
+                            java.time.Duration.ofHours(1),
+                            java.time.Duration.ofDays(90),
+                            1000,
+                            50)))))
         .doesNotContainNull();
   }
 }

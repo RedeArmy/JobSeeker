@@ -154,3 +154,17 @@ Clavaris local aislado, JobSeeker desde el jar construido y un Mailpit; datos de
 - **Agrupados (4-dic-2026, TD-061):** varios movimientos seguidos ya no producen un correo cada uno. Mientras haya un `APPLICATION_UPDATED` **sin leer** creado dentro de la ventana `jobseeker.auth.notifications.group-window` (`NOTIFICATIONS_GROUP_WINDOW`, una hora por defecto, `0s` no agrupa), `NotifyAccountService` no crea otro aviso, y sin aviso no hay correo. Como el texto es genérico («hay novedades»), el segundo no diría nada nuevo. Al leer los avisos o pasada la ventana, el siguiente cambio vuelve a avisar. Solo agrupa ese tipo (`NoticeType.grouped()`); las invitaciones y las solicitudes de información siempre avisan. Dos eventos exactamente simultáneos pueden crear dos avisos: es el comportamiento anterior, y no se bloquea por ello. Se eligió frente a un resumen periódico (*digest*) porque no necesita un planificador ni retrasa el primer aviso.
 - **Validado en el entorno local con Clavaris real y Mailpit (3-dic-2026):** la candidata postuló desde la pantalla; el operador puso la bandera en piloto con ella desde `/app/operator/feature-flags`; el reclutador movió la postulación a entrevista desde el pipeline. Se creó el aviso `APPLICATION_UPDATED`, la entrega quedó `SENT` y llegó el correo «JobSeeker: hay novedades en una de tus postulaciones», con la baja de la categoría `APPLICATIONS`. Sin errores en el servidor.
 
+## 13. Retención del registro de entregas (9-dic-2026, TD-080)
+
+`notification_deliveries` guarda una fila por aviso y canal con un identificador de cuenta (a través
+del aviso) y no tenía purga. Ahora `PurgeNotificationDeliveriesUseCase` borra las entregas **cerradas**
+(`SENT` o `SKIPPED`) cuya última actualización supera `jobseeker.auth.notifications.delivery-retention`
+(90 días por defecto); las `PENDING` nunca se tocan, por viejas que sean, porque siguen esperando a la
+bandeja. Corre una vez al día (`NotificationDeliveriesRetentionJob`, 3:20), por tandas de
+`delivery-purge-batch-size` (1000) y con un tope de `delivery-purge-max-batches` (50) por pasada, y se
+apoya en el índice parcial `idx_nd_closed_updated`.
+
+Los **90 días son una propuesta**: el plazo definitivo es una decisión de producto y de privacidad y
+debe quedar escrito en la política de privacidad (`docs/06-operational/privacy-policy.md`, borrador sin
+revisión legal) antes de publicarla. Cambiarlo es cambiar la configuración, no el código.
+

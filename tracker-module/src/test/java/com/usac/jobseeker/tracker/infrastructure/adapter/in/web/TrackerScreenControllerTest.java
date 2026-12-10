@@ -8,7 +8,9 @@ import com.usac.jobseeker.ats.application.usecase.listmyapplicationanswers.MyApp
 import com.usac.jobseeker.ats.application.usecase.withdrawapplication.WithdrawApplicationCommand;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
+import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsQuery;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplication;
+import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplicationsPage;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,9 +48,19 @@ class TrackerScreenControllerTest {
                 "ACTIVE", "NEW", "ACTIVE", "INTERVIEW", "RECRUITER", AT)));
   }
 
+  private boolean more;
+  private final List<ListMyApplicationsQuery> asked = new ArrayList<>();
+
+  private MyApplicationsPage pageOf(ListMyApplicationsQuery query, List<MyApplication> items) {
+    asked.add(query);
+    // Con `more` el total supera lo mostrado hasta esta página; sin él, lo iguala.
+    long total = (long) (query.page() + 1) * query.size() + (more ? 1 : 0);
+    return new MyApplicationsPage(items, query.page(), query.size(), total);
+  }
+
   private final TrackerScreenController controller =
       new TrackerScreenController(
-          query -> List.of(mine()),
+          query -> pageOf(query, List.of(mine())),
           query -> mine(),
           command -> {
             withdrawn.add(command);
@@ -72,7 +84,7 @@ class TrackerScreenControllerTest {
     jobStatus = "DELETED";
     var model = new ExtendedModelMap();
 
-    assertThat(controller.applications(principal, model)).isEqualTo("tracker/applications");
+    assertThat(controller.applications(principal, 0, model)).isEqualTo("tracker/applications");
 
     @SuppressWarnings("unchecked")
     var rows = (List<TrackerScreenController.Row>) model.get("applications");
@@ -85,6 +97,36 @@ class TrackerScreenControllerTest {
               assertThat(r.active()).isTrue();
               assertThat(r.appliedOn()).isEqualTo("2026-11-28");
             });
+  }
+
+  // TD-080: el paginador ofrece «más antiguas» solo si las hay y «más recientes» desde la segunda.
+  @Test
+  void thePagerOffersOnlyTheDirectionsThatExist() {
+    var first = new ExtendedModelMap();
+    more = true;
+    controller.applications(principal, 0, first);
+    assertThat(first.get("previous")).isNull();
+    assertThat(first).containsEntry("next", 1);
+
+    var middle = new ExtendedModelMap();
+    controller.applications(principal, 3, middle);
+    assertThat(middle).containsEntry("previous", 2).containsEntry("next", 4);
+
+    var last = new ExtendedModelMap();
+    more = false;
+    controller.applications(principal, 4, last);
+    assertThat(last).containsEntry("previous", 3);
+    assertThat(last.get("next")).isNull();
+  }
+
+  // Quien edita la dirección y pone una página torcida no ve un error: se le corrige.
+  @Test
+  void aTwistedPageNumberIsCorrectedInsteadOfShowingAnError() {
+    controller.applications(principal, -5, new ExtendedModelMap());
+    controller.applications(principal, Integer.MAX_VALUE, new ExtendedModelMap());
+
+    assertThat(asked.get(0).page()).isZero();
+    assertThat(asked.get(1).page()).isEqualTo(ListMyApplicationsQuery.MAX_PAGE);
   }
 
   @Test

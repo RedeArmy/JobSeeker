@@ -93,6 +93,23 @@ public class JdbcNotificationRepository
         .update();
   }
 
+  // Por tandas y por clave primaria: el `limit` acota cada confirmación. El índice parcial por
+  // `updated_at` (solo cerradas) evita recorrer la tabla entera en cada pasada.
+  @Override
+  public int purgeClosedBefore(Instant cutoff, int limit) {
+    return jdbc.sql(
+            """
+            delete from notification_deliveries
+            where (notice_id, channel) in (
+              select notice_id, channel from notification_deliveries
+              where status <> 'PENDING' and updated_at < :cutoff
+              limit :limit)
+            """)
+        .param("cutoff", utc(cutoff))
+        .param("limit", limit)
+        .update();
+  }
+
   // ---- preferencias ----
 
   @Override

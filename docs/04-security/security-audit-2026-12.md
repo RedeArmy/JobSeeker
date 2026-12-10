@@ -20,7 +20,7 @@ La postura de seguridad **del diseño y del código es sólida**: no se encontr�
 | S3 Media | 6 de seguridad y privacidad | TD-067 ✅, TD-068 ✅, TD-069 ✅, TD-070 ✅, TD-071 ✅, TD-074 ✅ |
 | S4 Baja | 1 | TD-079 ✅ |
 
-✅ = pagado el 9 de diciembre de 2026 (TD-R72, TD-R73, TD-R74). El pago de TD-071 dejó dos pendientes nuevos: TD-083 (firma de imagen, sin registro) y TD-084 (reporte privado apagado en el repositorio).
+✅ = pagado el 9 de diciembre de 2026 (TD-R72, TD-R73, TD-R74). El pago de TD-071 dejó dos pendientes nuevos: TD-083 (firma de imagen, sin registro) y TD-084 (reporte privado apagado en el repositorio; activado después por el responsable, TD-R83).
 
 Los dos que más importan, porque son silenciosos si se despliega sin atenderlos: **TD-066** (sin RLS, la API de datos de Supabase podría exponer las tablas) y **TD-067** (métricas públicas en el puerto de la aplicación). Ambos son baratos de cerrar antes del primer despliegue y caros de descubrir después.
 
@@ -103,7 +103,7 @@ Todavía no son fallos; son decisiones de hoy que dejan de ser válidas cuando a
 - **Más de una instancia** (TD-072, TD-081): los trabajos programados asumen una sola; la bandeja serializa con un bloqueo global.
 - **Más tráfico** (TD-073, TD-074): una transacción por petición para resolver al actor, hilos de plataforma y sin mamparos.
 - **Corpus mayor** (TD-082): la recuperación vectorial filtra después del índice.
-- **Datos que no se borran** (TD-080): `notification_deliveries` sin retención.
+- **Datos que no se borran** (TD-080 ✅ pagado el 10-dic-2026 como TD-R86): `notification_deliveries` sin retención; ahora 90 días configurables, por confirmar en la política de privacidad.
 - **Fin de soporte** (TD-049) y la dependencia retirada `RestTemplate` en la validación de tokens (TD-065): la subida de versión es el momento de revisar la seguridad de la cadena.
 
 ## 6. Plan de remediación

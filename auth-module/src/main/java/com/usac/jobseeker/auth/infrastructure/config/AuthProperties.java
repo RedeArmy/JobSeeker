@@ -26,13 +26,20 @@ public record AuthProperties(
    * @param required si es verdadero (perfil `prod`), la aplicación no arranca sin lo anterior
    * @param groupWindow cuánto absorbe un aviso agrupable sin leer a los siguientes de su tipo
    *     (TD-061); una hora por defecto, `0s` no agrupa
+   * @param deliveryRetention cuánto se conserva el registro de una entrega ya cerrada (TD-080); 90
+   *     días por defecto, a confirmar en la política de privacidad
+   * @param deliveryPurgeBatchSize filas que borra cada tanda de la purga
+   * @param deliveryPurgeMaxBatches tandas como máximo por pasada
    */
   public record Notifications(
       String baseUrl,
       String unsubscribeKey,
       @DefaultValue("true") boolean requireVerifiedEmail,
       boolean required,
-      @DefaultValue("1h") Duration groupWindow) {}
+      @DefaultValue("1h") Duration groupWindow,
+      @DefaultValue("90d") Duration deliveryRetention,
+      @DefaultValue("1000") int deliveryPurgeBatchSize,
+      @DefaultValue("50") int deliveryPurgeMaxBatches) {}
 
   /**
    * @param gracePeriodDays días durante los que un login cancela la eliminación; 30 por defecto

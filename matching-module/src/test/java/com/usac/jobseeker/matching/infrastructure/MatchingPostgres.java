@@ -46,6 +46,9 @@ public final class MatchingPostgres {
       // CREATE INDEX CONCURRENTLY espera a la propia transacción de Flyway y no termina nunca.
       Flyway.configure()
           .configuration(java.util.Map.of("flyway.postgresql.transactional.lock", "false"))
+          // Como en producción (ADR-0027): un bloqueo que no llega falla en segundos en vez de
+          // colgar la prueba horas.
+          .initSql("SET lock_timeout = '30s'")
           .dataSource(dataSource)
           .locations("classpath:db/migration")
           .load()

@@ -209,7 +209,7 @@ Rutas de ejemplo; el contrato lo genera springdoc (ADR-0010) y hereda las conven
 | `POST /api/v1/ats/applications/{id}/decision` `{HIRED \| REJECTED, reason}` | `decideapplication` | escritura | 400 sin motivo al descartar, 409 |
 | `POST /api/v1/ats/applications/{id}/reopening` `{version}` | `reopenapplication` | escritura | 404, 409 `INVALID_TRANSITION` (no está descartada) / `INVALID_STATE` (vacante archivada) / `STALE_STATE` |
 | `GET /api/v1/ats/applications/{id}/cv` | `getapplicationcv` | lectura | `302` a la URL firmada; 404; 410 si el titular eliminó su cuenta |
-| `GET /api/v1/tracker/applications` | `listmyapplications` | lectura | — |
+| `GET /api/v1/tracker/applications?page&size` | `listmyapplications` | lectura | 400 `VALIDATION_FAILED` (`page` o `size` fuera de rango) |
 | `GET /api/v1/tracker/applications/{id}` | `getmyapplication` | lectura | 404 |
 
 **Desvío del LLD §7:** retirar es `POST …/withdrawal`, no `DELETE /applications/{id}`. Retirar no borra nada: la postulación se conserva y cambia de estado, y un `DELETE` lo diría al revés.
@@ -256,6 +256,7 @@ Las pantallas HTMX (`/app/applications/**` del candidato y `/app/jobs/{id}/pipel
 - **Retirar** (`POST /api/v1/ats/applications/{id}/withdrawal`): compare-and-set sobre la versión leída, con su fila de historial y el evento `ats.application_status_changed`. La de otro candidato es `404`; una que ya terminó, `409 INVALID_TRANSITION`. Tras retirarse se puede volver a postular (REQ-C-03).
 - **Lo que ve el candidato** se arma en `ats` (`CandidateApplication`) **sin el motivo de un descarte**, para que ningún consumidor pueda mostrárselo por olvido (BR-TRACK-03).
 - **`tracker`** compone `listcandidateapplications` de `ats` con `getpostingsummaries` de `job` (dos lecturas por petición, sin tablas propias): `GET /api/v1/tracker/applications` y `GET /api/v1/tracker/applications/{id}`. La postulación a una vacante eliminada sigue apareciendo, con `job.status = DELETED` (BR-JOB-09).
+- **El tracker pagina (TD-080, 10-dic-2026).** `GET /api/v1/tracker/applications` devuelve `{content, page, size, totalElements}` (`api-contract-overview.md` §8): `page` desde 0 (hasta 10 000) y `size` de 1 a 100, 20 por omisión; la pantalla `/app/applications?page=` ofrece «Más recientes» y «Más antiguas». `ats` lee con `limit`/`offset` y cuenta el total (tres consultas por petición: la página, su historial y el total). El detalle **no** busca dentro de la lista: `ats` lee por identificador y comprueba el dueño (la de otro candidato es `404`), así que una postulación antigua se encuentra caiga en la página que caiga. Un `page` torcido en la pantalla se corrige a la primera o última posible; en la API es un `400 VALIDATION_FAILED`.
 - **El pipeline** (`GET /api/v1/ats/jobs/{id}/applications`) se autoriza con `getownedjobstate` y ordena en memoria (regla 6):
   - por puntaje, el mayor primero; a igual puntaje, quien postuló antes; los pendientes al final;
   - o por fecha, la más reciente primero;

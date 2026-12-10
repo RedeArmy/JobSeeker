@@ -56,6 +56,8 @@ import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountSe
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountUseCase;
+import com.usac.jobseeker.auth.application.usecase.purgenotificationdeliveries.PurgeNotificationDeliveriesService;
+import com.usac.jobseeker.auth.application.usecase.purgenotificationdeliveries.PurgeNotificationDeliveriesUseCase;
 import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactService;
 import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactUseCase;
 import com.usac.jobseeker.auth.application.usecase.removebackup.RemoveBackupService;
@@ -84,6 +86,7 @@ import com.usac.jobseeker.auth.domain.model.LegalDocument;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.AccountAnonymizedConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.SendNoticeEmailConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.job.NotificationDeliveriesRetentionJob;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.NotificationPreferencesScreenController;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.UnsubscribeController;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
@@ -349,6 +352,28 @@ class AuthConfiguration {
       UseCaseMetricsPort metrics) {
     return new RetryPendingIdentityErasuresService(
         accounts, erase, metrics, properties.accountDeletion().erasureRetryBatchSize());
+  }
+
+  // TD-080: retención de los registros de entrega de correo ya cerrados.
+  @Bean
+  PurgeNotificationDeliveriesUseCase purgeNotificationDeliveriesUseCase(
+      JdbcNotificationRepository deliveries,
+      AuthProperties properties,
+      UseCaseMetricsPort metrics) {
+    AuthProperties.Notifications notifications = properties.notifications();
+    return new PurgeNotificationDeliveriesService(
+        deliveries,
+        metrics,
+        Clock.systemUTC(),
+        notifications.deliveryRetention(),
+        notifications.deliveryPurgeBatchSize(),
+        notifications.deliveryPurgeMaxBatches());
+  }
+
+  @Bean
+  NotificationDeliveriesRetentionJob notificationDeliveriesRetentionJob(
+      PurgeNotificationDeliveriesUseCase purge) {
+    return new NotificationDeliveriesRetentionJob(purge);
   }
 
   @Bean

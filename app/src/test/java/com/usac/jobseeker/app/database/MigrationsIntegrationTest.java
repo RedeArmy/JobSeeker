@@ -68,6 +68,76 @@ class MigrationsIntegrationTest extends ManualOutboxIntegrationTest {
     assertThat(exposed).as("tablas sin `enable row level security` (TD-066)").isEmpty();
   }
 
+  // TD-076: borrar o actualizar la fila referenciada recorre la tabla hija entera si su clave
+  // foránea
+  // no tiene un índice que empiece por esa columna. Cada excepción lleva su razón: una clave sin
+  // índice debe ser una decisión y no un olvido.
+  // Ninguna fila de `accounts`, `job_postings`, `companies` ni `skills` se borra nunca (la cuenta
+  // se
+  // anonimiza, BR-DATA-05; la vacante pasa a `DELETED` y la taxonomía marca lo reemplazado), así
+  // que
+  // la comprobación de la clave no recorre la tabla hija; y ninguna consulta busca por estas
+  // columnas.
+  private static final java.util.Map<String, String> FOREIGN_KEYS_WITHOUT_INDEX =
+      java.util.Map.of(
+          "application_follow_up_requests.requested_by_account_id", "cuentas nunca se borran",
+          "candidate_invitations.invited_by_account_id", "cuentas nunca se borran",
+          "job_posting_transfers.to_account_id", "cuentas nunca se borran",
+          "job_posting_transfers.job_posting_id", "vacantes nunca se borran",
+          "recruiter_backups.company_id", "empresas nunca se borran",
+          "skills.replaced_by", "las habilidades nunca se borran",
+          "candidate_skills.skill_id", "las habilidades nunca se borran; se enlaza por etiqueta");
+
+  @Test
+  void everyForeignKeyHasALeadingIndexOrAWrittenReason() {
+    List<String> missing = new ArrayList<>();
+    List<java.util.Map<String, Object>> keys =
+        jdbc.queryForList(
+            """
+            select c.conrelid::regclass::text as tabla, c.conname as nombre,
+                   array(select a.attname::text
+                         from unnest(c.conkey) with ordinality k(attnum, ord)
+                         join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum
+                         order by k.ord) as columnas
+            from pg_constraint c
+            where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+            order by 1, 2
+            """);
+    for (java.util.Map<String, Object> key : keys) {
+      String table = (String) key.get("tabla");
+      List<String> columns = columnsOf(key.get("columnas"));
+      Integer covered =
+          jdbc.queryForObject(
+              """
+              select count(*) from pg_index i
+              where i.indrelid = ?::regclass and i.indisvalid
+                and (select array_agg(a.attname::text order by k.ord)
+                     from unnest(i.indkey::int2[]) with ordinality k(attnum, ord)
+                     join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum
+                     where k.ord <= ?) = ?::text[]
+              """,
+              Integer.class,
+              table,
+              columns.size(),
+              "{" + String.join(",", columns) + "}");
+      String id = table + "." + String.join("+", columns);
+      if (covered != null && covered == 0 && !FOREIGN_KEYS_WITHOUT_INDEX.containsKey(id)) {
+        missing.add(id);
+      }
+    }
+    assertThat(missing)
+        .as("claves foráneas sin índice líder y sin razón escrita (TD-076)")
+        .isEmpty();
+  }
+
+  private static List<String> columnsOf(Object array) {
+    try {
+      return List.of((String[]) ((java.sql.Array) array).getArray());
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   @Test
   void everyTableHasAPrimaryKey() {
     List<String> withoutPk =

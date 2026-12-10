@@ -36,7 +36,10 @@ public interface ApplicationStorePort {
   Optional<Application> findById(ApplicationId id);
 
   /** Las postulaciones de un candidato, de la más reciente a la más antigua. */
-  List<Application> findByCandidate(AccountId candidate);
+  List<Application> findByCandidate(AccountId candidate, int limit, int offset);
+
+  /** Cuántas postulaciones tiene el candidato en total, para paginar su lista. */
+  long countByCandidate(AccountId candidate);
 
   /**
    * Las postulaciones de una vacante, como mucho `limit`, de la más antigua a la más reciente: el

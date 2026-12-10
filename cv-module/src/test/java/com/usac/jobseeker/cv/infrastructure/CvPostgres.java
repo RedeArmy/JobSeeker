@@ -30,7 +30,14 @@ public final class CvPostgres {
       dataSource =
           new DriverManagerDataSource(
               POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+      // Como en `app` (ADR-0027, decisión 8): el classpath de este módulo incluye migraciones de
+      // `auth` con CREATE INDEX CONCURRENTLY, que con el bloqueo transaccional de Flyway esperan a
+      // su propia transacción y no terminan (TD-080).
       Flyway.configure()
+          .configuration(java.util.Map.of("flyway.postgresql.transactional.lock", "false"))
+          // Como en producción (ADR-0027): un bloqueo que no llega falla en segundos en vez de
+          // colgar la prueba horas.
+          .initSql("SET lock_timeout = '30s'")
           .dataSource(dataSource)
           .locations("classpath:db/migration")
           .load()

@@ -22,7 +22,7 @@ class FeatureFlagConfiguration {
   @Bean
   CachedFeatureFlags featureFlags(
       JdbcFeatureFlagStore store, FeatureFlagProperties properties, Clock clock) {
-    return new CachedFeatureFlags(store, properties.cacheTtl(), clock);
+    return new CachedFeatureFlags(store, properties.cacheTtl(), properties.failureBackoff(), clock);
   }
 
   @Bean

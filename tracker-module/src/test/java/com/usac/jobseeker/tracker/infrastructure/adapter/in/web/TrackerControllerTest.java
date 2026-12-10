@@ -8,6 +8,7 @@ import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
 import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyApplicationQuery;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsQuery;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplication;
+import com.usac.jobseeker.tracker.application.usecase.listmyapplications.MyApplicationsPage;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ class TrackerControllerTest {
       new TrackerController(
           query -> {
             received.add(query);
-            return List.of(mine());
+            return new MyApplicationsPage(List.of(mine()), 0, 20, 134);
           },
           query -> {
             received.add(query);
@@ -54,9 +55,15 @@ class TrackerControllerTest {
 
   @Test
   void theListCarriesThePostingTheStatusAndTheHistory() {
-    List<MyApplicationResponse> list = controller.listMyApplications(principal);
+    var response = controller.listMyApplications(principal, 0, 20);
+    List<MyApplicationResponse> list = response.content();
 
     assertThat(((ListMyApplicationsQuery) received.get(0)).candidate().value()).isEqualTo(caller);
+    // TD-080: la respuesta lleva los metadatos de la convención (api-contract-overview §8).
+    assertThat(response.page()).isZero();
+    assertThat(response.size()).isEqualTo(20);
+    assertThat(response.totalElements()).isEqualTo(134);
+    assertThat(((ListMyApplicationsQuery) received.get(0)).size()).isEqualTo(20);
     assertThat(list)
         .singleElement()
         .satisfies(
