@@ -1,6 +1,6 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
-import com.usac.jobseeker.cv.domain.model.EmploymentType;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
@@ -22,4 +22,4 @@ public record ExperienceRequest(
             description =
                 "Opcional. Con una fecha de fin futura y sin indicarlo, se guarda TEMPORARY.",
             example = "TEMPORARY_CONTRACT")
-        EmploymentType employmentType) {}
+        EmploymentTerm term) {}

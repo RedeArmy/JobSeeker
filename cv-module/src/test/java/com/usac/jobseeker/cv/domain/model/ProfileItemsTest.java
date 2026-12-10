@@ -86,9 +86,9 @@ class ProfileItemsTest {
     var today = LocalDate.of(2026, 12, 10);
     var ending = Experience.of(ID, "A", "B", JAN, today.plusMonths(6), null);
 
-    assertThat(ending.declaredOn(today, null).employmentType()).isEqualTo(EmploymentType.TEMPORARY);
-    assertThat(ending.declaredOn(today, EmploymentType.SEASONAL).employmentType())
-        .isEqualTo(EmploymentType.SEASONAL);
+    assertThat(ending.declaredOn(today, null).term()).isEqualTo(EmploymentTerm.TEMPORARY);
+    assertThat(ending.declaredOn(today, EmploymentTerm.SEASONAL).term())
+        .isEqualTo(EmploymentTerm.SEASONAL);
     assertThat(ending.declaredOn(today, null).endDate()).isEqualTo(today.plusMonths(6));
   }
 
@@ -96,17 +96,15 @@ class ProfileItemsTest {
   void withoutAFutureEndDateTheTypeIsOnlyWhatThePersonChose() {
     var today = LocalDate.of(2026, 12, 10);
 
-    assertThat(
-            Experience.of(ID, "A", "B", JAN, null, null).declaredOn(today, null).employmentType())
+    assertThat(Experience.of(ID, "A", "B", JAN, null, null).declaredOn(today, null).term())
         .isNull();
-    assertThat(
-            Experience.of(ID, "A", "B", JAN, today, null).declaredOn(today, null).employmentType())
+    assertThat(Experience.of(ID, "A", "B", JAN, today, null).declaredOn(today, null).term())
         .isNull();
     assertThat(
             Experience.of(ID, "A", "B", JAN, DEC, null)
-                .declaredOn(today, EmploymentType.TEMPORARY_CONTRACT)
-                .employmentType())
-        .isEqualTo(EmploymentType.TEMPORARY_CONTRACT);
+                .declaredOn(today, EmploymentTerm.TEMPORARY_CONTRACT)
+                .term())
+        .isEqualTo(EmploymentTerm.TEMPORARY_CONTRACT);
   }
 
   @Test

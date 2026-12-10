@@ -26,7 +26,7 @@ public class JdbcExperienceRepository implements ExperienceStorePort {
   @Override
   public void insert(ProfessionalProfileId profileId, Experience item) {
     jdbc.sql(
-            "insert into experiences (id, professional_profile_id, company, title, start_date, end_date, description, employment_type) values (:id, :profile, :company, :title, :start, :end, :description, :employmentType)")
+            "insert into experiences (id, professional_profile_id, company, title, start_date, end_date, description, term) values (:id, :profile, :company, :title, :start, :end, :description, :term)")
         .param("id", item.id().value())
         .param("profile", profileId.value())
         .param("company", item.company())
@@ -34,14 +34,14 @@ public class JdbcExperienceRepository implements ExperienceStorePort {
         .param("start", item.startDate())
         .param("end", item.endDate())
         .param("description", item.description())
-        .param("employmentType", code(item))
+        .param("term", code(item))
         .update();
   }
 
   @Override
   public boolean update(ProfessionalProfileId profileId, Experience item) {
     return jdbc.sql(
-                "update experiences set company = :company, title = :title, start_date = :start, end_date = :end, description = :description, employment_type = :employmentType where id = :id and professional_profile_id = :profile")
+                "update experiences set company = :company, title = :title, start_date = :start, end_date = :end, description = :description, term = :term where id = :id and professional_profile_id = :profile")
             .param("id", item.id().value())
             .param("profile", profileId.value())
             .param("company", item.company())
@@ -49,7 +49,7 @@ public class JdbcExperienceRepository implements ExperienceStorePort {
             .param("start", item.startDate())
             .param("end", item.endDate())
             .param("description", item.description())
-            .param("employmentType", code(item))
+            .param("term", code(item))
             .update()
         == 1;
   }
@@ -60,6 +60,6 @@ public class JdbcExperienceRepository implements ExperienceStorePort {
   }
 
   private static String code(Experience item) {
-    return item.employmentType() == null ? null : item.employmentType().name();
+    return item.term() == null ? null : item.term().name();
   }
 }

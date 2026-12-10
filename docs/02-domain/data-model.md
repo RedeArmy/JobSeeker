@@ -406,7 +406,7 @@ CHECK `(is_candidate_enabled OR is_recruiter_enabled)` — toda cuenta debe tene
 |---|---|---|---|
 | experiences.id | uuid | PK | Identificador |
 | experiences.professional_profile_id | uuid | FK → professional_profiles.id | Perfil profesional dueño (ADR-0008) — antes referenciaba `candidate_profiles.id` |
-| experiences.company / title / start_date / end_date / description / employment_type | — | `end_date` NULL = experiencia actual; puede ser futura (puesto con término). `employment_type` NULL o `TEMPORARY`, `TEMPORARY_CONTRACT`, `SEASONAL`; `start_date` nunca futura | Historial laboral, compartido por cualquier capacidad de la cuenta |
+| experiences.company / title / start_date / end_date / description / term | — | `end_date` NULL = experiencia actual; puede ser futura (puesto con término). `term` NULL o `TEMPORARY`, `TEMPORARY_CONTRACT`, `SEASONAL`; `start_date` nunca futura | Historial laboral, compartido por cualquier capacidad de la cuenta |
 | education_entries.id | uuid | PK | Identificador |
 | education_entries.professional_profile_id | uuid | FK → professional_profiles.id | Perfil profesional dueño — antes referenciaba `candidate_profiles.id` |
 | education_entries.institution / degree / completion_date | — | | Formación académica |

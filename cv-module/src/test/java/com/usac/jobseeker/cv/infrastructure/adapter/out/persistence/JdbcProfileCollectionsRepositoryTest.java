@@ -7,7 +7,7 @@ import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.domain.model.Certification;
 import com.usac.jobseeker.cv.domain.model.Education;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
-import com.usac.jobseeker.cv.domain.model.EmploymentType;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
 import com.usac.jobseeker.cv.domain.model.ProfessionalIdentity;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfile;
@@ -78,9 +78,9 @@ class JdbcProfileCollectionsRepositoryTest {
   }
 
   @Test
-  void everyEmploymentTypeSurvivesTheRoundTripAndAnUpdate() {
+  void everyEmploymentTermSurvivesTheRoundTripAndAnUpdate() {
     var profile = newProfile();
-    for (EmploymentType type : EmploymentType.values()) {
+    for (EmploymentTerm type : EmploymentTerm.values()) {
       var item = new Experience(id(), "A " + type, "Dev", JAN, DEC, null, type);
       experiences.insert(profile, item);
       assertThat(reader.findByProfileId(profile).experiences()).contains(item);

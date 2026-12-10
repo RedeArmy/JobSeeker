@@ -20,7 +20,7 @@ public record Experience(
     LocalDate startDate,
     LocalDate endDate,
     String description,
-    EmploymentType employmentType) {
+    EmploymentTerm term) {
 
   public static final int NAME_MAX = 200;
   public static final int DESCRIPTION_MAX = 4000;
@@ -70,13 +70,13 @@ public record Experience(
    * {@code TEMPORARY}. Los años se cuentan solo hasta hoy. Se aplica al escribir y no en {@link
    * #of}, que reconstruye lo guardado.
    */
-  public Experience declaredOn(LocalDate today, EmploymentType chosen) {
+  public Experience declaredOn(LocalDate today, EmploymentTerm chosen) {
     if (startDate.isAfter(today)) {
       throw new ValidationFailedException(List.of(new FieldViolation("startDate", "FUTURE_DATE")));
     }
-    EmploymentType type = chosen;
+    EmploymentTerm type = chosen;
     if (type == null && endDate != null && endDate.isAfter(today)) {
-      type = EmploymentType.TEMPORARY;
+      type = EmploymentTerm.TEMPORARY;
     }
     return new Experience(id, company, title, startDate, endDate, description, type);
   }

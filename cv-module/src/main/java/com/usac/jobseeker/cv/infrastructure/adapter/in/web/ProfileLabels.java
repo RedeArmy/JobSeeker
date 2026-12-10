@@ -1,7 +1,7 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
-import com.usac.jobseeker.cv.domain.model.EmploymentType;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 
 /**
  * Los textos en español de los valores de catálogo que la pantalla muestra. El código interno
@@ -23,7 +23,7 @@ public final class ProfileLabels {
     };
   }
 
-  public static String employment(EmploymentType type) {
+  public static String term(EmploymentTerm type) {
     return switch (type) {
       case TEMPORARY -> "Temporal";
       case TEMPORARY_CONTRACT -> "Contrato temporal";
@@ -32,7 +32,7 @@ public final class ProfileLabels {
   }
 
   /** La pantalla recibe el código tal como lo da la API. */
-  public static String employment(String code) {
-    return employment(EmploymentType.valueOf(code));
+  public static String term(String code) {
+    return term(EmploymentTerm.valueOf(code));
   }
 }

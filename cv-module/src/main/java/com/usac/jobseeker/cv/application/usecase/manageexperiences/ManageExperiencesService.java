@@ -34,7 +34,7 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.expectedVersion(),
         id ->
             Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
-                .declaredOn(LocalDate.now(clock), c.employmentType()));
+                .declaredOn(LocalDate.now(clock), c.term()));
   }
 
   @Override
@@ -46,7 +46,7 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.itemId(),
         id ->
             Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
-                .declaredOn(LocalDate.now(clock), c.employmentType()));
+                .declaredOn(LocalDate.now(clock), c.term()));
   }
 
   @Override
