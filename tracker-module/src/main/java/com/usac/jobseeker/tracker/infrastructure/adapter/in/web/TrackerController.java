@@ -51,7 +51,7 @@ public class TrackerController {
       description = "Una página de las postulaciones del candidato.",
       content = @Content(schema = @Schema(implementation = MyApplicationPageResponse.class)))
   @ApiResponse(
-      responseCode = "422",
+      responseCode = "400",
       description = "`page` o `size` fuera de rango (`VALIDATION_FAILED`).",
       content = @Content(schema = @Schema(ref = ERROR_ENVELOPE)))
   @ApiResponse(

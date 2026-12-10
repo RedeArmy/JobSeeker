@@ -167,7 +167,7 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].status").value("WITHDRAWN"));
     mvc.perform(authed(get(TRACKER + "?size=101"), candidate))
-        .andExpect(status().isUnprocessableContent())
+        .andExpect(status().isBadRequest())
         .andExpect(jsonPath(ERROR_CODE).value("VALIDATION_FAILED"));
     assertThat(
             jdbc.queryForObject(
