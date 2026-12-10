@@ -135,6 +135,7 @@ Ningún cambio de esquema llega a `main` sin pasar por cuatro capas, porque un e
 | Capa | Qué detecta | Dónde corre |
 |---|---|---|
 | Ejecutar todas las migraciones desde cero en Postgres 17 con pgvector (`MigrationsIntegrationTest`) | Errores de sintaxis y de semántica reales; el esquema resultante (claves primarias, zonas horarias) y su comportamiento (restricciones, `SKIP LOCKED`) | `ci-backend` (`mvn verify`, Testcontainers) |
+| Arneses de Postgres de cada módulo (`FlywayTestHarnessesTest`, con pruebas negativas) | Que cada `*Postgres` migre con el bloqueo transaccional de Flyway desactivado y con `lock_timeout`, como producción (ADR-0027, decisión 8): sin lo primero, el `CREATE INDEX CONCURRENTLY` de cualquier módulo del classpath espera a la propia transacción de Flyway y la prueba se cuelga horas; sin lo segundo, el fallo no tiene mensaje | `ci-backend` |
 | Convenciones del ADR-0027 (`MigrationRules`, con pruebas negativas) | Nombre, módulo dueño, propiedad de las tablas, orden de claves foráneas, índices sin bloqueo | `ci-backend` |
 | Inmutabilidad (`scripts/check-migration-immutability.sh`, con sus pruebas) | Que alguien edite, renombre o borre una migración ya publicada | `repo-checks`, comparando con la rama base |
 | Linter de seguridad (squawk, `.squawk.toml`) | Bloqueos, cambios que rompen a la aplicación en marcha y operaciones destructivas | `repo-checks` |

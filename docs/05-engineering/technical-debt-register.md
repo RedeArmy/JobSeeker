@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.52 — se paga TD-084 (TD-R83): el reporte privado de vulnerabilidades quedó activo |
+| **Versión** | 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -53,10 +53,10 @@ Corte: 9-dic-2026.
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
 | S3 Media | 9 |
-| S4 Baja | 11 |
-| **Total** | **26** |
+| S4 Baja | 8 |
+| **Total** | **23** |
 
-- **Abiertas:** 19 · **Planificadas:** 7 · **Resueltas:** 83 · **Aceptadas:** 7.
+- **Abiertas:** 16 · **Planificadas:** 7 · **Resueltas:** 86 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -79,11 +79,8 @@ Corte: 9-dic-2026.
 | TD-064 | El umbral y las descripciones de la sugerencia del vínculo de una pregunta no están calibrados | Calidad | S3 | S | Leída | Abierta | Hardware con AVX2 y un conjunto de preguntas etiquetadas |
 | TD-065 | La validación de tokens de Clavaris usa `RestTemplate`, marcado para eliminación en Spring Framework 7 | Plataforma | S4 | M | Leída | Abierta | Que Spring Security acepte un `RestClient` en `NimbusJwtDecoder`, o el aviso de la próxima versión mayor de Spring Framework |
 | TD-066 | Sin RLS ni revocación de permisos sobre las tablas: la API de datos de Supabase podría exponerlas | Seguridad | S2 | M | Hipótesis | Abierta | Antes de crear el proyecto de Supabase de *staging* (ADR-0026) |
-| TD-075 | La caché de banderas no tiene una sola recarga a la vez ni memoria negativa | Rendimiento | S4 | XS | Leída | Abierta | Cuando las banderas se consulten en una ruta caliente |
-| TD-076 | Diez claves foráneas sin índice que empiece por su columna | Rendimiento | S4 | S | Medida | Abierta | Una tabla que supere unas decenas de miles de filas |
 | TD-077 | Clases demasiado grandes: un repositorio de 679 líneas, un controlador de 617 y configuraciones de 500 a 580 | Mantenibilidad | S4 | M | Medida | Abierta | Al tocar esas clases en la siguiente ola |
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
-| TD-080 | Tablas que crecen sin una retención definida (`notification_deliveries`) y lecturas sin tope | Datos | S4 | S | Leída | Abierta | Con tráfico real, o al definir la política de retención |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
@@ -214,27 +211,7 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** la consulta de permisos de `anon` y `authenticated` sobre todas las tablas devuelve falso en *staging*, y la prueba del CI protege las tablas nuevas.
 - **Referencias:** ADR-0026, ADR-0027, `docs/04-security/security-audit-2026-12.md` §4
 
-#### TD-075 — La caché de banderas no tiene una sola recarga a la vez ni memoria negativa
 
-**Rendimiento** · **S4 Baja** · esfuerzo **XS** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `CachedFeatureFlags.current()` (líneas 80 a 98): al vencer el TTL, todos los hilos que llegan a la vez recargan desde la base; `invalidate()` pone el instantáneo en nulo con el mismo efecto; y si la base falla, cada llamada reintenta la recarga porque no se guarda cuándo falló.
-- **Interés (qué cuesta no pagarla):** una ráfaga de recargas al vencer el TTL y, durante una caída de la base, una consulta fallida por cada comprobación de bandera, que además espera el tiempo de espera de la conexión.
-- **Disparador:** cuando las banderas se consulten en una ruta caliente.
-- **Remediación propuesta:** que solo un hilo recargue (los demás reciben el valor anterior) y recordar el instante del último fallo para no reintentar durante unos segundos.
-- **Criterio de cierre:** una prueba con 50 hilos y TTL vencido hace una sola consulta; otra con la base caída hace una por ventana.
-- **Referencias:** ADR-0033
-
-#### TD-076 — Diez claves foráneas sin un índice que empiece por su columna
-
-**Rendimiento** · **S4 Baja** · esfuerzo **S** · confianza **Medida** · **Abierta**
-
-- **Evidencia:** un análisis de las 49 claves foráneas de las migraciones encuentra diez sin índice líder: `applications.cv_file_id`, `application_follow_up_requests.requested_by_account_id`, `candidate_invitations.invited_by_account_id`, `job_posting_transfers.job_posting_id` y `to_account_id`, `recontact_invitations.application_id`, `job_posting_id` y `recruiter_account_id`, `recruiter_backups.company_id` y `skills.replaced_by`. El análisis es una heurística sobre el texto de las migraciones; se confirmó a mano con `cv_file_id`, `recontact_invitations`, `job_posting_transfers`, `recruiter_backups` y `candidate_invitations`.
-- **Interés (qué cuesta no pagarla):** cada borrado o actualización de la fila referenciada recorre la tabla hija entera; hoy son tablas pequeñas.
-- **Disparador:** una de esas tablas supera unas decenas de miles de filas.
-- **Remediación propuesta:** una migración con `create index concurrently` para los que se consultan o borran (`applications.cv_file_id` y `recontact_invitations`), y una prueba en el CI que liste las claves foráneas sin índice para que la lista sea una decisión y no un olvido.
-- **Criterio de cierre:** la lista de la prueba está vacía o cada excepción tiene su razón escrita.
-- **Referencias:** ADR-0027
 
 #### TD-077 — Clases demasiado grandes
 
@@ -258,16 +235,6 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** una sola declaración de cabecera, cero alertas de axe de nivel serio y los borrados con confirmación.
 - **Referencias:** ADR-0005, TD-060
 
-#### TD-080 — Tablas que crecen sin una retención definida y lecturas sin tope
-
-**Datos** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `notification_deliveries` no tiene ninguna purga (la auditoría, la bandeja, las claves de idempotencia, las vistas de perfil y los *snapshots* de puntaje sí la tienen). `JdbcApplicationRepository.findByCandidate` lee todas las postulaciones de una persona sin límite y el historial de estados de todas ellas en una sola consulta. Quince repositorios tienen consultas de lista sin `limit`; se revisaron las de notificaciones y postulaciones, y las demás se juzgaron acotadas por su dominio (preguntas por vacante, versiones de CV, reglas) sin leerlas una a una.
-- **Interés (qué cuesta no pagarla):** crecimiento indefinido de una tabla con un identificador de cuenta por fila, y una pantalla de seguimiento cuyo coste crece con la actividad de la persona.
-- **Disparador:** tráfico real, o al definir la política de retención (política de privacidad, `docs/06-operational/`).
-- **Remediación propuesta:** una retención configurable para `notification_deliveries` (por ejemplo 90 días, en la política de privacidad) y paginar el tracker del candidato.
-- **Criterio de cierre:** el trabajo de purga y una prueba de paginación en el tracker.
-- **Referencias:** BR-DATA-01, ADR-0022
 
 #### TD-081 — El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global
 
@@ -467,6 +434,9 @@ Corte: 9-dic-2026.
 | TD-R81 | Pruebas de mutación sin línea base ni umbral en cuatro módulos (TD-086) | Calidad | S4 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | Línea base medida con PIT (`STRONGER`) el 9-dic-2026: `auth` 88,0 %, `matching` 83,2 %, `ats` 82,3 %, `job` 79,3 % (con `common` 88,5 %); `mutation.yml` exige cinco puntos menos en cada uno (83, 78, 77 y 74 %) y la tabla vive en `test-strategy.md` §5.3. Los mutantes sin cobertura (75 a 88 por módulo) no cuentan en el puntaje. Un umbral solo sube. |
 | TD-R82 | Trabajos programados sin protección para dos instancias (TD-072) | Operación | S3 | 2026-12-09 | Rama `feat/storage-guard-and-mutation-baseline` | `LeasedTaskScheduler` arrienda cada `@Scheduled` en `scheduled_job_leases` (una sentencia condicional con el reloj de la base; un bloqueo de aviso no sirve con el pooler de Supabase en modo transacción) antes de cada pasada y lo libera al terminar o fallar. Se saltan solo el sondeo de la bandeja y el trabajador de embeddings, que ya reclaman con `SKIP LOCKED`. Límite: si una instancia muere a mitad de pasada, ese trabajo no corre en ninguna hasta que venza el arrendamiento (`jobseeker.scheduling.lease`, 30 min). La prueba usa dos planificadores sobre la misma base real y no dos contextos de Spring (TD-017). |
 | TD-R83 | Reporte privado de vulnerabilidades apagado en el repositorio (TD-084) | Seguridad | S4 | 2026-12-09 | Ajuste del repositorio hecho por el responsable | El responsable activó *Private vulnerability reporting* en *Settings → Code security*; `gh api repos/RedeArmy/JobSeeker/private-vulnerability-reporting` devuelve `{"enabled":true}`. `SECURITY.md` ya no indica el respaldo del issue sin detalles. |
+| TD-R84 | La caché de banderas recargaba en paralelo y sin memoria negativa (TD-075) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `CachedFeatureFlags`: solo un hilo recarga al vencer el TTL y los demás devuelven el valor anterior; tras un fallo de la base no se reintenta durante `failure-backoff` (5 s, configurable). Pruebas con 50 hilos y con la base caída. |
+| TD-R85 | Claves foráneas sin índice que empiece por su columna (TD-076) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | La prueba nueva de `MigrationsIntegrationTest` halló once (una más que la ficha: `candidate_skills.skill_id`, de ESCO). Cuatro se indexan con una migración de `ats` (`create index concurrently`) y las siete restantes llevan su razón escrita en la prueba (filas de cuentas, vacantes, empresas y habilidades nunca se borran). Una clave nueva sin índice ni razón rompe la prueba. Lección: un `create index concurrently` exige desactivar el bloqueo transaccional de Flyway en todo arnés de pruebas cuyo classpath incluya esa migración (`AuthPostgres`, `CvPostgres` y `JobPostgres` lo necesitaron; de lo contrario la migración espera a su propia transacción y la prueba se cuelga más de cinco horas sin mensaje). Ahora los cinco arneses desactivan ese bloqueo y fijan `lock_timeout = 30s` como producción (un bloqueo propio falla en segundos, comprobado: 3 s con `lock_timeout = 3s`), y `FlywayTestHarnessesTest` hace fallar el build si un arnés nuevo lo olvida. |
+| TD-R86 | `notification_deliveries` sin retención y seguimiento del candidato sin tope (TD-080) | Datos | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `purgenotificationdeliveries`: borra las entregas cerradas (`SENT`/`SKIPPED`) de más de 90 días (`delivery-retention`, **propuesta por confirmar en la política de privacidad**), por tandas y con índice parcial; las pendientes nunca se tocan (`tdd/notifications.md` §13). `findByCandidate` lleva tope (200, las más recientes primero) que acota también el historial. El tracker pagina en la API (`page`, `size`, `{content, page, size, totalElements}`) y en la pantalla («Más recientes» / «Más antiguas»), y el detalle lee por identificador, no dentro de la lista, para que una postulación antigua no deje de encontrarse (`tdd/ats-tracker-modules.md` §8). |
 
 ## 7. Deuda aceptada
 
@@ -537,6 +507,7 @@ Corte: 9-dic-2026.
 | 1.50 | 2026-12-09 | Se pagan TD-069 (limpieza de registros), TD-068 (respaldo local del límite de tasa), TD-074 (mamparos y cortacircuitos), TD-073 (caché del actor y dimensionamiento) y TD-070 (PMD, SpotBugs, Trivy y PIT en el CI) como TD-R75 a TD-R79. Entran TD-085 (mamparo de almacenamiento y correo) y TD-086 (línea base de mutación). |
 | 1.51 | 2026-12-09 | Se pagan TD-085 (mamparo del almacenamiento y del correo), TD-086 (línea base de mutación de `auth`, `matching`, `ats` y `job`) y TD-072 (arrendamiento de trabajos programados) como TD-R80 a TD-R82. TD-066 avanza: la migración de RLS y permisos y sus pruebas están hechas; siguen abiertos la API de datos de Supabase y la comprobación en el proyecto real. |
 | 1.52 | 2026-12-09 | Se paga TD-084 (TD-R83): el responsable activó el reporte privado de vulnerabilidades y `SECURITY.md` quedó sin el respaldo. |
+| 1.53 | 2026-12-10 | Se pagan TD-075 (una sola recarga de banderas y memoria negativa), TD-076 (índices de claves foráneas y prueba que las vigila) y TD-080 (retención de `notification_deliveries` y paginación del seguimiento del candidato) como TD-R84 a TD-R86. Los arneses de Postgres de las pruebas fijan `lock_timeout` y el bloqueo transaccional de Flyway, y una prueba los vigila. |
 
 ## 9. Plantilla de ficha
 

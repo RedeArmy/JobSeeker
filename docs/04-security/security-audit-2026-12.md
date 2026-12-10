@@ -103,7 +103,7 @@ Todavía no son fallos; son decisiones de hoy que dejan de ser válidas cuando a
 - **Más de una instancia** (TD-072, TD-081): los trabajos programados asumen una sola; la bandeja serializa con un bloqueo global.
 - **Más tráfico** (TD-073, TD-074): una transacción por petición para resolver al actor, hilos de plataforma y sin mamparos.
 - **Corpus mayor** (TD-082): la recuperación vectorial filtra después del índice.
-- **Datos que no se borran** (TD-080): `notification_deliveries` sin retención.
+- **Datos que no se borran** (TD-080 ✅ pagado el 10-dic-2026 como TD-R86): `notification_deliveries` sin retención; ahora 90 días configurables, por confirmar en la política de privacidad.
 - **Fin de soporte** (TD-049) y la dependencia retirada `RestTemplate` en la validación de tokens (TD-065): la subida de versión es el momento de revisar la seguridad de la cadena.
 
 ## 6. Plan de remediación
