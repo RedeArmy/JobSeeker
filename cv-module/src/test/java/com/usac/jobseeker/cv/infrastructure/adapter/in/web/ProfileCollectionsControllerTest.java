@@ -23,7 +23,10 @@ import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUs
 import com.usac.jobseeker.cv.application.usecase.manageprojects.RemoveProjectCommand;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.UpdateProjectCommand;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
+import com.usac.jobseeker.cv.domain.model.Experience;
 import com.usac.jobseeker.cv.domain.model.ProfileCollections;
+import com.usac.jobseeker.cv.domain.model.ProfileItemId;
 import com.usac.jobseeker.cv.domain.model.ProjectType;
 import java.security.Principal;
 import java.time.Instant;
@@ -127,7 +130,8 @@ class ProfileCollectionsControllerTest {
   @Test
   void addingAnExperienceSendsTheCallerAndEveryFieldAndAnswers201WithTheWholeProfile() {
     var response =
-        controller.addExperience(who(), new ExperienceRequest("Acme", "Dev", JAN, DEC, "desc", 3L));
+        controller.addExperience(
+            who(), new ExperienceRequest("Acme", "Dev", JAN, DEC, "desc", 3L, null));
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(response.getBody())
@@ -148,9 +152,33 @@ class ProfileCollectionsControllerTest {
   }
 
   @Test
+  void theResponseCarriesTheTermCodeAndLeavesItNullWhenThereIsNone() {
+    var temporary =
+        new Experience(
+            new ProfileItemId(item), "Acme", "Dev", JAN, DEC, null, EmploymentTerm.SEASONAL);
+    var permanent = new Experience(new ProfileItemId(caller), "Otra", "Lead", JAN, null, null);
+
+    var response =
+        ProfessionalProfileResponse.from(
+            new ProfessionalProfileView(
+                UUID.fromString("00000000-0000-0000-0000-000000000009"),
+                "Ana",
+                null,
+                null,
+                5,
+                Instant.parse("2026-11-23T10:00:00Z"),
+                new ProfileCollections(
+                    List.of(temporary, permanent), List.of(), List.of(), List.of())));
+
+    assertThat(response.experiences())
+        .extracting(ProfessionalProfileResponse.ExperienceItem::term)
+        .containsExactly("SEASONAL", null);
+  }
+
+  @Test
   void updatingAnExperienceSendsTheIdFromThePathAndNeverFromTheBody() {
     controller.updateExperience(
-        who(), item, new ExperienceRequest("Acme", "Dev", JAN, null, null, 4L));
+        who(), item, new ExperienceRequest("Acme", "Dev", JAN, null, null, 4L, null));
 
     assertThat(commands)
         .singleElement()
@@ -218,7 +246,7 @@ class ProfileCollectionsControllerTest {
 
   @Test
   void aMissingVersionIsAValidationErrorBeforeReachingTheUseCase() {
-    var request = new ExperienceRequest("Acme", "Dev", JAN, null, null, null);
+    var request = new ExperienceRequest("Acme", "Dev", JAN, null, null, null, null);
 
     assertThatThrownBy(() -> controller.addExperience(who(), request))
         .isInstanceOfSatisfying(

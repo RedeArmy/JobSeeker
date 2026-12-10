@@ -4,6 +4,7 @@ import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.Profil
 import com.usac.jobseeker.cv.domain.model.Certification;
 import com.usac.jobseeker.cv.domain.model.Education;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfileId;
 import com.usac.jobseeker.cv.domain.model.ProfileCollections;
@@ -74,8 +75,8 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
   private Map<UUID, List<Experience>> experiences(UUID[] profiles) {
     Map<UUID, List<Experience>> byProfile = new HashMap<>();
     jdbc.sql(
-            "select id, professional_profile_id, company, title, start_date, end_date, description"
-                + " from experiences where professional_profile_id = any(:profiles)"
+            "select id, professional_profile_id, company, title, start_date, end_date, description,"
+                + " term from experiences where professional_profile_id = any(:profiles)"
                 + " order by end_date desc nulls first, start_date desc, id")
         .param(PROFILES, profiles)
         .query(
@@ -89,9 +90,14 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
                             rows.getString("title"),
                             rows.getObject(START_DATE, LocalDate.class),
                             rows.getObject(END_DATE, LocalDate.class),
-                            rows.getString(DESCRIPTION))))
+                            rows.getString(DESCRIPTION),
+                            term(rows.getString("term")))))
         .list();
     return byProfile;
+  }
+
+  private static EmploymentTerm term(String code) {
+    return code == null ? null : EmploymentTerm.valueOf(code);
   }
 
   private Map<UUID, List<Education>> education(UUID[] profiles) {

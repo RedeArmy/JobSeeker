@@ -165,6 +165,25 @@ class ProfileScreenIntegrationTest {
     assertThat(hiddenVersion(html)).isEqualTo("2");
   }
 
+  // La etiqueta solo se pinta con un término guardado: sin esta prueba la plantilla no la ejercita.
+  @Test
+  void anExperienceEndingInTheFutureShowsItsTerm() throws Exception {
+    UUID id = UUID.randomUUID();
+    createProfile(id);
+
+    String html =
+        body(
+            write(post(PAGE + "/experiences"), id)
+                .param("company", "Acme")
+                .param("title", "Backend")
+                .param("startDate", "2022-03-01")
+                .param("endDate", "2099-01-01")
+                .param("term", "")
+                .param("version", "1"));
+
+    assertThat(html).contains("class=\"badge\">Temporal</span>", "Vacacionista");
+  }
+
   @Test
   void theOtherThreeCollectionsAlsoAddThroughTheScreen() throws Exception {
     UUID id = UUID.randomUUID();

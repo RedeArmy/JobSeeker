@@ -5,6 +5,8 @@ import com.usac.jobseeker.cv.application.support.ProfileItemChanges;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileView;
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
 import com.usac.jobseeker.cv.domain.model.Experience;
+import java.time.Clock;
+import java.time.LocalDate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -15,8 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ManageExperiencesService implements ManageExperiencesUseCase {
 
   private final ProfileItemChanges<Experience> changes;
+  private final Clock clock;
 
-  public ManageExperiencesService(ExperienceStorePort items, ProfileChange change) {
+  public ManageExperiencesService(ExperienceStorePort items, ProfileChange change, Clock clock) {
+    this.clock = clock;
     this.changes =
         new ProfileItemChanges<>(
             "manage_experiences", "experiences", ProfileUpdated.CHANGE_EXPERIENCE, items, change);
@@ -29,7 +33,8 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.accountId(),
         c.expectedVersion(),
         id ->
-            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description()));
+            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
+                .declaredOn(LocalDate.now(clock), c.term()));
   }
 
   @Override
@@ -40,7 +45,8 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.expectedVersion(),
         c.itemId(),
         id ->
-            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description()));
+            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
+                .declaredOn(LocalDate.now(clock), c.term()));
   }
 
   @Override

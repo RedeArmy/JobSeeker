@@ -47,7 +47,9 @@ final class ProfileDimensions {
     List<Span> spans = new ArrayList<>();
     for (CandidateSignals.Experience experience : experiences) {
       LocalDate start = experience.startDate();
-      LocalDate end = experience.endDate() == null ? today : experience.endDate();
+      // Nunca más allá de hoy: un contrato con fin futuro solo suma el tiempo ya trabajado.
+      LocalDate declared = experience.endDate();
+      LocalDate end = declared == null || declared.isAfter(today) ? today : declared;
       if (start != null && start.isBefore(end)) {
         spans.add(new Span(start, end, weightOf.applyAsDouble(experience)));
       }

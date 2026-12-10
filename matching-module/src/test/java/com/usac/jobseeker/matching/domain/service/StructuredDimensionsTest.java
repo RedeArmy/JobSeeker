@@ -285,6 +285,17 @@ class StructuredDimensionsTest {
   }
 
   @Test
+  void aFutureEndDateNeverCountsBeyondToday() {
+    var experiences =
+        Signals.candidate()
+            .experience(LocalDate.of(2025, 11, 25), LocalDate.of(2060, 1, 1))
+            .build()
+            .experiences();
+
+    assertThat(ProfileDimensions.yearsOf(experiences, TODAY)).isCloseTo(1.0, within(0.01));
+  }
+
+  @Test
   void anOngoingJobCountsUntilToday() {
     var experiences =
         Signals.candidate().experience(LocalDate.of(2025, 11, 25), null).build().experiences();

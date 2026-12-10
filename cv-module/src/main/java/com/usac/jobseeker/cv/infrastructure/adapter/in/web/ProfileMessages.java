@@ -46,6 +46,7 @@ final class ProfileMessages {
           "INVALID_CHARACTERS", "contiene caracteres que no se permiten.",
           "OUT_OF_RANGE", "tiene una fecha fuera del rango permitido (1900 a 2100).",
           "END_BEFORE_START", "no puede ser anterior a la fecha de inicio.",
+          "FUTURE_DATE", "no puede ser una fecha futura.",
           "INVALID_URL", "debe ser una dirección que empiece por http:// o https://.",
           "TOO_MANY", "ya alcanzó el máximo de 50 elementos.",
           "INVALID", "no es válido.");

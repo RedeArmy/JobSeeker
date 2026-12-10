@@ -66,6 +66,14 @@ class CvCandidateFactsTest {
   }
 
   @Test
+  void aFutureEndDateNeverCountsBeyondToday() {
+    double years =
+        CvCandidateFacts.yearsOf(List.of(job(TODAY.minusYears(1), TODAY.plusYears(30))), TODAY);
+
+    assertThat(years).isCloseTo(1.0, within(0.01));
+  }
+
+  @Test
   void onlyFinishedStudiesCountAndTheHighestWins() {
     CandidateFacts facts =
         CvCandidateFacts.facts(

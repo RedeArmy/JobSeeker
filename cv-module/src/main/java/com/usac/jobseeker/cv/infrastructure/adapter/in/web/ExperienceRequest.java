@@ -1,5 +1,6 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
@@ -16,4 +17,9 @@ public record ExperienceRequest(
         LocalDate endDate,
     @Schema(description = "Opcional, hasta 4000 caracteres.") String description,
     @Schema(description = "La versión del perfil que el cliente leyó. Obligatoria.", example = "3")
-        Long version) {}
+        Long version,
+    @Schema(
+            description =
+                "Opcional. Con una fecha de fin futura y sin indicarlo, se guarda TEMPORARY.",
+            example = "TEMPORARY_CONTRACT")
+        EmploymentTerm term) {}

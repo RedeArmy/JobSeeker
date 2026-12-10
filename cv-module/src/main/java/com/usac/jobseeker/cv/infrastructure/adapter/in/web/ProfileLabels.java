@@ -1,6 +1,7 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 
 /**
  * Los textos en español de los valores de catálogo que la pantalla muestra. El código interno
@@ -20,5 +21,18 @@ public final class ProfileLabels {
       case MASTERS -> "Maestría";
       case DOCTORATE -> "Doctorado";
     };
+  }
+
+  public static String term(EmploymentTerm type) {
+    return switch (type) {
+      case TEMPORARY -> "Temporal";
+      case TEMPORARY_CONTRACT -> "Contrato temporal";
+      case SEASONAL -> "Vacacionista";
+    };
+  }
+
+  /** La pantalla recibe el código tal como lo da la API. */
+  public static String term(String code) {
+    return term(EmploymentTerm.valueOf(code));
   }
 }

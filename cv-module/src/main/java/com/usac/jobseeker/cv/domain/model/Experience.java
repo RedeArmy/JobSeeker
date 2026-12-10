@@ -19,16 +19,29 @@ public record Experience(
     String title,
     LocalDate startDate,
     LocalDate endDate,
-    String description) {
+    String description,
+    EmploymentTerm term) {
 
   public static final int NAME_MAX = 200;
   public static final int DESCRIPTION_MAX = 4000;
+  private static final String START_DATE = "startDate";
 
   public Experience {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(company, "company");
     Objects.requireNonNull(title, "title");
-    Objects.requireNonNull(startDate, "startDate");
+    Objects.requireNonNull(startDate, START_DATE);
+  }
+
+  /** Una experiencia sin término declarado. */
+  public Experience(
+      ProfileItemId id,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description) {
+    this(id, company, title, startDate, endDate, description, null);
   }
 
   public static Experience of(
@@ -41,7 +54,7 @@ public record Experience(
     List<FieldViolation> violations = new ArrayList<>();
     String cleanCompany = FormatRules.singleLine("company", company, NAME_MAX, true, violations);
     String cleanTitle = FormatRules.singleLine("title", title, NAME_MAX, true, violations);
-    LocalDate start = TextRules.date("startDate", startDate, true, violations);
+    LocalDate start = TextRules.date(START_DATE, startDate, true, violations);
     LocalDate end = TextRules.date("endDate", endDate, false, violations);
     TextRules.order("endDate", start, end, violations);
     String cleanDescription =
@@ -50,6 +63,23 @@ public record Experience(
       throw new ValidationFailedException(violations);
     }
     return new Experience(id, cleanCompany, cleanTitle, start, end, cleanDescription);
+  }
+
+  /**
+   * La experiencia tal como se guarda hoy. El inicio no puede ser futuro: es algo que ya empezó. El
+   * fin sí puede serlo y entonces el puesto tiene término; si la persona no dijo de qué tipo, es
+   * {@code TEMPORARY}. Los años se cuentan solo hasta hoy. Se aplica al escribir y no en {@link
+   * #of}, que reconstruye lo guardado.
+   */
+  public Experience declaredOn(LocalDate today, EmploymentTerm chosen) {
+    if (startDate.isAfter(today)) {
+      throw new ValidationFailedException(List.of(new FieldViolation(START_DATE, "FUTURE_DATE")));
+    }
+    EmploymentTerm type = chosen;
+    if (type == null && endDate != null && endDate.isAfter(today)) {
+      type = EmploymentTerm.TEMPORARY;
+    }
+    return new Experience(id, company, title, startDate, endDate, description, type);
   }
 
   public boolean isCurrent() {

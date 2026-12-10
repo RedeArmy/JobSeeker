@@ -48,11 +48,18 @@ public record ProfessionalProfileResponse(
       String title,
       LocalDate startDate,
       LocalDate endDate,
-      String description) {
+      String description,
+      String term) {
 
     static ExperienceItem from(Experience e) {
       return new ExperienceItem(
-          e.id().toString(), e.company(), e.title(), e.startDate(), e.endDate(), e.description());
+          e.id().toString(),
+          e.company(),
+          e.title(),
+          e.startDate(),
+          e.endDate(),
+          e.description(),
+          e.term() == null ? null : e.term().name());
     }
   }
 

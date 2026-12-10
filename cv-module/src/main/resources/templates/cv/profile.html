@@ -54,13 +54,20 @@
         <h2>Experiencia laboral</h2>
         <details th:each="e : ${profile.experiences()}">
           <summary><span th:text="${e.company()}">Empresa</span> · <span th:text="${e.title()}">Puesto</span>
-            (<span th:text="${e.startDate()}">2022-03-01</span> – <span th:text="${e.endDate() != null ? e.endDate() : 'actual'}">actual</span>)</summary>
+            (<span th:text="${e.startDate()}">2022-03-01</span> – <span th:text="${e.endDate() != null ? e.endDate() : 'actual'}">actual</span>)
+            <span class="badge" th:if="${e.term() != null}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(e.term())}">Temporal</span></summary>
           <form th:attr="hx-put=@{/app/profile/experiences/{id}(id=${e.id()})}" hx-target="#profile-content" hx-swap="outerHTML">
             <input type="hidden" name="version" th:value="${profile.version()}"/>
             <label>Empresa <input type="text" name="company" maxlength="200" required th:value="${e.company()}"/></label>
             <label>Puesto <input type="text" name="title" maxlength="200" required th:value="${e.title()}"/></label>
             <label>Inicio <input type="date" name="startDate" required th:value="${e.startDate()}"/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate" th:value="${e.endDate()}"/></label>
+            <label>Tipo (si deja la fecha de fin en el futuro, es temporal)
+              <select name="term">
+                <option value="">Sin indicar</option>
+                <option th:each="t : ${T(com.usac.jobseeker.cv.domain.model.EmploymentTerm).values()}" th:value="${t}" th:selected="${e.term() == t.name()}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(t)}">Temporal</option>
+              </select>
+            </label>
             <label>Descripción <textarea name="description" rows="3" maxlength="4000" th:text="${e.description()}"></textarea></label>
             <button type="submit">Guardar cambios</button>
           </form>
@@ -75,6 +82,12 @@
             <label>Puesto <input type="text" name="title" maxlength="200" required/></label>
             <label>Inicio <input type="date" name="startDate" required/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate"/></label>
+            <label>Tipo (si deja la fecha de fin en el futuro, es temporal)
+              <select name="term">
+                <option value="">Sin indicar</option>
+                <option th:each="t : ${T(com.usac.jobseeker.cv.domain.model.EmploymentTerm).values()}" th:value="${t}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(t)}">Temporal</option>
+              </select>
+            </label>
             <label>Descripción <textarea name="description" rows="3" maxlength="4000"></textarea></label>
             <button type="submit">Añadir</button>
           </form>
