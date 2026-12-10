@@ -71,6 +71,45 @@ class ProfileItemsTest {
   }
 
   @Test
+  void anExperienceCannotStartInTheFuture() {
+    var today = LocalDate.of(2026, 12, 10);
+    var future = Experience.of(ID, "A", "B", today.plusDays(1), null, null);
+
+    assertThat(violationsOf(() -> future.declaredOn(today, null)))
+        .containsExactly(new FieldViolation("startDate", "FUTURE_DATE"));
+    assertThat(Experience.of(ID, "A", "B", today, null, null).declaredOn(today, null)).isNotNull();
+  }
+
+  // Un contrato o un puesto temporal declara de antemano cuándo termina.
+  @Test
+  void aFutureEndDateMakesTheExperienceTemporaryUnlessThePersonSaysOtherwise() {
+    var today = LocalDate.of(2026, 12, 10);
+    var ending = Experience.of(ID, "A", "B", JAN, today.plusMonths(6), null);
+
+    assertThat(ending.declaredOn(today, null).employmentType()).isEqualTo(EmploymentType.TEMPORARY);
+    assertThat(ending.declaredOn(today, EmploymentType.SEASONAL).employmentType())
+        .isEqualTo(EmploymentType.SEASONAL);
+    assertThat(ending.declaredOn(today, null).endDate()).isEqualTo(today.plusMonths(6));
+  }
+
+  @Test
+  void withoutAFutureEndDateTheTypeIsOnlyWhatThePersonChose() {
+    var today = LocalDate.of(2026, 12, 10);
+
+    assertThat(
+            Experience.of(ID, "A", "B", JAN, null, null).declaredOn(today, null).employmentType())
+        .isNull();
+    assertThat(
+            Experience.of(ID, "A", "B", JAN, today, null).declaredOn(today, null).employmentType())
+        .isNull();
+    assertThat(
+            Experience.of(ID, "A", "B", JAN, DEC, null)
+                .declaredOn(today, EmploymentType.TEMPORARY_CONTRACT)
+                .employmentType())
+        .isEqualTo(EmploymentType.TEMPORARY_CONTRACT);
+  }
+
+  @Test
   void theLimitDatesAreInclusive() {
     assertThat(
             Experience.of(ID, "A", "B", LocalDate.of(1900, 1, 1), LocalDate.of(2100, 12, 31), null))

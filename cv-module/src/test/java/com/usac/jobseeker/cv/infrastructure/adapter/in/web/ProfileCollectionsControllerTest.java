@@ -127,7 +127,8 @@ class ProfileCollectionsControllerTest {
   @Test
   void addingAnExperienceSendsTheCallerAndEveryFieldAndAnswers201WithTheWholeProfile() {
     var response =
-        controller.addExperience(who(), new ExperienceRequest("Acme", "Dev", JAN, DEC, "desc", 3L));
+        controller.addExperience(
+            who(), new ExperienceRequest("Acme", "Dev", JAN, DEC, "desc", 3L, null));
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(response.getBody())
@@ -150,7 +151,7 @@ class ProfileCollectionsControllerTest {
   @Test
   void updatingAnExperienceSendsTheIdFromThePathAndNeverFromTheBody() {
     controller.updateExperience(
-        who(), item, new ExperienceRequest("Acme", "Dev", JAN, null, null, 4L));
+        who(), item, new ExperienceRequest("Acme", "Dev", JAN, null, null, 4L, null));
 
     assertThat(commands)
         .singleElement()
@@ -218,7 +219,7 @@ class ProfileCollectionsControllerTest {
 
   @Test
   void aMissingVersionIsAValidationErrorBeforeReachingTheUseCase() {
-    var request = new ExperienceRequest("Acme", "Dev", JAN, null, null, null);
+    var request = new ExperienceRequest("Acme", "Dev", JAN, null, null, null, null);
 
     assertThatThrownBy(() -> controller.addExperience(who(), request))
         .isInstanceOfSatisfying(

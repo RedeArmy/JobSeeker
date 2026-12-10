@@ -104,7 +104,7 @@ class ProfileScreenControllerTest {
   @Test
   void aMutationSendsTheSessionAccountTheFormFieldsAndThePathId() {
     var model = new ConcurrentModel();
-    var form = new ExperienceRequest("Acme", "Dev", LocalDate.of(2022, 3, 1), null, "d", 4L);
+    var form = new ExperienceRequest("Acme", "Dev", LocalDate.of(2022, 3, 1), null, "d", 4L, null);
 
     controller.addExperience(who(), model, form);
     controller.updateExperience(who(), model, item, form);

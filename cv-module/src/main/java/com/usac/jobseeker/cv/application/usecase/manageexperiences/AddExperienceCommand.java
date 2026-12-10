@@ -2,6 +2,7 @@ package com.usac.jobseeker.cv.application.usecase.manageexperiences;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.support.ProfileChange;
+import com.usac.jobseeker.cv.domain.model.EmploymentType;
 import java.time.LocalDate;
 import java.util.Objects;
 
@@ -17,10 +18,22 @@ public record AddExperienceCommand(
     String title,
     LocalDate startDate,
     LocalDate endDate,
-    String description) {
+    String description,
+    EmploymentType employmentType) {
 
   public AddExperienceCommand {
     Objects.requireNonNull(accountId, "accountId");
     ProfileChange.requireValidVersion(expectedVersion);
+  }
+
+  public AddExperienceCommand(
+      AccountId accountId,
+      long expectedVersion,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description) {
+    this(accountId, expectedVersion, company, title, startDate, endDate, description, null);
   }
 }

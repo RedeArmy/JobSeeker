@@ -124,7 +124,8 @@ public class ProfileScreenController {
                 f.title(),
                 f.startDate(),
                 f.endDate(),
-                f.description())));
+                f.description(),
+                f.employmentType())));
   }
 
   @PutMapping(BASE + "/experiences/{id}")
@@ -144,7 +145,8 @@ public class ProfileScreenController {
                 f.title(),
                 f.startDate(),
                 f.endDate(),
-                f.description())));
+                f.description(),
+                f.employmentType())));
   }
 
   @DeleteMapping(BASE + "/experiences/{id}")

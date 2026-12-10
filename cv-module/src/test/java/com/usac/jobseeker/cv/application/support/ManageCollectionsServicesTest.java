@@ -9,12 +9,15 @@ import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileView;
+import com.usac.jobseeker.cv.application.usecase.manageexperiences.AddExperienceCommand;
+import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesService;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.InMemoryProfessionalProfiles;
 import com.usac.jobseeker.cv.domain.model.ProfessionalIdentity;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfile;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfileId;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +27,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -164,6 +168,21 @@ class ManageCollectionsServicesTest {
 
     assertThat(f.events).isEmpty();
     assertThat(f.versionOf(f.account)).isEqualTo(2);
+  }
+
+  // El caso de uso aplica la regla con su reloj, al dar de alta y no solo en el dominio.
+  @Test
+  void anExperienceStartingTomorrowIsRejectedAndNothingChanges() {
+    var f = new Fixture();
+    f.createProfile(f.account);
+    var clock = Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC);
+    var service = new ManageExperiencesService(f.items.experiences, f.change, clock);
+    var command =
+        new AddExperienceCommand(
+            f.account, 1, "Acme", "Dev", LocalDate.of(2026, 12, 11), null, null);
+
+    assertThatThrownBy(() -> service.add(command)).isInstanceOf(ValidationFailedException.class);
+    assertThat(f.versionOf(f.account)).isEqualTo(1);
   }
 
   // ---- reemplazo y baja ----

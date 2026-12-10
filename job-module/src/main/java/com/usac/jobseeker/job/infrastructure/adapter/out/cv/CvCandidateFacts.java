@@ -99,7 +99,9 @@ public class CvCandidateFacts implements CandidateFactsPort {
     List<LocalDate[]> spans = new ArrayList<>();
     for (ProfileSnapshot.Experience experience : experiences) {
       LocalDate start = experience.startDate();
-      LocalDate end = experience.endDate() == null ? today : experience.endDate();
+      // Nunca más allá de hoy: un contrato con fin futuro solo suma el tiempo ya trabajado.
+      LocalDate declared = experience.endDate();
+      LocalDate end = declared == null || declared.isAfter(today) ? today : declared;
       if (start != null && !start.isAfter(end)) {
         spans.add(new LocalDate[] {start, end});
       }

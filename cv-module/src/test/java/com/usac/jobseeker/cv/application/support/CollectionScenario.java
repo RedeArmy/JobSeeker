@@ -21,6 +21,7 @@ import com.usac.jobseeker.cv.application.usecase.manageprojects.UpdateProjectCom
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
 import com.usac.jobseeker.cv.domain.model.ProfileItemId;
 import com.usac.jobseeker.cv.domain.model.ProjectType;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +55,7 @@ public interface CollectionScenario {
   LocalDate D1 = LocalDate.of(2020, 1, 1);
 
   static CollectionScenario experiences(ProfileChange c, InMemoryItems items) {
-    var s = new ManageExperiencesService(items.experiences, c);
+    var s = new ManageExperiencesService(items.experiences, c, Clock.systemUTC());
     return new CollectionScenario() {
       public String useCase() {
         return "manage_experiences";

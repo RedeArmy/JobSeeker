@@ -161,7 +161,8 @@ class CvConfiguration {
 
   @Bean
   ManageExperiencesUseCase manageExperiencesUseCase(JdbcClient jdbc, ProfileChange change) {
-    return new ManageExperiencesService(new JdbcExperienceRepository(jdbc), change);
+    return new ManageExperiencesService(
+        new JdbcExperienceRepository(jdbc), change, Clock.systemUTC());
   }
 
   @Bean

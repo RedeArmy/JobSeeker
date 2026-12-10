@@ -19,7 +19,8 @@ public record Experience(
     String title,
     LocalDate startDate,
     LocalDate endDate,
-    String description) {
+    String description,
+    EmploymentType employmentType) {
 
   public static final int NAME_MAX = 200;
   public static final int DESCRIPTION_MAX = 4000;
@@ -29,6 +30,17 @@ public record Experience(
     Objects.requireNonNull(company, "company");
     Objects.requireNonNull(title, "title");
     Objects.requireNonNull(startDate, "startDate");
+  }
+
+  /** Una experiencia sin término declarado. */
+  public Experience(
+      ProfileItemId id,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description) {
+    this(id, company, title, startDate, endDate, description, null);
   }
 
   public static Experience of(
@@ -50,6 +62,23 @@ public record Experience(
       throw new ValidationFailedException(violations);
     }
     return new Experience(id, cleanCompany, cleanTitle, start, end, cleanDescription);
+  }
+
+  /**
+   * La experiencia tal como se guarda hoy. El inicio no puede ser futuro: es algo que ya empezó. El
+   * fin sí puede serlo y entonces el puesto tiene término; si la persona no dijo de qué tipo, es
+   * {@code TEMPORARY}. Los años se cuentan solo hasta hoy. Se aplica al escribir y no en {@link
+   * #of}, que reconstruye lo guardado.
+   */
+  public Experience declaredOn(LocalDate today, EmploymentType chosen) {
+    if (startDate.isAfter(today)) {
+      throw new ValidationFailedException(List.of(new FieldViolation("startDate", "FUTURE_DATE")));
+    }
+    EmploymentType type = chosen;
+    if (type == null && endDate != null && endDate.isAfter(today)) {
+      type = EmploymentType.TEMPORARY;
+    }
+    return new Experience(id, company, title, startDate, endDate, description, type);
   }
 
   public boolean isCurrent() {
