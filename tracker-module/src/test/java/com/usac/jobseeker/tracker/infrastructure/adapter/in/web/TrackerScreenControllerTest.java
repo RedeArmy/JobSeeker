@@ -106,17 +106,17 @@ class TrackerScreenControllerTest {
     more = true;
     controller.applications(principal, 0, first);
     assertThat(first.get("previous")).isNull();
-    assertThat(first.get("next")).isEqualTo(1);
+    assertThat(first).containsEntry("next", 1);
 
     var middle = new ExtendedModelMap();
     controller.applications(principal, 3, middle);
-    assertThat(middle.get("previous")).isEqualTo(2);
-    assertThat(middle.get("next")).isEqualTo(4);
+    assertThat(middle).containsEntry("previous", 2);
+    assertThat(middle).containsEntry("next", 4);
 
     var last = new ExtendedModelMap();
     more = false;
     controller.applications(principal, 4, last);
-    assertThat(last.get("previous")).isEqualTo(3);
+    assertThat(last).containsEntry("previous", 3);
     assertThat(last.get("next")).isNull();
   }
 

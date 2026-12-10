@@ -31,6 +31,7 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
 
   private static final String ID = "id";
   private static final String PROFILE = "profile";
+  private static final String ACCOUNT = "account";
   private static final String JOB = "job";
   private static final String STATUS = "status";
   private static final String STAGE = "stage";
@@ -62,7 +63,7 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
                     + " where status <> 'WITHDRAWN' do nothing")
             .param(ID, application.id().value())
             .param(PROFILE, application.candidateProfileId())
-            .param("account", application.candidateAccountId().value())
+            .param(ACCOUNT, application.candidateAccountId().value())
             .param(JOB, application.jobPostingId())
             .param("cv", application.cvFileId())
             .param(STATUS, application.status().name())
@@ -129,7 +130,7 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
             SELECT
                 + " where candidate_account_id = :account"
                 + " order by applied_at desc, id limit :limit offset :offset")
-        .param("account", candidate.value())
+        .param(ACCOUNT, candidate.value())
         .param("limit", limit)
         .param("offset", offset)
         .query((rows, n) -> applicationOf(rows))
@@ -139,7 +140,7 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
   @Override
   public long countByCandidate(AccountId candidate) {
     return jdbc.sql("select count(*) from applications where candidate_account_id = :account")
-        .param("account", candidate.value())
+        .param(ACCOUNT, candidate.value())
         .query(Long.class)
         .single();
   }

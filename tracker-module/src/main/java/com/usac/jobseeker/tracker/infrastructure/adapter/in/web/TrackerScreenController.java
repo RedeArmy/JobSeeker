@@ -69,7 +69,7 @@ public class TrackerScreenController {
       Principal principal, @RequestParam(name = "page", defaultValue = "0") int page, Model model) {
     // En la pantalla un `page` torcido se corrige a la primera o a la última posible, en vez de
     // mostrar un error por algo que escribió quien edita la dirección.
-    int shown = Math.max(0, Math.min(page, ListMyApplicationsQuery.MAX_PAGE));
+    int shown = Math.clamp(page, 0, ListMyApplicationsQuery.MAX_PAGE);
     MyApplicationsPage found =
         list.execute(
             new ListMyApplicationsQuery(

@@ -94,9 +94,13 @@ class PurgeNotificationDeliveriesServiceTest {
     }
 
     @Override
-    public void recordFailedAttempt(UUID noticeId, Instant now) {}
+    public void recordFailedAttempt(UUID noticeId, Instant now) {
+      throw new UnsupportedOperationException("la purga no registra intentos");
+    }
 
     @Override
-    public void finish(UUID noticeId, DeliveryStatus status, String reason, Instant now) {}
+    public void finish(UUID noticeId, DeliveryStatus status, String reason, Instant now) {
+      throw new UnsupportedOperationException("la purga no cierra entregas");
+    }
   }
 }

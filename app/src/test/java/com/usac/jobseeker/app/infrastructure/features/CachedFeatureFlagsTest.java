@@ -137,7 +137,7 @@ class CachedFeatureFlagsTest {
           if (!result.get(1, TimeUnit.SECONDS)) {
             old++;
           }
-        } catch (java.util.concurrent.TimeoutException reloading) {
+        } catch (java.util.concurrent.TimeoutException _) {
           // el único hilo que recarga sigue esperando la compuerta
         }
       }
@@ -187,7 +187,7 @@ class CachedFeatureFlagsTest {
       if (pending != null) {
         try {
           pending.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
           Thread.currentThread().interrupt();
         }
       }
