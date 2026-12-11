@@ -27,7 +27,7 @@ class RequirementsAndTransitionsTest {
   private final ManageJobRequirementsService requirements =
       new ManageJobRequirementsService(f.store, f.change, names -> java.util.Map.of(), f.clock());
   private final TransitionJobPostingService transitions =
-      new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {});
+      new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {}, f.schedules);
 
   private ManageJobRequirementsCommand setOf(JobPostingView view, JobRequirementDraft... drafts) {
     return new ManageJobRequirementsCommand(

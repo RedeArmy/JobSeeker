@@ -109,6 +109,12 @@ public final class NoticeTexts {
             "hay vacantes nuevas para una de tus búsquedas guardadas",
             "Hay vacantes nuevas que coinciden con una de tus búsquedas guardadas. Revísalas en"
                 + " «Mis búsquedas»."));
+    texts.put(
+        NoticeType.SCHEDULED_TRANSITION_SKIPPED,
+        new Text(
+            "una transición programada de tu vacante no se ejecutó",
+            "Una transición que programaste en una de tus vacantes no se ejecutó porque ya no"
+                + " aplicaba. Revisa el estado de la vacante en «Mis vacantes»."));
     return texts;
   }
 }

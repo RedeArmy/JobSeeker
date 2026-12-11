@@ -74,7 +74,11 @@ class HomeController {
           Map.entry(
               "SAVED_SEARCH_DIGEST",
               "Hay vacantes nuevas que coinciden con una de tus búsquedas guardadas. Revísalas en"
-                  + " «Mis búsquedas»."));
+                  + " «Mis búsquedas»."),
+          Map.entry(
+              "SCHEDULED_TRANSITION_SKIPPED",
+              "Una transición que programaste en una de tus vacantes no se ejecutó porque ya no"
+                  + " aplicaba. Revisa el estado de la vacante en «Mis vacantes»."));
 
   private final ListMyNoticesUseCase notices;
   private final OperatorPolicyPort operators;

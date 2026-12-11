@@ -58,7 +58,7 @@ class GetApplicationGateTest {
     assertThat(askFor(candidate, JobStates.archived(f))).isEqualTo(ApplicationGate.NOT_FOUND);
 
     JobPostingView draft = f.draft();
-    new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {})
+    new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {}, f.schedules)
         .execute(
             new TransitionJobPostingCommand(
                 f.owner, draft.posting().id(), JobStatus.DELETED, draft.posting().version()));

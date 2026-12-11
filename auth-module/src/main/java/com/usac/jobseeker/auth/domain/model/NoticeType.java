@@ -38,7 +38,9 @@ public enum NoticeType {
   /**
    * Hay vacantes nuevas para una búsqueda guardada (REQ-C-02); el detalle está en la aplicación.
    */
-  SAVED_SEARCH_DIGEST(JOB_ALERTS, false);
+  SAVED_SEARCH_DIGEST(JOB_ALERTS, false),
+  /** Una transición de vacante que el dueño programó no se ejecutó (BR-JOB-16, BR-JOB-29). */
+  SCHEDULED_TRANSITION_SKIPPED(ACCOUNT, false);
 
   private final NotificationCategory emailCategory;
   private final boolean alwaysSent;

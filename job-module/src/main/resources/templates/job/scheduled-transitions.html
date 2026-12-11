@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="panel" class="scheduled-panel">
+  <h3>Cambios programados</h3>
+  <p class="hint">Programa que la vacante cambie de estado en una fecha. Si al llegar el momento ya no está en el estado esperado, el cambio se omite y te avisamos. Hora de <span th:text="${zoneName}">America/Guatemala</span>.</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${schedules.isEmpty()}">No hay cambios programados.</p>
+  <ul>
+    <li th:each="s : ${schedules}">
+      <span th:text="${s.what()}">Publicar el borrador</span>
+      · <span th:text="${s.when()}">2026-12-20 14:00</span>
+      · <span th:text="${s.state()}">Pendiente</span>
+      <form th:if="${s.pending()}" class="inline"
+            th:attr="hx-post=@{/app/jobs/{id}/scheduled-transitions/{sid}/cancel(id=${jobId},sid=${s.id()})}"
+            hx-target="closest .scheduled-panel" hx-swap="outerHTML">
+        <button type="submit" class="danger">Cancelar</button>
+      </form>
+    </li>
+  </ul>
+  <form th:attr="hx-post=@{/app/jobs/{id}/scheduled-transitions(id=${jobId})}"
+        hx-target="closest .scheduled-panel" hx-swap="outerHTML">
+    <label>Cambio
+      <select name="pair">
+        <option th:each="p : ${pairs}" th:value="${p.key}" th:text="${p.value}">Publicar el borrador</option>
+      </select>
+    </label>
+    <label>Fecha y hora <input type="datetime-local" name="when" required="required"/></label>
+    <button type="submit">Programar</button>
+  </form>
+</div>
+</body>
+</html>

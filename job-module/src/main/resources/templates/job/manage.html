@@ -31,6 +31,8 @@
 
       <section>
         <h2>Estado</h2>
+        <!-- El panel se pide aparte: con la bandera apagada responde 404 y no se pinta nada. -->
+        <div th:attr="hx-get=@{/app/jobs/{id}/scheduled-transitions(id=${job.id()})}" hx-trigger="load" hx-swap="innerHTML"></div>
         <p class="hint" th:if="${job.canPublish()}">Para publicar hace falta al menos una habilidad o un nivel de formación.</p>
         <form th:if="${job.canPublish() or job.canReopen()}"
               th:attr="hx-post=@{/app/jobs/{id}/transitions(id=${job.id()})}" hx-target="#job-content" hx-swap="outerHTML">

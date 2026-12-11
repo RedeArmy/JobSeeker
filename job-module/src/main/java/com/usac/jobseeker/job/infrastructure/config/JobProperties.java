@@ -13,7 +13,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record JobProperties(
     @DefaultValue Publishing publishing,
     @DefaultValue Questions questions,
-    @DefaultValue Lifecycle lifecycle) {
+    @DefaultValue Lifecycle lifecycle,
+    @DefaultValue Scheduling scheduling) {
 
   /**
    * @param unverifiedMaxPublished vacantes que puede tener publicadas una cuenta sin verificar: lo
@@ -47,6 +48,30 @@ public record JobProperties(
         throw new IllegalArgumentException(
             "jobseeker.job.lifecycle.archival-batch-size debe ser positivo");
       }
+    }
+  }
+
+  /**
+   * @param horizonDays hasta cuántos días hacia adelante se acepta una fecha (BR-JOB-29)
+   * @param maxLatenessHours cuánto después de su fecha una programación aún se ejecuta; pasado eso
+   *     se omite (BR-JOB-29)
+   * @param batchSize programaciones que resuelve una pasada: acota la transacción
+   * @param zone zona en que la pantalla interpreta la hora que escribe el reclutador; se guarda
+   *     siempre en UTC
+   */
+  public record Scheduling(
+      @DefaultValue("365") int horizonDays,
+      @DefaultValue("24") int maxLatenessHours,
+      @DefaultValue("100") int batchSize,
+      @DefaultValue("America/Guatemala") String zone) {
+
+    public Scheduling {
+      if (horizonDays <= 0 || maxLatenessHours <= 0 || batchSize <= 0) {
+        throw new IllegalArgumentException(
+            "jobseeker.job.scheduling.* debe ser positivo (horizon-days, max-lateness-hours,"
+                + " batch-size)");
+      }
+      java.time.ZoneId.of(zone);
     }
   }
 

@@ -60,7 +60,7 @@ final class JobStates {
   }
 
   static JobPostingView transition(JobFixture f, JobPostingView from, JobStatus to) {
-    return new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {})
+    return new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {}, f.schedules)
         .execute(
             new TransitionJobPostingCommand(
                 f.owner, from.posting().id(), to, from.posting().version()));

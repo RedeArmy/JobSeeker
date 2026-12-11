@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.PublishingGate;
+import com.usac.jobseeker.job.application.support.ScheduledTransitionStorePort;
 import com.usac.jobseeker.job.domain.event.JobPostingEvents;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobPosting;
@@ -32,13 +33,19 @@ public class TransitionJobPostingService implements TransitionJobPostingUseCase 
   private final Clock clock;
 
   private final AuditPort audit;
+  private final ScheduledTransitionStorePort schedules;
 
   public TransitionJobPostingService(
-      JobChange change, PublishingGate gate, Clock clock, AuditPort audit) {
+      JobChange change,
+      PublishingGate gate,
+      Clock clock,
+      AuditPort audit,
+      ScheduledTransitionStorePort schedules) {
     this.change = Objects.requireNonNull(change, "change");
     this.gate = Objects.requireNonNull(gate, "gate");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.audit = Objects.requireNonNull(audit, "audit");
+    this.schedules = Objects.requireNonNull(schedules, "schedules");
   }
 
   @Override
@@ -70,6 +77,8 @@ public class TransitionJobPostingService implements TransitionJobPostingUseCase 
           });
     }
     change.save(USE_CASE, moved, command.expectedVersion());
+    // BR-JOB-17: hacerlo a mano anula lo que estaba programado hacia ese mismo destino.
+    schedules.cancelPendingTo(moved.id(), moved.status(), clock.instant());
     // Publicar es la puerta del score (§5, regla 6): `matching` solo se entera por estos eventos.
     change.publish(moved, eventFor(current.status(), moved.status()));
     // REQ-P-04: quién cambió el estado de la vacante, en la misma transacción.
@@ -88,13 +97,6 @@ public class TransitionJobPostingService implements TransitionJobPostingUseCase 
   // del
   // sistema, y ninguna transición vuelve a borrador): la tabla de eventos queda completa y probada.
   static String eventFor(JobStatus from, JobStatus to) {
-    return switch (to) {
-      case PUBLISHED ->
-          from == JobStatus.CLOSED ? JobPostingEvents.REOPENED : JobPostingEvents.PUBLISHED;
-      case CLOSED -> JobPostingEvents.CLOSED;
-      case ARCHIVED -> JobPostingEvents.ARCHIVED;
-      case DELETED -> JobPostingEvents.DELETED;
-      case DRAFT -> throw new IllegalStateException("ninguna transición vuelve a borrador");
-    };
+    return JobPostingEvents.forTransition(from, to);
   }
 }

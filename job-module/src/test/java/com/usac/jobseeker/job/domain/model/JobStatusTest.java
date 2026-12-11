@@ -24,7 +24,13 @@ class JobStatusTest {
           new Move(JobStatus.PUBLISHED, JobStatus.CLOSED, Initiator.SYSTEM),
           new Move(JobStatus.CLOSED, JobStatus.PUBLISHED, Initiator.OWNER),
           new Move(JobStatus.CLOSED, JobStatus.ARCHIVED, Initiator.SYSTEM),
-          new Move(JobStatus.ARCHIVED, JobStatus.DELETED, Initiator.OWNER));
+          new Move(JobStatus.ARCHIVED, JobStatus.DELETED, Initiator.OWNER),
+          // BR-JOB-12: las cuatro que el reclutador puede programar; nunca el archivado
+          // (BR-JOB-14).
+          new Move(JobStatus.DRAFT, JobStatus.PUBLISHED, Initiator.SCHEDULED),
+          new Move(JobStatus.PUBLISHED, JobStatus.CLOSED, Initiator.SCHEDULED),
+          new Move(JobStatus.CLOSED, JobStatus.PUBLISHED, Initiator.SCHEDULED),
+          new Move(JobStatus.ARCHIVED, JobStatus.DELETED, Initiator.SCHEDULED));
 
   @Test
   void onlyTheDocumentedMovesAreAllowedAcrossEveryPairAndInitiator() {
@@ -47,6 +53,7 @@ class JobStatusTest {
   void theOwnerCannotArchiveByHandAndTheSystemCannotPublish() {
     assertThat(JobStatus.CLOSED.canMoveTo(JobStatus.ARCHIVED, Initiator.OWNER)).isFalse();
     assertThat(JobStatus.DRAFT.canMoveTo(JobStatus.PUBLISHED, Initiator.SYSTEM)).isFalse();
+    assertThat(JobStatus.CLOSED.canMoveTo(JobStatus.ARCHIVED, Initiator.SCHEDULED)).isFalse();
   }
 
   @Test

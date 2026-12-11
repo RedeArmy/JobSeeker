@@ -9,11 +9,11 @@ import java.util.Set;
  * prueba exhaustiva recorre todos los pares posibles.
  *
  * <pre>
- * DRAFT → PUBLISHED, DELETED          (dueño)
- * PUBLISHED → CLOSED                  (dueño)
- * CLOSED → PUBLISHED                  (dueño; reabrir cancela el conteo, BR-JOB-07)
+ * DRAFT → PUBLISHED, DELETED          (dueño; publicar también programado, BR-JOB-12)
+ * PUBLISHED → CLOSED                  (dueño; también programado)
+ * CLOSED → PUBLISHED                  (dueño; reabrir cancela el conteo, BR-JOB-07; también programado)
  * CLOSED → ARCHIVED                   (solo el sistema, BR-JOB-14)
- * ARCHIVED → DELETED                  (dueño; borrado lógico, BR-JOB-09)
+ * ARCHIVED → DELETED                  (dueño; borrado lógico, BR-JOB-09; también programado)
  * DELETED                             (terminal)
  * </pre>
  */
@@ -28,10 +28,16 @@ public enum JobStatus {
   // dueña se anonimiza (BR-JOB-23): nadie atendería sus postulaciones.
   private static final Map<JobStatus, Map<JobStatus, Set<Initiator>>> TRANSITIONS =
       Map.of(
-          DRAFT, Map.of(PUBLISHED, Set.of(Initiator.OWNER), DELETED, Set.of(Initiator.OWNER)),
-          PUBLISHED, Map.of(CLOSED, Set.of(Initiator.OWNER, Initiator.SYSTEM)),
-          CLOSED, Map.of(PUBLISHED, Set.of(Initiator.OWNER), ARCHIVED, Set.of(Initiator.SYSTEM)),
-          ARCHIVED, Map.of(DELETED, Set.of(Initiator.OWNER)),
+          DRAFT,
+              Map.of(
+                  PUBLISHED, Set.of(Initiator.OWNER, Initiator.SCHEDULED),
+                  DELETED, Set.of(Initiator.OWNER)),
+          PUBLISHED, Map.of(CLOSED, Set.of(Initiator.OWNER, Initiator.SYSTEM, Initiator.SCHEDULED)),
+          CLOSED,
+              Map.of(
+                  PUBLISHED, Set.of(Initiator.OWNER, Initiator.SCHEDULED),
+                  ARCHIVED, Set.of(Initiator.SYSTEM)),
+          ARCHIVED, Map.of(DELETED, Set.of(Initiator.OWNER, Initiator.SCHEDULED)),
           DELETED, Map.of());
 
   /** Los estados que ven los candidatos en el listado general (BR-JOB-11). */
