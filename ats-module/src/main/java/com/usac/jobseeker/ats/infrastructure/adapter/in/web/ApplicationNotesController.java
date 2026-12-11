@@ -1,11 +1,13 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesQuery;
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesUseCase;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesCommand;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesUseCase;
 import com.usac.jobseeker.ats.domain.model.ApplicationNote;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -78,7 +80,7 @@ public class ApplicationNotesController {
   @MoveResponses
   public List<Item> notes(Principal principal, @PathVariable String id) {
     AccountId viewer = caller(principal);
-    return list.execute(new ListApplicationNotesQuery(viewer, uuid(id))).stream()
+    return list.execute(new ListApplicationNotesQuery(viewer, uuidOrNotFound(id))).stream()
         .map(n -> Item.of(n, viewer))
         .toList();
   }
@@ -91,7 +93,8 @@ public class ApplicationNotesController {
   public List<Item> add(Principal principal, @PathVariable String id, @RequestBody Body body) {
     AccountId who = caller(principal);
     return items(
-        manage.execute(new ManageApplicationNotesCommand.Add(who, uuid(id), body.body())), who);
+        manage.execute(new ManageApplicationNotesCommand.Add(who, uuidOrNotFound(id), body.body())),
+        who);
   }
 
   @PutMapping(NOTES_PATH + "/{noteId}")
@@ -109,7 +112,8 @@ public class ApplicationNotesController {
     AccountId who = caller(principal);
     return items(
         manage.execute(
-            new ManageApplicationNotesCommand.Edit(who, uuid(id), uuid(noteId), body.body())),
+            new ManageApplicationNotesCommand.Edit(
+                who, uuidOrNotFound(id), uuidOrNotFound(noteId), body.body())),
         who);
   }
 
@@ -121,23 +125,13 @@ public class ApplicationNotesController {
       Principal principal, @PathVariable String id, @PathVariable String noteId) {
     AccountId who = caller(principal);
     return items(
-        manage.execute(new ManageApplicationNotesCommand.Remove(who, uuid(id), uuid(noteId))), who);
+        manage.execute(
+            new ManageApplicationNotesCommand.Remove(
+                who, uuidOrNotFound(id), uuidOrNotFound(noteId))),
+        who);
   }
 
   private static List<Item> items(List<ApplicationNote> notes, AccountId viewer) {
     return notes.stream().map(n -> Item.of(n, viewer)).toList();
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

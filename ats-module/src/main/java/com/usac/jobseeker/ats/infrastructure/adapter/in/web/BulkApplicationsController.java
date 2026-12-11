@@ -1,13 +1,14 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsCommand;
 import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsUseCase;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
 import com.usac.jobseeker.ats.domain.model.RejectionReason;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
-import com.usac.jobseeker.common.domain.model.AccountId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -73,7 +74,7 @@ public class BulkApplicationsController {
     return bulk
         .execute(
             new BulkChangeApplicationsCommand(
-                caller(principal), uuid(id), action(body), items(body)))
+                caller(principal), uuidOrNotFound(id), action(body), items(body)))
         .stream()
         .map(o -> new Outcome(o.applicationId(), o.result().name()))
         .toList();
@@ -118,19 +119,6 @@ public class BulkApplicationsController {
       return Enum.valueOf(type, raw.strip().toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException _) {
       throw new ValidationFailedException(List.of(new FieldViolation(field, "INVALID_VALUE")));
-    }
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
     }
   }
 }

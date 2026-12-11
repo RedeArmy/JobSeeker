@@ -1,5 +1,8 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesQuery;
 import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.listsubstages.SubstageBoard;
@@ -8,9 +11,7 @@ import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstage
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
 import com.usac.jobseeker.ats.domain.model.PipelineSubstage;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
-import com.usac.jobseeker.common.domain.model.AccountId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -81,7 +82,7 @@ public class SubstageController {
   @ApiResponse(responseCode = AtsApiDocs.OK, description = "Los estados y las etiquetas.")
   @MoveResponses
   public Board board(Principal principal, @PathVariable String id) {
-    return Board.from(list.execute(new ListSubstagesQuery(caller(principal), uuid(id))));
+    return Board.from(list.execute(new ListSubstagesQuery(caller(principal), uuidOrNotFound(id))));
   }
 
   @PostMapping(JOB)
@@ -99,7 +100,7 @@ public class SubstageController {
     return items(
         manage.execute(
             new ManageSubstagesCommand.Add(
-                caller(principal), uuid(id), stage(body.stage()), body.name())));
+                caller(principal), uuidOrNotFound(id), stage(body.stage()), body.name())));
   }
 
   @PutMapping(JOB + "/{substageId}")
@@ -116,7 +117,7 @@ public class SubstageController {
     return items(
         manage.execute(
             new ManageSubstagesCommand.Rename(
-                caller(principal), uuid(id), uuid(substageId), body.name())));
+                caller(principal), uuidOrNotFound(id), uuidOrNotFound(substageId), body.name())));
   }
 
   @PutMapping("/api/v1/ats/jobs/{id}/substage-order")
@@ -133,7 +134,7 @@ public class SubstageController {
     return items(
         manage.execute(
             new ManageSubstagesCommand.Reorder(
-                caller(principal), uuid(id), stage(body.stage()), body.ids())));
+                caller(principal), uuidOrNotFound(id), stage(body.stage()), body.ids())));
   }
 
   @DeleteMapping(JOB + "/{substageId}")
@@ -147,7 +148,8 @@ public class SubstageController {
       Principal principal, @PathVariable String id, @PathVariable String substageId) {
     return items(
         manage.execute(
-            new ManageSubstagesCommand.Remove(caller(principal), uuid(id), uuid(substageId))));
+            new ManageSubstagesCommand.Remove(
+                caller(principal), uuidOrNotFound(id), uuidOrNotFound(substageId))));
   }
 
   private static List<Item> items(List<PipelineSubstage> substages) {
@@ -163,19 +165,6 @@ public class SubstageController {
       return PipelineStage.valueOf(raw.strip().toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException _) {
       throw new ValidationFailedException(List.of(new FieldViolation("stage", "INVALID_VALUE")));
-    }
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
     }
   }
 }

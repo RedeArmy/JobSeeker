@@ -1,5 +1,8 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesQuery;
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesCommand;
@@ -43,7 +46,7 @@ public class StageMessageScreenController {
 
   @GetMapping(BASE)
   String messages(Principal principal, @PathVariable("id") String id, Model model) {
-    fill(model, caller(principal), uuid(id), null);
+    fill(model, caller(principal), uuidOrNotFound(id), null);
     return SECTION;
   }
 
@@ -55,7 +58,7 @@ public class StageMessageScreenController {
       @RequestParam(name = "body", required = false) String body,
       Model model) {
     AccountId recruiter = caller(principal);
-    UUID job = uuid(id);
+    UUID job = uuidOrNotFound(id);
     PipelineStage column = stage(stage);
     try {
       // Un texto vacío quita el mensaje: es la forma natural de hacerlo desde un formulario.
@@ -91,18 +94,6 @@ public class StageMessageScreenController {
   private static PipelineStage stage(String raw) {
     try {
       return PipelineStage.valueOf(raw.strip().toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
     } catch (IllegalArgumentException _) {
       throw new NotFoundException();
     }

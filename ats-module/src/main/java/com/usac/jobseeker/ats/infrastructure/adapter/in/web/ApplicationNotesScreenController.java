@@ -1,11 +1,13 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesQuery;
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesUseCase;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesCommand;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesUseCase;
 import com.usac.jobseeker.ats.domain.model.ApplicationNote;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.security.Principal;
@@ -45,7 +47,7 @@ public class ApplicationNotesScreenController {
 
   @GetMapping(BASE)
   String notes(Principal principal, @PathVariable("id") String id, Model model) {
-    fill(model, caller(principal), uuid(id), null);
+    fill(model, caller(principal), uuidOrNotFound(id), null);
     return SECTION;
   }
 
@@ -58,8 +60,8 @@ public class ApplicationNotesScreenController {
     return change(
         model,
         caller(principal),
-        uuid(id),
-        who -> new ManageApplicationNotesCommand.Add(who, uuid(id), body),
+        uuidOrNotFound(id),
+        who -> new ManageApplicationNotesCommand.Add(who, uuidOrNotFound(id), body),
         "Nota añadida.");
   }
 
@@ -73,8 +75,10 @@ public class ApplicationNotesScreenController {
     return change(
         model,
         caller(principal),
-        uuid(id),
-        who -> new ManageApplicationNotesCommand.Edit(who, uuid(id), uuid(noteId), body),
+        uuidOrNotFound(id),
+        who ->
+            new ManageApplicationNotesCommand.Edit(
+                who, uuidOrNotFound(id), uuidOrNotFound(noteId), body),
         "Nota guardada.");
   }
 
@@ -87,8 +91,10 @@ public class ApplicationNotesScreenController {
     return change(
         model,
         caller(principal),
-        uuid(id),
-        who -> new ManageApplicationNotesCommand.Remove(who, uuid(id), uuid(noteId)),
+        uuidOrNotFound(id),
+        who ->
+            new ManageApplicationNotesCommand.Remove(
+                who, uuidOrNotFound(id), uuidOrNotFound(noteId)),
         "Nota quitada.");
   }
 
@@ -125,17 +131,5 @@ public class ApplicationNotesScreenController {
                         n.erased()))
             .toList());
     model.addAttribute("notice", notice);
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }

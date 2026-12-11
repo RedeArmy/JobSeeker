@@ -1,8 +1,9 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
-import com.usac.jobseeker.common.domain.error.NotFoundException;
+import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
-import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSavedJobSearchesUseCase;
 import com.usac.jobseeker.job.application.usecase.managesavedjobsearches.ManageSavedJobSearchesCommand;
 import com.usac.jobseeker.job.application.usecase.managesavedjobsearches.ManageSavedJobSearchesUseCase;
@@ -83,7 +84,7 @@ public class SavedJobSearchScreenController {
 
   @PostMapping(PAGE + "/{id}/delete")
   String remove(Principal principal, @PathVariable("id") String id) {
-    manage.execute(new ManageSavedJobSearchesCommand.Remove(caller(principal), uuid(id)));
+    manage.execute(new ManageSavedJobSearchesCommand.Remove(caller(principal), uuidOrNotFound(id)));
     return REDIRECT + PAGE;
   }
 
@@ -124,18 +125,6 @@ public class SavedJobSearchScreenController {
           : Enum.valueOf(type, raw.strip().toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException _) {
       return null;
-    }
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
     }
   }
 }

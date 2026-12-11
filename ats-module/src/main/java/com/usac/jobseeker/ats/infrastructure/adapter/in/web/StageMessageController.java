@@ -1,14 +1,15 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesQuery;
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesCommand;
 import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesUseCase;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
-import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
-import com.usac.jobseeker.common.domain.model.AccountId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,7 +61,7 @@ public class StageMessageController {
   @ApiResponse(responseCode = AtsApiDocs.OK, description = "Los mensajes, por columna.")
   @MoveResponses
   public Map<String, String> messages(Principal principal, @PathVariable String id) {
-    return named(list.execute(new ListStageMessagesQuery(caller(principal), uuid(id))));
+    return named(list.execute(new ListStageMessagesQuery(caller(principal), uuidOrNotFound(id))));
   }
 
   @PutMapping(BASE + "/{stage}")
@@ -81,7 +81,7 @@ public class StageMessageController {
     return named(
         manage.execute(
             new ManageStageMessagesCommand.Set(
-                caller(principal), uuid(id), stage(stage), body.body())));
+                caller(principal), uuidOrNotFound(id), stage(stage), body.body())));
   }
 
   @DeleteMapping(BASE + "/{stage}")
@@ -94,7 +94,8 @@ public class StageMessageController {
       Principal principal, @PathVariable String id, @PathVariable String stage) {
     return named(
         manage.execute(
-            new ManageStageMessagesCommand.Clear(caller(principal), uuid(id), stage(stage))));
+            new ManageStageMessagesCommand.Clear(
+                caller(principal), uuidOrNotFound(id), stage(stage))));
   }
 
   private static Map<String, String> named(Map<PipelineStage, String> messages) {
@@ -108,19 +109,6 @@ public class StageMessageController {
       return PipelineStage.valueOf(raw.strip().toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException _) {
       throw new ValidationFailedException(List.of(new FieldViolation("stage", "INVALID_VALUE")));
-    }
-  }
-
-  // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
     }
   }
 }

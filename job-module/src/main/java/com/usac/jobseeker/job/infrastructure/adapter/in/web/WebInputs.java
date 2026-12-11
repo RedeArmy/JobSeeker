@@ -22,6 +22,15 @@ final class WebInputs {
     return new AccountId(UUID.fromString(principal.getName()));
   }
 
+  /** Un identificador que no es un UUID no puede existir: se trata como inexistente (404). */
+  static UUID uuidOrNotFound(String raw) {
+    try {
+      return UUID.fromString(raw);
+    } catch (IllegalArgumentException _) {
+      throw new NotFoundException();
+    }
+  }
+
   /** La versión es obligatoria en toda escritura: sin ella no hay forma de saber qué se leyó. */
   static long version(Long value) {
     if (value == null) {

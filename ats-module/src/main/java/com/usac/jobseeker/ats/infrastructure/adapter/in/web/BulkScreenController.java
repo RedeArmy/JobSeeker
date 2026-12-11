@@ -1,5 +1,8 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
+import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+
 import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsCommand;
 import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsQuery;
@@ -73,7 +76,7 @@ public class BulkScreenController {
   @GetMapping(BASE)
   String section(Principal principal, @PathVariable("id") String id, Model model) {
     AccountId recruiter = caller(principal);
-    UUID job = uuid(id);
+    UUID job = uuidOrNotFound(id);
     boolean enabled = flags.isEnabledFor(FeatureFlags.BULK_APPLICATION_ACTIONS, recruiter);
     model.addAttribute("enabled", enabled);
     model.addAttribute(JOB_ID, job);
@@ -99,7 +102,7 @@ public class BulkScreenController {
       @RequestParam(name = "reason", required = false) String reason,
       Model model) {
     AccountId recruiter = caller(principal);
-    UUID job = uuid(id);
+    UUID job = uuidOrNotFound(id);
     requireEnabled(recruiter);
     model.addAttribute(JOB_ID, job);
     List<String> chosen = items == null ? List.of() : items;
@@ -133,7 +136,7 @@ public class BulkScreenController {
       @RequestParam(name = "reason", required = false) String reason,
       Model model) {
     AccountId recruiter = caller(principal);
-    UUID job = uuid(id);
+    UUID job = uuidOrNotFound(id);
     requireEnabled(recruiter);
     BulkChangeApplicationsCommand.Action parsed = action(action, stage, reason);
     if (parsed == null) {
@@ -251,17 +254,5 @@ public class BulkScreenController {
       return null;
     }
     return null;
-  }
-
-  private static AccountId caller(Principal principal) {
-    return new AccountId(UUID.fromString(principal.getName()));
-  }
-
-  private static UUID uuid(String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      throw new NotFoundException();
-    }
   }
 }
