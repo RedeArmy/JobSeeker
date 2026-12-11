@@ -180,6 +180,8 @@ jobseeker:
       report: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT, local-fallback: true}
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
       upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT, local-fallback: true}
+      # Generar un CV en PDF (propio o de marca) cuesta CPU y memoria (ADR-0006).
+      generate: {capacity: 20, refill-tokens: 20, refill-period: 1h, key: ACCOUNT, local-fallback: true}
 
   # TD-072: cada `@Scheduled` arrienda su trabajo en `scheduled_job_leases` antes de cada pasada, así
   # que con dos instancias (o un despliegue sin corte) corre solo en una. `lease` debe superar la

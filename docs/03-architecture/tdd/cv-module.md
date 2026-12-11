@@ -416,6 +416,49 @@ Hoy ninguna pantalla muestra una etiqueta de ESCO, porque el enlace no se pinta;
 
 **Fuera de este sub-paso:** comparar por concepto en el puntaje (TD-038), el escalón 2 con sus vectores por concepto e idioma (`skill_embeddings`, ADR-0018), mostrar o corregir el enlace en pantalla y las sugerencias «¿te refieres a…?».
 
+### 10.10 El perfil de reclutador completo (Ola 3, 11-dic-2026; BR-ACCT-07 y 08)
+
+**Qué es.** El reclutador ya tiene un perfil profesional compartido (nombre, titular, biografía, foto, experiencia, formación, certificaciones y proyectos, ADR-0008). Faltaba lo que BR-ACCT-07 le añade (empresa o agencia y áreas de especialización) y, sobre todo, **que otra persona lo pueda ver** (BR-ACCT-08). El responsable decidió el 11-dic-2026 que la vista pública sea la de una red profesional (como LinkedIn o Get on Board): nombre, titular, foto (una imagen por omisión si no cargó ninguna), biografía, empresa, especialización, experiencia y formación.
+
+**Qué NO se muestra nunca:** correo, teléfono, enlaces de contacto, certificaciones ni proyectos, ni nada del perfil de candidato (BR-ACCT-04). La vista pública del reclutador no le da a nadie un canal de contacto fuera de la plataforma.
+
+**Datos.** `recruiter_profiles` (§4.5 del modelo de datos): una fila por cuenta, creada al guardar la empresa o la especialización; sin fila, ambos campos están vacíos. El perfil de reclutador no tiene identificador público propio: se identifica hacia afuera por el **identificador del perfil profesional** (un UUID aleatorio, no la cuenta de Clavaris, que nunca se expone).
+
+**Quién ve qué (BR-ACCT-08).** Cualquier cuenta autenticada puede ver el perfil de un reclutador **mientras tenga al menos una vacante publicada**. Si no la tiene, el perfil no existe para los demás (`404`), igual que una vacante ajena: así el perfil no se vuelve un directorio navegable de personas. La comprobación necesita datos de `job`, y `job` ya depende de `cv`, así que la vista pública vive en `job` (`getrecruiterpublicprofile`) y lee de `cv` por un puerto (`RecruiterCardPort`, adaptador `out/cv`); `cv` solo expone `getrecruiterpresentation`, que arma los datos de una cuenta sin decidir quién los ve. Una cuenta anonimizada (BR-DATA-05) no tiene perfil público.
+
+**Reglas de los campos.** Empresa: opcional, una línea, hasta 120 caracteres. Especialización: hasta 8 áreas, cada una de una línea y hasta 40 caracteres, sin repetirse sin importar mayúsculas. El texto libre nunca se interpreta como marcado: Thymeleaf lo escapa y las áreas no se usan en consultas.
+
+**Quién edita.** Solo la cuenta con la capacidad de reclutador, con control de versión optimista (un guardado con la versión vieja es `409`). La experiencia, la formación y la foto se editan donde ya se editan (perfil profesional compartido).
+
+**Bandera.** `recruiter-public-profile`, nacida `OFF` (ADR-0033): publicar datos personales de reclutadores exige que la política de privacidad lo diga (TD-052). Apagada, la tarjeta no aparece en la vacante y las rutas públicas responden `404`; editar el propio perfil de reclutador sigue disponible.
+
+**Rutas.** `GET` y `PUT /api/v1/cv/recruiter-profile` (propio); `GET /api/v1/job/postings/{id}/recruiter` (la tarjeta de quien publicó una vacante que la persona puede ver); `GET /api/v1/job/recruiters/{publicId}` y `GET /app/recruiters/{publicId}` (el perfil); `GET /app/recruiters/{publicId}/photo` (la foto); `/app/recruiter-profile` (la pantalla propia).
+
+**La foto.** Se sirve con la misma comprobación de visibilidad que el perfil, con tipo de contenido fijo, `nosniff` y sin caché compartida. Sin foto, la plantilla muestra una imagen por omisión estática; nunca se genera una a partir del nombre.
+
+### 10.11 El generador de CV: propio y de marca (Ola 3, 11-dic-2026; BR-CVGEN-01 a 03, ADR-0006)
+
+**Decisiones del responsable (11-dic-2026).** El CV propio generado se puede **guardar como una versión más** del CV del candidato (pasa el escaneo, cuenta en el tope de 20 y sirve para postular, BR-CAND-01). El CV de marca se genera **solo para postulantes** de vacantes del reclutador o de su empresa, desde el pipeline; extenderlo a los sugeridos espera a la mensajería de la Ola 3, que reescribe la visibilidad. **Sin datos de contacto por omisión**: el reclutador los puede incluir con una casilla por exportación y queda auditado.
+
+**Motor (ADR-0006).** Plantillas HTML con Thymeleaf en modo XML, convertidas a PDF con openhtmltopdf. Un solo adaptador (`infrastructure/adapter/out/pdf`) detrás de un puerto de `application`; el dominio y los casos de uso no conocen ni la librería ni el HTML. Reglas de seguridad del adaptador:
+
+1. **Todo texto del usuario entra con `th:text`**, que escapa; nunca se concatena HTML ni se usa `th:utext`. Los colores de una plantilla de marca se validan con `#RRGGBB` antes de llegar a la hoja de estilos, y nada más viaja como estilo.
+2. **El renderizador no resuelve ningún recurso externo**: ni `http`, ni `file`, ni `jar`. El logo viaja incrustado como `data:` desde la fila. Así una URL escrita en un campo de texto nunca provoca una petición (SSRF).
+3. **Tipografía:** las fuentes estándar del PDF (Helvetica), que cubren el español. Un carácter fuera de ese juego no rompe el documento: se sustituye. Incrustar una fuente Unicode es TD-090.
+4. El resultado se acota: más allá de `jobseeker.cv.generation.max-bytes` el PDF se rechaza (`422`), y las rutas de generación tienen su propia política de límite de peticiones (`generate`, por cuenta).
+
+**CV propio.** Una sola plantilla fija, de una columna y sin adornos, pensada para que un sistema de selección pueda leerla: nombre, titular, contacto (el candidato es su dueño), resumen, habilidades, idiomas, experiencia, formación, certificaciones y proyectos. Nunca lleva la expectativa salarial, la disponibilidad ni las autorizaciones de trabajo (datos de búsqueda, no de currículo). Dos casos de uso: `generatemycv` (el PDF, sin guardar nada) y `savegeneratedcv`, que entrega ese mismo PDF a `uploadcv` (escaneo, tope, versión vigente y *hash*): **un CV generado sin cambios respecto al vigente no crea otra versión**. Exigen la capacidad de candidato y un perfil de candidato (el CV cuelga de él). Rutas: `GET` y `POST /api/v1/me/candidate-profile/cv/generated`, y en la pantalla del CV, «Descargar mi CV generado» y «Guardar como versión».
+
+**Plantillas de marca (BR-CVGEN-01 y 03).** Tabla `recruiter_templates` (§4.9 del modelo de datos): hasta 10 por reclutador, con nombre, nombre de empresa que se muestra, dos colores, un pie de página de una línea y un logo opcional. Solo las ve y edita su dueño; el candidato nunca las ve ni sabe que existen, y una plantilla ajena responde `404`. **El logo** se guarda en la propia fila, ya reducido y re-codificado: pasa el mismo antivirus y el mismo procesador de imágenes que la foto de perfil (PNG o JPEG, hasta 2 MB de entrada, 512 px de salida), y al ser pequeño y derivado no necesita ni objeto en el almacén ni borrado por la bandeja. Rutas: `GET/POST /api/v1/me/recruiter-templates`, `PUT/DELETE .../{id}`, `PUT/DELETE .../{id}/logo` y la pantalla `/app/recruiter-templates`.
+
+**CV de marca (BR-CVGEN-02).** Vive en `ats`, que conoce las postulaciones y quién puede verlas: `generatebrandedcv` comprueba que la postulación sea de una vacante que el reclutador gestiona (la misma regla del pipeline, así incluye las de su empresa) y pide a `cv` el PDF por una superficie pública (`renderbrandedcv`), que comprueba que la plantilla sea suya, arma el CV desde el perfil **sin alterarlo** y registra la exportación. Contenido: nombre, titular, resumen, habilidades, idiomas, experiencia, formación, certificaciones y proyectos, con el logo, los colores y el pie de la plantilla. **Sin foto.** Correo y teléfono solo si el reclutador marca «incluir datos de contacto», y esa decisión queda en `branded_cv_exports` y en la auditoría (`BRANDED_CV_EXPORTED`, con la plantilla y si llevó contacto, nunca el contenido). Un candidato anonimizado (BR-DATA-05) no se puede exportar. Ruta: `POST /api/v1/ats/applications/{id}/branded-cv` y el botón en el detalle de la postulación.
+
+**Datos.** `branded_cv_exports` guarda quién exportó, a qué candidato, con qué plantilla, si llevó contacto y cuándo; **no guarda el PDF**: cada exportación se arma al momento con los datos vigentes, así no queda una copia de datos personales fuera del perfil. Los dos registros sobreviven a la anonimización del candidato (BR-DATA-05: son historia del reclutador); la plantilla se borra con la cuenta del reclutador al anonimizarla.
+
+**Bandera.** `cv-generator`, nacida `OFF` (ADR-0033), cubre las cinco superficies. Apagada, todo responde `404`.
+
+**Fuera de alcance, a propósito.** Más de una plantilla de maquetación (columnas, barra lateral): ADR-0006 pregunta qué complejidad de diseño necesitan las marcas, y se responde con uso real. Foto en el CV. Generar para candidatos sugeridos. Guardar la exportación de marca.
+
 ## 11. Pruebas
 
 - **Dominio y casos de uso:** unitarias sin Spring, con puertos en memoria. Cada invariante de §3 y cada error de §6 tiene su caso, y se pasa PIT con los mutadores `STRONGER` como en `auth`.

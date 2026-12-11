@@ -21,6 +21,15 @@ public final class FeatureFlags {
   /** Guardar búsquedas de vacantes y recibir un aviso con las nuevas (REQ-C-02). */
   public static final String SAVED_SEARCH_ALERTS = "saved-search-alerts";
 
+  /** Programar y ejecutar transiciones de estado de una vacante (BR-JOB-12 a 20). */
+  public static final String SCHEDULED_TRANSITIONS = "scheduled-transitions";
+
+  /** Mostrar el perfil del reclutador a quien consulta una de sus vacantes (BR-ACCT-08). */
+  public static final String RECRUITER_PUBLIC_PROFILE = "recruiter-public-profile";
+
+  /** Generar el CV propio en PDF y el CV de marca de un reclutador (BR-CVGEN-01 a 05). */
+  public static final String CV_GENERATOR = "cv-generator";
+
   /** Cada bandera con la descripción que ve el operador. */
   public static final Map<String, String> CATALOG =
       Map.of(
@@ -31,7 +40,13 @@ public final class FeatureFlags {
           BULK_APPLICATION_ACTIONS,
           "Mover o descartar varias postulaciones de una vacante de una vez",
           SAVED_SEARCH_ALERTS,
-          "Guardar búsquedas de vacantes y recibir un aviso con las nuevas");
+          "Guardar búsquedas de vacantes y recibir un aviso con las nuevas",
+          SCHEDULED_TRANSITIONS,
+          "Programar para una fecha el cambio de estado de una vacante",
+          RECRUITER_PUBLIC_PROFILE,
+          "Mostrar el perfil del reclutador a quien consulta una de sus vacantes",
+          CV_GENERATOR,
+          "Generar el CV propio en PDF y el CV de marca de un reclutador");
 
   private FeatureFlags() {}
 }

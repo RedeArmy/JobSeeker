@@ -38,7 +38,8 @@ class LocalFallbackConfigurationTest {
             .map(java.util.Map.Entry::getKey)
             .collect(java.util.stream.Collectors.toSet());
     assertThat(guarded)
-        .containsExactlyInAnyOrder("login", "upload", "search", "export", "suggestions", "report");
+        .containsExactlyInAnyOrder(
+            "login", "upload", "search", "export", "suggestions", "report", "generate");
   }
 
   @Test

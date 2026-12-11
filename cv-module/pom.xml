@@ -75,6 +75,16 @@
             <groupId>tools.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-csv</artifactId>
         </dependency>
+        <!-- Generador de CV (ADR-0006): plantillas Thymeleaf en modo XML convertidas a PDF. Solo el adaptador
+             `infrastructure/adapter/out/pdf` las nombra; las versiones las fijan el BOM y el pom raíz. -->
+        <dependency>
+            <groupId>org.thymeleaf</groupId>
+            <artifactId>thymeleaf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>

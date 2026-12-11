@@ -44,6 +44,18 @@
       </section>
 
       <section>
+        <h2>Generar mi CV desde mi perfil</h2>
+        <p class="notice" th:if="${param.generated != null and param.generated[0] == 'ok'}">Tu CV generado quedó guardado como la versión vigente.</p>
+        <p class="error" th:if="${param.generated != null and param.generated[0] == 'limit'}">Ya tienes el máximo de versiones guardadas.</p>
+        <p class="error" th:if="${param.generated != null and param.generated[0] == 'rejected'}">No se pudo guardar el CV generado: es demasiado grande.</p>
+        <p>Armamos un PDF de una columna con tu perfil profesional y de candidato, sin foto ni datos de búsqueda de empleo (salario, disponibilidad). Puedes descargarlo o guardarlo como una versión más de tu CV.</p>
+        <p><a th:href="@{/app/candidate-cv/generated}">Descargar mi CV generado</a></p>
+        <form method="post" th:action="@{/app/candidate-cv/generated}">
+          <button type="submit">Guardar como versión</button>
+        </form>
+      </section>
+
+      <section>
         <h2>Subir una versión nueva</h2>
         <p>PDF o Word (.docx) sin macros, de hasta 5 MB. Revisamos el archivo con un antivirus antes de guardarlo.
           La versión nueva queda como vigente y las anteriores se conservan: quien ya recibió tu postulación

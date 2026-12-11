@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -83,6 +83,7 @@ Corte: 9-dic-2026.
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
+| TD-090 | Los CV en PDF usan la fuente estándar (Helvetica): un carácter fuera de Latin-1 se sustituye | Calidad | S4 | S | Leída | Abierta | Una persona o una marca que necesite alfabeto no latino, o la revisión visual de la Ola 3 |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
@@ -161,7 +162,7 @@ Corte: 9-dic-2026.
 
 - **Evidencia:** el mecanismo existe desde el 29-nov-2026 (`tdd/account-lifecycle.md` §9): versiones y URL por configuración, registro en `legal_acceptances` y bloqueo hasta aceptar en la web y la API. Pero los textos de `docs/06-operational/` siguen siendo borradores sin revisión legal (🔴), así que no hay versión que configurar y no se exige nada.
 - **Interés (qué cuesta no pagarla):** sin aceptación registrada no hay base para tratar los datos de usuarios reales.
-- **Disparador:** la revisión legal de los textos, antes de tener usuarios reales.
+- **Disparador:** la revisión legal de los textos, antes de tener usuarios reales. La política de privacidad debe decir además que el perfil de un reclutador (nombre, foto, experiencia y formación) se muestra a quien consulta una de sus vacantes publicadas (BR-ACCT-08): hasta entonces la bandera `recruiter-public-profile` queda apagada.
 - **Remediación propuesta:** publicar los textos revisados y configurar `LEGAL_TERMS_VERSION`/`_URL` y `LEGAL_PRIVACY_VERSION`/`_URL` en cada entorno. No hace falta cambiar código.
 - **Criterio de cierre:** textos revisados publicados y sus versiones configuradas en producción.
 - **Referencias:** `docs/06-operational/`, `docs/03-architecture/tdd/account-lifecycle.md` §9
@@ -257,6 +258,17 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
+
+#### TD-090 — Los CV en PDF usan la fuente estándar: un carácter fuera de Latin-1 se sustituye
+
+**Calidad** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
+
+- **Evidencia:** el generador de CV (`tdd/cv-module.md` §10.11) usa las fuentes estándar del PDF (Helvetica) para no depender de archivos de fuentes. Cubren el español, pero un carácter fuera de su juego (otro alfabeto, emojis) se sustituye sin romper el documento (`ThymeleafPdfCvRendererTest.aCharacterOutsideTheStandardFontDoesNotBreakTheDocument`).
+- **Interés (qué cuesta no pagarla):** el CV de alguien con un nombre en otro alfabeto sale con ese texto degradado.
+- **Disparador:** una persona o una marca que necesite un alfabeto no latino, o la revisión visual de la Ola 3.
+- **Remediación propuesta:** incrustar una fuente con licencia libre y amplia cobertura (por ejemplo Noto Sans) en `cv-module/src/main/resources/pdf-fonts/` y registrarla en el renderizador; medir el tamaño de los PDF antes y después, que crece con la fuente incrustada.
+- **Criterio de cierre:** un CV con un nombre en cirílico, griego y japonés se genera con los caracteres legibles, con prueba.
+- **Referencias:** ADR-0006, `tdd/cv-module.md` §10.11
 
 #### TD-083 — Imagen sin firma ni atestación de procedencia
 
@@ -511,6 +523,7 @@ Corte: 9-dic-2026.
 | 1.51 | 2026-12-09 | Se pagan TD-085 (mamparo del almacenamiento y del correo), TD-086 (línea base de mutación de `auth`, `matching`, `ats` y `job`) y TD-072 (arrendamiento de trabajos programados) como TD-R80 a TD-R82. TD-066 avanza: la migración de RLS y permisos y sus pruebas están hechas; siguen abiertos la API de datos de Supabase y la comprobación en el proyecto real. |
 | 1.52 | 2026-12-09 | Se paga TD-084 (TD-R83): el responsable activó el reporte privado de vulnerabilidades y `SECURITY.md` quedó sin el respaldo. |
 | 1.53 | 2026-12-10 | Se pagan TD-075 (una sola recarga de banderas y memoria negativa), TD-076 (índices de claves foráneas y prueba que las vigila) y TD-080 (retención de `notification_deliveries` y paginación del seguimiento del candidato) como TD-R84 a TD-R86. Los arneses de Postgres de las pruebas fijan `lock_timeout` y el bloqueo transaccional de Flyway, y una prueba los vigila. |
+| 1.56 | 2026-12-11 | Se registra TD-090: los CV en PDF usan la fuente estándar y un carácter fuera de Latin-1 se sustituye. |
 
 ## 9. Plantilla de ficha
 

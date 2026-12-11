@@ -23,6 +23,7 @@ final class RateLimitRules {
   static final String UNSUBSCRIBE = "unsubscribe";
   static final String UPLOAD = "upload";
   static final String REPORT = "report";
+  static final String GENERATE = "generate";
 
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
@@ -58,6 +59,10 @@ final class RateLimitRules {
     if (isReport(request, path)) {
       return Optional.of(REPORT);
     }
+    // Generar un CV en PDF cuesta CPU y memoria (ADR-0006): tiene su propio cubo, por cuenta.
+    if (isGeneration(path)) {
+      return Optional.of(GENERATE);
+    }
     // Exportar los datos lee toda la cuenta y sus archivos (REQ-C-05).
     if (isExport(request, path)) {
       return Optional.of(EXPORT);
@@ -85,6 +90,12 @@ final class RateLimitRules {
     return path.equals("/api/v1/moderation/reports") && "POST".equals(request.getMethod());
   }
 
+  private static boolean isGeneration(String path) {
+    return path.endsWith("/cv/generated")
+        || path.equals("/app/candidate-cv/generated")
+        || path.endsWith("/branded-cv");
+  }
+
   private static boolean isExport(HttpServletRequest request, String path) {
     return path.equals("/api/v1/me/export")
         || (path.equals("/app/account/export") && "POST".equals(request.getMethod()));
@@ -105,6 +116,7 @@ final class RateLimitRules {
     return path.startsWith("/actuator/")
         || path.startsWith("/css/")
         || path.startsWith("/js/")
+        || path.startsWith("/img/")
         || path.equals("/favicon.ico")
         || path.equals("/error");
   }
