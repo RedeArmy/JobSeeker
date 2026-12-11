@@ -9,10 +9,11 @@ import com.usac.jobseeker.cv.application.support.CvRenderException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.Locale;
-import java.util.TimeZone;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
@@ -51,10 +52,9 @@ public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
     this.maxBytes = maxBytes;
   }
 
-  private static Calendar fixedDate() {
-    Calendar date = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
-    date.setTimeInMillis(0);
-    return date;
+  // La fecha viene de `java.time`; PDFBox solo la recibe como `Calendar`.
+  private static GregorianCalendar fixedDate() {
+    return GregorianCalendar.from(Instant.EPOCH.atZone(ZoneOffset.UTC));
   }
 
   private static TemplateEngine newEngine() {
@@ -111,7 +111,7 @@ public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
     try (PDDocument document = Loader.loadPDF(pdf);
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       PDDocumentInformation info = document.getDocumentInformation();
-      Calendar fixed = fixedDate();
+      var fixed = fixedDate();
       info.setCreationDate(fixed);
       info.setModificationDate(fixed);
       COSArray id = new COSArray();

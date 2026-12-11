@@ -91,7 +91,9 @@ class JdbcRecruiterProfileRepositoryTest {
   void theDatabaseRepeatsTheLimits() {
     AccountId account = recruiter();
 
-    assertThatThrownBy(() -> insertWithCompany(account, "x".repeat(121)))
+    String tooLong = "x".repeat(121);
+
+    assertThatThrownBy(() -> insertWithCompany(account, tooLong))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
