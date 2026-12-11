@@ -56,7 +56,7 @@ class AbuseReportControllersTest {
             received.add(query);
             return new AbuseReportPage(List.of(sample), true);
           },
-          command -> received.add(command));
+          received::add);
   private final AbuseReportScreenController screen =
       new AbuseReportScreenController(
           report,
@@ -64,7 +64,7 @@ class AbuseReportControllersTest {
             received.add(query);
             return new AbuseReportPage(List.of(sample), false);
           },
-          command -> received.add(command));
+          received::add);
 
   @Test
   void theApiReportsWithTheCallerFromTheTokenAndTranslatesTheCatalogs() {
@@ -103,17 +103,12 @@ class AbuseReportControllersTest {
             new ListAbuseReportsQuery(who, ReportStatus.OPEN, 0, 20),
             new ResolveAbuseReportCommand(who, reportId, ReportStatus.ACTIONED, "x"));
     assertThat(api.reports(principal, null, 0, 20).content()).hasSize(1);
-    assertThatThrownBy(
-            () ->
-                api.resolve(
-                    principal,
-                    reportId.toString(),
-                    new AbuseReportController.Resolution(null, null)))
+    var reportIdText = reportId.toString();
+    var resolution = new AbuseReportController.Resolution(null, null);
+    assertThatThrownBy(() -> api.resolve(principal, reportIdText, resolution))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                api.resolve(
-                    principal, "no-uuid", new AbuseReportController.Resolution("DISMISSED", null)))
+    var resolution2 = new AbuseReportController.Resolution("DISMISSED", null);
+    assertThatThrownBy(() -> api.resolve(principal, "no-uuid", resolution2))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -123,15 +118,11 @@ class AbuseReportControllersTest {
     assertThat(received).containsExactly(new ListAbuseReportsQuery(who, ReportStatus.OPEN, 0, 20));
     assertThatThrownBy(() -> api.reports(principal, "raro", 0, 20))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                api.report(
-                    principal, new AbuseReportController.Request("PROFILE", target, " ", null)))
+    var request = new AbuseReportController.Request("PROFILE", target, " ", null);
+    assertThatThrownBy(() -> api.report(principal, request))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                api.report(
-                    principal, new AbuseReportController.Request(" ", target, "FRAUD", null)))
+    var request2 = new AbuseReportController.Request(" ", target, "FRAUD", null);
+    assertThatThrownBy(() -> api.report(principal, request2))
         .isInstanceOf(ValidationFailedException.class);
   }
 
@@ -217,10 +208,8 @@ class AbuseReportControllersTest {
 
   @Test
   void aMissingTargetOrReasonIsRequiredAndAnOpenQueueRowsReadInSpanish() {
-    assertThatThrownBy(
-            () ->
-                api.report(
-                    principal, new AbuseReportController.Request("PROFILE", null, "FRAUD", null)))
+    var request3 = new AbuseReportController.Request("PROFILE", null, "FRAUD", null);
+    assertThatThrownBy(() -> api.report(principal, request3))
         .isInstanceOf(ValidationFailedException.class);
     var jobPosting =
         new AbuseReport(
@@ -254,12 +243,9 @@ class AbuseReportControllersTest {
   // Un estado en blanco es la cola abierta; una decisión en blanco es un dato que falta.
   @Test
   void aBlankDecisionIsRequiredAndABlankQueueStatusMeansOpen() {
-    assertThatThrownBy(
-            () ->
-                api.resolve(
-                    principal,
-                    reportId.toString(),
-                    new AbuseReportController.Resolution(" ", null)))
+    var reportIdAgain = reportId.toString();
+    var resolution3 = new AbuseReportController.Resolution(" ", null);
+    assertThatThrownBy(() -> api.resolve(principal, reportIdAgain, resolution3))
         .isInstanceOf(ValidationFailedException.class);
     assertThat(api.reports(principal, "", 0, 20).content()).hasSize(1);
   }

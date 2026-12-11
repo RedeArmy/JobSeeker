@@ -68,8 +68,9 @@ class StageMessageControllersTest {
             new ListStageMessagesQuery(who, job),
             new ManageStageMessagesCommand.Set(who, job, PipelineStage.OFFER, "x"),
             new ManageStageMessagesCommand.Clear(who, job, PipelineStage.NEW));
-    assertThatThrownBy(
-            () -> api.set(principal, job.toString(), "FINAL", new StageMessageController.Body("x")))
+    var jobId = job.toString();
+    var body2 = new StageMessageController.Body("x");
+    assertThatThrownBy(() -> api.set(principal, jobId, "FINAL", body2))
         .isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> api.messages(principal, "x")).isInstanceOf(NotFoundException.class);
   }
@@ -106,7 +107,8 @@ class StageMessageControllersTest {
         .isEqualTo("ats/stage-messages :: section");
     assertThat((String) model.get("error")).contains("500");
     assertThat(model.get("notice")).isNull();
-    assertThatThrownBy(() -> screen.save(principal, job.toString(), "FINAL", "x", model))
+    var jobId2 = job.toString();
+    assertThatThrownBy(() -> screen.save(principal, jobId2, "FINAL", "x", model))
         .isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> screen.messages(principal, "x", model))
         .isInstanceOf(NotFoundException.class);

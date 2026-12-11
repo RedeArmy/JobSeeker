@@ -115,17 +115,16 @@ class JdbcAbuseReportRepositoryTest {
         .param("note", "x".repeat(10))
         .update();
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into abuse_reports (id, reporter_account_id, target_kind, target_id,"
-                            + " reason, note, created_at) values (:id, :by, 'PROFILE', :target,"
-                            + " 'OTHER', :note, now())")
-                    .param("id", UUID.randomUUID())
-                    .param("by", by.value())
-                    .param("target", UUID.randomUUID())
-                    .param("note", "x".repeat(501))
-                    .update())
-        .isInstanceOf(DataIntegrityViolationException.class);
+    var oversizedNote =
+        jdbc.sql(
+                "insert into abuse_reports (id, reporter_account_id, target_kind, target_id,"
+                    + " reason, note, created_at) values (:id, :by, 'PROFILE', :target,"
+                    + " 'OTHER', :note, now())")
+            .param("id", UUID.randomUUID())
+            .param("by", by.value())
+            .param("target", UUID.randomUUID())
+            .param("note", "x".repeat(501));
+
+    assertThatThrownBy(oversizedNote::update).isInstanceOf(DataIntegrityViolationException.class);
   }
 }

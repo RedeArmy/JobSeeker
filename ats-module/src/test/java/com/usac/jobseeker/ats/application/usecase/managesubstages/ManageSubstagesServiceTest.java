@@ -78,8 +78,8 @@ class ManageSubstagesServiceTest {
   void theSameNameInTheSameColumnIsRejectedWhateverTheCaseButAnotherColumnMayRepeatIt() {
     add(PipelineStage.REVIEW, "Prueba técnica");
 
-    var input9 = "PRUEBA TÉCNICA".replace("É", "é");
-    assertThatThrownBy(() -> add(PipelineStage.REVIEW, input9))
+    var text = "PRUEBA TÉCNICA".replace("É", "é");
+    assertThatThrownBy(() -> add(PipelineStage.REVIEW, text))
         .isInstanceOf(AlreadyExistsException.class);
     assertThat(add(PipelineStage.INTERVIEW, "Prueba técnica")).hasSize(2);
   }
@@ -118,8 +118,8 @@ class ManageSubstagesServiceTest {
     assertThat(service.execute(new ManageSubstagesCommand.Rename(recruiter, job, b, " Revisión ")))
         .extracting(PipelineSubstage::name)
         .containsExactlyInAnyOrder("A", "Revisión");
-    var input8 = new ManageSubstagesCommand.Rename(recruiter, job, b, "a");
-    assertThatThrownBy(() -> service.execute(input8)).isInstanceOf(AlreadyExistsException.class);
+    var rename = new ManageSubstagesCommand.Rename(recruiter, job, b, "a");
+    assertThatThrownBy(() -> service.execute(rename)).isInstanceOf(AlreadyExistsException.class);
   }
 
   @Test
@@ -147,8 +147,8 @@ class ManageSubstagesServiceTest {
     assertThat(ordered).extracting(PipelineSubstage::name).contains("De otra columna");
     for (List<UUID> wrong :
         List.of(List.of(a, b), List.of(a, b, c, c), List.of(a, b, UUID.randomUUID()))) {
-      var input7 = new ManageSubstagesCommand.Reorder(recruiter, job, PipelineStage.REVIEW, wrong);
-      assertThatThrownBy(() -> service.execute(input7))
+      var reorder = new ManageSubstagesCommand.Reorder(recruiter, job, PipelineStage.REVIEW, wrong);
+      assertThatThrownBy(() -> service.execute(reorder))
           .isInstanceOf(ValidationFailedException.class);
     }
   }
@@ -160,8 +160,9 @@ class ManageSubstagesServiceTest {
                 new ManageSubstagesCommand.Reorder(recruiter, job, PipelineStage.NEW, null)))
         .isEmpty();
     add(PipelineStage.NEW, "A");
-    var input6 = new ManageSubstagesCommand.Reorder(recruiter, job, PipelineStage.NEW, null);
-    assertThatThrownBy(() -> service.execute(input6)).isInstanceOf(ValidationFailedException.class);
+    var reorder2 = new ManageSubstagesCommand.Reorder(recruiter, job, PipelineStage.NEW, null);
+    assertThatThrownBy(() -> service.execute(reorder2))
+        .isInstanceOf(ValidationFailedException.class);
   }
 
   @Test
@@ -179,18 +180,18 @@ class ManageSubstagesServiceTest {
   void aSubstageOfAnotherJobDoesNotExistForTheCaller() {
     UUID foreign = store.put(UUID.randomUUID(), PipelineStage.NEW, "Ajeno").id();
 
-    var input5 = new ManageSubstagesCommand.Remove(recruiter, job, foreign);
-    assertThatThrownBy(() -> service.execute(input5)).isInstanceOf(NotFoundException.class);
-    var input4 = new ManageSubstagesCommand.Rename(recruiter, job, foreign, "x");
-    assertThatThrownBy(() -> service.execute(input4)).isInstanceOf(NotFoundException.class);
+    var remove = new ManageSubstagesCommand.Remove(recruiter, job, foreign);
+    assertThatThrownBy(() -> service.execute(remove)).isInstanceOf(NotFoundException.class);
+    var rename2 = new ManageSubstagesCommand.Rename(recruiter, job, foreign, "x");
+    assertThatThrownBy(() -> service.execute(rename2)).isInstanceOf(NotFoundException.class);
   }
 
   @Test
   void aStrangersJobDoesNotExistAndANonRecruiterIsForbidden() {
     var stranger = new AccountId(UUID.randomUUID());
 
-    var input3 = new ManageSubstagesCommand.Add(stranger, job, PipelineStage.NEW, "x");
-    assertThatThrownBy(() -> service.execute(input3)).isInstanceOf(NotFoundException.class);
+    var add2 = new ManageSubstagesCommand.Add(stranger, job, PipelineStage.NEW, "x");
+    assertThatThrownBy(() -> service.execute(add2)).isInstanceOf(NotFoundException.class);
     isRecruiter = false;
     assertThatThrownBy(() -> add(PipelineStage.NEW, "x"))
         .isInstanceOf(ForbiddenCapabilityException.class);
@@ -225,10 +226,11 @@ class ManageSubstagesServiceTest {
     var board = list.execute(new ListSubstagesQuery(recruiter, job));
     assertThat(board.substages()).extracting(PipelineSubstage::id).containsExactly(id);
     assertThat(board.assignments()).containsEntry(applied.id().value(), id);
-    var input2 = new ListSubstagesQuery(recruiter, UUID.randomUUID());
-    assertThatThrownBy(() -> list.execute(input2)).isInstanceOf(NotFoundException.class);
+    var listSubstages = new ListSubstagesQuery(recruiter, UUID.randomUUID());
+    assertThatThrownBy(() -> list.execute(listSubstages)).isInstanceOf(NotFoundException.class);
     isRecruiter = false;
-    var input1 = new ListSubstagesQuery(recruiter, job);
-    assertThatThrownBy(() -> list.execute(input1)).isInstanceOf(ForbiddenCapabilityException.class);
+    var listSubstages2 = new ListSubstagesQuery(recruiter, job);
+    assertThatThrownBy(() -> list.execute(listSubstages2))
+        .isInstanceOf(ForbiddenCapabilityException.class);
   }
 }

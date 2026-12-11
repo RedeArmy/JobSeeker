@@ -217,7 +217,7 @@ class BulkChangeApplicationsServiceTest {
     List<Item> repeated = List.of(new Item(same, 1), new Item(same, 1));
     assertThatThrownBy(() -> move(repeated)).isInstanceOf(ValidationFailedException.class);
     assertThat(move(many.subList(0, 50))).hasSize(50);
-    assertThat(sent).hasSize(0);
+    assertThat(sent).isEmpty();
     assertThat(metrics).contains("invalid");
   }
 

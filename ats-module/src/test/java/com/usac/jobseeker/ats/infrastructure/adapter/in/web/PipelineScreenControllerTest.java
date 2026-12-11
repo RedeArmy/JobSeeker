@@ -316,7 +316,7 @@ class PipelineScreenControllerTest {
     controller.changeStage(principal, application.toString(), "OFFER", 3L, " ", model);
 
     assertThat(received)
-        .filteredOn(c -> c instanceof ChangeApplicationStageCommand)
+        .filteredOn(ChangeApplicationStageCommand.class::isInstance)
         .extracting(c -> ((ChangeApplicationStageCommand) c).substageId())
         .containsExactly(chosen, null);
   }

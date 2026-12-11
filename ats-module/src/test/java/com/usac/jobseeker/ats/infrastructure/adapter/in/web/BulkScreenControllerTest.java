@@ -241,39 +241,35 @@ class BulkScreenControllerTest {
   void aTwistedItemAnIncompleteActionOrAnOffFlagAreRefusedWithoutReachingTheUseCase() {
     var model = new ExtendedModelMap();
 
-    var input3 = job.toString();
-    var input4 = List.of("no-es-un-item");
-    assertThatThrownBy(() -> screen.apply(principal, input3, input4, "MOVE", "NEW", null, model))
+    var jobId = job.toString();
+    var items2 = List.of("no-es-un-item");
+    assertThatThrownBy(() -> screen.apply(principal, jobId, items2, "MOVE", "NEW", null, model))
         .isInstanceOf(ValidationFailedException.class);
-    var input1 = job.toString();
-    var input2 = List.of(first + ":x");
-    assertThatThrownBy(() -> screen.apply(principal, input1, input2, "MOVE", "NEW", null, model))
+    var jobId2 = job.toString();
+    var items3 = List.of(first + ":x");
+    assertThatThrownBy(() -> screen.apply(principal, jobId2, items3, "MOVE", "NEW", null, model))
         .isInstanceOf(ValidationFailedException.class);
     // Un identificador torcido antes de los dos puntos, o ninguno, también se rechaza.
     for (String twisted : List.of("no-uuid:3", ":3")) {
-      assertThatThrownBy(
-              () ->
-                  screen.apply(
-                      principal, job.toString(), List.of(twisted), "MOVE", "NEW", null, model))
+      var jobId3 = job.toString();
+      var items4 = List.of(twisted);
+      assertThatThrownBy(() -> screen.apply(principal, jobId3, items4, "MOVE", "NEW", null, model))
           .isInstanceOf(ValidationFailedException.class);
     }
-    assertThatThrownBy(
-            () ->
-                screen.apply(
-                    principal, job.toString(), List.of(first + ":3"), "MOVE", null, null, model))
+    var jobId4 = job.toString();
+    var items5 = List.of(first + ":3");
+    assertThatThrownBy(() -> screen.apply(principal, jobId4, items5, "MOVE", null, null, model))
         .isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> screen.section(principal, "x", model))
         .isInstanceOf(NotFoundException.class);
     enabled = false;
-    assertThatThrownBy(
-            () ->
-                screen.preview(
-                    principal, job.toString(), List.of(first + ":3"), "MOVE", "NEW", null, model))
+    var jobId5 = job.toString();
+    var items6 = List.of(first + ":3");
+    assertThatThrownBy(() -> screen.preview(principal, jobId5, items6, "MOVE", "NEW", null, model))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                screen.apply(
-                    principal, job.toString(), List.of(first + ":3"), "MOVE", "NEW", null, model))
+    var jobId6 = job.toString();
+    var items7 = List.of(first + ":3");
+    assertThatThrownBy(() -> screen.apply(principal, jobId6, items7, "MOVE", "NEW", null, model))
         .isInstanceOf(NotFoundException.class);
     assertThat(received).isEmpty();
   }

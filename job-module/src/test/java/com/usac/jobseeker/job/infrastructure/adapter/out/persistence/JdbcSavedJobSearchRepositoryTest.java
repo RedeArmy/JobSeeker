@@ -118,15 +118,14 @@ class JdbcSavedJobSearchRepositoryTest {
   void theDatabaseRefusesASearchWithNothingToLookFor() {
     AccountId by = candidate();
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into saved_job_searches (id, account_id, frequency, created_at,"
-                            + " last_checked_at) values (:id, :by, 'DAILY', now(), now())")
-                    .param("id", UUID.randomUUID())
-                    .param("by", by.value())
-                    .update())
-        .isInstanceOf(DataIntegrityViolationException.class);
+    var emptySearch =
+        jdbc.sql(
+                "insert into saved_job_searches (id, account_id, frequency, created_at,"
+                    + " last_checked_at) values (:id, :by, 'DAILY', now(), now())")
+            .param("id", UUID.randomUUID())
+            .param("by", by.value());
+
+    assertThatThrownBy(emptySearch::update).isInstanceOf(DataIntegrityViolationException.class);
   }
 
   // Una búsqueda sin modalidad ni texto (solo el país) se guarda y se lee de vuelta.

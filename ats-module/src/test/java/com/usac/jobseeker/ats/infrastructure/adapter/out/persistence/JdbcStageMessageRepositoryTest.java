@@ -37,9 +37,12 @@ class JdbcStageMessageRepositoryTest {
 
   @Test
   void theDatabaseRefusesABlankOrOversizedMessage() {
-    assertThatThrownBy(() -> store.upsert(job, PipelineStage.NEW, "   ", Instant.now()))
+    var now2 = Instant.now();
+    assertThatThrownBy(() -> store.upsert(job, PipelineStage.NEW, "   ", now2))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(() -> store.upsert(job, PipelineStage.NEW, "x".repeat(501), Instant.now()))
+    var text = "x".repeat(501);
+    var now3 = Instant.now();
+    assertThatThrownBy(() -> store.upsert(job, PipelineStage.NEW, text, now3))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 }

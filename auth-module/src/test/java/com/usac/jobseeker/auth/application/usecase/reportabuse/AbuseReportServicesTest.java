@@ -140,11 +140,9 @@ class AbuseReportServicesTest {
   @Test
   void anInvalidNoteIsRejectedAndNothingIsStored() {
     for (String bad : new String[] {"x".repeat(501), "a\u0000b"}) {
-      assertThatThrownBy(
-              () ->
-                  report.execute(
-                      new ReportAbuseCommand(
-                          reporter, ReportTarget.PROFILE, target, ReportReason.OTHER, bad)))
+      var reportAbuse =
+          new ReportAbuseCommand(reporter, ReportTarget.PROFILE, target, ReportReason.OTHER, bad);
+      assertThatThrownBy(() -> report.execute(reportAbuse))
           .isInstanceOf(ValidationFailedException.class);
     }
     assertThat(rows).isEmpty();
@@ -166,19 +164,20 @@ class AbuseReportServicesTest {
     assertThat(audit)
         .singleElement()
         .satisfies(a -> assertThat(a.action()).isEqualTo("ABUSE_REPORTS_VIEWED"));
-    assertThatThrownBy(() -> list.execute(new ListAbuseReportsQuery(reporter, null, 0, 10)))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> list.execute(new ListAbuseReportsQuery(operator, null, -1, 10)))
+    var listAbuseReports = new ListAbuseReportsQuery(reporter, null, 0, 10);
+    assertThatThrownBy(() -> list.execute(listAbuseReports)).isInstanceOf(NotFoundException.class);
+    var listAbuseReports2 = new ListAbuseReportsQuery(operator, null, -1, 10);
+    assertThatThrownBy(() -> list.execute(listAbuseReports2))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> list.execute(new ListAbuseReportsQuery(operator, null, 0, 101)))
+    var listAbuseReports3 = new ListAbuseReportsQuery(operator, null, 0, 101);
+    assertThatThrownBy(() -> list.execute(listAbuseReports3))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> list.execute(new ListAbuseReportsQuery(operator, null, 0, 0)))
+    var listAbuseReports4 = new ListAbuseReportsQuery(operator, null, 0, 0);
+    assertThatThrownBy(() -> list.execute(listAbuseReports4))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                list.execute(
-                    new ListAbuseReportsQuery(
-                        operator, null, ListAbuseReportsQuery.MAX_PAGE + 1, 10)))
+    var listAbuseReports5 =
+        new ListAbuseReportsQuery(operator, null, ListAbuseReportsQuery.MAX_PAGE + 1, 10);
+    assertThatThrownBy(() -> list.execute(listAbuseReports5))
         .isInstanceOf(ValidationFailedException.class);
     assertThat(metrics).contains("not_operator");
   }
@@ -236,33 +235,25 @@ class AbuseReportServicesTest {
   void aStrangerAnUnknownReportOrAnOpenDecisionAreRefusedAndASecondDecisionLoses() {
     UUID id = send().id();
 
-    assertThatThrownBy(
-            () ->
-                resolve.execute(
-                    new ResolveAbuseReportCommand(reporter, id, ReportStatus.ACTIONED, null)))
+    var resolveAbuseReport =
+        new ResolveAbuseReportCommand(reporter, id, ReportStatus.ACTIONED, null);
+    assertThatThrownBy(() -> resolve.execute(resolveAbuseReport))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                resolve.execute(
-                    new ResolveAbuseReportCommand(
-                        operator, UUID.randomUUID(), ReportStatus.ACTIONED, null)))
+    var resolveAbuseReport2 =
+        new ResolveAbuseReportCommand(operator, UUID.randomUUID(), ReportStatus.ACTIONED, null);
+    assertThatThrownBy(() -> resolve.execute(resolveAbuseReport2))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                resolve.execute(
-                    new ResolveAbuseReportCommand(operator, id, ReportStatus.OPEN, null)))
+    var resolveAbuseReport3 = new ResolveAbuseReportCommand(operator, id, ReportStatus.OPEN, null);
+    assertThatThrownBy(() -> resolve.execute(resolveAbuseReport3))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                resolve.execute(
-                    new ResolveAbuseReportCommand(
-                        operator, id, ReportStatus.ACTIONED, "x".repeat(501))))
+    var resolveAbuseReport4 =
+        new ResolveAbuseReportCommand(operator, id, ReportStatus.ACTIONED, "x".repeat(501));
+    assertThatThrownBy(() -> resolve.execute(resolveAbuseReport4))
         .isInstanceOf(ValidationFailedException.class);
     resolve.execute(new ResolveAbuseReportCommand(operator, id, ReportStatus.DISMISSED, null));
-    assertThatThrownBy(
-            () ->
-                resolve.execute(
-                    new ResolveAbuseReportCommand(operator, id, ReportStatus.ACTIONED, null)))
+    var resolveAbuseReport5 =
+        new ResolveAbuseReportCommand(operator, id, ReportStatus.ACTIONED, null);
+    assertThatThrownBy(() -> resolve.execute(resolveAbuseReport5))
         .isInstanceOf(InvalidStateException.class);
     assertThat(events).isEmpty();
     assertThat(metrics)

@@ -172,8 +172,8 @@ class SavedSearchAlertsIntegrationTest extends SharedIssuerIntegrationTest {
             .getContentAsString();
     assertThat(page)
         .contains("Mis búsquedas guardadas", "Cada semana")
-        .contains("&lt;b&gt;frontend");
-    assertThat(page).doesNotContain("<b>frontend");
+        .contains("&lt;b&gt;frontend")
+        .doesNotContain("<b>frontend");
     mvc.perform(post("/app/jobs/searches").with(csrf()).with(as).param("frequency", "DAILY"))
         .andExpect(status().isFound());
     assertThat(

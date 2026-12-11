@@ -82,10 +82,9 @@ class SubstageControllerTest {
   @Test
   void aBadColumnIsAFieldErrorAndABadIdentifierIsNotFound() {
     for (String bad : new String[] {null, " ", "FINAL"}) {
-      assertThatThrownBy(
-              () ->
-                  controller.add(
-                      principal, job.toString(), new PipelineRequests.Substage(bad, "x")))
+      var jobId = job.toString();
+      var substage2 = new PipelineRequests.Substage(bad, "x");
+      assertThatThrownBy(() -> controller.add(principal, jobId, substage2))
           .isInstanceOf(ValidationFailedException.class);
     }
     assertThatThrownBy(() -> controller.board(principal, "no-es-uuid"))

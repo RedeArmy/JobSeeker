@@ -116,9 +116,11 @@ class JdbcApplicationNotesRepositoryTest {
   void theDatabaseRefusesABlankOrOversizedLiveNote() {
     UUID application = applied();
 
-    assertThatThrownBy(() -> store.insert(note(application, "   ", NOW)))
+    var note2 = note(application, "   ", NOW);
+    assertThatThrownBy(() -> store.insert(note2))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(() -> store.insert(note(application, "x".repeat(2001), NOW)))
+    var note3 = note(application, "x".repeat(2001), NOW);
+    assertThatThrownBy(() -> store.insert(note3))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 }

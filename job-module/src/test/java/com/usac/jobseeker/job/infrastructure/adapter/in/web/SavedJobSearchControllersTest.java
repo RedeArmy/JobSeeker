@@ -77,10 +77,8 @@ class SavedJobSearchControllersTest {
             new ManageSavedJobSearchesCommand.Add(
                 who, null, null, "GT", SearchAlertFrequency.WEEKLY),
             new ManageSavedJobSearchesCommand.Remove(who, sample.id()));
-    assertThatThrownBy(
-            () ->
-                api.save(
-                    principal, new SavedJobSearchController.Request("x", "MARTE", null, "DAILY")))
+    var request = new SavedJobSearchController.Request("x", "MARTE", null, "DAILY");
+    assertThatThrownBy(() -> api.save(principal, request))
         .isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> api.remove(principal, "no-uuid"))
         .isInstanceOf(NotFoundException.class);

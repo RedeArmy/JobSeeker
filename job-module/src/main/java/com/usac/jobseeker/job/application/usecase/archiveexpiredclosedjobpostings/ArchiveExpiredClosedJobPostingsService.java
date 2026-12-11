@@ -66,7 +66,7 @@ public class ArchiveExpiredClosedJobPostingsService
     }
     int skipped = expired.size() - archived;
     change.done(USE_CASE, archived > 0 ? "archived" : "nothing");
-    if (expired.size() > 0) {
+    if (!expired.isEmpty()) {
       LOG.info(
           "event=job_postings_archived archived={} skipped={} Vacantes cerradas archivadas",
           archived,

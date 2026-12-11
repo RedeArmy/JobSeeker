@@ -61,10 +61,11 @@ public class ManageSavedJobSearchesService implements ManageSavedJobSearchesUseC
     }
     switch (command) {
       case ManageSavedJobSearchesCommand.Add add -> add(add);
-      case ManageSavedJobSearchesCommand.Remove remove -> {
-        if (!searches.delete(remove.searchId(), remove.account())) {
+      case ManageSavedJobSearchesCommand.Remove(var account, var searchId)
+          when !searches.delete(searchId, account) ->
           throw failed("not_found", new NotFoundException());
-        }
+      case ManageSavedJobSearchesCommand.Remove _ -> {
+        // Se quitó: no queda nada más que hacer.
       }
     }
     metrics.count(USE_CASE, command.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT));

@@ -121,10 +121,11 @@ class ArchiveExpiredClosedJobPostingsTest {
 
   @Test
   void aNonPositiveBatchSizeIsRejected() {
+    var testClock = f.clock();
+    var delay = Duration.ofDays(4);
     assertThatThrownBy(
             () ->
-                new ArchiveExpiredClosedJobPostingsService(
-                    f.store, f.change, f.clock(), Duration.ofDays(4), 0))
+                new ArchiveExpiredClosedJobPostingsService(f.store, f.change, testClock, delay, 0))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

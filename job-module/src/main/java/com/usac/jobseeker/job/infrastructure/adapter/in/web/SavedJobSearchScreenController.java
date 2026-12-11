@@ -55,13 +55,7 @@ public class SavedJobSearchScreenController {
         java.util.Arrays.stream(WorkModality.values())
             .map(m -> java.util.Map.entry(m.name(), JobLabels.modality(m)))
             .toList());
-    model.addAttribute(
-        "error",
-        "invalid".equals(error)
-            ? "Escribe algo que buscar, o elige una modalidad o un país de dos letras."
-            : "full".equals(error)
-                ? "Ya tienes 10 búsquedas guardadas: quita una para guardar otra."
-                : null);
+    model.addAttribute("error", errorMessage(error));
     return "job/saved-searches";
   }
 
@@ -91,6 +85,18 @@ public class SavedJobSearchScreenController {
   String remove(Principal principal, @PathVariable("id") String id) {
     manage.execute(new ManageSavedJobSearchesCommand.Remove(caller(principal), uuid(id)));
     return REDIRECT + PAGE;
+  }
+
+  // Solo dos códigos conocidos, con texto propio: nada de lo que llega en la URL se refleja.
+  private static String errorMessage(String code) {
+    if (code == null) {
+      return null;
+    }
+    return switch (code) {
+      case "invalid" -> "Escribe algo que buscar, o elige una modalidad o un país de dos letras.";
+      case "full" -> "Ya tienes 10 búsquedas guardadas: quita una para guardar otra.";
+      default -> null;
+    };
   }
 
   private static Row row(SavedJobSearch s) {

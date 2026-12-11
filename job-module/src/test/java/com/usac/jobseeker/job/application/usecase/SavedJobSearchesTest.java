@@ -50,7 +50,6 @@ class SavedJobSearchesTest {
   private boolean candidate = true;
   private boolean flagOn = true;
   private List<JobPostingId> found = List.of();
-  private SavedJobSearch lastCriteria;
 
   private final SavedJobSearchStorePort store =
       new SavedJobSearchStorePort() {
@@ -236,11 +235,8 @@ class SavedJobSearchesTest {
     assertThatThrownBy(() -> add("una más", SearchAlertFrequency.DAILY))
         .isInstanceOf(ValidationFailedException.class);
     UUID id = rows.keySet().iterator().next();
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageSavedJobSearchesCommand.Remove(new AccountId(UUID.randomUUID()), id)))
-        .isInstanceOf(NotFoundException.class);
+    var remove2 = new ManageSavedJobSearchesCommand.Remove(new AccountId(UUID.randomUUID()), id);
+    assertThatThrownBy(() -> manage.execute(remove2)).isInstanceOf(NotFoundException.class);
     assertThat(manage.execute(new ManageSavedJobSearchesCommand.Remove(person, id))).hasSize(9);
     assertThat(metrics).contains("limit", "not_found", "remove");
   }
@@ -325,16 +321,12 @@ class SavedJobSearchesTest {
 
   @Test
   void aBatchSizeThatIsNotPositiveIsRejected() {
+    var effects =
+        new RunSavedJobSearchAlertsService.Effects(
+            capabilities, flags, a -> CandidateFacts.NONE, (a, t) -> {}, (u, o) -> {});
+    var fixed2 = Clock.fixed(NOW, ZoneOffset.UTC);
     assertThatThrownBy(
-            () ->
-                new RunSavedJobSearchAlertsService(
-                    store,
-                    search,
-                    f.store,
-                    new RunSavedJobSearchAlertsService.Effects(
-                        capabilities, flags, a -> CandidateFacts.NONE, (a, t) -> {}, (u, o) -> {}),
-                    Clock.fixed(NOW, ZoneOffset.UTC),
-                    0))
+            () -> new RunSavedJobSearchAlertsService(store, search, f.store, effects, fixed2, 0))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
