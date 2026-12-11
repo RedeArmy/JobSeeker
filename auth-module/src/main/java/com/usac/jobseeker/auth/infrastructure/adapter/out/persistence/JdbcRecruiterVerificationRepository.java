@@ -4,9 +4,12 @@ import com.usac.jobseeker.auth.application.usecase.changerecruiterverification.R
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.RecruiterVerificationReadPort;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.RecruiterDirectoryPort;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.RecruiterSummary;
+import com.usac.jobseeker.auth.domain.model.VerificationKind;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.model.RecruiterBadge;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.common.domain.model.VerificationMethod;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,23 +54,43 @@ public class JdbcRecruiterVerificationRepository
     return read(accountId, SELECT_ANY);
   }
 
-  // BR-ACCT-11: solo cuentas que pueden actuar; la que lleva más tiempo esperando, primero.
+  // BR-ACCT-11: solo cuentas que pueden actuar; la que lleva más tiempo esperando, primero. La
+  // causa
+  // viene de la fila de verificación; una verificada sin fila es la de un operador.
   @Override
   public List<RecruiterSummary> findByVerification(
       RecruiterVerification verification, long offset, int limit) {
     return jdbc.sql(
-            "select id, coalesce(recruiter_requested_at, created_at) as since from accounts"
-                + " where is_recruiter_enabled and recruiter_verification = :verification"
-                + " and deletion_status = 'ACTIVE' and identity_status <> 'DELETED'"
-                + " order by since, id limit :limit offset :offset")
+            "select a.id, coalesce(a.recruiter_requested_at, a.created_at) as since, v.kind,"
+                + " v.method, coalesce(v.needs_review, false) as needs_review from accounts a"
+                + " left join recruiter_verifications v on v.account_id = a.id"
+                + " where a.is_recruiter_enabled and a.recruiter_verification = :verification"
+                + " and a.deletion_status = 'ACTIVE' and a.identity_status <> 'DELETED'"
+                + " order by v.needs_review desc nulls last, since, a.id"
+                + " limit :limit offset :offset")
         .param("verification", verification.name())
         .param("limit", limit)
         .param("offset", offset)
         .query(
-            (rows, n) ->
-                new RecruiterSummary(
-                    new AccountId(rows.getObject("id", java.util.UUID.class)),
-                    rows.getObject("since", java.time.OffsetDateTime.class).toInstant()))
+            (rows, n) -> {
+              boolean verified = verification == RecruiterVerification.VERIFIED;
+              String kind = rows.getString("kind");
+              String method = rows.getString("method");
+              return new RecruiterSummary(
+                  new AccountId(rows.getObject("id", java.util.UUID.class)),
+                  rows.getObject("since", java.time.OffsetDateTime.class).toInstant(),
+                  !verified
+                      ? RecruiterBadge.NONE
+                      : kind == null
+                          ? RecruiterBadge.COMPANY
+                          : VerificationKind.valueOf(kind).badge(),
+                  !verified
+                      ? null
+                      : method == null
+                          ? VerificationMethod.OPERATOR
+                          : VerificationMethod.valueOf(method),
+                  rows.getBoolean("needs_review"));
+            })
         .list();
   }
 

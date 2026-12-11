@@ -224,6 +224,10 @@ final class MigrationRules {
         "notification_preferences",
         "notification_deliveries",
         "account_activity",
+        "recruiter_verifications",
+        "company_email_domains",
+        "recruiter_email_challenges",
+        "recruiter_endorsements",
         "survey_responses",
         "survey_dismissals",
         "abuse_reports");

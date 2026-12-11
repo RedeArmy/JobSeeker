@@ -26,16 +26,27 @@ public class CompanyDeparture {
   private final BackupLinks links;
   private final DomainEventPublisherPort events;
   private final Supplier<UUID> ids;
+  private final VerificationOnDeparture verification;
 
   public CompanyDeparture(
       CompanyStorePort companies,
       BackupLinks links,
       DomainEventPublisherPort events,
       Supplier<UUID> ids) {
+    this(companies, links, events, ids, VerificationOnDeparture.NONE);
+  }
+
+  public CompanyDeparture(
+      CompanyStorePort companies,
+      BackupLinks links,
+      DomainEventPublisherPort events,
+      Supplier<UUID> ids,
+      VerificationOnDeparture verification) {
     this.companies = Objects.requireNonNull(companies, "companies");
     this.links = Objects.requireNonNull(links, "links");
     this.events = Objects.requireNonNull(events, "events");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.verification = Objects.requireNonNull(verification, "verification");
   }
 
   /** `false` si la cuenta no tenía solicitud ni pertenencia viva. */
@@ -50,6 +61,7 @@ public class CompanyDeparture {
     links.retireAsBackup(account, now);
     // Una solicitud sin aprobar no tenía empresa ni vacantes que traspasar.
     if (membership.get().isActive()) {
+      verification.apply(account, membership.get().companyId(), now);
       events.publish(
           new OutboxEvent(
               ids.get(),

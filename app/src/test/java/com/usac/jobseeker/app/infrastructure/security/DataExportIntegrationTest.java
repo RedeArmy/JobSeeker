@@ -231,6 +231,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("notification_preferences", List.of("notificationPreferences")),
             Map.entry("notification_deliveries", List.of("notificationDeliveries")),
             Map.entry("account_activity", List.of("activity")),
+            Map.entry("recruiter_verifications", List.of("recruiterVerification")),
+            Map.entry("recruiter_endorsements", List.of("recruiterEndorsements")),
             Map.entry("survey_responses", List.of("surveyResponses")),
             Map.entry("survey_dismissals", List.of("surveyDismissals")),
             Map.entry("abuse_reports", List.of("abuseReportsMade")),
@@ -302,6 +304,12 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry(
                 "job_posting_scheduled_transitions",
                 "programaciones de una vacante del reclutador, sin datos de una persona; la vacante ya se exporta"),
+            Map.entry(
+                "company_email_domains",
+                "dominios de una empresa que aprueba un operador, sin datos de una persona"),
+            Map.entry(
+                "recruiter_email_challenges",
+                "desafíos transitorios de 24 horas; al terminar la dirección se borra y no queda dato personal"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
             Map.entry("scheduled_job_leases", "arrendamientos de trabajos, sin datos de nadie"),
             Map.entry(
