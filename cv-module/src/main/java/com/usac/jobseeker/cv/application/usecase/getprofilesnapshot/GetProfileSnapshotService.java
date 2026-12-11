@@ -6,6 +6,7 @@ import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.Candidate
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.CandidateProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfileCollectionsReadPort;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.ProfileModerationStorePort;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
 import com.usac.jobseeker.cv.domain.model.CandidateDetails;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -40,6 +42,7 @@ public class GetProfileSnapshotService
   private final ProfileCollectionsReadPort professionalCollections;
   private final CandidateProfileReadPort candidates;
   private final CandidateCollectionsReadPort candidateCollections;
+  private final ProfileModerationStorePort moderation;
   private final UseCaseMetricsPort metrics;
 
   public GetProfileSnapshotService(
@@ -48,6 +51,7 @@ public class GetProfileSnapshotService
       ProfileCollectionsReadPort professionalCollections,
       CandidateProfileReadPort candidates,
       CandidateCollectionsReadPort candidateCollections,
+      ProfileModerationStorePort moderation,
       UseCaseMetricsPort metrics) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.professionals = Objects.requireNonNull(professionals, "professionals");
@@ -56,6 +60,7 @@ public class GetProfileSnapshotService
     this.candidates = Objects.requireNonNull(candidates, "candidates");
     this.candidateCollections =
         Objects.requireNonNull(candidateCollections, "candidateCollections");
+    this.moderation = Objects.requireNonNull(moderation, "moderation");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
@@ -93,6 +98,9 @@ public class GetProfileSnapshotService
     Map<CandidateProfileId, CandidateCollections> candidateItems =
         candidateCollections.findAllByProfileIds(
             candidateOf.values().stream().map(CandidateProfile::id).toList());
+    // TD-087: lo que un operador retiró no es descubrible aunque la persona lo haya elegido así.
+    Set<UUID> removed =
+        moderation.hiddenAmong(candidateOf.values().stream().map(c -> c.id().value()).toList());
     List<ProfileSnapshot> snapshots = new ArrayList<>();
     for (AccountId account : accounts) {
       ProfessionalProfile professional = professionalOf.get(account);
@@ -105,7 +113,8 @@ public class GetProfileSnapshotService
               professional,
               professionalItems.get(professional.id()),
               candidate,
-              candidateItems.get(candidate.id())));
+              candidateItems.get(candidate.id()),
+              !removed.contains(candidate.id().value())));
     }
     return snapshots;
   }
@@ -114,12 +123,13 @@ public class GetProfileSnapshotService
       ProfessionalProfile professional,
       ProfileCollections items,
       CandidateProfile candidate,
-      CandidateCollections sets) {
+      CandidateCollections sets,
+      boolean notRemoved) {
     CandidateDetails details = candidate.details();
     return new ProfileSnapshot(
         candidate.id().value(),
         candidate.accountId().value(),
-        candidate.discoverable(),
+        candidate.discoverable() && notRemoved,
         professional.version(),
         candidate.version(),
         professional.identity().headline(),

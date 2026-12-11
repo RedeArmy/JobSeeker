@@ -4,8 +4,8 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 2.2 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026 |
-| **Fecha** | Agosto 2026 · actualizado el 10-dic-2026 |
+| **Versión** | 2.3 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026; el archivado automático se adelantó y las Olas 1 y 2 se cerraron el 11-dic-2026 |
+| **Fecha** | Agosto 2026 · actualizado el 11-dic-2026 |
 | **Documentos relacionados** | PRD-MVP, Project Charter (marco de tiempo ajustado, §6) |
 
 ---
@@ -27,7 +27,7 @@ Dos decisiones explícitas del negocio para esta versión:
 |---|---|---|---|
 | **Ola 1 — Cimiento production-grade** | Auth completo, infraestructura transversal no negociable, perfil profesional + de candidato, vacante con ciclo de vida manual, motor de matching completo, postulación y pipeline mínimos | Un candidato puede crear su perfil, ver su score explicado por vacante y postular; un reclutador puede publicar una vacante y ver su pipeline ordenado por score | ~23 (19 + ≈ 4 de la revisión de nov-2026, §12; incluye el Sprint 0) |
 | **Ola 2 — Screening + ATS completo** | Reglas de elegibilidad, invitación directa, preguntas de postulación, solicitudes de información adicional, ATS y tracker completos | El producto ya es competitivo frente a un ATS real: filtra candidatos, prellena respuestas desde el perfil, deja invitar pese a una excepción, deja pedir más información sin reabrir el proceso | ~13 (≈ 15 con §12) |
-| **Ola 3 — Automatización y profundidad** | Temporizador de transición + archivado automático, perfil de reclutador completo, generador de CV (propio + de marca), calibración operativa con tráfico real, **mensajería directa** reclutador ↔ candidato, también antes de que exista un proceso | El producto opera con menos intervención manual del reclutador, cubre el caso de uso de las agencias de outsourcing (CV de marca) y deja conversar dentro de la plataforma, en ambos sentidos, antes y después de postular | ~18 |
+| **Ola 3 — Automatización y profundidad** | Temporizador de transición (el archivado automático ya está construido, se adelantó a la Ola 1), perfil de reclutador completo, generador de CV (propio + de marca), calibración operativa con tráfico real, **mensajería directa** reclutador ↔ candidato, también antes de que exista un proceso | El producto opera con menos intervención manual del reclutador, cubre el caso de uso de las agencias de outsourcing (CV de marca) y deja conversar dentro de la plataforma, en ambos sentidos, antes y después de postular | ~18 |
 
 **Total: ~55–57 sprints (~12-13 meses) tras el ajuste de noviembre de 2026 (§12) y la mensajería directa de la Ola 3 (+9.5, 10-dic-2026).** La estimación original de este documento era ~40 (~9-10 meses). Es más que la estimación de 29 sprints de la versión anterior de este documento — no por alcance nuevo, sino por dos costos reales que antes no se contaban explícitamente: (1) construir auth e infraestructura transversal a nivel de rigor de producto real, no de prototipo académico, y (2) el costo de "costura" de entregar el pipeline/tracker en dos pasadas (una mínima en la Ola 1, la completa en la Ola 2) en vez de una sola vez al final. Ver sección 6 para el desglose de por qué se acepta ese costo.
 
@@ -38,7 +38,7 @@ Dos decisiones explícitas del negocio para esta versión:
 | Integración de identidad (Clavaris) | JobSeeker deja de construir su propio motor de auth — se integra como cliente OIDC de **Clavaris**, un proveedor de identidad separado y reutilizable (repositorio propio). Cubre: config de cliente OAuth2/OIDC, tabla local `accounts` como espejo (capacidades `is_candidate_enabled`/`is_recruiter_enabled`, que son de negocio de JobSeeker, no de Clavaris), manejo de sesión/logout | 2 |
 | Infraestructura transversal | OpenAPI agregado vía springdoc + linting en CI (ADR-0010), rate limiting Bucket4j+Redis (ADR-0011), Actuator+Micrometer+Prometheus+Grafana+Alertmanager (ADR-0012) | 2 |
 | Perfil profesional + candidato | `ProfessionalProfile` compartido (experiencia, formación, certificaciones, proyectos), `CandidateProfile` (skills, datos de elegibilidad, disponibilidad, descubribilidad, lista de exclusión) — sin `RecruiterProfile` todavía | 3 |
-| Vacante — ciclo de vida manual | `DRAFT → PUBLISHED ⇄ CLOSED → ARCHIVED → DELETED` (BR-JOB-03/08/09) ejecutado manualmente por el reclutador — sin temporizador ni archivado automático todavía (eso es Ola 3) | 2 |
+| Vacante — ciclo de vida manual | `DRAFT → PUBLISHED ⇄ CLOSED → ARCHIVED → DELETED` (BR-JOB-03/08/09) ejecutado manualmente por el reclutador, más el **archivado automático** de las cerradas (BR-JOB-06), que se construyó el 10-dic-2026 al detectar que sin él una vacante cerrada no se podía eliminar; el temporizador de transición que elige el reclutador sigue en la Ola 3 | 2 |
 | Motor de matching completo | Score híbrido, desglose explicable, recalculo automático, sugerencia proactiva de candidatos (BR-MATCH-01 a 09) | 5 |
 | Postulación y pipeline mínimos | Candidato postula (sin elegibilidad ni preguntas de postulación todavía) y ve su estado; reclutador ve pipeline ordenado y filtrable por score | 3 |
 | **Sprint 0 — esqueleto andante** *(revisión de nov-2026)* | Login real contra Clavaris → perfil mínimo → vacante → score *stub* → postular, con CI/CD, Flyway, Actuator/Prometheus y despliegue a staging; orden en `03-lld.md` §10. Incluye el spike R13 | +0.5 neto (el resto se absorbe en «Infraestructura transversal») |
@@ -74,7 +74,7 @@ Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS rea
 
 | Bloque | Contenido | Sprints |
 |---|---|---|
-| Automatización del ciclo de vida | Archivado automático (`archivalDelayDays`) + temporizador de transición encadenable (BR-JOB-06, BR-JOB-12 a 20) | 2 |
+| Automatización del ciclo de vida | Temporizador de transición encadenable (BR-JOB-12 a 20). El archivado automático (BR-JOB-06) **ya está construido** (10-dic-2026); la estimación de 2 sprints no se recalcula por ese adelanto | 2 |
 | Perfil de reclutador completo | Empresa/agencia, especialización, vista pública (BR-ACCT-07/08) | 1 |
 | Generador de CV | CV propio en PDF, plantillas de marca, CV de marca del reclutador (BR-CVGEN-01 a 03) | 3 |
 | Endurecimiento operativo | Calibración de políticas de rate limiting y pesos de scoring con tráfico real, ajuste de dashboards/alertas, revisión de retención y respaldo de datos | 2 |
@@ -139,7 +139,7 @@ flowchart LR
 |---|---|
 | Ola 1 | Login funcional vía integración OIDC con Clavaris (capacidades de cuenta gestionadas localmente); OpenAPI agregado sirviéndose y validado en CI; rate limiting activo; métricas y dashboards base visibles en Grafana; perfil profesional/candidato completo; una vacante puede publicarse, cerrarse, reabrirse y eliminarse manualmente; score de compatibilidad calculado y explicado con precisión preliminar medida; un candidato puede postular y un reclutador ver su pipeline ordenado por score — **de extremo a extremo, con usuarios reales, no solo en staging** |
 | Ola 2 | Reglas de elegibilidad configurables y evaluadas al postular, con ocultamiento donde aplique; invitación directa como bypass; preguntas de postulación con detección híbrida y prellenado confirmable; pipeline con desglose de elegibilidad, invitación e información de seguimiento; tracker completo — el producto es funcionalmente competitivo frente a un ATS real |
-| Ola 3 | Archivado automático y temporizador de transición operando sin intervención manual; CV propio y CV de marca generados correctamente en PDF; políticas de rate limiting y pesos de scoring calibrados contra tráfico real, no solo valores iniciales; un reclutador y un candidato intercambian mensajes dentro de la plataforma, desde la solicitud del reclutador o desde el botón de la vacante, con avisos, bloqueo y reporte, sin que nadie pueda escribir libremente a quien no ha aceptado, con el nombre y el perfil del sugerido visibles según su estado, sus exclusiones y su empleador actual, y la conversación se borra al eliminarse una cuenta (salvo la retención de las reportadas) |
+| Ola 3 | El temporizador de transición operando sin intervención manual (el archivado automático ya opera); CV propio y CV de marca generados correctamente en PDF; políticas de rate limiting y pesos de scoring calibrados contra tráfico real, no solo valores iniciales; un reclutador y un candidato intercambian mensajes dentro de la plataforma, desde la solicitud del reclutador o desde el botón de la vacante, con avisos, bloqueo y reporte, sin que nadie pueda escribir libremente a quien no ha aceptado, con el nombre y el perfil del sugerido visibles según su estado, sus exclusiones y su empleador actual, y la conversación se borra al eliminarse una cuenta (salvo la retención de las reportadas) |
 
 ## 10. Medición continua (reemplaza la "fase de validación" única)
 

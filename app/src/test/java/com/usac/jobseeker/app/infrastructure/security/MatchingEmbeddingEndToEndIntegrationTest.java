@@ -291,6 +291,80 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
         .doesNotContain(profileId);
   }
 
+  // TD-087: un operador retira un perfil denunciado. Sale de los sugeridos aunque la persona lo
+  // haya
+  // elegido visible, sin tocar su elección ni su vector, y sin que ella tenga cómo volver a
+  // activarlo.
+  @Test
+  void anOperatorRemovingAReportedProfileTakesItOutOfTheSuggestionsWithoutTouchingTheChoice()
+      throws Exception {
+    UUID id = candidateWithEverything();
+    deliverEvents();
+    runWorker();
+    UUID profileId =
+        jdbc.queryForObject(
+            "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
+            UUID.class,
+            id);
+    float[] query = new float[1024];
+    query[0] = 1f;
+    var queryVector = com.usac.jobseeker.matching.domain.model.EmbeddingVector.of(query);
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+        .extracting(n -> n.candidate().value())
+        .as("antes: sí es sugerible")
+        .contains(profileId);
+
+    UUID reporter = candidate();
+    mvc.perform(
+            json(
+                post("/api/v1/moderation/reports"),
+                reporter,
+                "{\"kind\":\"PROFILE\",\"targetId\":\""
+                    + profileId
+                    + "\",\"reason\":\"FALSE_DATA\"}"))
+        .andExpect(status().isAccepted());
+    java.util.List<String> reports =
+        com.jayway.jsonpath.JsonPath.read(
+            mvc.perform(authed(get("/api/v1/admin/moderation/reports?size=100"), OPERATOR))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.content[?(@.targetId=='" + profileId + "')].id");
+    mvc.perform(
+            json(
+                post("/api/v1/admin/moderation/reports/" + reports.get(0) + "/resolution"),
+                OPERATOR,
+                "{\"decision\":\"ACTIONED\"}"))
+        .andExpect(status().isNoContent());
+    // La orden pasa por la bandeja de `auth` a `cv`, que publica el cambio, y luego a `matching`.
+    for (int pass = 0; pass < 4; pass++) {
+      deliverEvents();
+    }
+    runWorker();
+
+    assertThat(discoverableCopy(id)).isFalse();
+    assertThat(hasVector(id)).as("el vector se conserva").isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "select discoverable from candidate_profiles where account_id = ?",
+                Boolean.class,
+                id))
+        .as("la elección de la persona no cambia")
+        .isTrue();
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+        .extracting(n -> n.candidate().value())
+        .as("después: ya no es sugerible")
+        .doesNotContain(profileId);
+    // Si la persona vuelve a elegir «visible», la decisión de la plataforma sigue valiendo.
+    mvc.perform(
+        json(put(CANDIDATE + "/discoverability"), id, "{\"discoverable\":true,\"version\":2}"));
+    for (int pass = 0; pass < 3; pass++) {
+      deliverEvents();
+    }
+    runWorker();
+    assertThat(discoverableCopy(id)).isFalse();
+  }
+
   @Test
   void anonymizingDeletesTheVectorAtOnceAndALateUpdateCannotBringItBack() throws Exception {
     UUID id = candidateWithEverything();

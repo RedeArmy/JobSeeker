@@ -35,6 +35,8 @@ import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.GetProfileSn
 import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionService;
 import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionUseCase;
 import com.usac.jobseeker.cv.application.usecase.getvisibleavailability.GetVisibleAvailabilityService;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.HideReportedProfileService;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.HideReportedProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyService;
 import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.AccountDirectoryPort;
@@ -79,6 +81,7 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.event.ReportedProfileConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.OrphanCvReconciliationJob;
@@ -97,10 +100,12 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducatio
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileModerationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfilePhotoRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProjectRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcSkillTaxonomyRepository;
 import java.time.Clock;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -349,6 +354,7 @@ class CvConfiguration {
       JdbcProfileCollectionsRepository professionalCollections,
       JdbcCandidateProfileRepository candidates,
       JdbcCandidateCollectionsRepository candidateCollections,
+      JdbcProfileModerationRepository moderation,
       UseCaseMetricsPort metrics) {
     return new GetProfileSnapshotService(
         capabilities,
@@ -356,7 +362,28 @@ class CvConfiguration {
         professionalCollections,
         candidates,
         candidateCollections,
+        moderation,
         metrics);
+  }
+
+  // TD-087: un operador retiró el perfil tras una denuncia; deja de ser descubrible.
+  @Bean
+  JdbcProfileModerationRepository jdbcProfileModerationRepository(JdbcClient jdbc) {
+    return new JdbcProfileModerationRepository(jdbc);
+  }
+
+  @Bean
+  HideReportedProfileUseCase hideReportedProfileUseCase(
+      JdbcProfileModerationRepository moderation,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new HideReportedProfileService(
+        moderation, events, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  @Bean
+  ReportedProfileConsumer reportedProfileConsumer(HideReportedProfileUseCase hide) {
+    return new ReportedProfileConsumer(hide);
   }
 
   // ---- anonimización (sub-paso 6 del diseño de cv) ----

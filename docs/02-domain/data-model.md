@@ -872,6 +872,15 @@ Denuncias de abuso (REQ-P-05, BR-MOD-01 a 04). El objetivo es un identificador o
 | saved_job_searches.frequency | text | CHECK IN ('DAILY','WEEKLY') | Cada cuánto se avisa |
 | saved_job_searches.last_checked_at | timestamptz | NOT NULL | Hasta dónde ya se miró: solo cuenta lo publicado después |
 
+### 4.17.6 `candidate_profile_moderation` (contexto `cv`, 11-dic-2026)
+
+Perfiles que un operador retiró de los sugeridos tras una denuncia (REQ-P-05, BR-MOD-03, TD-087). Es una decisión de la plataforma y por eso no vive en `candidate_profiles.discoverable`, que es elección de la persona. No entra en su exportación de datos (BR-MOD-04).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| candidate_profile_moderation.candidate_profile_id | uuid | PK, FK → candidate_profiles.id | El perfil retirado; solo se agrega |
+| candidate_profile_moderation.hidden_at | timestamptz | NOT NULL | Cuándo se retiró |
+
 ### 4.18 `outbox_events`, `processed_events`, `idempotency_keys` y `audit_log` (módulo `app`)
 
 Infraestructura transversal, sin claves foráneas (ADR-0027): el historial de auditoría y la deduplicación deben sobrevivir a la anonimización de una cuenta. Ninguna guarda PII (BR-DATA-01). Migraciones en `app/src/main/resources/db/migration`.

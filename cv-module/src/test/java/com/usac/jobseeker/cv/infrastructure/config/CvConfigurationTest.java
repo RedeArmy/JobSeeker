@@ -84,8 +84,19 @@ class CvConfigurationTest {
                 config.jdbcProfileCollectionsRepository(jdbc),
                 config.jdbcCandidateProfileRepository(jdbc),
                 config.jdbcCandidateCollectionsRepository(jdbc),
+                config.jdbcProfileModerationRepository(jdbc),
                 (useCase, outcome) -> {}))
         .isNotNull();
+  }
+
+  // TD-087: retirar un perfil denunciado se arma con su repositorio y publica por la bandeja.
+  @Test
+  void theModerationUseCaseAndItsConsumerAreBuilt() {
+    var hide =
+        config.hideReportedProfileUseCase(
+            config.jdbcProfileModerationRepository(jdbc), event -> {}, (useCase, outcome) -> {});
+
+    assertThat(config.reportedProfileConsumer(hide).name()).isEqualTo("cv-hide-reported-profile");
   }
 
   @Test

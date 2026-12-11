@@ -8,6 +8,7 @@ import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.Candidate
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.CandidateProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfileCollectionsReadPort;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.InMemoryProfileModeration;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
 import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
@@ -49,6 +50,7 @@ class GetProfileSnapshotsServiceTest {
   private final Map<ProfessionalProfileId, ProfileCollections> itemsOf = new HashMap<>();
   private final Map<CandidateProfileId, CandidateCollections> setsOf = new HashMap<>();
   private final List<String> metrics = new ArrayList<>();
+  private final InMemoryProfileModeration moderation = new InMemoryProfileModeration();
   private final List<String> calls = new ArrayList<>();
 
   private final GetProfileSnapshotService service =
@@ -128,6 +130,7 @@ class GetProfileSnapshotsServiceTest {
               return found;
             }
           },
+          moderation,
           (useCase, outcome) -> metrics.add(useCase + ":" + outcome));
 
   /** Una cuenta candidata con perfiles y un puesto y una habilidad que la distinguen. */
@@ -174,6 +177,21 @@ class GetProfileSnapshotsServiceTest {
 
   private List<ProfileSnapshot> batch(AccountId... accounts) {
     return service.execute(new GetProfileSnapshotsQuery(List.of(accounts)));
+  }
+
+  // TD-087: en lote, solo el retirado deja de ser descubrible; el otro conserva su elección.
+  @Test
+  void onlyTheProfileRemovedByModerationLosesDiscoverabilityInABatch() {
+    var removed = candidate("Backend", "Java");
+    var kept = candidate("Frontend", "React");
+    for (var account : java.util.List.of(removed, kept)) {
+      candidateOf.put(account, candidateOf.get(account).withDiscoverable(true, T0));
+    }
+    moderation.hidden.add(candidateOf.get(removed).id().value());
+
+    var snapshots = batch(removed, kept);
+
+    assertThat(snapshots).extracting(ProfileSnapshot::discoverable).containsExactly(false, true);
   }
 
   @Test
