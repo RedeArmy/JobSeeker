@@ -108,10 +108,14 @@ class AtsConfigurationTest {
     ApplicationSnapshotPort snapshots =
         new ApplicationSnapshotPort() {
           @Override
-          public void snapshotOnSubmit(AccountId account, UUID job, ApplicationId id) {}
+          public void snapshotOnSubmit(AccountId account, UUID job, ApplicationId id) {
+            // Esta prueba solo arma el cableado: no hay foto que guardar.
+          }
 
           @Override
-          public void snapshotOnStageChange(AccountId account, UUID job, ApplicationId id) {}
+          public void snapshotOnStageChange(AccountId account, UUID job, ApplicationId id) {
+            // Esta prueba solo arma el cableado: no hay foto que guardar.
+          }
         };
 
     assertThat(config.changeApplicationStageUseCase(moves, snapshots, substages)).isNotNull();

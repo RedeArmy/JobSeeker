@@ -214,8 +214,8 @@ class BulkChangeApplicationsServiceTest {
 
     assertThatThrownBy(() -> move(List.of())).isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> move(many)).isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> move(List.of(new Item(same, 1), new Item(same, 1))))
-        .isInstanceOf(ValidationFailedException.class);
+    List<Item> repeated = List.of(new Item(same, 1), new Item(same, 1));
+    assertThatThrownBy(() -> move(repeated)).isInstanceOf(ValidationFailedException.class);
     assertThat(move(many.subList(0, 50))).hasSize(50);
     assertThat(sent).hasSize(0);
     assertThat(metrics).contains("invalid");
@@ -226,32 +226,26 @@ class BulkChangeApplicationsServiceTest {
     UUID a = applied(job);
     var stranger = new AccountId(UUID.randomUUID());
 
-    assertThatThrownBy(
-            () ->
-                bulk.execute(
-                    new BulkChangeApplicationsCommand(
-                        stranger,
-                        job,
-                        new Action.Move(PipelineStage.OFFER),
-                        List.of(new Item(a, 1)))))
-        .isInstanceOf(NotFoundException.class);
+    List<Item> one = List.of(new Item(a, 1));
+    var asStranger =
+        new BulkChangeApplicationsCommand(stranger, job, new Action.Move(PipelineStage.OFFER), one);
+
+    assertThatThrownBy(() -> bulk.execute(asStranger)).isInstanceOf(NotFoundException.class);
     flagOn = false;
-    assertThatThrownBy(() -> move(List.of(new Item(a, 1)))).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> move(one)).isInstanceOf(NotFoundException.class);
     flagOn = true;
     isRecruiter = false;
-    assertThatThrownBy(() -> move(List.of(new Item(a, 1))))
-        .isInstanceOf(ForbiddenCapabilityException.class);
+    assertThatThrownBy(() -> move(one)).isInstanceOf(ForbiddenCapabilityException.class);
     assertThat(sent).isEmpty();
     assertThat(metrics).contains("not_found", "disabled", "forbidden");
   }
 
   @Test
   void aCommandWithoutItemsListIsTreatedAsEmptyAndRejected() {
-    assertThatThrownBy(
-            () ->
-                bulk.execute(
-                    new BulkChangeApplicationsCommand(
-                        recruiter, job, new Action.Move(PipelineStage.NEW), null)))
+    var withoutItems =
+        new BulkChangeApplicationsCommand(recruiter, job, new Action.Move(PipelineStage.NEW), null);
+
+    assertThatThrownBy(() -> bulk.execute(withoutItems))
         .isInstanceOf(ValidationFailedException.class);
   }
 }

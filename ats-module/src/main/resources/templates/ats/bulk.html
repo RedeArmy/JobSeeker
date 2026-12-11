@@ -3,14 +3,14 @@
 <head><title>Acciones en lote</title></head>
 <body>
 <!-- REQ-R-05: con la bandera apagada la sección no pinta nada. Se carga dentro del tablero. -->
-<section id="bulk" th:fragment="section">
+<section class="bulk-panel" id="bulk" th:fragment="section">
   <th:block th:if="${enabled}">
     <h2>Acciones en lote</h2>
     <p class="hint">Elige hasta 50 postulaciones en proceso. Antes de aplicar te mostramos cuántas se afectan; cada una se procesa por separado y el candidato recibe su propio aviso.</p>
     <p class="error" th:if="${error != null}" th:text="${error}">error</p>
     <p th:if="${candidates.isEmpty()}">No hay postulaciones en proceso.</p>
     <form th:unless="${candidates.isEmpty()}" th:attr="hx-post=@{/app/jobs/{id}/bulk/preview(id=${jobId})}"
-          hx-target="#bulk" hx-swap="outerHTML">
+          hx-target="closest .bulk-panel" hx-swap="outerHTML">
       <ul>
         <li th:each="c : ${candidates}">
           <label><input type="checkbox" name="item" th:value="${c.value()}"/>
@@ -39,10 +39,10 @@
   </th:block>
 </section>
 
-<section id="bulk" th:fragment="confirm">
+<section class="bulk-panel" th:fragment="confirm">
   <h2>Confirma la acción en lote</h2>
   <p>Vas a <strong th:text="${what}">mover</strong> <strong th:text="${count}">3</strong> postulaciones. Cada candidato recibirá su aviso.</p>
-  <form th:attr="hx-post=@{/app/jobs/{id}/bulk/apply(id=${jobId})}" hx-target="#bulk" hx-swap="outerHTML">
+  <form th:attr="hx-post=@{/app/jobs/{id}/bulk/apply(id=${jobId})}" hx-target="closest .bulk-panel" hx-swap="outerHTML">
     <input type="hidden" name="item" th:each="i : ${items}" th:value="${i}"/>
     <input type="hidden" name="action" th:value="${action}"/>
     <input type="hidden" name="stage" th:value="${stage}"/>
@@ -52,7 +52,7 @@
   <p><a th:href="@{/app/jobs/{id}/pipeline(id=${jobId})}">Cancelar</a></p>
 </section>
 
-<section id="bulk" th:fragment="result">
+<section class="bulk-panel" th:fragment="result">
   <h2>Resultado</h2>
   <p><strong th:text="${done}">2</strong> de <span th:text="${total}">3</span> postulaciones se procesaron.</p>
   <ul>

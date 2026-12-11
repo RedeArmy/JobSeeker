@@ -80,7 +80,8 @@ class BulkApplicationsControllerTest {
                 "NEW",
                 null,
                 List.of(new BulkApplicationsController.Item(application, null))))) {
-      assertThatThrownBy(() -> controller.change(principal, job.toString(), bad))
+      var input5 = job.toString();
+      assertThatThrownBy(() -> controller.change(principal, input5, bad))
           .isInstanceOf(ValidationFailedException.class);
     }
     // Sin elementos el controlador no decide: el caso de uso lo rechaza con su tope.
@@ -89,13 +90,8 @@ class BulkApplicationsControllerTest {
         job.toString(),
         new BulkApplicationsController.Request("MOVE", "NEW", null, null));
     assertThat(received).singleElement().satisfies(c -> assertThat(c.items()).isEmpty());
-    assertThatThrownBy(
-            () ->
-                controller.change(
-                    principal,
-                    "x",
-                    new BulkApplicationsController.Request(
-                        "MOVE", "NEW", null, items(application))))
+    var input4 = new BulkApplicationsController.Request("MOVE", "NEW", null, items(application));
+    assertThatThrownBy(() -> controller.change(principal, "x", input4))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -107,14 +103,12 @@ class BulkApplicationsControllerTest {
         new BulkApplicationsController.Request(
             "MOVE", "NEW", null, java.util.Arrays.asList((BulkApplicationsController.Item) null));
 
-    assertThatThrownBy(() -> controller.change(principal, job.toString(), withNullItem))
+    var input3 = job.toString();
+    assertThatThrownBy(() -> controller.change(principal, input3, withNullItem))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                controller.change(
-                    principal,
-                    job.toString(),
-                    new BulkApplicationsController.Request("MOVE", "  ", null, items(application))))
+    var input1 = job.toString();
+    var input2 = new BulkApplicationsController.Request("MOVE", "  ", null, items(application));
+    assertThatThrownBy(() -> controller.change(principal, input1, input2))
         .isInstanceOf(ValidationFailedException.class);
     assertThat(received).isEmpty();
   }

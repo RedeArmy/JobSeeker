@@ -205,11 +205,12 @@ class RecruiterMovesTest {
     Application a = applied();
     UUID label = substages.put(job, PipelineStage.NEW, "Sin revisar").id();
 
-    assertThatThrownBy(() -> stage.execute(moveWithin(a, PipelineStage.NEW, 1, null)))
+    var withoutState = moveWithin(a, PipelineStage.NEW, 1, null);
+    assertThatThrownBy(() -> stage.execute(withoutState))
         .isInstanceOf(InvalidTransitionException.class);
     Application rejected = rejected(PipelineStage.NEW);
-    assertThatThrownBy(
-            () -> stage.execute(moveWithin(rejected, PipelineStage.NEW, rejected.version(), label)))
+    var onFinished = moveWithin(rejected, PipelineStage.NEW, rejected.version(), label);
+    assertThatThrownBy(() -> stage.execute(onFinished))
         .isInstanceOf(InvalidTransitionException.class);
     assertThat(substages.assignments).isEmpty();
   }
@@ -221,7 +222,8 @@ class RecruiterMovesTest {
     UUID otherJob = substages.put(UUID.randomUUID(), PipelineStage.REVIEW, "Ajena").id();
 
     for (UUID wrong : new UUID[] {otherColumn, otherJob, UUID.randomUUID()}) {
-      assertThatThrownBy(() -> stage.execute(moveWithin(a, PipelineStage.REVIEW, 1, wrong)))
+      var withWrongState = moveWithin(a, PipelineStage.REVIEW, 1, wrong);
+      assertThatThrownBy(() -> stage.execute(withWrongState))
           .isInstanceOf(ValidationFailedException.class);
     }
     assertThat(store.rows.get(a.id()).stage()).isEqualTo(PipelineStage.NEW);

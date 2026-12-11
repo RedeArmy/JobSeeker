@@ -118,10 +118,8 @@ class ApplicationNotesServicesTest {
     UUID application = applied();
 
     for (String bad : new String[] {null, "  ", "x".repeat(2001), "a\u0000b"}) {
-      assertThatThrownBy(
-              () ->
-                  manage.execute(
-                      new ManageApplicationNotesCommand.Add(recruiter, application, bad)))
+      var input10 = new ManageApplicationNotesCommand.Add(recruiter, application, bad);
+      assertThatThrownBy(() -> manage.execute(input10))
           .isInstanceOf(ValidationFailedException.class);
     }
     assertThat(notes.rows).isEmpty();
@@ -137,14 +135,10 @@ class ApplicationNotesServicesTest {
             .id();
 
     assertThat(list.execute(new ListApplicationNotesQuery(backup, application))).hasSize(1);
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageApplicationNotesCommand.Edit(backup, application, id, "x")))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> manage.execute(new ManageApplicationNotesCommand.Remove(backup, application, id)))
-        .isInstanceOf(NotFoundException.class);
+    var input9 = new ManageApplicationNotesCommand.Edit(backup, application, id, "x");
+    assertThatThrownBy(() -> manage.execute(input9)).isInstanceOf(NotFoundException.class);
+    var input8 = new ManageApplicationNotesCommand.Remove(backup, application, id);
+    assertThatThrownBy(() -> manage.execute(input8)).isInstanceOf(NotFoundException.class);
 
     assertThat(
             manage.execute(
@@ -177,27 +171,21 @@ class ApplicationNotesServicesTest {
             .id()
             .value();
 
-    assertThatThrownBy(
-            () -> manage.execute(new ManageApplicationNotesCommand.Add(stranger, application, "x")))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> list.execute(new ListApplicationNotesQuery(stranger, application)))
-        .isInstanceOf(NotFoundException.class);
+    var input7 = new ManageApplicationNotesCommand.Add(stranger, application, "x");
+    assertThatThrownBy(() -> manage.execute(input7)).isInstanceOf(NotFoundException.class);
+    var input6 = new ListApplicationNotesQuery(stranger, application);
+    assertThatThrownBy(() -> list.execute(input6)).isInstanceOf(NotFoundException.class);
     // BR-ACCT-05: la postulación que uno mismo envió no existe para él.
-    assertThatThrownBy(
-            () -> manage.execute(new ManageApplicationNotesCommand.Add(recruiter, own, "x")))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageApplicationNotesCommand.Add(recruiter, UUID.randomUUID(), "x")))
-        .isInstanceOf(NotFoundException.class);
+    var input5 = new ManageApplicationNotesCommand.Add(recruiter, own, "x");
+    assertThatThrownBy(() -> manage.execute(input5)).isInstanceOf(NotFoundException.class);
+    var input4 = new ManageApplicationNotesCommand.Add(recruiter, UUID.randomUUID(), "x");
+    assertThatThrownBy(() -> manage.execute(input4)).isInstanceOf(NotFoundException.class);
     isRecruiter = false;
-    assertThatThrownBy(
-            () ->
-                manage.execute(new ManageApplicationNotesCommand.Add(recruiter, application, "x")))
+    var input3 = new ManageApplicationNotesCommand.Add(recruiter, application, "x");
+    assertThatThrownBy(() -> manage.execute(input3))
         .isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(() -> list.execute(new ListApplicationNotesQuery(recruiter, application)))
-        .isInstanceOf(ForbiddenCapabilityException.class);
+    var input2 = new ListApplicationNotesQuery(recruiter, application);
+    assertThatThrownBy(() -> list.execute(input2)).isInstanceOf(ForbiddenCapabilityException.class);
     assertThat(metrics).contains("not_found", "forbidden");
   }
 
@@ -240,7 +228,7 @@ class ApplicationNotesServicesTest {
                     NOW))
             .id()
             .value();
-    assertThatThrownBy(() -> list.execute(new ListApplicationNotesQuery(recruiter, own)))
-        .isInstanceOf(NotFoundException.class);
+    var input1 = new ListApplicationNotesQuery(recruiter, own);
+    assertThatThrownBy(() -> list.execute(input1)).isInstanceOf(NotFoundException.class);
   }
 }

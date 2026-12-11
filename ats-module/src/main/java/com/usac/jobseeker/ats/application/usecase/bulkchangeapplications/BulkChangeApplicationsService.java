@@ -117,16 +117,13 @@ public class BulkChangeApplicationsService implements BulkChangeApplicationsUseC
     }
     try {
       switch (command.action()) {
-        case Action.Move move ->
+        case Action.Move(var stage) ->
             moves
                 .stage()
                 .execute(
                     new ChangeApplicationStageCommand(
-                        command.recruiter(),
-                        item.applicationId(),
-                        move.stage(),
-                        item.expectedVersion()));
-        case Action.Reject reject ->
+                        command.recruiter(), item.applicationId(), stage, item.expectedVersion()));
+        case Action.Reject(var reason) ->
             moves
                 .decide()
                 .execute(
@@ -134,7 +131,7 @@ public class BulkChangeApplicationsService implements BulkChangeApplicationsUseC
                         command.recruiter(),
                         item.applicationId(),
                         DecideApplicationCommand.Decision.REJECTED,
-                        reject.reason(),
+                        reason,
                         item.expectedVersion()));
       }
       return Result.OK;

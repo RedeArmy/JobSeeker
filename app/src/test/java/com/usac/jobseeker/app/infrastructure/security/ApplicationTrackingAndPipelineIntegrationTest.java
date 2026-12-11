@@ -664,20 +664,19 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
   }
 
   // El borrado va por la bandeja: se espera a que el consumidor lo procese.
-  private void awaitErased(String application) throws Exception {
-    for (int i = 0; i < 100; i++) {
-      Long left =
-          jdbc.queryForObject(
-              "select count(*) from application_notes where application_id = ?::uuid"
-                  + " and erased_at is null",
-              Long.class,
-              application);
-      if (left != null && left == 0) {
-        return;
-      }
-      Thread.sleep(100);
-    }
-    throw new AssertionError("la nota no se vació");
+  private void awaitErased(String application) {
+    await()
+        .atMost(Duration.ofSeconds(20))
+        .untilAsserted(
+            () ->
+                assertThat(
+                        jdbc.queryForObject(
+                            "select count(*) from application_notes where application_id ="
+                                + " ?::uuid and erased_at is null",
+                            Long.class,
+                            application))
+                    .as("la nota se vacía por la bandeja")
+                    .isZero());
   }
 
   // ---- BR-VIS-12 y 13: la solicitud de contacto a un sugerido (REQ-C-07) ----

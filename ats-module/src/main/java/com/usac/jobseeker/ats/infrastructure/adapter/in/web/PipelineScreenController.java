@@ -123,13 +123,7 @@ public class PipelineScreenController {
             .toList();
     model.addAttribute("jobId", job);
     // Solo dos códigos conocidos, con texto propio: nada de lo que llega en la URL se refleja.
-    model.addAttribute(
-        "substageError",
-        "duplicate".equals(substageError)
-            ? "Ya existe un estado con ese nombre en esa columna."
-            : "invalid".equals(substageError)
-                ? "El nombre debe tener de 1 a 60 caracteres y la columna no puede tener más de 8."
-                : null);
+    model.addAttribute("substageError", substageMessage(substageError));
     model.addAttribute(
         "substages",
         labels.substages().stream()
@@ -294,6 +288,19 @@ public class PipelineScreenController {
   }
 
   // ---- auxiliares ----
+
+  // Solo dos códigos conocidos, con texto propio: nada de lo que llega en la URL se refleja.
+  private static String substageMessage(String code) {
+    if (code == null) {
+      return null;
+    }
+    return switch (code) {
+      case "duplicate" -> "Ya existe un estado con ese nombre en esa columna.";
+      case "invalid" ->
+          "El nombre debe tener de 1 a 60 caracteres y la columna no puede tener más de 8.";
+      default -> null;
+    };
+  }
 
   private static String error(Model model, String message) {
     model.addAttribute(ERRORS, List.of(message));

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class SavedJobSearchScreenController {
 
   private static final String PAGE = "/app/jobs/searches";
+  private static final String REDIRECT = "redirect:";
 
   private final ManageSavedJobSearchesUseCase manage;
   private final ListSavedJobSearchesUseCase list;
@@ -81,15 +82,15 @@ public class SavedJobSearchScreenController {
               option(frequency, SearchAlertFrequency.class)));
     } catch (ValidationFailedException refused) {
       boolean full = refused.violations().stream().anyMatch(v -> "TOO_MANY".equals(v.code()));
-      return "redirect:" + PAGE + "?error=" + (full ? "full" : "invalid");
+      return REDIRECT + PAGE + "?error=" + (full ? "full" : "invalid");
     }
-    return "redirect:" + PAGE;
+    return REDIRECT + PAGE;
   }
 
   @PostMapping(PAGE + "/{id}/delete")
   String remove(Principal principal, @PathVariable("id") String id) {
     manage.execute(new ManageSavedJobSearchesCommand.Remove(caller(principal), uuid(id)));
-    return "redirect:" + PAGE;
+    return REDIRECT + PAGE;
   }
 
   private static Row row(SavedJobSearch s) {

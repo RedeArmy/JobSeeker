@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class BulkScreenController {
 
   private static final String BASE = "/app/jobs/{id}/bulk";
+  private static final String JOB_ID = "jobId";
   private static final String ACTION_FIELD = "action";
   private static final String SECTION_VIEW = "ats/bulk :: section";
   private static final String CONFIRM = "ats/bulk :: confirm";
@@ -75,7 +76,7 @@ public class BulkScreenController {
     UUID job = uuid(id);
     boolean enabled = flags.isEnabledFor(FeatureFlags.BULK_APPLICATION_ACTIONS, recruiter);
     model.addAttribute("enabled", enabled);
-    model.addAttribute("jobId", job);
+    model.addAttribute(JOB_ID, job);
     if (enabled) {
       model.addAttribute(
           "candidates",
@@ -100,7 +101,7 @@ public class BulkScreenController {
     AccountId recruiter = caller(principal);
     UUID job = uuid(id);
     requireEnabled(recruiter);
-    model.addAttribute("jobId", job);
+    model.addAttribute(JOB_ID, job);
     List<String> chosen = items == null ? List.of() : items;
     BulkChangeApplicationsCommand.Action parsed = action(action, stage, reason);
     if (parsed == null
@@ -114,14 +115,7 @@ public class BulkScreenController {
       return section(principal, id, model);
     }
     model.addAttribute("count", chosen.size());
-    model.addAttribute(
-        "what",
-        parsed instanceof BulkChangeApplicationsCommand.Action.Move move
-            ? "mover a «" + PipelineLabels.stage(move.stage().name()) + "»"
-            : "descartar con el motivo «"
-                + PipelineLabels.reason(
-                    ((BulkChangeApplicationsCommand.Action.Reject) parsed).reason().name())
-                + "» (el candidato no lo verá)");
+    model.addAttribute("what", describe(parsed));
     model.addAttribute("items", chosen);
     model.addAttribute(ACTION_FIELD, action.strip().toUpperCase(Locale.ROOT));
     model.addAttribute("stage", stage == null ? "" : stage.strip().toUpperCase(Locale.ROOT));
@@ -162,11 +156,23 @@ public class BulkScreenController {
                         OUTCOMES.get(o.result()),
                         o.result() == BulkChangeApplicationsUseCase.Result.OK))
             .toList();
-    model.addAttribute("jobId", job);
+    model.addAttribute(JOB_ID, job);
     model.addAttribute("lines", lines);
     model.addAttribute("done", lines.stream().filter(Line::ok).count());
     model.addAttribute("total", lines.size());
     return RESULT;
+  }
+
+  // Lo que se hará, en palabras, para la confirmación; el descarte avisa que el candidato no lo ve.
+  private static String describe(BulkChangeApplicationsCommand.Action action) {
+    return switch (action) {
+      case BulkChangeApplicationsCommand.Action.Move(var stage) ->
+          "mover a «" + PipelineLabels.stage(stage.name()) + "»";
+      case BulkChangeApplicationsCommand.Action.Reject(var reason) ->
+          "descartar con el motivo «"
+              + PipelineLabels.reason(reason.name())
+              + "» (el candidato no lo verá)";
+    };
   }
 
   private void requireEnabled(AccountId recruiter) {

@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ManageApplicationNotesService implements ManageApplicationNotesUseCase {
 
   private static final String USE_CASE = "manage_application_notes";
+  private static final String NOT_FOUND = "not_found";
 
   private final ActorCapabilityPort capabilities;
   private final OwnedJobPort jobs;
@@ -79,13 +80,13 @@ public class ManageApplicationNotesService implements ManageApplicationNotesUseC
           case ManageApplicationNotesCommand.Edit edit -> {
             String body = ApplicationNote.cleanBody(edit.body());
             if (!notes.update(edit.noteId(), recruiter, body, now)) {
-              throw failed("not_found", new NotFoundException());
+              throw failed(NOT_FOUND, new NotFoundException());
             }
             yield "NOTE_EDITED";
           }
           case ManageApplicationNotesCommand.Remove remove -> {
             if (!notes.delete(remove.noteId(), recruiter)) {
-              throw failed("not_found", new NotFoundException());
+              throw failed(NOT_FOUND, new NotFoundException());
             }
             yield "NOTE_REMOVED";
           }
@@ -109,7 +110,7 @@ public class ManageApplicationNotesService implements ManageApplicationNotesUseC
         .findById(new ApplicationId(applicationId))
         .filter(a -> !a.candidateAccountId().equals(recruiter))
         .filter(a -> jobs.jobStatus(recruiter, a.jobPostingId()).isPresent())
-        .orElseThrow(() -> failed("not_found", new NotFoundException()));
+        .orElseThrow(() -> failed(NOT_FOUND, new NotFoundException()));
   }
 
   private <E extends RuntimeException> E failed(String outcome, E error) {

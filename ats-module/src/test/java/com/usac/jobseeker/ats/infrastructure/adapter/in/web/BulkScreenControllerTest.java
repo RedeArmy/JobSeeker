@@ -241,21 +241,13 @@ class BulkScreenControllerTest {
   void aTwistedItemAnIncompleteActionOrAnOffFlagAreRefusedWithoutReachingTheUseCase() {
     var model = new ExtendedModelMap();
 
-    assertThatThrownBy(
-            () ->
-                screen.apply(
-                    principal,
-                    job.toString(),
-                    List.of("no-es-un-item"),
-                    "MOVE",
-                    "NEW",
-                    null,
-                    model))
+    var input3 = job.toString();
+    var input4 = List.of("no-es-un-item");
+    assertThatThrownBy(() -> screen.apply(principal, input3, input4, "MOVE", "NEW", null, model))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () ->
-                screen.apply(
-                    principal, job.toString(), List.of(first + ":x"), "MOVE", "NEW", null, model))
+    var input1 = job.toString();
+    var input2 = List.of(first + ":x");
+    assertThatThrownBy(() -> screen.apply(principal, input1, input2, "MOVE", "NEW", null, model))
         .isInstanceOf(ValidationFailedException.class);
     // Un identificador torcido antes de los dos puntos, o ninguno, también se rechaza.
     for (String twisted : List.of("no-uuid:3", ":3")) {

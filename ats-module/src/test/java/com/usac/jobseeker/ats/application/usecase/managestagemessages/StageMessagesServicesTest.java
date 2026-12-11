@@ -101,10 +101,8 @@ class StageMessagesServicesTest {
   @Test
   void aBlankTooLongOrControlTextIsRejectedAndNothingIsStored() {
     for (String bad : new String[] {null, "  ", "x".repeat(501), "a\u0000b"}) {
-      assertThatThrownBy(
-              () ->
-                  manage.execute(
-                      new ManageStageMessagesCommand.Set(recruiter, job, PipelineStage.NEW, bad)))
+      var input5 = new ManageStageMessagesCommand.Set(recruiter, job, PipelineStage.NEW, bad);
+      assertThatThrownBy(() -> manage.execute(input5))
           .isInstanceOf(ValidationFailedException.class);
     }
     assertThat(store.rows).isEmpty();
@@ -114,21 +112,16 @@ class StageMessagesServicesTest {
   void aStrangersJobDoesNotExistAndANonRecruiterIsForbidden() {
     var stranger = new AccountId(UUID.randomUUID());
 
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageStageMessagesCommand.Set(stranger, job, PipelineStage.NEW, "x")))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> list.execute(new ListStageMessagesQuery(stranger, job)))
-        .isInstanceOf(NotFoundException.class);
+    var input4 = new ManageStageMessagesCommand.Set(stranger, job, PipelineStage.NEW, "x");
+    assertThatThrownBy(() -> manage.execute(input4)).isInstanceOf(NotFoundException.class);
+    var input3 = new ListStageMessagesQuery(stranger, job);
+    assertThatThrownBy(() -> list.execute(input3)).isInstanceOf(NotFoundException.class);
     isRecruiter = false;
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageStageMessagesCommand.Clear(recruiter, job, PipelineStage.NEW)))
+    var input2 = new ManageStageMessagesCommand.Clear(recruiter, job, PipelineStage.NEW);
+    assertThatThrownBy(() -> manage.execute(input2))
         .isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(() -> list.execute(new ListStageMessagesQuery(recruiter, job)))
-        .isInstanceOf(ForbiddenCapabilityException.class);
+    var input1 = new ListStageMessagesQuery(recruiter, job);
+    assertThatThrownBy(() -> list.execute(input1)).isInstanceOf(ForbiddenCapabilityException.class);
   }
 
   @Test
