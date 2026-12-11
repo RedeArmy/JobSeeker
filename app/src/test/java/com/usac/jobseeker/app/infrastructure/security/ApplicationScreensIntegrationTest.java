@@ -399,6 +399,91 @@ class ApplicationScreensIntegrationTest extends SharedIssuerIntegrationTest {
         .isZero();
   }
 
+  // TD-088: elegir, confirmar y ver el resultado de cada postulación, con la bandera real.
+  @Test
+  void theRecruiterMovesSeveralApplicationsFromTheBoardAfterConfirmingAndSeesEachOutcome()
+      throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    String first = apply(candidate(), job);
+    String second = apply(candidate(), job);
+    String bulk = "/app/jobs/" + job + "/bulk";
+
+    assertThat(screen(get(bulk), recruiter, status().isOk()))
+        .as("sin la bandera la sección no pinta nada")
+        .doesNotContain("Acciones en lote");
+    submit(bulk + "/preview", recruiter, status().isNotFound(), "action", "MOVE", "stage", "OFFER");
+
+    String flag = "/api/v1/admin/feature-flags/bulk-application-actions";
+    mvc.perform(
+            api(put(flag), OPERATOR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\"PILOT\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(api(put(flag + "/accounts/" + recruiter), OPERATOR))
+        .andExpect(status().isNoContent());
+
+    String form = screen(get(bulk), recruiter, status().isOk());
+    assertThat(form).contains("Acciones en lote", NAME, first + ":1", second + ":1");
+    assertSafe(form);
+    assertThat(
+            submit(
+                bulk + "/preview",
+                recruiter,
+                status().isOk(),
+                "item",
+                first + ":1",
+                "item",
+                second + ":1",
+                "action",
+                "MOVE",
+                "stage",
+                "OFFER"))
+        .contains("Confirma la acción en lote", "mover a «Oferta»", "<strong>2</strong>");
+    assertThat(
+            submit(
+                bulk + "/preview", recruiter, status().isOk(), "action", "MOVE", "stage", "OFFER"))
+        .contains("Elige entre 1 y 50");
+
+    // La segunda lleva una versión vieja: una se mueve y la otra se explica, sin deshacer la
+    // primera.
+    String result =
+        submit(
+            bulk + "/apply",
+            recruiter,
+            status().isOk(),
+            "item",
+            first + ":1",
+            "item",
+            second + ":9",
+            "action",
+            "MOVE",
+            "stage",
+            "OFFER");
+    assertThat(result)
+        .contains("Resultado", "<strong>1</strong>", "Hecho", "Cambió mientras decidías");
+    assertThat(
+            jdbc.queryForObject(
+                "select stage from applications where id = ?::uuid", String.class, first))
+        .isEqualTo("OFFER");
+    assertThat(
+            jdbc.queryForObject(
+                "select stage from applications where id = ?::uuid", String.class, second))
+        .isEqualTo("NEW");
+    assertThat(screen(get("/app/jobs/" + job + "/pipeline"), recruiter, status().isOk()))
+        .contains("/bulk");
+    submit(
+        bulk + "/apply",
+        account(false, true),
+        status().isNotFound(),
+        "item",
+        first + ":1",
+        "action",
+        "MOVE",
+        "stage",
+        "NEW");
+  }
+
   // REQ-R-02: la sección de notas se carga dentro del detalle, con la plantilla real y el CSRF.
   @Test
   void theRecruiterAddsEditsAndRemovesAnInternalNoteFromTheDetail() throws Exception {

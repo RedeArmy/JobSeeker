@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Acciones en lote</title></head>
+<body>
+<!-- REQ-R-05: con la bandera apagada la sección no pinta nada. Se carga dentro del tablero. -->
+<section id="bulk" th:fragment="section">
+  <th:block th:if="${enabled}">
+    <h2>Acciones en lote</h2>
+    <p class="hint">Elige hasta 50 postulaciones en proceso. Antes de aplicar te mostramos cuántas se afectan; cada una se procesa por separado y el candidato recibe su propio aviso.</p>
+    <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+    <p th:if="${candidates.isEmpty()}">No hay postulaciones en proceso.</p>
+    <form th:unless="${candidates.isEmpty()}" th:attr="hx-post=@{/app/jobs/{id}/bulk/preview(id=${jobId})}"
+          hx-target="#bulk" hx-swap="outerHTML">
+      <ul>
+        <li th:each="c : ${candidates}">
+          <label><input type="checkbox" name="item" th:value="${c.value()}"/>
+            <span th:text="${c.name()}">Ana</span> · <span th:text="${c.stage()}">Recibida</span></label>
+        </li>
+      </ul>
+      <label>Acción
+        <select name="action">
+          <option value="MOVE">Mover a una columna</option>
+          <option value="REJECT">Descartar</option>
+        </select>
+      </label>
+      <label>Columna (al mover)
+        <select name="stage">
+          <option th:each="s : ${stages}" th:value="${s.key}" th:text="${s.value}">Recibida</option>
+        </select>
+      </label>
+      <label>Motivo (al descartar; el candidato no lo verá)
+        <select name="reason">
+          <option value="">Elige un motivo</option>
+          <option th:each="r : ${reasons}" th:value="${r.key}" th:text="${r.value}">No encaja</option>
+        </select>
+      </label>
+      <button type="submit">Revisar antes de aplicar</button>
+    </form>
+  </th:block>
+</section>
+
+<section id="bulk" th:fragment="confirm">
+  <h2>Confirma la acción en lote</h2>
+  <p>Vas a <strong th:text="${what}">mover</strong> <strong th:text="${count}">3</strong> postulaciones. Cada candidato recibirá su aviso.</p>
+  <form th:attr="hx-post=@{/app/jobs/{id}/bulk/apply(id=${jobId})}" hx-target="#bulk" hx-swap="outerHTML">
+    <input type="hidden" name="item" th:each="i : ${items}" th:value="${i}"/>
+    <input type="hidden" name="action" th:value="${action}"/>
+    <input type="hidden" name="stage" th:value="${stage}"/>
+    <input type="hidden" name="reason" th:value="${reason}"/>
+    <button type="submit" class="danger">Confirmar y aplicar</button>
+  </form>
+  <p><a th:href="@{/app/jobs/{id}/pipeline(id=${jobId})}">Cancelar</a></p>
+</section>
+
+<section id="bulk" th:fragment="result">
+  <h2>Resultado</h2>
+  <p><strong th:text="${done}">2</strong> de <span th:text="${total}">3</span> postulaciones se procesaron.</p>
+  <ul>
+    <li th:each="l : ${lines}"><span th:text="${l.name()}">Ana</span>: <span th:text="${l.outcome()}">Hecho</span></li>
+  </ul>
+  <p><a th:href="@{/app/jobs/{id}/pipeline(id=${jobId})}">Volver al tablero</a></p>
+</section>
+</body>
+</html>

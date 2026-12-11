@@ -56,6 +56,10 @@
       </ol>
     </section>
 
+    <!-- REQ-R-06: el mensaje que el reclutador dejó para mi columna. -->
+    <div th:if="${mine.active()}" th:attr="hx-get=@{/app/applications/{id}/stage-message(id=${mine.id()})}"
+         hx-trigger="load" hx-swap="outerHTML"></div>
+
     <div th:attr="hx-get=@{/app/applications/{id}/follow-ups(id=${mine.id()})}"
          hx-trigger="load" hx-swap="outerHTML"></div>
 

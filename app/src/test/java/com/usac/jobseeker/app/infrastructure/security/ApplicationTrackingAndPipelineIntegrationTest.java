@@ -2,6 +2,7 @@ package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -473,6 +474,153 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     mvc.perform(authed(get(substages), account(false, true))).andExpect(status().isNotFound());
     mvc.perform(authed(get(substages), candidate())).andExpect(status().isForbidden());
     mvc.perform(get(substages)).andExpect(status().isUnauthorized());
+  }
+
+  // ---- REQ-R-06: mensaje del reclutador por columna ----
+
+  @Test
+  void theCandidateSeesTheMessageOfTheirColumnInsideTheAppAndNeverByEmail() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Con mensajes");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+    String messages = "/api/v1/ats/jobs/" + job + "/stage-messages";
+    String mine = TRACKER + "/" + application + "/stage-message";
+
+    mvc.perform(
+            json(
+                put(messages + "/INTERVIEW"),
+                recruiter,
+                "{\"body\":\"Prepárate para la prueba técnica\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.INTERVIEW").value("Prepárate para la prueba técnica"));
+    mvc.perform(json(put(messages + "/NEW"), recruiter, "{\"body\":\"Recibimos tu postulación\"}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(authed(get(mine), candidate))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("Recibimos tu postulación"));
+    mvc.perform(
+            move(
+                recruiter,
+                "PUT " + APPLICATIONS + application + "/stage",
+                "{\"stage\":\"INTERVIEW\",\"version\":1}"))
+        .andExpect(status().isOk());
+    mvc.perform(authed(get(mine), candidate))
+        .andExpect(jsonPath("$.message").value("Prepárate para la prueba técnica"));
+
+    // Otro candidato no ve nada de esta postulación; y quien no es reclutador no gestiona.
+    mvc.perform(authed(get(mine), candidate()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").doesNotExist());
+    mvc.perform(authed(get(messages), candidate)).andExpect(status().isForbidden());
+    mvc.perform(authed(get(messages), account(false, true))).andExpect(status().isNotFound());
+    mvc.perform(json(put(messages + "/NEW"), recruiter, "{\"body\":\"  \"}"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(authed(delete(messages + "/NEW"), recruiter)).andExpect(status().isOk());
+
+    // ADR-0022: el correo no lleva texto libre; el texto no está en ningún aviso.
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from outbox_events where payload::text like '%prueba técnica%'",
+                Long.class))
+        .isZero();
+  }
+
+  // ---- REQ-R-05: acciones en lote ----
+
+  private void bulkPilotFor(UUID recruiter) throws Exception {
+    String flag = "/api/v1/admin/feature-flags/bulk-application-actions";
+    mvc.perform(json(put(flag), OPERATOR, "{\"state\":\"PILOT\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(authed(put(flag + "/accounts/" + recruiter), OPERATOR))
+        .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void aBulkMoveReportsEachApplicationAndAFailureDoesNotUndoTheOthers() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Lote");
+    String first = apply(candidate(), job);
+    String second = apply(candidate(), job);
+    String third = apply(candidate(), job);
+    String bulk = "/api/v1/ats/jobs/" + job + "/applications/bulk";
+    String body =
+        "{\"action\":\"MOVE\",\"stage\":\"INTERVIEW\",\"items\":["
+            + "{\"applicationId\":\""
+            + first
+            + "\",\"version\":1},"
+            + "{\"applicationId\":\""
+            + second
+            + "\",\"version\":9},"
+            + "{\"applicationId\":\""
+            + third
+            + "\",\"version\":1}]}";
+
+    // Bandera apagada: el lote no existe para nadie.
+    mvc.perform(json(post(bulk), recruiter, body)).andExpect(status().isNotFound());
+    bulkPilotFor(recruiter);
+
+    mvc.perform(json(post(bulk), recruiter, body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].result").value("OK"))
+        .andExpect(jsonPath("$[1].result").value("STALE_STATE"))
+        .andExpect(jsonPath("$[2].result").value("OK"));
+    assertThat(stageOf(first)).isEqualTo("INTERVIEW");
+    assertThat(stageOf(second)).as("la de la versión vieja no se mueve").isEqualTo("NEW");
+    assertThat(stageOf(third)).isEqualTo("INTERVIEW");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from outbox_events where event_type ="
+                    + " 'ats.application_status_changed' and aggregate_id in (?::uuid, ?::uuid)",
+                Long.class,
+                first,
+                third))
+        .as("un evento por cada una movida: las dos que se movieron")
+        .isEqualTo(2);
+  }
+
+  @Test
+  void aBulkRejectNeedsAReasonAndNeverTouchesAnotherRecruitersJob() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Lote 2");
+    String application = apply(candidate(), job);
+    bulkPilotFor(recruiter);
+    String bulk = "/api/v1/ats/jobs/" + job + "/applications/bulk";
+    String item = "{\"applicationId\":\"" + application + "\",\"version\":1}";
+
+    mvc.perform(json(post(bulk), recruiter, "{\"action\":\"REJECT\",\"items\":[" + item + "]}"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            json(
+                post(bulk),
+                recruiter,
+                "{\"action\":\"REJECT\",\"reason\":\"POSITION_FILLED\",\"items\":[]}"))
+        .andExpect(status().isBadRequest());
+    UUID stranger = account(false, true);
+    bulkPilotFor(stranger);
+    mvc.perform(
+            json(
+                post(bulk),
+                stranger,
+                "{\"action\":\"MOVE\",\"stage\":\"OFFER\",\"items\":[" + item + "]}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            json(
+                post(bulk),
+                recruiter,
+                "{\"action\":\"REJECT\",\"reason\":\"POSITION_FILLED\",\"items\":[" + item + "]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].result").value("OK"));
+    assertThat(
+            jdbc.queryForObject(
+                "select status from applications where id = ?::uuid", String.class, application))
+        .isEqualTo("REJECTED");
+  }
+
+  private String stageOf(String application) {
+    return jdbc.queryForObject(
+        "select stage from applications where id = ?::uuid", String.class, application);
   }
 
   // ---- REQ-R-02: notas internas del reclutador ----

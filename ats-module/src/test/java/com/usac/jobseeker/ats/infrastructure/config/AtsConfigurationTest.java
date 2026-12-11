@@ -34,8 +34,40 @@ class AtsConfigurationTest {
       };
 
   @Test
+  void theStageMessageUseCasesAreBuiltFromTheirAdapters() {
+    var messages = config.jdbcStageMessageRepository(jdbc);
+    var applications = config.jdbcApplicationRepository(jdbc);
+
+    assertThat(
+            config.manageStageMessagesUseCase(
+                capabilities, (owner, job) -> Optional.empty(), messages, (u, o) -> {}))
+        .isNotNull();
+    assertThat(
+            config.listStageMessagesUseCase(
+                capabilities, (owner, job) -> Optional.empty(), messages))
+        .isNotNull();
+    assertThat(config.getStageMessageUseCase(applications, messages)).isNotNull();
+  }
+
+  @Test
   void theErasureConsumerGathersEveryErasure() {
     assertThat(config.followUpAnswersErasureConsumer(a -> {}, a -> {}, a -> {}, a -> {}))
+        .isNotNull();
+  }
+
+  @Test
+  void theBulkUseCaseIsBuiltFromTheSingleMoves() {
+    var applications = config.jdbcApplicationRepository(jdbc);
+
+    assertThat(
+            config.bulkChangeApplicationsUseCase(
+                capabilities,
+                (owner, job) -> Optional.empty(),
+                applications,
+                com.usac.jobseeker.common.application.features.FeatureFlagsPort.NONE,
+                command -> null,
+                command -> null,
+                (u, o) -> {}))
         .isNotNull();
   }
 

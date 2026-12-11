@@ -284,6 +284,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 "pipeline_substages",
                 "etiquetas del reclutador sobre su vacante; el candidato nunca las ve (BR-TRACK-03)"),
             Map.entry(
+                "stage_messages",
+                "mensajes del reclutador por columna de su vacante; son de la vacante, no de una persona"),
+            Map.entry(
                 "application_notes",
                 "notas internas del reclutador sobre la postulación; el candidato no las ve (REQ-R-02)"),
             Map.entry(

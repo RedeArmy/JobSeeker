@@ -14,6 +14,8 @@ import com.usac.jobseeker.ats.application.support.RecontactScopePort;
 import com.usac.jobseeker.ats.application.support.RecruiterMoves;
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpService;
 import com.usac.jobseeker.ats.application.usecase.answerfollowup.AnswerFollowUpUseCase;
+import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsService;
+import com.usac.jobseeker.ats.application.usecase.bulkchangeapplications.BulkChangeApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageService;
 import com.usac.jobseeker.ats.application.usecase.changeapplicationstage.ChangeApplicationStageUseCase;
 import com.usac.jobseeker.ats.application.usecase.decideapplication.DecideApplicationService;
@@ -32,6 +34,8 @@ import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationS
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
+import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageService;
+import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageUseCase;
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.DirectInvitationPort;
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantDirectInvitationService;
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantDirectInvitationUseCase;
@@ -51,10 +55,14 @@ import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvita
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesUseCase;
+import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesService;
+import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesService;
 import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesService;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesUseCase;
+import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesService;
+import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstagesService;
 import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateService;
@@ -92,6 +100,7 @@ import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplica
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcStageMessageRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcSubstageRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
@@ -245,6 +254,52 @@ class AtsConfiguration {
   ChangeApplicationStageUseCase changeApplicationStageUseCase(
       RecruiterMoves moves, ApplicationSnapshotPort snapshots, JdbcSubstageRepository substages) {
     return new ChangeApplicationStageService(moves, snapshots, substages, Clock.systemUTC());
+  }
+
+  // REQ-R-06: el mensaje por columna que el candidato ve dentro de la aplicación.
+  @Bean
+  JdbcStageMessageRepository jdbcStageMessageRepository(JdbcClient jdbc) {
+    return new JdbcStageMessageRepository(jdbc);
+  }
+
+  @Bean
+  ManageStageMessagesUseCase manageStageMessagesUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcStageMessageRepository messages,
+      UseCaseMetricsPort metrics) {
+    return new ManageStageMessagesService(capabilities, jobs, messages, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  ListStageMessagesUseCase listStageMessagesUseCase(
+      ActorCapabilityPort capabilities, OwnedJobPort jobs, JdbcStageMessageRepository messages) {
+    return new ListStageMessagesService(capabilities, jobs, messages);
+  }
+
+  @Bean
+  GetStageMessageUseCase getStageMessageUseCase(
+      JdbcApplicationRepository applications, JdbcStageMessageRepository messages) {
+    return new GetStageMessageService(applications, messages);
+  }
+
+  // REQ-R-05: acciones en lote; reutiliza los movimientos individuales, cada uno en su transacción.
+  @Bean
+  BulkChangeApplicationsUseCase bulkChangeApplicationsUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository applications,
+      FeatureFlagsPort flags,
+      ChangeApplicationStageUseCase stage,
+      DecideApplicationUseCase decide,
+      UseCaseMetricsPort metrics) {
+    return new BulkChangeApplicationsService(
+        capabilities,
+        jobs,
+        applications,
+        flags,
+        new BulkChangeApplicationsService.Moves(stage, decide),
+        metrics);
   }
 
   // REQ-R-01: los estados internos del reclutador dentro de las columnas fijas (BR-TRACK-03).

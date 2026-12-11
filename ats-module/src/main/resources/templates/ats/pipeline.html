@@ -60,6 +60,12 @@
     </form>
   </section>
 
+  <!-- REQ-R-05: acciones en lote; con la bandera apagada no pinta nada. -->
+  <div th:attr="hx-get=@{/app/jobs/{id}/bulk(id=${jobId})}" hx-trigger="load" hx-swap="outerHTML"></div>
+
+  <!-- REQ-R-06: se carga aparte. -->
+  <div th:attr="hx-get=@{/app/jobs/{id}/stage-messages(id=${jobId})}" hx-trigger="load" hx-swap="outerHTML"></div>
+
   <section th:unless="${finished.isEmpty()}">
     <h2>Terminadas</h2>
     <ul class="card-list">

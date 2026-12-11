@@ -5,8 +5,11 @@ import com.usac.jobseeker.tracker.application.support.CandidateApplicationsPort;
 import com.usac.jobseeker.tracker.application.support.CandidateCapabilityPort;
 import com.usac.jobseeker.tracker.application.support.MyApplications;
 import com.usac.jobseeker.tracker.application.support.PostingSummariesPort;
+import com.usac.jobseeker.tracker.application.support.StageMessagePort;
 import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyApplicationService;
 import com.usac.jobseeker.tracker.application.usecase.getmyapplication.GetMyApplicationUseCase;
+import com.usac.jobseeker.tracker.application.usecase.getmystagemessage.GetMyStageMessageService;
+import com.usac.jobseeker.tracker.application.usecase.getmystagemessage.GetMyStageMessageUseCase;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsService;
 import com.usac.jobseeker.tracker.application.usecase.listmyapplications.ListMyApplicationsUseCase;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +34,12 @@ class TrackerConfiguration {
   ListMyApplicationsUseCase listMyApplicationsUseCase(
       MyApplications mine, UseCaseMetricsPort metrics) {
     return new ListMyApplicationsService(mine, metrics);
+  }
+
+  @Bean
+  GetMyStageMessageUseCase getMyStageMessageUseCase(
+      StageMessagePort messages, UseCaseMetricsPort metrics) {
+    return new GetMyStageMessageService(messages, metrics);
   }
 
   @Bean

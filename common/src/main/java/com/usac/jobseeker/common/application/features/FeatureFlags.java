@@ -15,13 +15,18 @@ public final class FeatureFlags {
   /** Configurar las preguntas de postulación de una vacante (`tdd/job-module.md` §10.9). */
   public static final String APPLICATION_QUESTIONS = "application-questions";
 
+  /** Mover o descartar varias postulaciones de una vacante de una vez (REQ-R-05). */
+  public static final String BULK_APPLICATION_ACTIONS = "bulk-application-actions";
+
   /** Cada bandera con la descripción que ve el operador. */
   public static final Map<String, String> CATALOG =
       Map.of(
           APPLICATION_UPDATE_NOTICES,
           "Avisos al candidato cuando cambia el estado de una de sus postulaciones",
           APPLICATION_QUESTIONS,
-          "Configurar las preguntas de postulación de una vacante");
+          "Configurar las preguntas de postulación de una vacante",
+          BULK_APPLICATION_ACTIONS,
+          "Mover o descartar varias postulaciones de una vacante de una vez");
 
   private FeatureFlags() {}
 }
