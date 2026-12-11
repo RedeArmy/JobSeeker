@@ -66,6 +66,12 @@ public interface JobPostingStorePort {
 
   long countVisibleToCandidates(AccountId viewer, CandidateFacts facts);
 
+  /**
+   * Hasta `limit` vacantes `CLOSED` cerradas en `cutoff` o antes, las más antiguas primero: las que
+   * ya cumplieron su plazo de archivado (BR-JOB-06).
+   */
+  List<JobPosting> findClosedUntil(java.time.Instant cutoff, int limit);
+
   /** Las vacantes `PUBLISHED` de la cuenta, para cerrarlas cuando se anonimiza (BR-JOB-23). */
   List<JobPosting> findPublishedOwnedBy(AccountId owner);
 }

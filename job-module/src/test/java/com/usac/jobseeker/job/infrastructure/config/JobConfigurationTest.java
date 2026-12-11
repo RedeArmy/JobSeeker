@@ -83,11 +83,31 @@ class JobConfigurationTest {
             account -> RecruiterVerification.VERIFIED,
             postings,
             new JobProperties(
-                new JobProperties.Publishing(2, 100), new JobProperties.Questions(200)));
+                new JobProperties.Publishing(2, 100),
+                new JobProperties.Questions(200),
+                new JobProperties.Lifecycle(4, 200)));
     assertThat(config.transitionJobPostingUseCase(change, gate, entry -> {})).isNotNull();
+    var lifecycle = new JobProperties(null, null, new JobProperties.Lifecycle(4, 200));
+    var archive = config.archiveExpiredClosedJobPostingsUseCase(postings, change, lifecycle);
+    assertThat(config.archiveClosedJobPostingsJob(archive)).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();
     assertThat(config.getJobSignalsUseCase(postings, requirements, (u, o) -> {})).isNotNull();
+  }
+
+  // BR-JOB-06: el plazo de archivado vive entre 3 y 5 días y la tanda no puede ser vacía.
+  @Test
+  void theArchivalDelayMustStayInsideTheRuleAndTheBatchBePositive() {
+    for (int days : new int[] {3, 4, 5}) {
+      assertThat(new JobProperties.Lifecycle(days, 1).archivalDelayDays()).isEqualTo(days);
+    }
+    for (int days : new int[] {2, 6, 0, -1}) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> new JobProperties.Lifecycle(days, 200))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new JobProperties.Lifecycle(4, 0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   private static final class AllowAll

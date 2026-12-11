@@ -209,6 +209,15 @@ public final class JobFixture {
     }
 
     @Override
+    public List<JobPosting> findClosedUntil(Instant cutoff, int limit) {
+      return postings.values().stream()
+          .filter(p -> p.status() == JobStatus.CLOSED && !p.closedAt().isAfter(cutoff))
+          .sorted(java.util.Comparator.comparing(JobPosting::closedAt))
+          .limit(limit)
+          .toList();
+    }
+
+    @Override
     public List<JobPosting> findPublishedOwnedBy(AccountId owner) {
       return postings.values().stream()
           .filter(p -> p.isOwnedBy(owner) && p.status() == JobStatus.PUBLISHED)

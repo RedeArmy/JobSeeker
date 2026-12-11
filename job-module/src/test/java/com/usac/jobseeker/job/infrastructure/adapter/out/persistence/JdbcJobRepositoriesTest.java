@@ -472,4 +472,36 @@ class JdbcJobRepositoriesTest {
     assertThat(postings.findAllByIds(List.of())).isEmpty();
     assertThat(requirements.findByPostings(List.of())).isEmpty();
   }
+
+  // BR-JOB-06: el barrido trae solo cerradas vencidas, las más viejas primero y con tope.
+  @Test
+  void theClosedSweepReturnsOnlyExpiredClosedOnesOldestFirstAndHonoursTheLimit() {
+    // Fechas del año 2000: la base se comparte con otras pruebas y ninguna cierra tan atrás.
+    Instant base = Instant.parse("2000-01-01T00:00:00Z");
+    JobPosting old = closedAt(base);
+    JobPosting recent = closedAt(base.plusSeconds(3600));
+    JobPosting justClosed = closedAt(base.plusSeconds(7200));
+    JobPosting draft = draft();
+    postings.insert(draft);
+
+    Instant cutoff = base.plusSeconds(3600);
+
+    assertThat(postings.findClosedUntil(cutoff, 10))
+        .extracting(JobPosting::id)
+        .containsExactly(old.id(), recent.id())
+        .doesNotContain(justClosed.id(), draft.id());
+    assertThat(postings.findClosedUntil(cutoff, 1))
+        .extracting(JobPosting::id)
+        .containsExactly(old.id());
+  }
+
+  private JobPosting closedAt(Instant closedAt) {
+    JobPosting draft = draft();
+    JobPosting published = draft.transition(JobStatus.PUBLISHED, Initiator.OWNER, true, closedAt);
+    JobPosting closed = published.transition(JobStatus.CLOSED, Initiator.OWNER, true, closedAt);
+    postings.insert(draft);
+    postings.updateIfVersion(published, draft.version());
+    postings.updateIfVersion(closed, published.version());
+    return closed;
+  }
 }

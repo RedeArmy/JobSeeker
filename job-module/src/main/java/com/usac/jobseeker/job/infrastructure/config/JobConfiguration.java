@@ -17,6 +17,8 @@ import com.usac.jobseeker.job.application.support.QuestionOrigins;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
 import com.usac.jobseeker.job.application.support.SkillLinkPort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
+import com.usac.jobseeker.job.application.usecase.archiveexpiredclosedjobpostings.ArchiveExpiredClosedJobPostingsService;
+import com.usac.jobseeker.job.application.usecase.archiveexpiredclosedjobpostings.ArchiveExpiredClosedJobPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingService;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityService;
@@ -93,6 +95,7 @@ import com.usac.jobseeker.job.application.usecase.validatejobeligibility.Validat
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedQuestionsAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ArchiveClosedJobPostingsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
@@ -145,6 +148,25 @@ class JobConfiguration {
       PostingAccess access) {
     return new JobChange(
         postings, requirements, capabilities, events, metrics, UUID::randomUUID, access);
+  }
+
+  // BR-JOB-06: el archivado automático; el plazo sale de la configuración y no del código.
+  @Bean
+  ArchiveExpiredClosedJobPostingsUseCase archiveExpiredClosedJobPostingsUseCase(
+      JdbcJobPostingRepository postings, JobChange change, JobProperties properties) {
+    JobProperties.Lifecycle lifecycle = properties.lifecycle();
+    return new ArchiveExpiredClosedJobPostingsService(
+        postings,
+        change,
+        Clock.systemUTC(),
+        java.time.Duration.ofDays(lifecycle.archivalDelayDays()),
+        lifecycle.archivalBatchSize());
+  }
+
+  @Bean
+  ArchiveClosedJobPostingsJob archiveClosedJobPostingsJob(
+      ArchiveExpiredClosedJobPostingsUseCase archive) {
+    return new ArchiveClosedJobPostingsJob(archive);
   }
 
   // BR-JOB-23 a 25: qué pasa con las vacantes de quien se va.
