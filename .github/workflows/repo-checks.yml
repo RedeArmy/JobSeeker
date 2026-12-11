@@ -121,11 +121,12 @@ jobs:
           cache: maven
       - name: Install Trivy (pinned version and checksum)
         run: bash scripts/fetch-ci-tool.sh trivy "$RUNNER_TEMP/bin"
-      # Trivy resuelve los BOM importados de los pom contra Maven Central y esa IP queda bloqueada
-      # (429) tras pocas peticiones. Con el repositorio local ya poblado por Maven (y cacheado) lee de
-      # ahí y no consulta nada.
+      # Trivy resuelve los BOM importados y los pom de cada dependencia contra Maven Central, y esa IP
+      # queda bloqueada (429) tras pocas peticiones. `validate` no resuelve las dependencias de los
+      # módulos y dejaba pom sin bajar; `test-compile` baja los de compilación y los de pruebas, y con
+      # el repositorio local poblado (y cacheado) Trivy lee de ahí y no consulta nada.
       - name: Populate the local Maven repository
-        run: mvn -B -ntp -q validate
+        run: mvn -B -ntp -q test-compile -Dspotless.check.skip=true
       - name: Scan the repository
         run: >-
           "$RUNNER_TEMP/bin/trivy" fs --scanners vuln,secret,misconfig
