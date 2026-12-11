@@ -10,6 +10,8 @@
 <main>
   <p><a th:href="@{/app/home}">Inicio</a></p>
   <h1>Vacantes</h1>
+  <!-- REQ-C-02: detrás de la bandera `saved-search-alerts`; apagada, la página responde 404. -->
+  <p><a th:href="@{/app/jobs/searches}">Mis búsquedas guardadas</a></p>
   <!-- ADR-0023: la búsqueda es un GET, así que se puede enlazar y recargar. -->
   <form method="get" th:action="@{/app/jobs}">
     <label>Buscar <input type="search" name="q" maxlength="200" th:value="${form?.q()}"/></label>

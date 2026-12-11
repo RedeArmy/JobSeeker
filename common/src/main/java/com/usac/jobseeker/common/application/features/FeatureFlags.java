@@ -18,6 +18,9 @@ public final class FeatureFlags {
   /** Mover o descartar varias postulaciones de una vacante de una vez (REQ-R-05). */
   public static final String BULK_APPLICATION_ACTIONS = "bulk-application-actions";
 
+  /** Guardar búsquedas de vacantes y recibir un aviso con las nuevas (REQ-C-02). */
+  public static final String SAVED_SEARCH_ALERTS = "saved-search-alerts";
+
   /** Cada bandera con la descripción que ve el operador. */
   public static final Map<String, String> CATALOG =
       Map.of(
@@ -26,7 +29,9 @@ public final class FeatureFlags {
           APPLICATION_QUESTIONS,
           "Configurar las preguntas de postulación de una vacante",
           BULK_APPLICATION_ACTIONS,
-          "Mover o descartar varias postulaciones de una vacante de una vez");
+          "Mover o descartar varias postulaciones de una vacante de una vez",
+          SAVED_SEARCH_ALERTS,
+          "Guardar búsquedas de vacantes y recibir un aviso con las nuevas");
 
   private FeatureFlags() {}
 }

@@ -29,6 +29,8 @@ import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPost
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsService;
 import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.erasesavedjobsearches.EraseSavedJobSearchesService;
+import com.usac.jobseeker.job.application.usecase.erasesavedjobsearches.EraseSavedJobSearchesUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
@@ -54,6 +56,8 @@ import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.L
 import com.usac.jobseeker.job.application.usecase.listmyeligibilityinvitations.ListMyEligibilityInvitationsUseCase;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsService;
 import com.usac.jobseeker.job.application.usecase.listorphanedpostings.ListOrphanedPostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSavedJobSearchesService;
+import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSavedJobSearchesUseCase;
 import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsService;
 import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsService;
@@ -64,6 +68,8 @@ import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageE
 import com.usac.jobseeker.job.application.usecase.manageeligibilityrules.ManageEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsService;
 import com.usac.jobseeker.job.application.usecase.managejobrequirements.ManageJobRequirementsUseCase;
+import com.usac.jobseeker.job.application.usecase.managesavedjobsearches.ManageSavedJobSearchesService;
+import com.usac.jobseeker.job.application.usecase.managesavedjobsearches.ManageSavedJobSearchesUseCase;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsService;
 import com.usac.jobseeker.job.application.usecase.managesavedquestions.ManageSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.managestandardquestions.ManageStandardQuestionsService;
@@ -78,6 +84,9 @@ import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJo
 import com.usac.jobseeker.job.application.usecase.relinkjobrequirements.RelinkJobRequirementsUseCase;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationService;
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationUseCase;
+import com.usac.jobseeker.job.application.usecase.runsavedjobsearchalerts.RunSavedJobSearchAlertsService;
+import com.usac.jobseeker.job.application.usecase.runsavedjobsearchalerts.RunSavedJobSearchAlertsUseCase;
+import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSemanticRankingPort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsService;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsUseCase;
@@ -97,8 +106,10 @@ import com.usac.jobseeker.job.application.usecase.validatejobeligibility.Validat
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.ReportedJobPostingConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedQuestionsAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedSearchesErasureConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ArchiveClosedJobPostingsJob;
+import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.RunSavedJobSearchAlertsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
@@ -106,6 +117,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPers
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedJobSearchRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcStandardQuestionsRepository;
 import java.time.Clock;
@@ -170,6 +182,63 @@ class JobConfiguration {
   ArchiveClosedJobPostingsJob archiveClosedJobPostingsJob(
       ArchiveExpiredClosedJobPostingsUseCase archive) {
     return new ArchiveClosedJobPostingsJob(archive);
+  }
+
+  // REQ-C-02: búsquedas guardadas con alerta.
+  @Bean
+  JdbcSavedJobSearchRepository jdbcSavedJobSearchRepository(JdbcClient jdbc) {
+    return new JdbcSavedJobSearchRepository(jdbc);
+  }
+
+  @Bean
+  ManageSavedJobSearchesUseCase manageSavedJobSearchesUseCase(
+      CapabilityPort capabilities,
+      JdbcSavedJobSearchRepository searches,
+      FeatureFlagsPort flags,
+      UseCaseMetricsPort metrics) {
+    return new ManageSavedJobSearchesService(
+        capabilities, searches, flags, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  @Bean
+  ListSavedJobSearchesUseCase listSavedJobSearchesUseCase(
+      CapabilityPort capabilities, JdbcSavedJobSearchRepository searches, FeatureFlagsPort flags) {
+    return new ListSavedJobSearchesService(capabilities, searches, flags);
+  }
+
+  @Bean
+  EraseSavedJobSearchesUseCase eraseSavedJobSearchesUseCase(
+      JdbcSavedJobSearchRepository searches, UseCaseMetricsPort metrics) {
+    return new EraseSavedJobSearchesService(searches, metrics);
+  }
+
+  @Bean
+  SavedSearchesErasureConsumer savedSearchesErasureConsumer(EraseSavedJobSearchesUseCase erase) {
+    return new SavedSearchesErasureConsumer(erase);
+  }
+
+  @Bean
+  RunSavedJobSearchAlertsUseCase runSavedJobSearchAlertsUseCase(
+      JdbcSavedJobSearchRepository searches,
+      JobSearchStorePort search,
+      JdbcJobPostingRepository postings,
+      CapabilityPort capabilities,
+      FeatureFlagsPort flags,
+      CandidateFactsPort facts,
+      CandidateNoticePort notices,
+      UseCaseMetricsPort metrics) {
+    return new RunSavedJobSearchAlertsService(
+        searches,
+        search,
+        postings,
+        new RunSavedJobSearchAlertsService.Effects(capabilities, flags, facts, notices, metrics),
+        Clock.systemUTC(),
+        200);
+  }
+
+  @Bean
+  RunSavedJobSearchAlertsJob runSavedJobSearchAlertsJob(RunSavedJobSearchAlertsUseCase alerts) {
+    return new RunSavedJobSearchAlertsJob(alerts);
   }
 
   // REQ-P-05: una denuncia atendida por un operador cierra la vacante.

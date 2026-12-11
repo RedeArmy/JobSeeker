@@ -259,7 +259,8 @@ final class MigrationRules {
         "job_posting_scheduled_transitions",
         "application_questions",
         "standard_questions",
-        "saved_questions");
+        "saved_questions",
+        "saved_job_searches");
     put(
         owners,
         "matching",

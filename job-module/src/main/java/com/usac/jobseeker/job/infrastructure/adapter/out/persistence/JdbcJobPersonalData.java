@@ -30,6 +30,12 @@ public class JdbcJobPersonalData implements PersonalDataPort {
           + " where job_posting_id = p.id) q) as application_questions"
           + " from job_postings p where p.recruiter_account_id = :account order by p.created_at) t";
 
+  // Lo que la persona guardó para recibir alertas (REQ-C-02).
+  private static final String SAVED_SEARCHES =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select query_text, modality, country,"
+          + " only_open, frequency, created_at, last_checked_at from saved_job_searches"
+          + " where account_id = :account order by created_at) t";
+
   private static final String TRANSFERS =
       "select coalesce(json_agg(t), '[]'::json)::text from (select job_posting_id, case when"
           + " from_account_id = :account then 'GIVEN' else 'RECEIVED' end as direction, reason,"
@@ -65,6 +71,7 @@ public class JdbcJobPersonalData implements PersonalDataPort {
     sections.put("jobPostingTransfers", json(TRANSFERS, account));
     sections.put("eligibilityInvitations", json(INVITATIONS, account));
     sections.put("savedQuestions", json(SAVED_QUESTIONS, account));
+    sections.put("savedSearches", json(SAVED_SEARCHES, account));
     return sections;
   }
 

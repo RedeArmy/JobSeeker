@@ -92,6 +92,26 @@ class JobConfigurationTest {
     assertThat(config.archiveClosedJobPostingsJob(archive)).isNotNull();
     var closeReported = config.closeReportedJobPostingUseCase(postings, change);
     assertThat(config.reportedJobPostingConsumer(closeReported)).isNotNull();
+    var saved = config.jdbcSavedJobSearchRepository(jdbc);
+    var ports = com.usac.jobseeker.common.application.features.FeatureFlagsPort.NONE;
+    assertThat(config.manageSavedJobSearchesUseCase(new AllowAll(), saved, ports, (u, o) -> {}))
+        .isNotNull();
+    assertThat(config.listSavedJobSearchesUseCase(new AllowAll(), saved, ports)).isNotNull();
+    var erase = config.eraseSavedJobSearchesUseCase(saved, (u, o) -> {});
+    assertThat(config.savedSearchesErasureConsumer(erase)).isNotNull();
+    var alerts =
+        config.runSavedJobSearchAlertsUseCase(
+            saved,
+            (criteria, semantic, facts) ->
+                new com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort
+                    .Hits(java.util.List.of(), 0),
+            postings,
+            new AllowAll(),
+            ports,
+            account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE,
+            (account, type) -> {},
+            (u, o) -> {});
+    assertThat(config.runSavedJobSearchAlertsJob(alerts)).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();
     assertThat(config.getJobSignalsUseCase(postings, requirements, (u, o) -> {})).isNotNull();
