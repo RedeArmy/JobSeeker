@@ -338,6 +338,12 @@ La autorización sigue siendo por dueño de la vacante, así que un traspaso mue
 - **Casos de uso nuevos.** `listmyapplicationanswers` (el candidato ve las suyas, solo si la postulación es suya) y `eraseapplicationanswers`. Este último lo llama el mismo consumidor `ats-follow-up-erasure` con `profile.anonymized`; los dos pasos son idempotentes.
 - **Exportación.** La sección `answers` lleva la pregunta, la respuesta, el origen y la fecha.
 
+### 10.7 El CV de marca de un postulante (construido el 11-dic-2026, Ola 3)
+
+`ats` es quien sabe qué postulaciones puede ver cada reclutador, así que **autoriza** y `cv` **genera** (`tdd/cv-module.md` §10.11). `generatebrandedcv` aplica la misma regla que el CV con que postuló la persona (`getapplicationcv`): la postulación debe ser de una vacante que el reclutador gestiona —la suya o la de su empresa— y nunca la propia (BR-ACCT-05); si no, `404`. Después pide el PDF a `cv` por el puerto `BrandedCvPort` (adaptador `out/cv`, único lugar que nombra tipos de `cv`), que comprueba que la plantilla sea del reclutador y registra la exportación. La auditoría `BRANDED_CV_EXPORTED` lleva la plantilla y si incluyó contacto, nunca el contenido. `includeContact` es falso por omisión en la API y en la pantalla (BR-CVGEN-04).
+
+Rutas: `POST /api/v1/ats/applications/{id}/branded-cv` y `GET .../branded-cv/templates`; en la web, un fragmento en el detalle de la postulación (`/app/pipeline/applications/{id}/branded-cv`) que se pide al cargar: con la bandera `cv-generator` apagada responde `404` y el detalle no muestra nada. Ambas rutas comparten la política de límite `generate`.
+
 ## 11. Decisiones abiertas
 
 | ID | Pregunta | Recomendación |

@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 2.3 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026; el archivado automático se adelantó y las Olas 1 y 2 se cerraron el 11-dic-2026 |
+| **Versión** | 2.4 — estado real a 11-dic-2026 (§2.1); antes 2.3 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026; el archivado automático se adelantó y las Olas 1 y 2 se cerraron el 11-dic-2026 |
 | **Fecha** | Agosto 2026 · actualizado el 11-dic-2026 |
 | **Documentos relacionados** | PRD-MVP, Project Charter (marco de tiempo ajustado, §6) |
 
@@ -30,6 +30,16 @@ Dos decisiones explícitas del negocio para esta versión:
 | **Ola 3 — Automatización y profundidad** | Temporizador de transición (el archivado automático ya está construido, se adelantó a la Ola 1), perfil de reclutador completo, generador de CV (propio + de marca), calibración operativa con tráfico real, **mensajería directa** reclutador ↔ candidato, también antes de que exista un proceso | El producto opera con menos intervención manual del reclutador, cubre el caso de uso de las agencias de outsourcing (CV de marca) y deja conversar dentro de la plataforma, en ambos sentidos, antes y después de postular | ~18 |
 
 **Total: ~55–57 sprints (~12-13 meses) tras el ajuste de noviembre de 2026 (§12) y la mensajería directa de la Ola 3 (+9.5, 10-dic-2026).** La estimación original de este documento era ~40 (~9-10 meses). Es más que la estimación de 29 sprints de la versión anterior de este documento — no por alcance nuevo, sino por dos costos reales que antes no se contaban explícitamente: (1) construir auth e infraestructura transversal a nivel de rigor de producto real, no de prototipo académico, y (2) el costo de "costura" de entregar el pipeline/tracker en dos pasadas (una mínima en la Ola 1, la completa en la Ola 2) en vez de una sola vez al final. Ver sección 6 para el desglose de por qué se acepta ese costo.
+
+### 2.1 Estado a 11 de diciembre de 2026
+
+| Ola | Estado del código | Lo que NO está cumplido y no depende del código |
+|---|---|---|
+| Ola 1 | ✅ Construida y fusionada en `main` (PR #115 cerró los últimos huecos) | Su criterio de salida pide verlo «con usuarios reales, no solo en *staging*»: no hay despliegue (ADR-0026 espera datos del responsable), y la precisión del score sigue sin medirse con pares reales (TD-037, 300 pares etiquetados) |
+| Ola 2 | ✅ Construida y fusionada; además de lo planeado se añadieron al cerrarla etapas internas, notas, denuncias y moderación, acciones masivas, mensajes por columna y búsquedas guardadas con alertas (§4) | Ninguna pantalla se ha visto en un navegador (revisión manual después de la Ola 3); textos legales sin revisar (TD-052) |
+| Ola 3 | 🛠 En curso: ver el estado de cada bloque en §5 | El endurecimiento operativo necesita tráfico real, y por tanto el despliegue |
+
+Lo que no se construyó de lo que el producto dice hacer: la **lectura automática del CV** (carga y estructuración) salió del alcance de las Olas 1 y 2 el 10-dic-2026 y espera un ADR propio (`tdd/wave-2-completion.md` §8).
 
 ## 3. Ola 1 — Cimiento production-grade y usable de extremo a extremo
 
@@ -66,7 +76,9 @@ Al final de la Ola 1, el producto ya resuelve la propuesta de valor central (sco
 | ATS completo | Pipeline con desglose de elegibilidad por candidato sugerido, invitación desde el pipeline, respuestas de postulación visibles, gestión de follow-up | 3 |
 | Tracker completo | Formulario de postulación con prellenado confirmable desde el perfil, respuesta a solicitudes de información adicional | 2 |
 
-**Subtotal: 13 sprints (~3 meses)**; ≈ 15 con el ajuste de noviembre de 2026 (§12).
+**Añadido al cerrar la Ola 2 (10-dic-2026, `tdd/wave-2-completion.md`):** archivado automático de vacantes cerradas (que faltaba y bloqueaba eliminar una vacante), estados internos dentro de las columnas del pipeline (REQ-R-01), notas internas (REQ-R-02), denuncias y moderación (REQ-P-05), acciones masivas con tope de 50 (REQ-R-05), un mensaje por columna que el candidato lee en la aplicación (REQ-R-06) y búsquedas guardadas con alertas (REQ-C-02). El análisis lo estimó en ≈ 4,6 sprints; es una estimación y no una medición.
+
+**Subtotal: 13 sprints (~3 meses)**; ≈ 15 con el ajuste de noviembre de 2026 (§12), más lo añadido arriba.
 
 Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS real — **este es el punto de control natural para una eventual defensa de tesis**, si el calendario académico lo exige: Ola 1 + Ola 2 (~37–38 sprints, ~8.7 meses tras el ajuste de §12; ~32 y ~7.4 meses en la estimación original) entregan un producto íntegro y demostrable, con la automatización y el generador de CV de la Ola 3 pudiendo continuar como desarrollo de producto real después de la defensa, sin la presión de una fecha académica fija.
 
@@ -74,9 +86,9 @@ Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS rea
 
 | Bloque | Contenido | Sprints |
 |---|---|---|
-| Automatización del ciclo de vida | Temporizador de transición encadenable (BR-JOB-12 a 20). El archivado automático (BR-JOB-06) **ya está construido** (10-dic-2026); la estimación de 2 sprints no se recalcula por ese adelanto | 2 |
-| Perfil de reclutador completo | Empresa/agencia, especialización, vista pública (BR-ACCT-07/08) | 1 |
-| Generador de CV | CV propio en PDF, plantillas de marca, CV de marca del reclutador (BR-CVGEN-01 a 03) | 3 |
+| ✅ Automatización del ciclo de vida | Temporizador de transición encadenable (BR-JOB-12 a 20 y 29), construido el 11-dic-2026 tras la bandera `scheduled-transitions`, nacida `OFF`. El archivado automático (BR-JOB-06) **ya está construido** (10-dic-2026); la estimación de 2 sprints no se recalcula por ese adelanto | 2 |
+| ✅ Perfil de reclutador completo | Empresa/agencia, especialización y vista pública estilo red profesional con foto, experiencia y formación (BR-ACCT-07/08), construido el 11-dic-2026 tras la bandera `recruiter-public-profile`, nacida `OFF` | 1 |
+| ✅ Generador de CV | CV propio en PDF (guardable como versión), plantillas de marca y CV de marca del reclutador para postulantes, sin contacto por omisión (BR-CVGEN-01 a 05), construido el 11-dic-2026 tras la bandera `cv-generator`, nacida `OFF` | 3 |
 | Endurecimiento operativo | Calibración de políticas de rate limiting y pesos de scoring con tráfico real, ajuste de dashboards/alertas, revisión de retención y respaldo de datos | 2 |
 | Mensajería directa — análisis *(añadido el 10-dic-2026)* | ADR del módulo `messaging`, diseño detallado, reglas `BR-MSG-*`, reescritura de las reglas de visibilidad que cambian y ampliación del modelo de amenazas | 1 |
 | Verificación del reclutador | Correo corporativo, aval entre colegas con límite, insignia de independiente (enmienda de ADR-0029) | 1.5 |
@@ -84,6 +96,8 @@ Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS rea
 | Mensajería directa | Conversaciones en ambos sentidos, botón «Mensaje directo» en la vacante, mensaje de contacto, bandeja, avisos por correo, bloquear y reportar, moderación, retención; todo tras una bandera nacida `OFF` (ADR-0033) | 2.5 |
 | Contratado → experiencia | Al contratar se propone la experiencia en el perfil y el candidato la confirma | 0.5 |
 | Notas de perfil | Notas de reclutadores fijadas al perfil, con alcance amplio o de empresa, que el candidato no ve | 0.5 |
+
+Leyenda del estado: 🛠 en construcción · ✅ construido · sin marca, sin empezar.
 
 **Subtotal: ~17.5 sprints (~4 meses).** Los 9.5 de la mensajería y el descubrimiento son una estimación inicial que el análisis debe confirmar; el bloque de descubrimiento toca código ya probado (`matching`, `cv`, `ats`) y es el de mayor riesgo, por lo que la mensajería y la contratación pueden salir después sin deshacerlo.
 

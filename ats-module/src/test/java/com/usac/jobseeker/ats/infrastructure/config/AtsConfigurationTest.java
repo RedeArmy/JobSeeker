@@ -49,6 +49,55 @@ class AtsConfigurationTest {
     assertThat(config.getStageMessageUseCase(applications, messages)).isNotNull();
   }
 
+  // BR-CVGEN-04: el CV de marca se arma con la autorización del pipeline y el puerto de `cv`.
+  @Test
+  void theBrandedCvUseCasesAreBuilt() {
+    var applications = config.jdbcApplicationRepository(jdbc);
+    var anyone =
+        new com.usac.jobseeker.ats.application.support.ActorCapabilityPort() {
+          @Override
+          public boolean isCandidate(com.usac.jobseeker.common.domain.model.AccountId account) {
+            return false;
+          }
+
+          @Override
+          public boolean isRecruiter(com.usac.jobseeker.common.domain.model.AccountId account) {
+            return true;
+          }
+        };
+    var cvs =
+        new com.usac.jobseeker.ats.application.support.BrandedCvPort() {
+          @Override
+          public Rendered render(
+              com.usac.jobseeker.common.domain.model.AccountId recruiter,
+              java.util.UUID template,
+              com.usac.jobseeker.common.domain.model.AccountId candidate,
+              boolean contact) {
+            throw new UnsupportedOperationException();
+          }
+
+          @Override
+          public java.util.List<Template> templatesOf(
+              com.usac.jobseeker.common.domain.model.AccountId recruiter) {
+            return java.util.List.of();
+          }
+        };
+
+    assertThat(
+            config.generateBrandedCvUseCase(
+                anyone,
+                (owner, job) -> java.util.Optional.empty(),
+                applications,
+                cvs,
+                (useCase, outcome) -> {},
+                entry -> {}))
+        .isNotNull();
+    assertThat(
+            config.listBrandedCvTemplatesUseCase(
+                anyone, (owner, job) -> java.util.Optional.empty(), applications, cvs))
+        .isNotNull();
+  }
+
   @Test
   void theErasureConsumerGathersEveryErasure() {
     assertThat(config.followUpAnswersErasureConsumer(a -> {}, a -> {}, a -> {}, a -> {}))

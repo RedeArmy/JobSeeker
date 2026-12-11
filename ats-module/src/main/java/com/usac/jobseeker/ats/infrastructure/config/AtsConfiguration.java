@@ -5,6 +5,7 @@ import com.usac.jobseeker.ats.application.support.ApplicantProfilesPort;
 import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.support.ApplicationCvPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
+import com.usac.jobseeker.ats.application.support.BrandedCvPort;
 import com.usac.jobseeker.ats.application.support.ContactableCandidatesPort;
 import com.usac.jobseeker.ats.application.support.FollowUpStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
@@ -30,6 +31,8 @@ import com.usac.jobseeker.ats.application.usecase.eraseapplicationnotes.EraseApp
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationnotes.EraseApplicationNotesUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersService;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
+import com.usac.jobseeker.ats.application.usecase.generatebrandedcv.GenerateBrandedCvService;
+import com.usac.jobseeker.ats.application.usecase.generatebrandedcv.GenerateBrandedCvUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationService;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
@@ -43,6 +46,8 @@ import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidat
 import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidateUseCase;
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesService;
 import com.usac.jobseeker.ats.application.usecase.listapplicationnotes.ListApplicationNotesUseCase;
+import com.usac.jobseeker.ats.application.usecase.listbrandedcvtemplates.ListBrandedCvTemplatesService;
+import com.usac.jobseeker.ats.application.usecase.listbrandedcvtemplates.ListBrandedCvTemplatesUseCase;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsService;
 import com.usac.jobseeker.ats.application.usecase.listcandidateapplications.ListCandidateApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listfollowups.ListFollowUpsService;
@@ -341,6 +346,28 @@ class AtsConfiguration {
       UseCaseMetricsPort metrics,
       AuditPort audit) {
     return new GetApplicationCvService(capabilities, jobs, store, cvs, metrics, audit);
+  }
+
+  // ---- BR-CVGEN-04: el CV de marca de un postulante ----
+
+  @Bean
+  GenerateBrandedCvUseCase generateBrandedCvUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository store,
+      BrandedCvPort cvs,
+      UseCaseMetricsPort metrics,
+      AuditPort audit) {
+    return new GenerateBrandedCvService(capabilities, jobs, store, cvs, metrics, audit);
+  }
+
+  @Bean
+  ListBrandedCvTemplatesUseCase listBrandedCvTemplatesUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcApplicationRepository store,
+      BrandedCvPort cvs) {
+    return new ListBrandedCvTemplatesService(capabilities, jobs, store, cvs);
   }
 
   // ---- volver a invitar desde la empresa nueva (BR-VIS-09 a 11, TD-056) ----

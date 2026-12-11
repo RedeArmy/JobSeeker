@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Plantillas de marca · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Plantillas de marca</h1>
+  <p class="hint">Con una plantilla generas un CV con tu marca para reenviar a un cliente. Solo tú las ves; los candidatos no saben que existen. Hasta 10.</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${templates.isEmpty()}">Todavía no tienes plantillas.</p>
+
+  <section th:each="t : ${templates}">
+    <h2 th:text="${t.name()}">Mi agencia</h2>
+    <form method="post" th:action="@{/app/recruiter-templates/{id}(id=${t.id()})}">
+      <input type="hidden" name="version" th:value="${t.version()}"/>
+      <label>Nombre <input type="text" name="name" maxlength="80" required="required" th:value="${t.name()}"/></label>
+      <label>Empresa que se muestra <input type="text" name="displayName" maxlength="120" th:value="${t.displayName()}"/></label>
+      <label>Color principal <input type="text" name="primaryColor" maxlength="7" pattern="#[0-9a-fA-F]{6}" th:value="${t.primaryColor()}"/></label>
+      <label>Color de los títulos <input type="text" name="secondaryColor" maxlength="7" pattern="#[0-9a-fA-F]{6}" th:value="${t.secondaryColor()}"/></label>
+      <label>Pie de página <input type="text" name="footer" maxlength="200" th:value="${t.footer()}"/></label>
+      <button type="submit">Guardar cambios</button>
+    </form>
+    <form method="post" enctype="multipart/form-data" th:action="@{/app/recruiter-templates/{id}/logo(id=${t.id()})}">
+      <label>Logo (PNG o JPEG, hasta 2 MB) <input type="file" name="file" accept="image/png,image/jpeg"/></label>
+      <button type="submit" th:text="${t.hasLogo()} ? 'Reemplazar el logo' : 'Subir el logo'">Subir el logo</button>
+    </form>
+    <form th:if="${t.hasLogo()}" method="post" th:action="@{/app/recruiter-templates/{id}/logo/delete(id=${t.id()})}">
+      <button type="submit" class="danger">Quitar el logo</button>
+    </form>
+    <form method="post" th:action="@{/app/recruiter-templates/{id}/delete(id=${t.id()})}">
+      <button type="submit" class="danger">Borrar la plantilla</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Nueva plantilla</h2>
+    <form method="post" th:action="@{/app/recruiter-templates}">
+      <label>Nombre <input type="text" name="name" maxlength="80" required="required"/></label>
+      <label>Empresa que se muestra <input type="text" name="displayName" maxlength="120"/></label>
+      <label>Color principal <input type="text" name="primaryColor" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="#1f2937"/></label>
+      <label>Color de los títulos <input type="text" name="secondaryColor" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="#6b7280"/></label>
+      <label>Pie de página <input type="text" name="footer" maxlength="200"/></label>
+      <button type="submit">Crear plantilla</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>
