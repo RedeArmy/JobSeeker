@@ -1,7 +1,9 @@
 package com.usac.jobseeker.cv.infrastructure.config;
 
+import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.application.storage.MalwareScanPort;
 import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
@@ -67,6 +69,8 @@ import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.Repla
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.ReplaceWorkAuthorizationsUseCase;
 import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsService;
 import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsUseCase;
+import com.usac.jobseeker.cv.application.usecase.restorereportedprofile.RestoreReportedProfileService;
+import com.usac.jobseeker.cv.application.usecase.restorereportedprofile.RestoreReportedProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
@@ -379,6 +383,18 @@ class CvConfiguration {
       UseCaseMetricsPort metrics) {
     return new HideReportedProfileService(
         moderation, events, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  // TD-089: el camino de vuelta de un retiro, solo para operadores y auditado.
+  @Bean
+  RestoreReportedProfileUseCase restoreReportedProfileUseCase(
+      OperatorPolicyPort operators,
+      JdbcProfileModerationRepository moderation,
+      DomainEventPublisherPort events,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new RestoreReportedProfileService(
+        operators, moderation, events, audit, metrics, UUID::randomUUID);
   }
 
   @Bean

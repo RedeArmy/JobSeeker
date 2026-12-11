@@ -159,6 +159,76 @@ class AbuseReportIntegrationTest extends SharedIssuerIntegrationTest {
         .isPositive();
   }
 
+  // TD-089: en la cola de atendidas, un perfil retirado se devuelve con un botón.
+  @Test
+  void theOperatorReturnsARemovedProfileFromTheActionedQueue() throws Exception {
+    UUID owner = account(true, false);
+    jdbc.update(
+        "insert into candidate_profiles (id, account_id, contact_email) values (?, ?, 'a@b.co')",
+        UUID.randomUUID(),
+        owner);
+    UUID profile =
+        jdbc.queryForObject(
+            "select id from candidate_profiles where account_id = ?", UUID.class, owner);
+    UUID reporter = account(true, false);
+    mvc.perform(
+            json(
+                post(REPORTS),
+                reporter,
+                "{\"kind\":\"PROFILE\",\"targetId\":\"" + profile + "\",\"reason\":\"OTHER\"}"))
+        .andExpect(status().isAccepted());
+    java.util.List<String> found =
+        JsonPath.read(
+            mvc.perform(authed(get(QUEUE + "?size=100"), OPERATOR))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.content[?(@.targetId=='" + profile + "')].id");
+    mvc.perform(
+            json(
+                post(QUEUE + "/" + found.get(0) + "/resolution"),
+                OPERATOR,
+                "{\"decision\":\"ACTIONED\"}"))
+        .andExpect(status().isNoContent());
+    var operator = oidcLogin().idToken(token -> token.subject(OPERATOR.toString()));
+
+    assertThat(
+            mvc.perform(get("/app/operator/reports").param("status", "ACTIONED").with(operator))
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .contains("Devolver a los sugeridos", profile.toString());
+    assertThat(
+            mvc.perform(get("/app/operator/reports").param("status", "OPEN").with(operator))
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .doesNotContain("Devolver a los sugeridos");
+
+    var asStranger = oidcLogin().idToken(token -> token.subject(owner.toString()));
+    mvc.perform(
+            post("/app/operator/profiles/" + profile + "/restoration")
+                .with(csrf())
+                .with(asStranger))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/app/operator/profiles/" + profile + "/restoration").with(csrf()).with(operator))
+        .andExpect(status().isFound())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Location", "/app/operator/reports?status=ACTIONED"));
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from candidate_profile_moderation where candidate_profile_id = ?",
+                Long.class,
+                profile))
+        .isZero();
+    // Un doble clic no es un error.
+    mvc.perform(
+            post("/app/operator/profiles/" + profile + "/restoration").with(csrf()).with(operator))
+        .andExpect(status().isFound());
+  }
+
   @Test
   void theScreensTakeAReportAndShowItToTheOperator() throws Exception {
     UUID reporter = account(true, false);

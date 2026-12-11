@@ -874,7 +874,7 @@ Denuncias de abuso (REQ-P-05, BR-MOD-01 a 04). El objetivo es un identificador o
 
 ### 4.17.6 `candidate_profile_moderation` (contexto `cv`, 11-dic-2026)
 
-Perfiles que un operador retiró de los sugeridos tras una denuncia (REQ-P-05, BR-MOD-03, TD-087). Es una decisión de la plataforma y por eso no vive en `candidate_profiles.discoverable`, que es elección de la persona. No entra en su exportación de datos (BR-MOD-04).
+Perfiles que un operador retiró de los sugeridos tras una denuncia (REQ-P-05, BR-MOD-03, TD-087). Es una decisión de la plataforma y por eso no vive en `candidate_profiles.discoverable`, que es elección de la persona. Un operador puede quitar una fila (BR-MOD-05). No entra en su exportación de datos (BR-MOD-04).
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|

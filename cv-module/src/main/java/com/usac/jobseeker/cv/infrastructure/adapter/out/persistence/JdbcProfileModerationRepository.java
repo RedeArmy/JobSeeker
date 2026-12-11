@@ -40,6 +40,20 @@ public class JdbcProfileModerationRepository implements ProfileModerationStorePo
   }
 
   @Override
+  public Optional<Hidden> restore(UUID candidateProfileId) {
+    return jdbc.sql(
+            "with removed as (delete from candidate_profile_moderation"
+                + " where candidate_profile_id = :id returning candidate_profile_id)"
+                + " select p.account_id, p.version from candidate_profiles p"
+                + " join removed r on r.candidate_profile_id = p.id")
+        .param("id", candidateProfileId)
+        .query(
+            (rows, n) ->
+                new Hidden(rows.getObject("account_id", UUID.class), rows.getLong("version")))
+        .optional();
+  }
+
+  @Override
   public Set<UUID> hiddenAmong(Collection<UUID> candidateProfileIds) {
     Set<UUID> hidden = new HashSet<>();
     if (candidateProfileIds.isEmpty()) {

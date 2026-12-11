@@ -70,4 +70,26 @@ class JdbcProfileModerationRepositoryTest {
         .isEqualTo(Set.of(hidden.id().value()));
     assertThat(moderation.hiddenAmong(List.of())).isEmpty();
   }
+
+  // TD-089: devolver quita el retiro una sola vez y deja la cuenta y la versión para el evento.
+  @Test
+  void restoringRemovesTheRemovalOnceAndALaterHideWorksAgain() {
+    var profile = profile();
+    moderation.hide(profile.id().value(), NOW);
+
+    var restored = moderation.restore(profile.id().value());
+
+    assertThat(restored).isPresent();
+    assertThat(restored.get().accountId()).isEqualTo(profile.accountId().value());
+    assertThat(restored.get().version()).isEqualTo(profile.version());
+    assertThat(moderation.hiddenAmong(List.of(profile.id().value()))).isEmpty();
+    assertThat(moderation.restore(profile.id().value())).isEmpty();
+    assertThat(moderation.hide(profile.id().value(), NOW.plusSeconds(9))).isPresent();
+  }
+
+  @Test
+  void anUnknownOrNeverRemovedProfileCannotBeRestored() {
+    assertThat(moderation.restore(UUID.randomUUID())).isEmpty();
+    assertThat(moderation.restore(profile().id().value())).isEmpty();
+  }
 }

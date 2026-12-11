@@ -2,15 +2,11 @@ package com.usac.jobseeker.cv.application.usecase.hidereportedprofile;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
-import com.usac.jobseeker.common.application.outbox.OutboxEvent;
-import com.usac.jobseeker.common.domain.model.AccountId;
-import com.usac.jobseeker.cv.domain.event.CandidateDiscoverabilityChanged;
-import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
+import com.usac.jobseeker.cv.application.support.DiscoverabilityEvents;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.slf4j.MDC;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -52,16 +48,8 @@ public class HideReportedProfileService implements HideReportedProfileUseCase {
       return false;
     }
     events.publish(
-        new OutboxEvent(
-            ids.get(),
-            ProfileUpdated.CANDIDATE_AGGREGATE_TYPE,
-            candidateProfileId,
-            hidden.get().version(),
-            CandidateDiscoverabilityChanged.EVENT_TYPE,
-            OutboxEvent.FIRST_EVENT_VERSION,
-            CandidateDiscoverabilityChanged.payload(
-                new AccountId(hidden.get().accountId()), hidden.get().version()),
-            MDC.get("traceId")));
+        DiscoverabilityEvents.changed(
+            ids.get(), candidateProfileId, hidden.get().accountId(), hidden.get().version()));
     metrics.count(USE_CASE, "hidden");
     return true;
   }

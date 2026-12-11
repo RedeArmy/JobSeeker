@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.55 — se paga TD-087 (TD-R88) y se registra TD-089 (reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -53,10 +53,10 @@ Corte: 9-dic-2026.
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
 | S3 Media | 9 |
-| S4 Baja | 9 |
-| **Total** | **24** |
+| S4 Baja | 8 |
+| **Total** | **23** |
 
-- **Abiertas:** 17 · **Planificadas:** 7 · **Resueltas:** 88 · **Aceptadas:** 7.
+- **Abiertas:** 16 · **Planificadas:** 7 · **Resueltas:** 89 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -84,7 +84,6 @@ Corte: 9-dic-2026.
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
-| TD-089 | Un perfil retirado por moderación no tiene cómo volver a ser descubrible | Producto | S4 | S | Leída | Abierta | Con la primera apelación o un error de un operador |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -258,17 +257,6 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
-
-#### TD-089 — Un perfil retirado por moderación no tiene cómo volver a ser descubrible
-
-**Producto** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** `candidate_profile_moderation` (TD-R88) solo se agrega: actuar sobre una denuncia de perfil lo retira de los sugeridos y ninguna ruta lo devuelve, ni la persona ni un operador.
-- **Interés (qué cuesta no pagarla):** un error de un operador, o una denuncia falsa que prospere, deja a una persona fuera de los sugeridos sin remedio salvo tocar la base de datos.
-- **Disparador:** la primera apelación, o un error de un operador.
-- **Remediación propuesta:** una acción de operador que quite la fila y publique el mismo evento de descubribilidad, auditada como las demás decisiones (REQ-P-04).
-- **Criterio de cierre:** un operador devuelve un perfil retirado y vuelve a ser sugerible, probado de punta a punta.
-- **Referencias:** BR-MOD-03, TD-R88
 
 #### TD-083 — Imagen sin firma ni atestación de procedencia
 
@@ -450,7 +438,8 @@ Corte: 9-dic-2026.
 | TD-R85 | Claves foráneas sin índice que empiece por su columna (TD-076) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | La prueba nueva de `MigrationsIntegrationTest` halló once (una más que la ficha: `candidate_skills.skill_id`, de ESCO). Cuatro se indexan con una migración de `ats` (`create index concurrently`) y las siete restantes llevan su razón escrita en la prueba (filas de cuentas, vacantes, empresas y habilidades nunca se borran). Una clave nueva sin índice ni razón rompe la prueba. Lección: un `create index concurrently` exige desactivar el bloqueo transaccional de Flyway en todo arnés de pruebas cuyo classpath incluya esa migración (`AuthPostgres`, `CvPostgres` y `JobPostgres` lo necesitaron; de lo contrario la migración espera a su propia transacción y la prueba se cuelga más de cinco horas sin mensaje). Ahora los cinco arneses desactivan ese bloqueo y fijan `lock_timeout = 30s` como producción (un bloqueo propio falla en segundos, comprobado: 3 s con `lock_timeout = 3s`), y `FlywayTestHarnessesTest` hace fallar el build si un arnés nuevo lo olvida. |
 | TD-R86 | `notification_deliveries` sin retención y seguimiento del candidato sin tope (TD-080) | Datos | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `purgenotificationdeliveries`: borra las entregas cerradas (`SENT`/`SKIPPED`) de más de 90 días (`delivery-retention`, **propuesta por confirmar en la política de privacidad**), por tandas y con índice parcial; las pendientes nunca se tocan (`tdd/notifications.md` §13). `findByCandidate` lleva tope (200, las más recientes primero) que acota también el historial. El tracker pagina en la API (`page`, `size`, `{content, page, size, totalElements}`) y en la pantalla («Más recientes» / «Más antiguas»), y el detalle lee por identificador, no dentro de la lista, para que una postulación antigua no deje de encontrarse (`tdd/ats-tracker-modules.md` §8). |
 | TD-R87 | Las acciones masivas no tenían pantalla (TD-088) | Producto | S4 | 2026-12-10 | Rama `feat/auto-archive-closed-postings` | `BulkScreenController` y `ats/bulk.html`, cargada con `hx-get` en el tablero: lista las postulaciones en proceso con casillas, pide **confirmar** diciendo cuántas se afectan y muestra el resultado de **cada** una en palabras; sin la bandera `bulk-application-actions` no pinta nada y las rutas responden `404`. Pruebas unitarias del controlador y de punta a punta con la sesión, el CSRF y la bandera real, incluida una postulación con versión vieja que se explica sin deshacer la otra |
-| TD-R88 | Actuar sobre la denuncia de un perfil no lo retiraba de los sugeridos (TD-087) | Producto | S3 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `cv` consume `moderation.report_actioned` (`hidereportedprofile`) y guarda el retiro en `candidate_profile_moderation`, aparte de la elección de la persona; la foto que `cv` entrega dice «no descubrible» y se publica el evento de descubribilidad para que `matching` actúe al instante. Probado de punta a punta: el perfil sale de los sugeridos, su elección y su vector no cambian y volver a elegir «visible» no lo devuelve. Deja abierta la reversión (TD-089) |
+| TD-R88 | Actuar sobre la denuncia de un perfil no lo retiraba de los sugeridos (TD-087) | Producto | S3 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `cv` consume `moderation.report_actioned` (`hidereportedprofile`) y guarda el retiro en `candidate_profile_moderation`, aparte de la elección de la persona; la foto que `cv` entrega dice «no descubrible» y se publica el evento de descubribilidad para que `matching` actúe al instante. Probado de punta a punta: el perfil sale de los sugeridos, su elección y su vector no cambian y volver a elegir «visible» no lo devuelve. La reversión quedó como TD-089 y se pagó en la misma rama (TD-R89) |
+| TD-R89 | Un perfil retirado por moderación no tenía cómo volver a ser descubrible (TD-089) | Producto | S4 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `restorereportedprofile` en `cv`: solo un operador (`404` para los demás), quita el retiro, publica el evento de descubribilidad y deja la auditoría, todo en una transacción. API `DELETE /api/v1/admin/moderation/profiles/{id}/removal` y un botón en la cola de atendidas. Vuelve a lo que la persona eligió: si ella lo había ocultado, sigue oculto. Probado de punta a punta con `matching`, incluido el caso de la elección propia y la repetición |
 
 ## 7. Deuda aceptada
 

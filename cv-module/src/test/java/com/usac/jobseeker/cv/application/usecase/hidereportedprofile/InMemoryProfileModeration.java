@@ -24,6 +24,14 @@ public final class InMemoryProfileModeration implements ProfileModerationStorePo
   }
 
   @Override
+  public Optional<Hidden> restore(UUID candidateProfileId) {
+    if (!hidden.remove(candidateProfileId)) {
+      return Optional.empty();
+    }
+    return Optional.of(existing.get(candidateProfileId));
+  }
+
+  @Override
   public Set<UUID> hiddenAmong(Collection<UUID> candidateProfileIds) {
     Set<UUID> found = new HashSet<>(candidateProfileIds);
     found.retainAll(hidden);

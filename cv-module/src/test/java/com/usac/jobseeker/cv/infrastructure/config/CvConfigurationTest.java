@@ -97,6 +97,14 @@ class CvConfigurationTest {
             config.jdbcProfileModerationRepository(jdbc), event -> {}, (useCase, outcome) -> {});
 
     assertThat(config.reportedProfileConsumer(hide).name()).isEqualTo("cv-hide-reported-profile");
+    assertThat(
+            config.restoreReportedProfileUseCase(
+                account -> false,
+                config.jdbcProfileModerationRepository(jdbc),
+                event -> {},
+                entry -> {},
+                (useCase, outcome) -> {}))
+        .isNotNull();
   }
 
   @Test

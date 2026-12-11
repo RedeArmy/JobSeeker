@@ -21,6 +21,12 @@ public interface ProfileModerationStorePort {
    */
   Optional<Hidden> hide(UUID candidateProfileId, Instant now);
 
+  /**
+   * Devuelve el perfil a los sugeridos quitando su retiro (TD-089); vacío si no estaba retirado o
+   * no existe, así repetir la orden no repite nada.
+   */
+  Optional<Hidden> restore(UUID candidateProfileId);
+
   /** De entre los perfiles pedidos, los retirados, en una consulta (coding-standards §8.1). */
   Set<UUID> hiddenAmong(Collection<UUID> candidateProfileIds);
 }
