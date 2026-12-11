@@ -56,7 +56,7 @@ La verificación es **manual: la decide un operador de la plataforma**, como que
 
 ### Modelo
 
-`recruiter_verifications` (cuenta, vía: `CORPORATE_EMAIL`, `ENDORSEMENT`, `OPERATOR`, `INDEPENDENT_OPERATOR`; empresa; estado; quién y cuándo), `recruiter_email_challenges` (la dirección, **que hay que guardar hasta enviar el correo y comprobar el dominio**; token de un solo uso con vigencia de 24 horas e intentos limitados; **se borra la fila al verificar o vencer**, y desde entonces solo queda la huella de la dirección). El evento del *outbox* lleva **solo el identificador del desafío**, nunca la dirección (ADR-0016) y `recruiter_endorsements`. El estado `VERIFIED/SUSPENDED/UNVERIFIED` de la 1.0 se conserva como el resultado visible; la tabla nueva explica **por qué**. Cada cambio se audita en la misma transacción (REQ-P-04).
+`recruiter_verifications` (cuenta, vía: `CORPORATE_EMAIL`, `ENDORSEMENT`, `OPERATOR`, `INDEPENDENT_OPERATOR`; empresa; estado; quién y cuándo), `recruiter_email_challenges` (la dirección, **que se guarda solo hasta enviar el correo**, y luego se borra; el enlace lleva el identificador y una firma HMAC, no un secreto guardado; vigencia de 24 horas y un solo uso). El evento del *outbox* lleva **solo el identificador del desafío**, nunca la dirección (ADR-0016) y `recruiter_endorsements`. El estado `VERIFIED/SUSPENDED/UNVERIFIED` de la 1.0 se conserva como el resultado visible; la tabla nueva explica **por qué**. Cada cambio se audita en la misma transacción (REQ-P-04).
 
 ### Amenazas y límites
 

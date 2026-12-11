@@ -47,6 +47,25 @@ El perfil de reclutador se construye igual que el de candidato, sobre el mismo `
 | BR-ACCT-16 | A cada titular que pierde su respaldo se le avisa para que configure otro | Sin aviso, el hueco no se vería hasta necesitarlo |
 | BR-ACCT-17 | Al salir de la empresa se retira también el respaldo propio | El respaldo es de la misma empresa (BR-ACCT-13) |
 
+### 2.1.1 Verificación del reclutador e insignias (ADR-0029 y ADR-0024, enmienda 1)
+
+Todas las vías nuevas están tras la bandera `recruiter-email-verification` (nacida `OFF`); con ella apagada, la verificación sigue siendo solo la manual de BR-ACCT-11.
+
+| ID | Regla | Justificación |
+|---|---|---|
+| BR-VER-01 | La verificación sigue siendo `UNVERIFIED`/`VERIFIED`/`SUSPENDED` (BR-ACCT-10); además se guarda **por qué** está verificada: tipo `COMPANY` o `INDEPENDENT` y vía `OPERATOR`, `CORPORATE_EMAIL`, `ENDORSEMENT` o `INDEPENDENT_OPERATOR`. Una cuenta verificada antes de estas vías, sin causa guardada, vale como `COMPANY` por `OPERATOR` | Los demás módulos solo leen el estado; la causa sirve a la insignia y a las revocaciones |
+| BR-VER-02 | La **insignia** se deriva de la causa: «Empresa verificada» (`COMPANY`), «Independiente verificado» (`INDEPENDENT`) o ninguna. Una cuenta sin verificar o suspendida no muestra insignia. Se muestra en el perfil público del reclutador (BR-ACCT-08) | Quien ve el perfil distingue quién responde por una empresa de quien actúa por su cuenta |
+| BR-VER-03 | Un operador aprueba los **dominios de correo** de una empresa; un dominio pertenece a una sola empresa y nunca puede ser genérico (correo gratuito) | Un correo cualquiera no prueba que se trabaja en una empresa |
+| BR-VER-04 | **Correo corporativo:** una cuenta sin verificar con pertenencia activa a una empresa aprobada pide verificar con una dirección de un dominio aprobado de **esa** empresa; recibe un enlace de un solo uso, vigente 24 h (configurable), y como máximo 5 solicitudes por día. Pedir otro invalida el anterior | La pertenencia ya fue aprobada por un operador (BR-ACCT-12); el correo prueba el dominio |
+| BR-VER-05 | **Confirmar** exige la sesión de la misma cuenta a la que se pidió; abrir el enlace solo muestra un botón y el `POST` confirma. Todo rechazo (enlace ajeno, vencido, repetido, empresa abandonada, cuenta suspendida) responde igual `404`. Una cuenta suspendida no sale de la suspensión por esta vía | Un escáner de correo o quien solo tenga el correo no verifica a nadie y nada se filtra |
+| BR-VER-06 | La dirección escrita se guarda solo hasta que el correo se envía y se borra al enviarse o al vencer; el evento viaja solo con el identificador del desafío (BR-DATA-01) | No conservar datos personales que no hacen falta |
+| BR-VER-07 | **Aval:** quien está verificado por un operador o por correo puede avalar a un colega **sin verificar de su misma empresa**, hasta 5 avales activos (configurable); el avalado queda verificado como `COMPANY` por `ENDORSEMENT`. Quien fue avalado **no avala** | Evita cadenas de avales que diluyan la confianza |
+| BR-VER-08 | Para quien es de otra empresa o de ninguna, la cuenta que se intenta avalar no existe (`404`) | No revelar quién pertenece a qué empresa |
+| BR-VER-09 | Si quien avaló pierde su verificación, sus avales se revocan y los avalados quedan **marcados para revisión** de un operador: siguen verificados hasta que decida, no se suspenden solos (D78). Retirar un aval hace lo mismo con ese avalado | Una decisión automática de suspender castigaría a quien actuó de buena fe |
+| BR-VER-10 | Al salir de una empresa se pierde la verificación que dependía de ella (correo corporativo o aval); la de un operador se conserva | La insignia dice que se responde por esa empresa |
+| BR-VER-11 | **Independiente verificado:** solo un operador lo concede, tras revisar identidad y actividad; la cuenta no puede tener una pertenencia viva a una empresa, no puede ser la propia y no puede avalar | Quien actúa por una empresa se verifica como parte de ella |
+| BR-VER-12 | Cada verificación, aval, retiro y cambio de dominios queda en la auditoría (REQ-P-04) con la vía y sin datos personales; la causa de verificación se exporta a su titular (BR-DATA) y la dirección pendiente no | Trazabilidad sin guardar de más |
+
 ## 2.2 Reglas de perfil de candidato
 
 | ID | Regla | Justificación |
