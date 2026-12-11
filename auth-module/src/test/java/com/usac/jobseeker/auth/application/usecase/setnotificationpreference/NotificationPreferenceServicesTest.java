@@ -65,7 +65,8 @@ class NotificationPreferenceServicesTest {
         .containsExactly(
             new NotificationPreference("ACCOUNT", true),
             new NotificationPreference("INVITATIONS", false),
-            new NotificationPreference("APPLICATIONS", true));
+            new NotificationPreference("APPLICATIONS", true),
+            new NotificationPreference("JOB_ALERTS", true));
     assertThat(counted).containsExactly("disabled", "found");
   }
 

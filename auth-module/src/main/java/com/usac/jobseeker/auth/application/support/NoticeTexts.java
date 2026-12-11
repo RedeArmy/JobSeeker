@@ -103,6 +103,12 @@ public final class NoticeTexts {
             "un candidato respondió tu solicitud",
             "Un candidato respondió tu solicitud de información. Revísala en el detalle de su"
                 + " postulación."));
+    texts.put(
+        NoticeType.SAVED_SEARCH_DIGEST,
+        new Text(
+            "hay vacantes nuevas para una de tus búsquedas guardadas",
+            "Hay vacantes nuevas que coinciden con una de tus búsquedas guardadas. Revísalas en"
+                + " «Mis búsquedas»."));
     return texts;
   }
 }

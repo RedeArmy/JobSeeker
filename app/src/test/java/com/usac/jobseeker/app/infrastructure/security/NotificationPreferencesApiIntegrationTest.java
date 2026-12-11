@@ -38,7 +38,7 @@ class NotificationPreferencesApiIntegrationTest extends SharedIssuerIntegrationT
 
     mvc.perform(get(URL).header("Authorization", bearer(ana)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$.length()").value(4))
         .andExpect(jsonPath("$[?(@.category == 'INVITATIONS')].enabled").value(true));
 
     mvc.perform(

@@ -3,6 +3,7 @@ package com.usac.jobseeker.auth.domain.model;
 import static com.usac.jobseeker.auth.domain.model.NotificationCategory.ACCOUNT;
 import static com.usac.jobseeker.auth.domain.model.NotificationCategory.APPLICATIONS;
 import static com.usac.jobseeker.auth.domain.model.NotificationCategory.INVITATIONS;
+import static com.usac.jobseeker.auth.domain.model.NotificationCategory.JOB_ALERTS;
 
 /**
  * Los avisos dentro de la aplicación (BR-ACCT-16); el texto en español lo pone quien los muestra.
@@ -33,7 +34,11 @@ public enum NoticeType {
   /** El reclutador pide información adicional sobre una postulación (BR-FUP-01). */
   FOLLOW_UP_REQUEST(APPLICATIONS, false),
   /** El candidato respondió una solicitud de información (BR-FUP-04). */
-  FOLLOW_UP_ANSWERED(APPLICATIONS, false);
+  FOLLOW_UP_ANSWERED(APPLICATIONS, false),
+  /**
+   * Hay vacantes nuevas para una búsqueda guardada (REQ-C-02); el detalle está en la aplicación.
+   */
+  SAVED_SEARCH_DIGEST(JOB_ALERTS, false);
 
   private final NotificationCategory emailCategory;
   private final boolean alwaysSent;

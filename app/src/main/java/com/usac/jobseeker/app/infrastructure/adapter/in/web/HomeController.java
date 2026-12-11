@@ -70,7 +70,11 @@ class HomeController {
           Map.entry(
               "FOLLOW_UP_ANSWERED",
               "Un candidato respondió tu solicitud de información. Revísala en el detalle de su"
-                  + " postulación."));
+                  + " postulación."),
+          Map.entry(
+              "SAVED_SEARCH_DIGEST",
+              "Hay vacantes nuevas que coinciden con una de tus búsquedas guardadas. Revísalas en"
+                  + " «Mis búsquedas»."));
 
   private final ListMyNoticesUseCase notices;
   private final OperatorPolicyPort operators;
