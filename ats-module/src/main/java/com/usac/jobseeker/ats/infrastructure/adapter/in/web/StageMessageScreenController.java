@@ -1,7 +1,7 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
-import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.caller;
-import static com.usac.jobseeker.ats.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
+import static com.usac.jobseeker.common.infrastructure.web.RequestInputs.caller;
+import static com.usac.jobseeker.common.infrastructure.web.RequestInputs.uuidOrNotFound;
 
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesQuery;
 import com.usac.jobseeker.ats.application.usecase.liststagemessages.ListStageMessagesUseCase;

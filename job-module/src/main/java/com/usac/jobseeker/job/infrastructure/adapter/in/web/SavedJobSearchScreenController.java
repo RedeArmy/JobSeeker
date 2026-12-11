@@ -1,7 +1,7 @@
 package com.usac.jobseeker.job.infrastructure.adapter.in.web;
 
+import static com.usac.jobseeker.common.infrastructure.web.RequestInputs.uuidOrNotFound;
 import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.caller;
-import static com.usac.jobseeker.job.infrastructure.adapter.in.web.WebInputs.uuidOrNotFound;
 
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSavedJobSearchesUseCase;
