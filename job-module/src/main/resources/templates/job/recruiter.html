@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title th:text="|${r.fullName()} · JobSeeker|">Reclutador · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/jobs}">Vacantes</a></p>
+
+  <!-- La tarjeta que la vacante pide al cargar: un fragmento corto con enlace al perfil. -->
+  <section th:fragment="card" class="recruiter-card">
+    <img class="avatar" width="48" height="48" alt=""
+         th:src="${r.hasPhoto()} ? @{/app/recruiters/{id}/photo(id=${r.publicId()})} : @{/img/default-avatar.svg}"/>
+    <p>Publicada por
+      <a th:href="@{/app/recruiters/{id}(id=${r.publicId()})}" th:text="${r.fullName()}">Ana Pérez</a>
+      <span class="badge" th:if="${r.verified()}">Verificado</span><br/>
+      <span th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora técnica</span>
+      <span th:if="${r.company() != null}" th:text="|· ${r.company()}|">· Acme</span>
+    </p>
+  </section>
+
+  <article th:unless="${#strings.isEmpty(r.fullName())}" class="recruiter-profile">
+    <img class="avatar" width="128" height="128" alt=""
+         th:src="${r.hasPhoto()} ? @{/app/recruiters/{id}/photo(id=${r.publicId()})} : @{/img/default-avatar.svg}"/>
+    <h1 th:text="${r.fullName()}">Ana Pérez</h1>
+    <p><span class="badge" th:if="${r.verified()}">Verificado por la plataforma</span></p>
+    <p th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora técnica</p>
+    <p th:if="${r.company() != null}"><strong>Empresa:</strong> <span th:text="${r.company()}">Acme</span></p>
+    <p th:if="${!r.specializations().isEmpty()}"><strong>Especialización:</strong>
+      <span th:each="a, st : ${r.specializations()}" th:text="${a} + (${st.last} ? '' : ' · ')">Tech</span></p>
+    <section th:if="${r.bio() != null}">
+      <h2>Acerca de</h2>
+      <p class="multiline" th:text="${r.bio()}">Biografía</p>
+    </section>
+    <section th:if="${!r.experiences().isEmpty()}">
+      <h2>Experiencia</h2>
+      <ul>
+        <li th:each="e : ${r.experiences()}">
+          <strong th:text="${e.title()}">Reclutadora</strong> · <span th:text="${e.company()}">Acme</span>
+          <br/><span class="hint" th:text="|${e.start()} – ${e.end() != null ? e.end() : 'actual'}|">2020-01-01 – actual</span>
+          <p th:if="${e.description() != null}" class="multiline" th:text="${e.description()}">Descripción</p>
+        </li>
+      </ul>
+    </section>
+    <section th:if="${!r.education().isEmpty()}">
+      <h2>Formación</h2>
+      <ul>
+        <li th:each="e : ${r.education()}">
+          <strong th:text="${e.degree()}">Licenciatura</strong> · <span th:text="${e.institution()}">USAC</span>
+          <span class="hint" th:if="${e.completion() != null}" th:text="|· ${e.completion()}|">· 2019-12-01</span>
+        </li>
+      </ul>
+    </section>
+  </article>
+</main>
+</body>
+</html>

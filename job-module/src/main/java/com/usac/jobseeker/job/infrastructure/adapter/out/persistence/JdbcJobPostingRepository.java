@@ -286,6 +286,16 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
   // El candado de transacción por reclutador pone en fila las publicaciones de una misma cuenta:
   // sin
   // él, dos simultáneas contarían ambas «una menos que el tope» y pasarían las dos. Es por cuenta,
+  @Override
+  public boolean hasPublished(AccountId owner) {
+    return jdbc.sql(
+            "select exists (select 1 from job_postings where recruiter_account_id = :owner"
+                + " and status = 'PUBLISHED')")
+        .param(OWNER, owner.value())
+        .query(Boolean.class)
+        .single();
+  }
+
   // así que no frena a otros reclutadores, y se libera solo al terminar la transacción.
   @Override
   public long lockAndCountPublished(AccountId owner) {

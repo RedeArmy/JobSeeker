@@ -74,4 +74,9 @@ public interface JobPostingStorePort {
 
   /** Las vacantes `PUBLISHED` de la cuenta, para cerrarlas cuando se anonimiza (BR-JOB-23). */
   List<JobPosting> findPublishedOwnedBy(AccountId owner);
+
+  /**
+   * Si la cuenta tiene al menos una vacante publicada: lo que hace público su perfil (BR-ACCT-08).
+   */
+  boolean hasPublished(AccountId owner);
 }

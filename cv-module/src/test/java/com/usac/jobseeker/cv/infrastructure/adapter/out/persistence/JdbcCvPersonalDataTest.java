@@ -69,6 +69,15 @@ class JdbcCvPersonalDataTest {
 
     assertThat(sections.get("professionalProfile")).contains("Ana");
     assertThat(sections.get("candidateProfile")).contains("ana@example.test");
+    // Sin fila de reclutador la sección sale vacía; con ella, trae empresa y especialización.
+    assertThat(sections).containsEntry("recruiterProfile", "[]");
+    jdbc.sql(
+            "insert into recruiter_profiles (id, account_id, company_name, specialization_areas,"
+                + " version, created_at, updated_at) values (gen_random_uuid(), :id, 'Acme',"
+                + " '[\"Tech\"]'::jsonb, 1, now(), now())")
+        .param("id", person.value())
+        .update();
+    assertThat(data.sections(person).get("recruiterProfile")).contains("Acme").contains("Tech");
     assertThat(sections.get("cvFiles")).contains("mi cv.pdf").doesNotContain("object_key", "cv/");
     assertThat(sections).containsEntry("experiences", "[]");
     assertThat(files).extracting(f -> f.name()).containsExactly("cv/1-mi cv.pdf", "photo.png");
