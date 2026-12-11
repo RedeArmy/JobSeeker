@@ -14,6 +14,7 @@
       <span th:case="'ACCOUNT'">cuenta (respaldo, empresa y vacantes)</span>
       <span th:case="'INVITATIONS'">invitaciones a procesos</span>
       <span th:case="'APPLICATIONS'">postulaciones</span>
+      <span th:case="'JOB_ALERTS'">alertas de búsquedas guardadas</span>
       <span th:case="*">este tipo</span>
     </strong>. Seguirás viéndolos dentro de JobSeeker y puedes volver a activarlos cuando quieras.</p>
   <form th:action="@{/notificaciones/baja}" method="post">

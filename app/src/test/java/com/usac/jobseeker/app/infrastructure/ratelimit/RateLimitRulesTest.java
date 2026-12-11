@@ -90,6 +90,14 @@ class RateLimitRulesTest {
     assertThat(RateLimitRules.policyFor(json)).contains("write");
   }
 
+  // REQ-P-05: denunciar consume tiempo de un operador; solo el POST tiene el cubo estricto.
+  @Test
+  void reportingAbuseHasItsOwnPolicyAndOnlyForThePost() {
+    assertThat(policy("POST", "/api/v1/moderation/reports")).contains("report");
+    assertThat(policy("GET", "/api/v1/admin/moderation/reports")).contains("read");
+    assertThat(policy("POST", "/api/v1/admin/moderation/reports/x/resolution")).contains("write");
+  }
+
   @Test
   void aRouteNobodyDeclaredIsLimitedAsReadOrWriteInsteadOfEscaping() {
     assertThat(policy("GET", "/ruta/que/nadie/declaro")).contains("read");

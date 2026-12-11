@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Mensaje del reclutador</title></head>
+<body>
+<!-- REQ-R-06: texto plano del reclutador para esta columna; no viaja por correo (ADR-0022). -->
+<section id="stage-message" th:fragment="section">
+  <section th:if="${message != null}">
+    <h2>Mensaje del reclutador</h2>
+    <p th:text="${message}">Te escribiremos pronto.</p>
+  </section>
+</section>
+</body>
+</html>

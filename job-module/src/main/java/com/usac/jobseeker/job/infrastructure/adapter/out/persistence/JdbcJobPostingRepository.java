@@ -147,6 +147,20 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
         .single();
   }
 
+  // idx_jp_closed (parcial sobre `CLOSED`) sirve el barrido; el orden por cierre hace que, si hay
+  // más que una tanda, las más viejas salgan primero y ninguna se quede esperando.
+  @Override
+  public List<JobPosting> findClosedUntil(java.time.Instant cutoff, int limit) {
+    return jdbc.sql(
+            SELECT
+                + " where status = 'CLOSED' and closed_at <= :cutoff order by closed_at, id"
+                + " limit :limit")
+        .param("cutoff", java.sql.Timestamp.from(cutoff))
+        .param(LIMIT, limit)
+        .query((rows, n) -> postingOf(rows))
+        .list();
+  }
+
   // idx_jp_recruiter sirve el filtro por cuenta; pocas filas por cuenta, sin paginar.
   @Override
   public List<JobPosting> findPublishedOwnedBy(AccountId owner) {

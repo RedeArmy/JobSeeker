@@ -192,7 +192,8 @@ public class PipelineController {
                 recruiter,
                 application,
                 required("stage", body.stage(), PipelineStage.class),
-                version(body.version())));
+                version(body.version()),
+                body.substageId()));
     return detail(recruiter, application);
   }
 

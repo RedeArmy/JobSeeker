@@ -29,6 +29,8 @@
   <p th:if="${job.owner()}"><a th:href="@{/app/jobs/{id}/pipeline(id=${job.id()})}">Ver el pipeline</a></p>
   <!-- BR-MATCH-06: solo una publicada genera sugeridos; es un enlace porque cada consulta gasta cuota. -->
   <p th:if="${job.owner() and job.published()}"><a th:href="@{/app/jobs/{id}/suggestions(id=${job.id()})}">Ver candidatos sugeridos</a></p>
+  <!-- REQ-P-05: cualquiera puede denunciar una vacante ajena; la revisa un operador. -->
+  <p th:unless="${job.owner()}"><a th:href="@{/app/report(kind='JOB_POSTING',target=${job.id()})}">Denunciar esta vacante</a></p>
 
   <!-- BR-VIS-01: la compatibilidad la pinta `matching`, de quien `job` no depende: HTMX llena el
        hueco al cargar, y sin JavaScript queda el enlace. -->

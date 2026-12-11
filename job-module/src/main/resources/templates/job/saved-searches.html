@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mis búsquedas · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/jobs}">Vacantes</a></p>
+  <h1>Mis búsquedas guardadas</h1>
+  <p class="hint">Te avisamos cuando haya vacantes nuevas que coincidan, como máximo una vez por periodo. Puedes apagar estos avisos de correo en tus preferencias de notificación.</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${searches.isEmpty()}">Todavía no guardaste ninguna búsqueda.</p>
+  <ul>
+    <li th:each="s : ${searches}">
+      <span th:text="${s.what()}">«backend» · Remoto</span>
+      · <span th:text="${s.frequency()}">Cada día</span>
+      · revisada el <span th:text="${s.since()}">2026-12-10</span>
+      <form class="inline" method="post" th:action="@{/app/jobs/searches/{id}/delete(id=${s.id()})}">
+        <button type="submit" class="danger">Quitar</button>
+      </form>
+    </li>
+  </ul>
+  <form method="post" th:action="@{/app/jobs/searches}">
+    <label>Texto <input type="text" name="text" maxlength="200"/></label>
+    <label>Modalidad
+      <select name="modality">
+        <option value="">Cualquiera</option>
+        <option th:each="m : ${modalities}" th:value="${m.key}" th:text="${m.value}">Remoto</option>
+      </select>
+    </label>
+    <label>País (dos letras) <input type="text" name="country" maxlength="2" pattern="[A-Za-z]{2}"/></label>
+    <label>Avisar
+      <select name="frequency">
+        <option value="DAILY">Cada día</option>
+        <option value="WEEKLY">Cada semana</option>
+      </select>
+    </label>
+    <button type="submit">Guardar búsqueda</button>
+  </form>
+</main>
+</body>
+</html>

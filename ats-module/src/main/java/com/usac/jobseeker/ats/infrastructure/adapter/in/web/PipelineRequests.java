@@ -17,7 +17,19 @@ interface PipelineRequests {
               description = "La columna de destino.",
               allowableValues = {"NEW", "REVIEW", "INTERVIEW", "OFFER"})
           String stage,
-      @Schema(description = VERSION) Long version) {}
+      @Schema(description = VERSION) Long version,
+      @Schema(
+              description =
+                  "Opcional: el estado interno de esa columna (`/api/v1/ats/jobs/{id}/substages`)."
+                      + " Con la misma columna que ya tiene solo cambia la etiqueta. Nunca lo ve el"
+                      + " candidato.")
+          java.util.UUID substageId) {
+
+    /** Sin estado interno: la postulación queda en la columna sin etiqueta. */
+    public Stage(String stage, Long version) {
+      this(stage, version, null);
+    }
+  }
 
   /** Contratar o descartar. */
   @Schema(name = "DecisionRequest")
@@ -29,6 +41,23 @@ interface PipelineRequests {
               allowableValues = {"NOT_A_FIT", "POSITION_FILLED", "CANDIDATE_UNRESPONSIVE", "OTHER"})
           String reason,
       @Schema(description = VERSION) Long version) {}
+
+  /** Crear o renombrar un estado interno. */
+  @Schema(name = "SubstageRequest")
+  record Substage(
+      @Schema(
+              description = "La columna; solo al crear.",
+              allowableValues = {"NEW", "REVIEW", "INTERVIEW", "OFFER"})
+          String stage,
+      @Schema(description = "De 1 a 60 caracteres.", example = "Pendiente de aprobar sueldo")
+          String name) {}
+
+  /** El orden nuevo de todos los estados de una columna. */
+  @Schema(name = "SubstageOrderRequest")
+  record SubstageOrder(
+      @Schema(allowableValues = {"NEW", "REVIEW", "INTERVIEW", "OFFER"}) String stage,
+      @Schema(description = "Todos los estados de la columna, en el orden deseado.")
+          java.util.List<java.util.UUID> ids) {}
 
   /** Reabrir un descarte. */
   @Schema(name = "ReopenRequest")

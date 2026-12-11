@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Mensajes por columna</title></head>
+<body>
+<!-- REQ-R-06: el candidato lo ve dentro de su postulación, nunca en el correo (ADR-0022). -->
+<section id="stage-messages" th:fragment="section">
+  <h2>Mensaje para el candidato en cada columna</h2>
+  <p class="hint">Texto breve que el candidato ve en su postulación mientras esté en esa columna. No viaja por correo. Déjalo vacío para quitarlo.</p>
+  <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <form th:each="r : ${rows}" th:attr="hx-post=@{/app/jobs/{id}/stage-messages/{stage}(id=${jobId},stage=${r.code()})}"
+        hx-target="#stage-messages" hx-swap="outerHTML">
+    <label><span th:text="${r.title()}">Recibida</span>
+      <textarea name="body" rows="2" maxlength="500" th:text="${r.body()}"></textarea></label>
+    <button type="submit">Guardar</button>
+  </form>
+</section>
+</body>
+</html>

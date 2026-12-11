@@ -56,17 +56,40 @@ class PipelineScreenControllerTest {
   private final ApplicantProfilesPort.Profile ana =
       new ApplicantProfilesPort.Profile("Ana", "Backend", "ana@example.test", null, false);
 
+  // Los estados internos del reclutador: uno de la columna de la postulación abierta y otro ajeno.
+  private final List<UUID> created = new java.util.ArrayList<>();
+  private final com.usac.jobseeker.ats.domain.model.PipelineSubstage pending =
+      new com.usac.jobseeker.ats.domain.model.PipelineSubstage(
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          com.usac.jobseeker.ats.domain.model.PipelineStage.INTERVIEW,
+          "Prueba técnica",
+          0,
+          AT);
+  private final com.usac.jobseeker.ats.domain.model.PipelineSubstage elsewhere =
+      new com.usac.jobseeker.ats.domain.model.PipelineSubstage(
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          com.usac.jobseeker.ats.domain.model.PipelineStage.OFFER,
+          "Oferta enviada",
+          0,
+          AT);
+
+  private com.usac.jobseeker.ats.application.usecase.listsubstages.SubstageBoard labels() {
+    var assignments = new java.util.HashMap<UUID, UUID>();
+    assignments.put(application, pending.id());
+    if (!created.isEmpty()) {
+      assignments.put(created.get(0), pending.id());
+    }
+    return new com.usac.jobseeker.ats.application.usecase.listsubstages.SubstageBoard(
+        List.of(pending, elsewhere), assignments);
+  }
+
   private PipelineItem item(String status, String stage, String reason) {
+    UUID id = UUID.randomUUID();
+    created.add(id);
     return new PipelineItem(
-        UUID.randomUUID(),
-        ana,
-        status,
-        stage,
-        reason,
-        1,
-        AT,
-        AT,
-        ApplicantScoresPort.Score.notCalculatedYet());
+        id, ana, status, stage, reason, 1, AT, AT, ApplicantScoresPort.Score.notCalculatedYet());
   }
 
   private final PipelineScreenController controller =
@@ -103,7 +126,8 @@ class PipelineScreenControllerTest {
           command -> moved(command),
           command -> moved(command),
           command -> moved(command),
-          query -> URI.create("https://almacen.example/firmada"));
+          query -> URI.create("https://almacen.example/firmada"),
+          query -> labels());
 
   private MovedApplication moved(Object command) {
     received.add(command);
@@ -114,7 +138,7 @@ class PipelineScreenControllerTest {
   void theBoardGroupsActiveApplicationsByPublicColumnAndKeepsTheFinishedApart() {
     var model = new ExtendedModelMap();
 
-    assertThat(controller.board(principal, job.toString(), model)).isEqualTo("ats/pipeline");
+    assertThat(controller.board(principal, job.toString(), null, model)).isEqualTo("ats/pipeline");
 
     @SuppressWarnings("unchecked")
     var columns = (List<PipelineScreenController.Column>) model.get("columns");
@@ -140,7 +164,7 @@ class PipelineScreenControllerTest {
     truncated = true;
     var model = new ExtendedModelMap();
 
-    controller.board(principal, job.toString(), model);
+    controller.board(principal, job.toString(), null, model);
 
     assertThat(model).containsEntry("partial", true);
   }
@@ -179,7 +203,7 @@ class PipelineScreenControllerTest {
     var model = new ExtendedModelMap();
     String id = application.toString();
 
-    controller.changeStage(principal, id, "OFFER", 2L, model);
+    controller.changeStage(principal, id, "OFFER", 2L, null, model);
     assertThat((String) model.get("notice")).isEqualTo("Movida a «Oferta».");
     controller.decide(principal, id, "REJECTED", "NOT_A_FIT", 3L, model);
     assertThat((String) model.get("notice")).contains("No continúa");
@@ -203,11 +227,11 @@ class PipelineScreenControllerTest {
     var model = new ExtendedModelMap();
     String id = application.toString();
 
-    assertThatThrownBy(() -> controller.changeStage(principal, id, "OFFER", null, model))
+    assertThatThrownBy(() -> controller.changeStage(principal, id, "OFFER", null, null, model))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> controller.changeStage(principal, id, "LATER", 1L, model))
+    assertThatThrownBy(() -> controller.changeStage(principal, id, "LATER", 1L, null, model))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> controller.board(principal, "x", model))
+    assertThatThrownBy(() -> controller.board(principal, "x", null, model))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -239,5 +263,61 @@ class PipelineScreenControllerTest {
     assertThat(PipelineLabels.reason(null)).isNull();
     assertThat(PipelineLabels.reason("NUEVO")).isEqualTo("NUEVO");
     assertThat(PipelineLabels.day(null)).isEmpty();
+  }
+
+  // REQ-R-01: la etiqueta aparece en la tarjeta y en el detalle, y el detalle ofrece los estados de
+  // su columna y no los de otra.
+  @Test
+  void theBoardAndTheDetailShowTheInternalStateOnlyToTheRecruiter() {
+    var board = new ExtendedModelMap();
+    controller.board(principal, job.toString(), null, board);
+    var detail = new ExtendedModelMap();
+    controller.application(principal, application.toString(), detail);
+
+    @SuppressWarnings("unchecked")
+    var columns = (List<PipelineScreenController.Column>) board.get("columns");
+    assertThat(columns.get(0).cards())
+        .singleElement()
+        .extracting("substage")
+        .isEqualTo("Prueba técnica");
+    assertThat(columns.get(3).cards()).singleElement().extracting("substage").isNull();
+    assertThat(board).containsEntry("jobId", job);
+    assertThat(detail).containsEntry("currentSubstage", "Prueba técnica");
+    @SuppressWarnings("unchecked")
+    var options = (List<java.util.Map.Entry<String, String>>) detail.get("stageSubstages");
+    assertThat(options)
+        .singleElement()
+        .extracting(java.util.Map.Entry::getValue)
+        .isEqualTo("Prueba técnica");
+  }
+
+  @Test
+  void onlyTheTwoKnownErrorCodesBecomeAMessageAndNothingElseIsReflected() {
+    var duplicate = new ExtendedModelMap();
+    var invalid = new ExtendedModelMap();
+    var hostile = new ExtendedModelMap();
+
+    controller.board(principal, job.toString(), "duplicate", duplicate);
+    controller.board(principal, job.toString(), "invalid", invalid);
+    controller.board(principal, job.toString(), "<script>alert(1)</script>", hostile);
+
+    assertThat((String) duplicate.get("substageError")).startsWith("Ya existe");
+    assertThat((String) invalid.get("substageError")).startsWith("El nombre debe");
+    assertThat(hostile.get("substageError")).isNull();
+  }
+
+  @Test
+  void movingFromTheScreenCarriesTheChosenInternalState() {
+    var model = new ExtendedModelMap();
+    UUID chosen = UUID.randomUUID();
+
+    controller.changeStage(
+        principal, application.toString(), "INTERVIEW", 2L, chosen.toString(), model);
+    controller.changeStage(principal, application.toString(), "OFFER", 3L, " ", model);
+
+    assertThat(received)
+        .filteredOn(ChangeApplicationStageCommand.class::isInstance)
+        .extracting(c -> ((ChangeApplicationStageCommand) c).substageId())
+        .containsExactly(chosen, null);
   }
 }

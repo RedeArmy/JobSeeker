@@ -8,5 +8,7 @@ public enum NotificationCategory {
   ACCOUNT,
   INVITATIONS,
   /** La usa el sub-paso 4 (estados de postulación y solicitudes de información). */
-  APPLICATIONS
+  APPLICATIONS,
+  /** Las alertas de búsquedas guardadas (REQ-C-02). */
+  JOB_ALERTS
 }

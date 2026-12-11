@@ -29,6 +29,12 @@ public class JdbcAuthPersonalData implements PersonalDataPort {
             + " is_recruiter_enabled, recruiter_verification, recruiter_requested_at,"
             + " deletion_status, deletion_requested_at, scheduled_anonymization_at, created_at"
             + " from accounts where id = :account) t");
+    // Lo que la persona denunció; nunca la decisión del operador ni sus notas (REQ-P-05).
+    q.put(
+        "abuseReportsMade",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select target_kind, reason, note,"
+            + " status, created_at from abuse_reports where reporter_account_id = :account"
+            + " order by created_at) t");
     q.put(
         "legalAcceptances",
         "select coalesce(json_agg(t), '[]'::json)::text from (select document, version, accepted_at"

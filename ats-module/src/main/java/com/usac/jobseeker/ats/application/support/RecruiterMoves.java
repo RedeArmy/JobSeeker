@@ -94,6 +94,21 @@ public final class RecruiterMoves {
       long expectedVersion,
       Predicate<String> jobAllows,
       Move move) {
+    Application current = authorize(useCase, recruiter, applicationId, expectedVersion, jobAllows);
+    return apply(useCase, recruiter, current, expectedVersion, move);
+  }
+
+  /**
+   * Los pasos 1 a 4 del flujo: devuelve la postulación si quien llama puede moverla y leyó la
+   * versión vigente. Lo usa quien necesita decidir antes de mover (p. ej. asignar un estado interno
+   * sin cambiar de columna).
+   */
+  public Application authorize(
+      String useCase,
+      AccountId recruiter,
+      UUID applicationId,
+      long expectedVersion,
+      Predicate<String> jobAllows) {
     if (!capabilities.isRecruiter(recruiter)) {
       throw failed(useCase, "forbidden", new ForbiddenCapabilityException());
     }
@@ -114,6 +129,12 @@ public final class RecruiterMoves {
     if (current.version() != expectedVersion) {
       throw failed(useCase, "stale", new StaleStateException());
     }
+    return current;
+  }
+
+  private Application apply(
+      String useCase, AccountId recruiter, Application current, long expectedVersion, Move move) {
+    UUID applicationId = current.id().value();
     Application.Transition transition;
     try {
       transition = move.apply(current, ids.get(), clock.instant());

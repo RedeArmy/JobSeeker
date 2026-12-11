@@ -176,6 +176,8 @@ jobseeker:
       export: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT, local-fallback: true}
       # Baja de un clic del correo (ADR-0022): pública y sin sesión, por IP.
       unsubscribe: {capacity: 20, refill-tokens: 20, refill-period: 1m, key: IP}
+      # Denunciar abuso: cada una consume tiempo de un operador (REQ-P-05).
+      report: {capacity: 5, refill-tokens: 5, refill-period: 1h, key: ACCOUNT, local-fallback: true}
       # Subidas de archivos (multipart): cada una cuesta un escaneo antivirus y almacenamiento (ADR-0021 §4).
       upload: {capacity: 10, refill-tokens: 10, refill-period: 1h, key: ACCOUNT, local-fallback: true}
 

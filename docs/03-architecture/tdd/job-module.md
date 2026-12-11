@@ -18,7 +18,7 @@ El *Technical Design Document* del módulo `job`: la vacante, su ciclo de vida, 
 |---|---|---|
 | **1** | La vacante y su ciclo de vida **manual** (`DRAFT → PUBLISHED ⇄ CLOSED → ARCHIVED → DELETED`), requisitos estructurados, pausa de postulaciones y etapa de reclutamiento | «Vacante — ciclo de vida manual» (2 sprints) |
 | **2** | Reglas de elegibilidad, invitación directa, preguntas de postulación con vínculo al perfil y solicitudes de información adicional | Ola 2 (screening) |
-| **3** | Automatización: transiciones programadas y encadenadas, y archivado automático | Ola 3 (lifecycle) |
+| **3** | Automatización: transiciones programadas y encadenadas. El **archivado automático** se adelantó a la Ola 1 el 10-dic-2026 (§10.10) | Ola 3 (lifecycle) |
 
 Este documento **nombra las carpetas de casos de uso** de `job` (hoy solo existen las tres que el repositorio ya comprometió: `validatejobeligibility`, `archiveexpiredclosedjobpostings` y `executescheduledjobpostingtransitions`). El detalle de sub-pasos de la Ola 1 es lo que se puede implementar ya; lo de las olas 2 y 3 queda diseñado aquí **y se reconfirma al empezar cada ola**, porque las decisiones de dependencias (taxonomía, perfil) pueden haberse movido.
 
@@ -458,3 +458,13 @@ Sin dato, la pregunta se hace como si no tuviera vínculo (BR-APPQ-07). El prell
 
 - La normalización de requisitos contra la taxonomía (ADR-0019), que llega con su sub-paso en `cv`.
 - Notificaciones al candidato cuando una vacante que siguió cambia de estado: ninguna regla la pide.
+
+### 10.10 Archivado automático (construido el 10-dic-2026, cierra un hueco de la Ola 1)
+
+La revisión del 10-dic-2026 encontró que `CLOSED → ARCHIVED` solo lo puede hacer el sistema (BR-JOB-14) y ese proceso no existía: una vacante publicada y cerrada no se podía eliminar nunca (BR-JOB-09 exige `ARCHIVED`) y seguía visible a los candidatos para siempre (BR-JOB-11). El criterio de salida de la Ola 1 («eliminarse manualmente») no se cumplía.
+
+- **Caso de uso** `archiveexpiredclosedjobpostings`: archiva hasta una tanda de las `CLOSED` cerradas hace `archivalDelayDays` o más, las más viejas primero. Cada una se escribe con *compare-and-set* sobre su versión: si su dueño la reabrió entre leer y escribir se omite y no se fuerza (BR-JOB-07). Es idempotente y emite `job.posting_archived` por la bandeja, que `matching` ya consume.
+- **Plazo y tanda por configuración** (decisión D5): `jobseeker.job.lifecycle.archival-delay-days` (3 a 5, 4 por omisión, se rechaza fuera de rango al arrancar) y `archival-batch-size` (200).
+- **Disparo:** `ArchiveClosedJobPostingsJob`, cada hora (`archival-interval`) tras 5 minutos (`archival-initial-delay`). El planificador arrienda cada trabajo (TD-072), así que dos instancias no lo repiten.
+- **Índice:** `idx_jp_closed` (parcial sobre `CLOSED`) ya existía y sirve el barrido.
+- **No incluye** las transiciones programadas por el reclutador (BR-JOB-12 a 20), que siguen en la Ola 3 (`executescheduledjobpostingtransitions` sigue vacío).

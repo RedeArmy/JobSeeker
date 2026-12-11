@@ -16,8 +16,10 @@ class FollowUpAnswersErasureConsumerTest {
   private final List<EraseFollowUpAnswersCommand> erased = new ArrayList<>();
   private final List<AccountId> formsErased = new ArrayList<>();
   private final List<AccountId> filesErased = new ArrayList<>();
+  private final List<AccountId> notesErased = new ArrayList<>();
   private final FollowUpAnswersErasureConsumer consumer =
-      new FollowUpAnswersErasureConsumer(erased::add, formsErased::add, filesErased::add);
+      new FollowUpAnswersErasureConsumer(
+          erased::add, formsErased::add, filesErased::add, notesErased::add);
 
   @Test
   void itHandlesOnlyTheAnonymizationEvent() {
@@ -35,6 +37,8 @@ class FollowUpAnswersErasureConsumerTest {
     assertThat(formsErased).containsExactly(new AccountId(account));
     // Y los archivos que subió para responder (BR-DATA-05, ADR-0021 §6).
     assertThat(filesErased).containsExactly(new AccountId(account));
+    // Y las notas internas del reclutador sobre sus postulaciones (REQ-R-02).
+    assertThat(notesErased).containsExactly(new AccountId(account));
   }
 
   @Test
@@ -43,6 +47,7 @@ class FollowUpAnswersErasureConsumerTest {
     consumer.consume(event("{no es json"));
     assertThat(erased).isEmpty();
     assertThat(formsErased).isEmpty();
+    assertThat(notesErased).isEmpty();
   }
 
   private static OutboxEvent event(String payload) {

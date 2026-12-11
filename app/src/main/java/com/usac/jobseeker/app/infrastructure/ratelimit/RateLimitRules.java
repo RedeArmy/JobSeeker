@@ -22,6 +22,7 @@ final class RateLimitRules {
   static final String EXPORT = "export";
   static final String UNSUBSCRIBE = "unsubscribe";
   static final String UPLOAD = "upload";
+  static final String REPORT = "report";
 
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
@@ -53,6 +54,10 @@ final class RateLimitRules {
     if (isSuggestions(path)) {
       return Optional.of(SUGGESTIONS);
     }
+    // Denunciar tiene su propio cubo: una denuncia consume tiempo de un operador (REQ-P-05).
+    if (isReport(request, path)) {
+      return Optional.of(REPORT);
+    }
     // Exportar los datos lee toda la cuenta y sus archivos (REQ-C-05).
     if (isExport(request, path)) {
       return Optional.of(EXPORT);
@@ -74,6 +79,10 @@ final class RateLimitRules {
   private static boolean isSuggestions(String path) {
     return path.endsWith("/suggestions")
         && (path.startsWith("/api/v1/matching/jobs/") || path.startsWith("/app/jobs/"));
+  }
+
+  private static boolean isReport(HttpServletRequest request, String path) {
+    return path.equals("/api/v1/moderation/reports") && "POST".equals(request.getMethod());
   }
 
   private static boolean isExport(HttpServletRequest request, String path) {

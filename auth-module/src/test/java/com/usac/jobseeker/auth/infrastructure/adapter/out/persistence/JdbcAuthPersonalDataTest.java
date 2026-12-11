@@ -33,7 +33,8 @@ class JdbcAuthPersonalDataTest {
             "notificationDeliveries",
             "activity",
             "surveyResponses",
-            "surveyDismissals");
+            "surveyDismissals",
+            "abuseReportsMade");
     assertThat(sections.values()).allMatch("[]"::equals);
     assertThat(data.files(new AccountId(UUID.randomUUID()))).isEmpty();
   }

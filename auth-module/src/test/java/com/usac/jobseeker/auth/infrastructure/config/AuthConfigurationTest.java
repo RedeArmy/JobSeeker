@@ -66,6 +66,28 @@ class AuthConfigurationTest {
   }
 
   @Test
+  void theAbuseReportUseCasesAreBuiltFromTheirAdapters() {
+    var reports =
+        new com.usac.jobseeker.auth.infrastructure.adapter.out.persistence
+            .JdbcAbuseReportRepository(
+            org.springframework.jdbc.core.simple.JdbcClient.create(
+                com.usac.jobseeker.auth.infrastructure.AuthPostgres.dataSource()));
+
+    assertThat(configuration.reportAbuseUseCase(reports, (u, o) -> {})).isNotNull();
+    assertThat(configuration.listAbuseReportsUseCase(a -> false, reports, e -> {}, (u, o) -> {}))
+        .isNotNull();
+    assertThat(
+            configuration.resolveAbuseReportUseCase(
+                a -> false, reports, e -> {}, en -> {}, (u, o) -> {}))
+        .isNotNull();
+    assertThat(
+            configuration.jdbcAbuseReportRepository(
+                org.springframework.jdbc.core.simple.JdbcClient.create(
+                    com.usac.jobseeker.auth.infrastructure.AuthPostgres.dataSource())))
+        .isNotNull();
+  }
+
+  @Test
   void anAccountThatWasNeverProvisionedResolvesAsNotProvisioned() {
     AccountId unknown = new AccountId(UUID.randomUUID());
 

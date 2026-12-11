@@ -225,7 +225,8 @@ final class MigrationRules {
         "notification_deliveries",
         "account_activity",
         "survey_responses",
-        "survey_dismissals");
+        "survey_dismissals",
+        "abuse_reports");
     put(
         owners,
         "cv",
@@ -258,7 +259,8 @@ final class MigrationRules {
         "job_posting_scheduled_transitions",
         "application_questions",
         "standard_questions",
-        "saved_questions");
+        "saved_questions",
+        "saved_job_searches");
     put(
         owners,
         "matching",
@@ -282,7 +284,11 @@ final class MigrationRules {
         "application_answers",
         "answer_files",
         "application_follow_up_requests",
-        "application_follow_up_items");
+        "application_follow_up_items",
+        "pipeline_substages",
+        "application_substages",
+        "application_notes",
+        "stage_messages");
     put(
         owners,
         "app",

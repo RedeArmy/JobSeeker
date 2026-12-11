@@ -35,6 +35,10 @@ final class ActivityCatalog {
           ignored("/app/account/export"),
           ignored("/app/operator"),
           ignored("/api/v1/admin"),
+          // REQ-P-05: denunciar no es usar el producto para buscar o contratar: no cuenta como
+          // actividad.
+          ignored("/api/v1/moderation"),
+          ignored("/app/report"),
           ignored("/api/v1/webhooks"),
           ignored("/api/v1/me/deletion-request"),
           ignored("/api/v1/me/notices"),

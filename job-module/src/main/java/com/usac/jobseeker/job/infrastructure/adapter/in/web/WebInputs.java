@@ -4,6 +4,7 @@ import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.infrastructure.web.RequestInputs;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.ListJobPostingsQuery;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.security.Principal;
@@ -18,8 +19,7 @@ final class WebInputs {
 
   /** La identidad sale del token, nunca de la ruta ni del cuerpo. */
   static AccountId caller(Principal principal) {
-    // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
-    return new AccountId(UUID.fromString(principal.getName()));
+    return RequestInputs.caller(principal);
   }
 
   /** La versión es obligatoria en toda escritura: sin ella no hay forma de saber qué se leyó. */

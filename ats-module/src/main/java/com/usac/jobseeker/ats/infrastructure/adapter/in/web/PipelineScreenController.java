@@ -15,6 +15,9 @@ import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApp
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.ListJobApplicationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelineItem;
 import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelinePage;
+import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesQuery;
+import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesUseCase;
+import com.usac.jobseeker.ats.application.usecase.listsubstages.SubstageBoard;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
@@ -30,6 +33,7 @@ import com.usac.jobseeker.common.domain.model.AccountId;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -69,6 +73,7 @@ public class PipelineScreenController {
   private final ListJobApplicationsUseCase list;
   private final GetApplicationUseCase get;
   private final PipelineController.Moves moves;
+  private final ListSubstagesUseCase substages;
 
   public PipelineScreenController(
       ListJobApplicationsUseCase list,
@@ -76,14 +81,20 @@ public class PipelineScreenController {
       ChangeApplicationStageUseCase stage,
       DecideApplicationUseCase decide,
       ReopenApplicationUseCase reopen,
-      GetApplicationCvUseCase cv) {
+      GetApplicationCvUseCase cv,
+      ListSubstagesUseCase substages) {
+    this.substages = substages;
     this.list = list;
     this.get = get;
     this.moves = new PipelineController.Moves(stage, decide, reopen, cv);
   }
 
   @GetMapping("/app/jobs/{id}/pipeline")
-  String board(Principal principal, @PathVariable(ID) String id, Model model) {
+  String board(
+      Principal principal,
+      @PathVariable(ID) String id,
+      @RequestParam(name = "substageError", required = false) String substageError,
+      Model model) {
     PipelinePage page =
         list.execute(
             new ListJobApplicationsQuery(
@@ -95,7 +106,34 @@ public class PipelineScreenController {
                 ListJobApplicationsQuery.Sort.SCORE,
                 0,
                 BOARD_SIZE));
-    List<Card> cards = page.content().stream().map(Card::of).toList();
+    // REQ-R-01: las etiquetas internas son del reclutador; el candidato nunca las ve (BR-TRACK-03).
+    UUID job = uuidOrNotFound(id);
+    SubstageBoard labels = substages.execute(new ListSubstagesQuery(caller(principal), job));
+    Map<UUID, String> nameOf = new java.util.HashMap<>();
+    labels.substages().forEach(s -> nameOf.put(s.id(), s.name()));
+    List<Card> cards =
+        page.content().stream()
+            .map(
+                item ->
+                    Card.of(
+                        item,
+                        Optional.ofNullable(labels.assignments().get(item.applicationId()))
+                            .map(nameOf::get)
+                            .orElse(null)))
+            .toList();
+    model.addAttribute("jobId", job);
+    // Solo dos códigos conocidos, con texto propio: nada de lo que llega en la URL se refleja.
+    model.addAttribute("substageError", substageMessage(substageError));
+    model.addAttribute(
+        "substages",
+        labels.substages().stream()
+            .map(s -> new SubstageRow(s.id(), PipelineLabels.stage(s.stage().name()), s.name()))
+            .toList());
+    model.addAttribute(
+        "stageChoices",
+        PipelineLabels.COLUMNS.stream()
+            .map(code -> Map.entry(code, PipelineLabels.stage(code)))
+            .toList());
     model.addAttribute(
         "columns",
         PipelineLabels.COLUMNS.stream()
@@ -126,6 +164,7 @@ public class PipelineScreenController {
       @PathVariable(ID) String id,
       @RequestParam(name = "stage", required = false) String stage,
       @RequestParam(name = VERSION, required = false) Long version,
+      @RequestParam(name = "substageId", required = false) String substageId,
       Model model) {
     AccountId recruiter = caller(principal);
     UUID application = uuidOrNotFound(id);
@@ -133,7 +172,11 @@ public class PipelineScreenController {
         .stage()
         .execute(
             new ChangeApplicationStageCommand(
-                recruiter, application, parse(stage, PipelineStage.class), required(version)));
+                recruiter,
+                application,
+                parse(stage, PipelineStage.class),
+                required(version),
+                substageId == null || substageId.isBlank() ? null : uuidOrNotFound(substageId)));
     fill(model, recruiter, application);
     model.addAttribute(NOTICE, "Movida a «" + PipelineLabels.stage(stage) + "».");
     return CONTENT_FRAGMENT;
@@ -246,6 +289,19 @@ public class PipelineScreenController {
 
   // ---- auxiliares ----
 
+  // Solo dos códigos conocidos, con texto propio: nada de lo que llega en la URL se refleja.
+  private static String substageMessage(String code) {
+    if (code == null) {
+      return null;
+    }
+    return switch (code) {
+      case "duplicate" -> "Ya existe un estado con ese nombre en esa columna.";
+      case "invalid" ->
+          "El nombre debe tener de 1 a 60 caracteres y la columna no puede tener más de 8.";
+      default -> null;
+    };
+  }
+
   private static String error(Model model, String message) {
     model.addAttribute(ERRORS, List.of(message));
     return ERRORS_FRAGMENT;
@@ -278,6 +334,22 @@ public class PipelineScreenController {
             .toList());
     model.addAttribute("reasons", PipelineLabels.REASONS);
     model.addAttribute("answers", AnswerLabels.shown(d.answers()));
+    // Los estados de esta columna entre los que elegir, y el que tiene hoy (solo el reclutador).
+    SubstageBoard labels = substages.execute(new ListSubstagesQuery(recruiter, d.jobPostingId()));
+    model.addAttribute(
+        "stageSubstages",
+        labels.substages().stream()
+            .filter(s -> s.stage().name().equals(d.stage()))
+            .map(s -> Map.entry(s.id().toString(), s.name()))
+            .toList());
+    model.addAttribute(
+        "currentSubstage",
+        Optional.ofNullable(labels.assignments().get(d.applicationId()))
+            .flatMap(
+                current ->
+                    labels.substages().stream().filter(s -> s.id().equals(current)).findFirst())
+            .map(s -> s.name())
+            .orElse(null));
   }
 
   // BR-MATCH-02: cada dimensión con su explicación; sin desglose (puntaje pendiente), ninguna.
@@ -345,9 +417,10 @@ public class PipelineScreenController {
       String state,
       boolean active,
       String score,
-      String reason) {
+      String reason,
+      String substage) {
 
-    static Card of(PipelineItem item) {
+    static Card of(PipelineItem item, String substage) {
       ApplicantProfilesPort.Profile who = item.candidate();
       boolean active = "ACTIVE".equals(item.status());
       return new Card(
@@ -359,9 +432,13 @@ public class PipelineScreenController {
           active ? PipelineLabels.stage(item.stage()) : PipelineLabels.status(item.status()),
           active,
           PipelineLabels.score(item.score()),
-          PipelineLabels.reason(item.rejectionReason()));
+          PipelineLabels.reason(item.rejectionReason()),
+          substage);
     }
   }
+
+  /** Un estado interno en la lista de gestión de la vacante. */
+  record SubstageRow(UUID id, String stage, String name) {}
 
   /** Una columna del tablero. */
   record Column(String title, List<Card> cards) {}

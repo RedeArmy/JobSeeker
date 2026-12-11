@@ -233,6 +233,7 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("account_activity", List.of("activity")),
             Map.entry("survey_responses", List.of("surveyResponses")),
             Map.entry("survey_dismissals", List.of("surveyDismissals")),
+            Map.entry("abuse_reports", List.of("abuseReportsMade")),
             Map.entry("professional_profiles", List.of("professionalProfile")),
             Map.entry("experiences", List.of("experiences")),
             Map.entry("education_entries", List.of("education")),
@@ -250,6 +251,7 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("eligibility_rules", List.of("jobPostings")),
             Map.entry("application_questions", List.of("jobPostings")),
             Map.entry("saved_questions", List.of("savedQuestions")),
+            Map.entry("saved_job_searches", List.of("savedSearches")),
             Map.entry("candidate_invitations", List.of("eligibilityInvitations")),
             Map.entry("applications", List.of("applications")),
             Map.entry("application_status_history", List.of("applications")),
@@ -279,6 +281,18 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry(
                 "profile_embedding_accounts", "correspondencia interna entre identificadores"),
             Map.entry("flyway_schema_history", "historial del esquema"),
+            Map.entry(
+                "pipeline_substages",
+                "etiquetas del reclutador sobre su vacante; el candidato nunca las ve (BR-TRACK-03)"),
+            Map.entry(
+                "stage_messages",
+                "mensajes del reclutador por columna de su vacante; son de la vacante, no de una persona"),
+            Map.entry(
+                "application_notes",
+                "notas internas del reclutador sobre la postulación; el candidato no las ve (REQ-R-02)"),
+            Map.entry(
+                "application_substages",
+                "etiqueta interna del reclutador sobre una postulación (BR-TRACK-03)"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
             Map.entry("scheduled_job_leases", "arrendamientos de trabajos, sin datos de nadie"),
             Map.entry(

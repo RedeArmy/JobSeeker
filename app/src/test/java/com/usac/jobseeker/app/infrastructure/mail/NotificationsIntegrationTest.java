@@ -247,7 +247,7 @@ class NotificationsIntegrationTest extends ManualOutboxIntegrationTest {
                     + " and enabled = false order by category",
                 String.class,
                 ana))
-        .containsExactly("APPLICATIONS", "INVITATIONS");
+        .containsExactly("APPLICATIONS", "INVITATIONS", "JOB_ALERTS");
   }
 
   @Test

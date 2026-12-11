@@ -81,6 +81,9 @@ class MigrationsIntegrationTest extends ManualOutboxIntegrationTest {
   private static final java.util.Map<String, String> FOREIGN_KEYS_WITHOUT_INDEX =
       java.util.Map.of(
           "application_follow_up_requests.requested_by_account_id", "cuentas nunca se borran",
+          "application_notes.author_account_id", "cuentas nunca se borran",
+          "abuse_reports.reporter_account_id", "cuentas nunca se borran",
+          "abuse_reports.resolved_by_account_id", "cuentas nunca se borran",
           "candidate_invitations.invited_by_account_id", "cuentas nunca se borran",
           "job_posting_transfers.to_account_id", "cuentas nunca se borran",
           "job_posting_transfers.job_posting_id", "vacantes nunca se borran",

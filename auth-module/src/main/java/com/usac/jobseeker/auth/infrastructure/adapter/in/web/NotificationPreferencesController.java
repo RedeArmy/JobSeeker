@@ -42,7 +42,8 @@ public class NotificationPreferencesController {
   /** Una categoría de correo. */
   @Schema(name = "NotificationPreference", description = "Una categoría de correo y su estado.")
   public record PreferenceResponse(
-      @Schema(description = "`ACCOUNT`, `INVITATIONS` o `APPLICATIONS`.") String category,
+      @Schema(description = "`ACCOUNT`, `INVITATIONS`, `APPLICATIONS` o `JOB_ALERTS`.")
+          String category,
       @Schema(description = "Falso si la persona apagó los correos de esta categoría.")
           boolean enabled) {}
 
