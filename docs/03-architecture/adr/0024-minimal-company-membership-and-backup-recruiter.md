@@ -3,7 +3,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Estado** | 🟡 En revisión — **propuesto**. Las cuatro decisiones de fondo las tomó el responsable el 29-nov-2026; falta que apruebe este texto |
+| **Estado** | ✅ Aprobado — 11-dic-2026, a solicitud del responsable del proyecto, tras la revisión técnica senior del 11-dic-2026 (asistida por IA, mismo mecanismo que los ADR-0017, 0019 y 0030; informe en `docs/03-architecture/adr-review-2026-12.md`). Ya estaba construido; la **enmienda 1** (alias y dominios) se aprueba con él porque ADR-0035 y la enmienda de ADR-0029 dependen de ella |
 | **Versión** | 1.0 |
 | **Fecha** | 29-nov-2026 |
 | **Documento relacionado** | ADR-0008, ADR-0013, ADR-0016, ADR-0029, BR-ACCT-12 a 17, BR-JOB-23 a 25, `tdd/company-backup.md` |
@@ -42,3 +42,15 @@ Traspasar una vacante es traspasar el acceso a los datos de sus candidatos, así
 - Los avisos son **dentro de la aplicación**: el correo espera a ADR-0022 y a un proveedor.
 - **Los procesos son de la empresa** (decisión del responsable del 29-nov-2026): quien la deja pierde en el acto el acceso a sus vacantes y postulaciones, con o sin respaldo (BR-JOB-26). Sin respaldo quedan sin gestor hasta que haya cómo asignarlas (TD-055).
 - **Las preguntas guardadas también son de la empresa** (decisión del responsable del 08-dic-2026, BR-APPQ-12): las comparten sus miembros activos, sin roles. Un reclutador sin empresa tiene una bolsa personal, que pasa a la empresa al unirse a ella. Por eso `auth` emite un evento nuevo al aprobar una pertenencia (`company.member_joined`). Diseño en `tdd/job-module.md` §10.9.
+
+---
+
+## Enmienda 1 (11-dic-2026): alias y dominios de correo de la empresa
+
+*Origen:* ADR-0035 (detección del empleador) y la enmienda 1 de ADR-0029 (correo corporativo) necesitan dos datos que la empresa mínima no tiene.
+
+1. **`company_aliases`** (empresa, alias): nombres con que la gente declara su empleo («BAC», «Banco de América Central»). Los **aprueba un operador**; se comparan por igualdad exacta tras normalizar (sin mayúsculas, acentos ni formas legales). Un cambio de alias vuelve a enlazar las experiencias afectadas por el *outbox* (ADR-0016).
+2. **`company_email_domains`** (empresa, dominio): los dominios cuyo correo verifica a un reclutador. Los aprueba un operador al aprobar la empresa y **no pueden ser dominios genéricos**.
+
+Nada más cambia: la empresa sigue siendo mínima, sin equipos ni roles, y la pertenencia sigue aprobándola un operador. Los dos datos viven en `auth`, con el resto de la empresa, y se construyen junto con el paso que los usa.
+

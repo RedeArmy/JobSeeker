@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.58 — TD-082 sube a S2 por la revisión de los ADR (11-dic-2026); antes 1.57 — se registra TD-091 (cifrado de los mensajes), 11-dic-2026; antes 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -82,7 +82,8 @@ Corte: 9-dic-2026.
 | TD-077 | Clases demasiado grandes: un repositorio de 679 líneas, un controlador de 617 y configuraciones de 500 a 580 | Mantenibilidad | S4 | M | Medida | Abierta | Al tocar esas clases en la siguiente ola |
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
-| TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
+| TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S2 | M | Hipótesis | Abierta | Antes de encender `talent-discovery-identity` (ADR-0035), o un corpus de más de 100 000 perfiles |
+| TD-091 | Los mensajes de la mensajería directa no se cifran a nivel de aplicación (solo RLS y el cifrado en reposo del proveedor) | Seguridad | S3 | M | Hipótesis | Abierta | Que la revisión legal (TD-052) o una auditoría lo pida, o antes de abrir la función a usuarios reales |
 | TD-090 | Los CV en PDF usan la fuente estándar (Helvetica): un carácter fuera de Latin-1 se sustituye | Calidad | S4 | S | Leída | Abierta | Una persona o una marca que necesite alfabeto no latino, o la revisión visual de la Ola 3 |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
@@ -250,14 +251,25 @@ Corte: 9-dic-2026.
 
 #### TD-082 — La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector
 
-**Calidad** · **S4 Baja** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
+**Calidad** · **S2 Alta** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
 
 - **Evidencia:** la recuperación de sugeridos ordena por distancia con `limit` sobre el índice HNSW y aplica después la visibilidad, la disponibilidad y la completitud (`JdbcEmbeddingRepository`); el repositorio fija `hnsw.ef_search` (tope `MAX_EF_SEARCH`) pero no `hnsw.iterative_scan`, que pgvector 0.8 ofrece para este caso (la imagen es `pgvector/pgvector:0.8.7`). El control C1 mide el *recall* con un corpus de pruebas.
 - **Interés (qué cuesta no pagarla):** con un corpus grande y filtros muy restrictivos, el índice puede devolver pocos candidatos que cumplan las condiciones y las sugerencias salen incompletas sin error.
-- **Disparador:** un corpus de más de 100 000 perfiles, o filtros muy restrictivos.
+- **Disparador:** **antes de encender `talent-discovery-identity`** (ADR-0035: sus exclusiones por empresa y por reclutador son filtros muy restrictivos, y una lista corta delataría el filtro), o un corpus de más de 100 000 perfiles. Subió de S4 a S2 el 11-dic-2026 por la revisión de ese ADR.
 - **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
+
+#### TD-091 — Los mensajes no se cifran a nivel de aplicación
+
+**Seguridad** · **S3 Media** · esfuerzo **M** · confianza **Hipótesis** · **Abierta**
+
+- **Evidencia:** el diseño de la mensajería (ADR-0034) protege el contenido con RLS, sin copia en logs y el cifrado en reposo del proveedor; descarta el cifrado de extremo a extremo porque impediría moderar lo reportado. No hay cifrado de columna por la aplicación.
+- **Interés (qué cuesta no pagarla):** una filtración de la base expondría conversaciones en claro; el contenido es el dato personal más libre que guarda el sistema.
+- **Disparador:** la revisión legal (TD-052), una auditoría externa o abrir la función a usuarios reales.
+- **Remediación propuesta:** cifrar `messages.body` con una clave de aplicación gestionada fuera de la base (con rotación), descifrando solo al servir la conversación; decidir qué pasa con la lectura del operador de una conversación reportada.
+- **Criterio de cierre:** una prueba demuestra que el contenido en la base no es legible sin la clave y que la moderación sigue funcionando.
+- **Referencias:** ADR-0034 §Consecuencias, `tdd/direct-messaging-and-talent-discovery.md` §9
 
 #### TD-090 — Los CV en PDF usan la fuente estándar: un carácter fuera de Latin-1 se sustituye
 
@@ -524,6 +536,8 @@ Corte: 9-dic-2026.
 | 1.52 | 2026-12-09 | Se paga TD-084 (TD-R83): el responsable activó el reporte privado de vulnerabilidades y `SECURITY.md` quedó sin el respaldo. |
 | 1.53 | 2026-12-10 | Se pagan TD-075 (una sola recarga de banderas y memoria negativa), TD-076 (índices de claves foráneas y prueba que las vigila) y TD-080 (retención de `notification_deliveries` y paginación del seguimiento del candidato) como TD-R84 a TD-R86. Los arneses de Postgres de las pruebas fijan `lock_timeout` y el bloqueo transaccional de Flyway, y una prueba los vigila. |
 | 1.56 | 2026-12-11 | Se registra TD-090: los CV en PDF usan la fuente estándar y un carácter fuera de Latin-1 se sustituye. |
+| 1.57 | 2026-12-11 | Se registra TD-091: los mensajes no se cifran a nivel de aplicación. Se escriben los ADR-0025, 0034, 0035, 0036 y 0037 y las enmiendas de ADR-0029 y 0030 (propuestos). |
+| 1.58 | 2026-12-11 | TD-082 sube de S4 a S2: es prerrequisito de ADR-0035. La revisión senior de los ADR aprueba 0023, 0024, 0025, 0034 a 0037 y las enmiendas de 0029 y 0030 (`adr-review-2026-12.md`). |
 
 ## 9. Plantilla de ficha
 

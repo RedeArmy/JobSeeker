@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | ✅ Aprobado — 25-nov-2026, a solicitud del responsable del proyecto, tras la revisión técnica de la sección final (asistida por IA, mismo mecanismo que los ADR-0017 y ADR-0019) |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 — la **enmienda 1** quedó aprobada el 11-dic-2026; la prueba de «declarar un dato nunca baja el puntaje» (C3) debe cubrir los tres estados |
 | **Fecha** | Noviembre 2026 |
 | **Documento relacionado** | ADR-0017 (**aclara** sus decisiones 3, 5 y 6; no las contradice), BR-MATCH-01 a 09, BR-CAND-06, BR-VIS-06, `tdd/matching-module.md` §10.2, TD-037 |
 
@@ -87,3 +87,23 @@ Revisión con el rol de SDE III senior, asistida por IA y a petición del respon
 | R4 | La tolerancia no forma parte de `algorithm_version`, pero cambia el orden | Baja | Aceptado: no altera ningún puntaje; si se quisiera auditar el orden, habría que registrarla con la foto del puntaje (TD-036) |
 
 **Veredicto: aprobado.** La dirección es correcta, está implementada y probada, y los hallazgos eran de redacción o de precisión, ya corregidos.
+
+---
+
+## Enmienda 1 (aprobada, 11-dic-2026): tres estados de disponibilidad
+
+*Origen:* D7, D20 y D58 del responsable; diseño en ADR-0035.
+
+La decisión 1 de este ADR dice que la disponibilidad **solo desempata y nunca oculta a nadie**. Con el descubrimiento con identidad se mantiene lo segundo y se **separa** a quien no está disponible:
+
+| Estado | Efecto en los sugeridos |
+|---|---|
+| **Buscando activamente** (antes `OPEN_TO_WORK`) | Prioridad alta |
+| **Abierto a oportunidades** (estado inicial) | Menor prioridad: va detrás de «Buscando activamente» a puntaje similar, con la **misma tolerancia** `t` de la decisión 1 (D58); sin puntaje mínimo propio (D20) |
+| **No disponible** (antes `NOT_LOOKING`) | **Aparece**, con su puntaje, en un apartado aparte al final, marcado como tal; el reclutador puede contactarlo igual |
+
+- El estado **ordena y avisa, nunca excluye ni altera el puntaje**. La completitud mínima (decisión 2) sigue aplicando a todos.
+- Para un reclutador excluido por el candidato el estado se muestra `UNSET` (BR-MATCH-09), y ahora además el perfil completo se oculta (ADR-0035).
+- Migración: `OPEN_TO_WORK`→Buscando activamente, `NOT_LOOKING`→No disponible, `UNSET`→Abierto a oportunidades.
+- La propiedad «declarar un dato nunca baja el puntaje» (control C3) sigue valiendo y se prueba para los tres estados.
+
