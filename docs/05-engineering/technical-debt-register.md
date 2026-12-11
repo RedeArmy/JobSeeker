@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -52,11 +52,11 @@ Corte: 9-dic-2026.
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
-| S3 Media | 9 |
+| S3 Media | 10 |
 | S4 Baja | 8 |
-| **Total** | **23** |
+| **Total** | **24** |
 
-- **Abiertas:** 16 · **Planificadas:** 7 · **Resueltas:** 86 · **Aceptadas:** 7.
+- **Abiertas:** 17 · **Planificadas:** 7 · **Resueltas:** 87 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -84,6 +84,7 @@ Corte: 9-dic-2026.
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
+| TD-087 | Actuar sobre la denuncia de un perfil no lo retira: `cv` no consume `moderation.report_actioned` | Producto | S3 | S | Medida | Abierta | Antes de usuarios reales o con la primera denuncia de un perfil |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -257,6 +258,17 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** activar `hnsw.iterative_scan = relaxed_order` local a la transacción de recuperación (como ya se hace con `enable_sort`) y repetir la medición de *recall* de C1 con ese corpus.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
+
+#### TD-087 — Actuar sobre la denuncia de un perfil no lo retira
+
+**Producto** · **S3 Media** · esfuerzo **S** · confianza **Medida** · **Abierta**
+
+- **Evidencia:** `resolveabusereport` publica `moderation.report_actioned` con el tipo y el identificador del objetivo, y `job` lo consume y cierra la vacante. Para el tipo `PROFILE` ningún módulo lo consume (`tdd/wave-2-completion.md` §7.1).
+- **Interés (qué cuesta no pagarla):** un operador confirma que un perfil es falso u ofensivo y el sistema no hace nada con él; solo le queda suspender al reclutador, que no sirve para un candidato.
+- **Disparador:** antes de usuarios reales, o con la primera denuncia de un perfil.
+- **Remediación propuesta:** un consumidor en `cv` que deje el perfil no descubrible por el sistema (sin tocar su disponibilidad ni lo que ve su dueño) y, si procede, un aviso a quien lo denunció.
+- **Criterio de cierre:** actuar sobre una denuncia de perfil lo saca de los sugeridos, probado de punta a punta como el de vacante.
+- **Referencias:** BR-MOD-03, REQ-P-05, ADR-0016
 
 #### TD-083 — Imagen sin firma ni atestación de procedencia
 
@@ -437,6 +449,7 @@ Corte: 9-dic-2026.
 | TD-R84 | La caché de banderas recargaba en paralelo y sin memoria negativa (TD-075) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `CachedFeatureFlags`: solo un hilo recarga al vencer el TTL y los demás devuelven el valor anterior; tras un fallo de la base no se reintenta durante `failure-backoff` (5 s, configurable). Pruebas con 50 hilos y con la base caída. |
 | TD-R85 | Claves foráneas sin índice que empiece por su columna (TD-076) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | La prueba nueva de `MigrationsIntegrationTest` halló once (una más que la ficha: `candidate_skills.skill_id`, de ESCO). Cuatro se indexan con una migración de `ats` (`create index concurrently`) y las siete restantes llevan su razón escrita en la prueba (filas de cuentas, vacantes, empresas y habilidades nunca se borran). Una clave nueva sin índice ni razón rompe la prueba. Lección: un `create index concurrently` exige desactivar el bloqueo transaccional de Flyway en todo arnés de pruebas cuyo classpath incluya esa migración (`AuthPostgres`, `CvPostgres` y `JobPostgres` lo necesitaron; de lo contrario la migración espera a su propia transacción y la prueba se cuelga más de cinco horas sin mensaje). Ahora los cinco arneses desactivan ese bloqueo y fijan `lock_timeout = 30s` como producción (un bloqueo propio falla en segundos, comprobado: 3 s con `lock_timeout = 3s`), y `FlywayTestHarnessesTest` hace fallar el build si un arnés nuevo lo olvida. |
 | TD-R86 | `notification_deliveries` sin retención y seguimiento del candidato sin tope (TD-080) | Datos | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `purgenotificationdeliveries`: borra las entregas cerradas (`SENT`/`SKIPPED`) de más de 90 días (`delivery-retention`, **propuesta por confirmar en la política de privacidad**), por tandas y con índice parcial; las pendientes nunca se tocan (`tdd/notifications.md` §13). `findByCandidate` lleva tope (200, las más recientes primero) que acota también el historial. El tracker pagina en la API (`page`, `size`, `{content, page, size, totalElements}`) y en la pantalla («Más recientes» / «Más antiguas»), y el detalle lee por identificador, no dentro de la lista, para que una postulación antigua no deje de encontrarse (`tdd/ats-tracker-modules.md` §8). |
+| TD-R87 | Las acciones masivas no tenían pantalla (TD-088) | Producto | S4 | 2026-12-10 | Rama `feat/auto-archive-closed-postings` | `BulkScreenController` y `ats/bulk.html`, cargada con `hx-get` en el tablero: lista las postulaciones en proceso con casillas, pide **confirmar** diciendo cuántas se afectan y muestra el resultado de **cada** una en palabras; sin la bandera `bulk-application-actions` no pinta nada y las rutas responden `404`. Pruebas unitarias del controlador y de punta a punta con la sesión, el CSRF y la bandera real, incluida una postulación con versión vieja que se explica sin deshacer la otra |
 
 ## 7. Deuda aceptada
 

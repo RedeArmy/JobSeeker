@@ -663,7 +663,7 @@ Restricción de unicidad `(candidate_profile_id, country)` en `candidate_work_au
 | candidate_skills.skill_link_method | text | NULL; CHECK `ck_cs_skill_link` | `EXACT_LABEL`; los tres campos del enlace van juntos o faltan juntos |
 | candidate_skills.skill_taxonomy_version | text | NULL; CHECK `ck_cs_skill_link` | Versión de ESCO con que se enlazó; el re-enlace tras una importación la actualiza |
 | candidate_skills.proficiency | smallint | NULL, CHECK BETWEEN 1 AND 4 | Nivel declarado: 1 básico, 2 intermedio, 3 avanzado, 4 experto (el significado vive en la aplicación, no en el esquema) |
-| candidate_skills.source | varchar | NOT NULL DEFAULT 'DECLARED', CHECK IN ('DECLARED','PARSED_CONFIRMED') | Origen: escrita por el candidato, o extraída de un CV y confirmada por él. Nunca se guarda una habilidad extraída sin confirmar (el análisis de CV llega con el ADR-0021) |
+| candidate_skills.source | varchar | NOT NULL DEFAULT 'DECLARED', CHECK IN ('DECLARED','PARSED_CONFIRMED') | Origen: escrita por el candidato, o extraída de un CV y confirmada por él (la extracción aún no existe: hoy solo se usa `DECLARED`; `PARSED_CONFIRMED` se conserva para la Ola 3). Nunca se guarda una habilidad extraída sin confirmar (el análisis de CV llega con el ADR-0021) |
 
 Restricción de unicidad: índice único sobre `(candidate_profile_id, lower(btrim(raw_name)))`, para que «Java» y « java » no sean dos habilidades; **no** se añade un índice único sobre `(candidate_profile_id, skill_id)` (revisión 08-dic-2026, a diferencia de lo previsto aquí): «JS» y «JavaScript» enlazan al mismo concepto y ese índice haría fallar el guardado de quien escribe ambas. Definición tomada de `03-lld.md` §4, que ya la había diseñado (hallazgo F4 de la revisión de noviembre) pero nunca llegó a este documento.
 
@@ -817,6 +817,60 @@ Los archivos con que el candidato responde una pregunta de archivo (BR-APPQ-01).
 | erased_at | timestamptz | NULL | BR-DATA-05: el objeto se pidió borrar; la fila se conserva |
 
 **Vincular es una sentencia condicional** (`application_id is null and owner = :dueño and erased_at is null`): un archivo se usa una vez y solo su dueño lo usa, aunque dos envíos compitan. **Sin usar** se borra solo pasadas 24 h (`orphanAnswerFilesJob`, que además reconcilia objetos sin fila, con un tope por corrida para no vaciar el almacén ante una anomalía). Hay un tope de 20 sin usar por cuenta. **Anonimización:** `eraseOf` marca todo lo de la cuenta y pide borrar los objetos por la bandeja (`FileDeletionRequested`); las filas de `application_answers` y de follow-ups conservan el identificador.
+
+### 4.17.2 `pipeline_substages` y `application_substages` (contexto `ats`, 10-dic-2026)
+
+Estados internos del reclutador dentro de las cuatro columnas públicas (REQ-R-01, BR-TRACK-06). El candidato nunca los ve; por eso no entran en su exportación de datos.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| pipeline_substages.id | uuid | PK | Identificador del estado |
+| pipeline_substages.job_posting_id | uuid | FK → job_postings.id | La vacante que lo define |
+| pipeline_substages.stage | text | CHECK IN ('NEW','REVIEW','INTERVIEW','OFFER') | La columna pública a la que pertenece |
+| pipeline_substages.name | text | CHECK 1 a 60 caracteres, único por (vacante, columna, nombre sin mayúsculas) | Nombre que ve el reclutador |
+| pipeline_substages.position | integer | CHECK ≥ 0 | Orden dentro de la columna |
+| pipeline_substages.created_at | timestamptz | NOT NULL | |
+| application_substages.application_id | uuid | PK, FK → applications.id | Una postulación tiene a lo sumo un estado interno |
+| application_substages.substage_id | uuid | FK → pipeline_substages.id, ON DELETE CASCADE | Borrar el estado deja la postulación sin etiqueta, en su columna |
+| application_substages.assigned_at | timestamptz | NOT NULL | |
+
+### 4.17.3 `application_notes` (contexto `ats`, 10-dic-2026)
+
+Notas internas del reclutador sobre una postulación (REQ-R-02, BR-TRACK-07). El candidato no las ve y no entran en su exportación.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| application_notes.id | uuid | PK | Identificador de la nota |
+| application_notes.application_id | uuid | FK → applications.id | La postulación |
+| application_notes.author_account_id | uuid | FK → accounts.id | Quien la escribió; solo él la edita o quita |
+| application_notes.body | text | CHECK: 1 a 2 000 caracteres, o vacío si fue vaciada | El texto |
+| application_notes.created_at / updated_at | timestamptz | NOT NULL | |
+| application_notes.erased_at | timestamptz | NULL | Momento en que la anonimización del candidato vació el texto (BR-DATA-05) |
+
+### 4.17.4 `abuse_reports` (contexto `auth`, 10-dic-2026)
+
+Denuncias de abuso (REQ-P-05, BR-MOD-01 a 04). El objetivo es un identificador opaco **sin clave foránea**: la tabla es de `auth` y el objetivo vive en `job` o `cv`.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| abuse_reports.id | uuid | PK | Identificador de la denuncia |
+| abuse_reports.reporter_account_id | uuid | FK → accounts.id | Quien denunció; nunca se muestra al denunciado |
+| abuse_reports.target_kind / target_id | text / uuid | CHECK IN ('JOB_POSTING','PROFILE') | Lo denunciado |
+| abuse_reports.reason | text | CHECK IN ('FRAUD','OFFENSIVE','FALSE_DATA','OTHER') | Motivo del catálogo |
+| abuse_reports.note | text | NULL, hasta 500 caracteres | Texto libre de quien denunció |
+| abuse_reports.status | text | CHECK IN ('OPEN','DISMISSED','ACTIONED') | Una abierta por (denunciante, objetivo): índice único parcial |
+| abuse_reports.resolved_by_account_id / resolution_note / resolved_at | uuid / text / timestamptz | Presentes solo si no está abierta | La decisión del operador |
+
+### 4.17.5 `stage_messages` (contexto `ats`) y `saved_job_searches` (contexto `job`), 10-dic-2026
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| stage_messages.job_posting_id / stage | uuid / text | PK compuesta, FK → job_postings.id | Un mensaje por vacante y columna (REQ-R-06, BR-TRACK-09) |
+| stage_messages.body | text | CHECK 1 a 500 caracteres | Texto plano para el candidato; nunca viaja por correo |
+| saved_job_searches.id / account_id | uuid | PK / FK → accounts.id | Una búsqueda guardada (REQ-C-02, BR-JOB-28); hasta 10 por cuenta |
+| saved_job_searches.query_text / modality / country | text | CHECK: al menos uno presente | Los criterios; país ISO de dos letras |
+| saved_job_searches.frequency | text | CHECK IN ('DAILY','WEEKLY') | Cada cuánto se avisa |
+| saved_job_searches.last_checked_at | timestamptz | NOT NULL | Hasta dónde ya se miró: solo cuenta lo publicado después |
 
 ### 4.18 `outbox_events`, `processed_events`, `idempotency_keys` y `audit_log` (módulo `app`)
 
