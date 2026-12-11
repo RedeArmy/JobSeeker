@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Notas internas</title></head>
+<body>
+<!-- REQ-R-02: solo las ve quien gestiona la vacante; el candidato nunca. Se carga en el detalle. -->
+<section id="notes" th:fragment="section">
+  <h2>Notas internas</h2>
+  <p class="hint">Solo las ven los reclutadores que gestionan esta vacante. El candidato no las ve.</p>
+  <p class="notice" th:if="${notice != null}" th:text="${notice}">aviso</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${notes.isEmpty()}">Todavía no hay notas.</p>
+  <article th:each="n : ${notes}">
+    <p th:if="${n.erased()}"><em>Nota vaciada: el candidato eliminó su cuenta.</em></p>
+    <p th:unless="${n.erased()}" th:text="${n.body()}">Pidió trabajar remoto.</p>
+    <p class="hint"><span th:text="${n.on()}">2026-12-10</span>
+      <span th:unless="${n.mine()}">· de otro reclutador</span></p>
+    <th:block th:if="${n.mine() and !n.erased()}">
+      <form th:attr="hx-put=@{/app/pipeline/applications/{id}/notes/{note}(id=${applicationId},note=${n.id()})}"
+            hx-target="#notes" hx-swap="outerHTML">
+        <label>Editar <textarea name="body" rows="3" maxlength="2000" th:text="${n.body()}"></textarea></label>
+        <button type="submit">Guardar</button>
+      </form>
+      <button type="button" class="danger" hx-confirm="¿Quitar esta nota?" hx-target="#notes" hx-swap="outerHTML"
+              th:attr="hx-delete=@{/app/pipeline/applications/{id}/notes/{note}(id=${applicationId},note=${n.id()})}">Quitar</button>
+    </th:block>
+  </article>
+  <form th:attr="hx-post=@{/app/pipeline/applications/{id}/notes(id=${applicationId})}"
+        hx-target="#notes" hx-swap="outerHTML">
+    <label>Nueva nota <textarea name="body" rows="3" maxlength="2000" required></textarea></label>
+    <button type="submit">Añadir nota</button>
+  </form>
+</section>
+</body>
+</html>

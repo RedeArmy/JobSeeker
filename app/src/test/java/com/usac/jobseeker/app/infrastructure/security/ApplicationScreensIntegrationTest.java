@@ -399,6 +399,39 @@ class ApplicationScreensIntegrationTest extends SharedIssuerIntegrationTest {
         .isZero();
   }
 
+  // REQ-R-02: la sección de notas se carga dentro del detalle, con la plantilla real y el CSRF.
+  @Test
+  void theRecruiterAddsEditsAndRemovesAnInternalNoteFromTheDetail() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    String application = apply(candidate(), job);
+    String base = "/app/pipeline/applications/" + application;
+
+    assertThat(screen(get(base), recruiter, status().isOk())).contains("/notes");
+    assertThat(screen(get(base + "/notes"), recruiter, status().isOk()))
+        .contains("Notas internas", "Todavía no hay notas", "El candidato no las ve");
+    assertThat(
+            submit(base + "/notes", recruiter, status().isOk(), "body", "Prefiere <b>remoto</b>"))
+        .contains("Nota añadida.", "Prefiere &lt;b&gt;remoto&lt;/b&gt;")
+        .doesNotContain("<b>remoto");
+    String note =
+        jdbc.queryForObject(
+            "select id::text from application_notes where application_id = ?::uuid",
+            String.class,
+            application);
+    assertThat(
+            screen(
+                put(base + "/notes/" + note).with(csrf()).param("body", "Cambió a híbrido"),
+                recruiter,
+                status().isOk()))
+        .contains("Nota guardada.", "Cambió a híbrido");
+    assertThat(submit(base + "/notes", recruiter, status().isOk(), "body", "  "))
+        .contains("1 a 2 000");
+    assertThat(screen(delete(base + "/notes/" + note).with(csrf()), recruiter, status().isOk()))
+        .contains("Nota quitada.", "Todavía no hay notas");
+    screen(get(base + "/notes"), account(false, true), status().isNotFound());
+  }
+
   // BR-DATA-05: tras anonimizar, el detalle sigue con el marcador y el CV ya no existe (410).
   @Test
   void anAnonymizedCandidateKeepsTheApplicationButNotTheContactNorTheCv() throws Exception {

@@ -34,6 +34,33 @@ class AtsConfigurationTest {
       };
 
   @Test
+  void theErasureConsumerGathersEveryErasure() {
+    assertThat(config.followUpAnswersErasureConsumer(a -> {}, a -> {}, a -> {}, a -> {}))
+        .isNotNull();
+  }
+
+  @Test
+  void theNoteUseCasesAreBuiltFromTheirAdapters() {
+    var notes = config.jdbcApplicationNotesRepository(jdbc);
+    var applications = config.jdbcApplicationRepository(jdbc);
+
+    assertThat(
+            config.manageApplicationNotesUseCase(
+                capabilities,
+                (owner, job) -> Optional.empty(),
+                applications,
+                notes,
+                (u, o) -> {},
+                entry -> {}))
+        .isNotNull();
+    assertThat(
+            config.listApplicationNotesUseCase(
+                capabilities, (owner, job) -> Optional.empty(), applications, notes, entry -> {}))
+        .isNotNull();
+    assertThat(config.eraseApplicationNotesUseCase(notes, (u, o) -> {})).isNotNull();
+  }
+
+  @Test
   void theSubstageUseCasesAreBuiltFromTheirAdapters() {
     var substages = config.jdbcSubstageRepository(jdbc);
     var applications = config.jdbcApplicationRepository(jdbc);

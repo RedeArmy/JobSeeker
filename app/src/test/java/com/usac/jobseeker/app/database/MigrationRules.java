@@ -284,7 +284,8 @@ final class MigrationRules {
         "application_follow_up_requests",
         "application_follow_up_items",
         "pipeline_substages",
-        "application_substages");
+        "application_substages",
+        "application_notes");
     put(
         owners,
         "app",

@@ -130,6 +130,10 @@
       </dl>
     </section>
 
+    <!-- REQ-R-02: notas internas del reclutador; se cargan aparte. -->
+    <div th:attr="hx-get=@{/app/pipeline/applications/{id}/notes(id=${app.id()})}"
+         hx-trigger="load" hx-swap="outerHTML"></div>
+
     <!-- Se carga aparte para que sus errores tengan sus propios textos. -->
     <div th:attr="hx-get=@{/app/pipeline/applications/{id}/follow-ups(id=${app.id()})}"
          hx-trigger="load" hx-swap="outerHTML"></div>

@@ -475,6 +475,63 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     mvc.perform(get(substages)).andExpect(status().isUnauthorized());
   }
 
+  // ---- REQ-R-02: notas internas del reclutador ----
+
+  @Test
+  void aRecruiterNoteIsNeverSeenByTheCandidateAndIsEmptiedWhenTheyAreAnonymized() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Con notas");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+    String notes = APPLICATIONS + application + "/notes";
+
+    MvcResult added =
+        mvc.perform(json(post(notes), recruiter, "{\"body\":\"Pidió trabajar remoto\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$[0].mine").value(true))
+            .andReturn();
+    String note = JsonPath.read(added.getResponse().getContentAsString(), "$[0].id");
+    mvc.perform(json(put(notes + "/" + note), recruiter, "{\"body\":\"Pidió remoto 4 días\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].body").value("Pidió remoto 4 días"));
+
+    String seen =
+        mvc.perform(authed(get(TRACKER), candidate))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(seen).doesNotContain("remoto");
+    mvc.perform(authed(get(notes), candidate)).andExpect(status().isForbidden());
+    mvc.perform(authed(get(notes), account(false, true))).andExpect(status().isNotFound());
+    mvc.perform(json(post(notes), recruiter, "{\"body\":\"  \"}"))
+        .andExpect(status().isBadRequest());
+
+    anonymize.execute(new AnonymizeProfileDataCommand(new AccountId(candidate)));
+    awaitErased(application);
+    mvc.perform(authed(get(notes), recruiter))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].erased").value(true))
+        .andExpect(jsonPath("$[0].body").value(""));
+  }
+
+  // El borrado va por la bandeja: se espera a que el consumidor lo procese.
+  private void awaitErased(String application) throws Exception {
+    for (int i = 0; i < 100; i++) {
+      Long left =
+          jdbc.queryForObject(
+              "select count(*) from application_notes where application_id = ?::uuid"
+                  + " and erased_at is null",
+              Long.class,
+              application);
+      if (left != null && left == 0) {
+        return;
+      }
+      Thread.sleep(100);
+    }
+    throw new AssertionError("la nota no se vació");
+  }
+
   // ---- BR-VIS-12 y 13: la solicitud de contacto a un sugerido (REQ-C-07) ----
 
   // Lo que `matching` habría guardado al mostrarle el perfil como sugerido: el registro de lo
