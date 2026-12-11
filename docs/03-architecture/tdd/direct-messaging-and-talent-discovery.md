@@ -3,12 +3,12 @@
 
 | Campo | Valor |
 |---|---|
-| **Estado** | 🟡 Requisitos del responsable (10-dic-2026) cerrados; el análisis, el ADR y el diseño están pendientes (Ola 3) |
-| **Versión** | 1.5 — decisiones D1 a D64 tras las rondas de preguntas del 10-dic-2026 |
+| **Estado** | 🟡 Requisitos del responsable (10-dic-2026) cerrados y **análisis hecho el 11-dic-2026** (§9) y ADR-0034, 0035 y 0036 **aprobados con condiciones** tras la revisión senior (`adr-review-2026-12.md`). Las reglas BR-MSG, BR-DISC y BR-NOTE siguen siendo propuestas hasta construir cada paso; no se construye nada sin cumplir las condiciones de cada ADR |
+| **Versión** | 1.7 — ADR aprobados con condiciones tras la revisión senior; antes 1.6 — análisis y decisiones D65 a D78 (§9); 1.5 — D1 a D64 |
 | **Fecha** | 10 de diciembre de 2026 |
 | **Documentos relacionados** | `roadmap-and-release-plan.md` §5, BR-VIS-03, BR-VIS-04, BR-VIS-09 a BR-VIS-13, BR-DATA-03, BR-DATA-05, BR-CAND-04 a BR-CAND-06, BR-MATCH-06 a BR-MATCH-09, BR-TRACK-03, BR-ACCT-11, ADR-0024, ADR-0029, ADR-0030, `contact-requests-and-score-feedback.md`, `account-lifecycle.md` |
 
-> Este documento recoge lo que el responsable decidió. **No es un diseño**: no fija tablas, rutas ni módulo. Antes de construir nada hacen falta el ADR y el diseño detallado (§7), y la reescritura de las reglas de §4.
+> Las secciones 1 a 8 recogen lo que el responsable decidió; no son un diseño. El **diseño** vive en los ADR-0034, 0035 y 0036 y en §9; las reglas, en `business-rules.md` §10. Los ADR están **aprobados con condiciones** (revisión senior del 11-dic-2026); las reglas siguen propuestas hasta construir.
 
 ---
 
@@ -159,9 +159,47 @@ No quedan decisiones de producto abiertas. Lo que sigue es de diseño, y el ADR 
 7. Cómo pesa en el puntaje el tiempo solapado de roles **distintos** (D54). Propuesta: como hoy, una vez, con la relevancia del que más se parece a la vacante.
 8. Extensión del modelo de amenazas: acoso, enumeración de perfiles, suplantación de reclutadores, abuso de notas.
 
+## 9. Análisis del 11-dic-2026: qué se resolvió
+
+**Entregables:** ADR-0034 (módulo `messaging`), ADR-0035 (descubrimiento con identidad, empleador y exclusiones), ADR-0036 (notas de perfil), todos **aprobados con condiciones** el mismo día, la **enmienda 1** de ADR-0029 (verificación) y de ADR-0030 (tres estados), `business-rules.md` §10 (BR-MSG-01 a 16, BR-DISC-01 a 16, BR-NOTE-01 a 08 y la tabla de reglas vigentes que cambian), y las amenazas T-M1 a T-M6, T-D1, T-D2, T-N2, T-X1 y T-X2 en `threat-model-stride.md` §3.6. Se escribieron además el ADR-0025 (IA responsable) y el ADR-0037 (lectura del CV), que este paquete necesita y que estaban pendientes.
+
+**Las ocho preguntas de §7**, con su respuesta:
+
+| # de §7 | Respuesta | Dónde |
+|---|---|---|
+| 1 Modelo de datos, rutas y migraciones | Tablas por módulo y banderas; las rutas y migraciones concretas se escriben al construir cada paso, con el patrón de los demás módulos | ADR-0034 §2, ADR-0035 §3 a 8, ADR-0036 §3 |
+| 2 Reglas `BR-*` y reescritura de §4 | Reglas nuevas escritas como **propuestas**; las vigentes se reescriben al construir (tabla en `business-rules.md` §10.4) | `business-rules.md` §10 |
+| 3 Enmiendas | ADR-0029 y ADR-0030, enmienda 1 | ADR-0029, ADR-0030 |
+| 4 Textos de avisos y de la política | Quedan para el paso que los muestra y para la revisión legal; el texto de los avisos de correo no lleva nunca el contenido | ADR-0034 §8, TD-052 |
+| 5 Valores iniciales | Los de D27 (10 conversaciones, 30 contactos, 5 a «No disponible», independiente 10), aval **N = 5**, mensaje de 2 000 caracteres, congelación de 90 días, nota general de 500 caracteres y no actualizada a 90 días; todos en `jobseeker.*` | ADR-0034 §5, ADR-0029 enmienda 1, ADR-0036 |
+| 6 Mismo rol | Similitud coseno de los *embeddings* de las experiencias con umbral provisional por modelo; ante la duda, distintos | ADR-0035 §9 |
+| 7 Tiempo solapado de roles distintos | Cuenta una vez, con la relevancia del puesto que más se parece a la vacante | ADR-0035 §9 |
+| 8 Modelo de amenazas | Extendido | `threat-model-stride.md` §3.6 |
+
+**Decisiones de diseño nuevas** (el responsable no las pidió; son del análisis y se revisan al aprobar los ADR):
+
+| # | Decisión |
+|---|---|
+| D65 | Una conversación por pareja de cuentas; si el candidato escribe desde una vacante y antes lo contactó el reclutador, es la misma |
+| D66 | Un reclutador «acepta» el mensaje de un candidato **respondiéndolo**; no hay un botón aparte. Rechazarlo es no responder, y el candidato no ve ninguna diferencia |
+| D67 | Los enlaces se muestran sin vista previa y con `nofollow noopener`; el texto se escapa siempre |
+| D68 | Bloquear es silencioso: los mensajes siguientes se aceptan pero no se entregan |
+| D69 | El sugerido con identidad **no lleva foto** ni contacto hasta que el candidato postule o conteste |
+| D70 | Los filtros de visibilidad van **dentro** de la consulta de recuperación, no después del *top-K* |
+| D71 | El empleador activo se evalúa **al consultar** (`end_date is null or end_date >= hoy`), sin trabajos programados |
+| D72 | Los alias de empresa los aprueba un operador; un cambio de alias vuelve a enlazar las experiencias por el *outbox* |
+| D73 | Las notas generales se marcan «no actualizadas» al calcular, no por un trabajo, y tienen dos banderas (`profile-notes`, `profile-notes-general`) |
+| D74 | Quién «procesó o evaluó» a un candidato: una postulación a una vacante de **su empresa** o un proceso registrado en el pipeline; una invitación o un mensaje no bastan |
+| D75 | La nota general **nunca** entra al puntaje, a los *embeddings* ni a la exportación del candidato |
+| D76 | Banderas, todas `OFF`: `direct-messaging`, `talent-discovery-identity`, `profile-notes`, `profile-notes-general`, `recruiter-email-verification` y, para ADR-0037, `cv-reading` |
+| D77 | Orden de construcción: verificación → descubrimiento → mensajería → contratado → experiencia → notas; la mensajería depende de la función de elegibilidad de contacto |
+| D78 | Un aval o una verificación perdida no suspenden en cascada: mandan a **revisión** |
+
+**Riesgos que se mantienen como condiciones de los ADR aprobados:** las notas que el candidato no ve (ADR-0036 §5) necesitan la revisión legal antes de encenderse, con un control en código; el cifrado de mensajes a nivel de aplicación queda como deuda (TD-091); y el bloque de descubrimiento sigue siendo el más riesgoso porque cambia código ya probado; la revisión encontró además que su filtrado exige cerrar TD-082 antes (ADR-0035 §2).
+
 ## 8. Alcance y estimación
 
-Estimación inicial; el análisis debe confirmarla.
+Estimación inicial; **el análisis del 11-dic-2026 no la cambia** (9,5 sprints). La tabla sigue vigente.
 
 | Bloque | Contenido | Sprints |
 |---|---|---|

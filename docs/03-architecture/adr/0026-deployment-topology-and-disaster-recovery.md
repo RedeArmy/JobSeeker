@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión — **propuesto**, con **decisiones pendientes del responsable** marcadas en §"Datos que el responsable debe aportar" |
-| **Versión** | 1.1 — ajustado el 18-nov-2026 tras la validación completa; **sigue sin poder aprobarse** (faltan datos del responsable) |
+| **Versión** | 1.1 — ajustado el 18-nov-2026 tras la validación completa; **sigue sin poder aprobarse** (faltan datos del responsable). Revisión senior del 11-dic-2026: no se aprueba y debe **actualizarse antes** (ver `docs/03-architecture/adr-review-2026-12.md` §4) |
 | **Fecha** | Noviembre 2026 |
 | **Documento relacionado** | ADR-0001, ADR-0002, ADR-0004, ADR-0011, ADR-0012, `integration-design.md` §5, `security-architecture.md` §4–5, `architecture-review-2026-11/02-hld-system-design.md` §2, §8, §9 |
 
@@ -106,7 +106,7 @@ Tabla de fallos y comportamiento esperado en `02-hld-system-design.md` §9 (Olla
 1. **Proveedor y presupuesto mensual** de la VM (Hetzner/DigitalOcean/AWS/otro) y tope de gasto total mensual (hosting + Supabase + correo).
 2. **Plan de Supabase** previsto para producción y staging, y si incluye PITR/retención de respaldos.
 3. **Dominio y DNS** de producción/staging.
-4. **Proveedor de correo transaccional** (o SMTP institucional de la USAC, si está permitido).
+4. ~~**Proveedor de correo transaccional**~~ **Resuelto el 1-dic-2026** (ADR-0022): Resend, con Mailpit en desarrollo. Falta solo un **dominio de envío verificado** en cada entorno real, que depende del punto 3.
 5. **Responsable de guardia** y canal de alertas (Alertmanager → email + Telegram/Discord u otro).
 
 ## Acciones derivadas (aplicadas con este ADR)

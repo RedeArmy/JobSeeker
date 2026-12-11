@@ -144,6 +144,22 @@ JobSeeker no guarda credenciales ni emite tokens: es cliente OIDC de Clavaris. L
 | Denial of Service | Un reclutador envía un volumen excesivo de `ApplicationFollowUpRequest` sobre la misma postulación para saturar al candidato o el sistema de notificaciones | Límite por postulación — ver pregunta abierta ya señalada en `prd-mvp.md` §9 |
 | Elevation of Privilege | Un reclutador usa `ApplicationFollowUpRequest` para introducir, de facto, un nuevo requisito bloqueante después de recibida la postulación (evadiendo que BR-ELIG solo se configura antes) | BR-FUP-05 lo prohíbe explícitamente a nivel de regla de negocio: no responder un follow-up nunca afecta estado ni elegibilidad — cualquier caso de uso que condicionara el pipeline a una respuesta de follow-up sería un defecto |
 
+### 3.6 `messaging`, descubrimiento con identidad y notas de perfil (Ola 3, propuestas, ADR-0034 a 0036)
+
+| ID | Categoría | Amenaza | Mitigación propuesta |
+|---|---|---|---|
+| T-M1 | Spoofing | Alguien se hace pasar por un reclutador de una empresa para escribir a candidatos (*phishing*, estafa de empleo) | Solo escriben cuentas verificadas por empresa o independientes (ADR-0029 enmienda 1); el mensaje lleva la insignia; reporte y suspensión |
+| T-M2 | Information Disclosure | **Enumeración de perfiles**: probar contactos para deducir quién trabaja en una empresa o quién excluyó a quién | Una sola respuesta negativa sin motivo; sin totales ni contadores; los filtros van dentro de la consulta; cuotas diarias y límite de peticiones |
+| T-M3 | Denial of Service / acoso | Spam o acoso masivo a candidatos | Un mensaje hasta que respondan, 30 contactos al día, bloqueo silencioso, reporte y suspensión; el candidato nunca está obligado a responder |
+| T-M4 | Tampering / Information Disclosure | *Phishing* por enlaces en un mensaje | Sin adjuntos ni vistas previas, enlaces `nofollow noopener`, texto siempre escapado, reporte |
+| T-M5 | Information Disclosure | Lectura de conversaciones por colegas, el respaldo u operadores | Nadie más las ve; solo una reportada, con auditoría de cada lectura (REQ-P-04); RLS y sin copia en logs |
+| T-M6 | Repudiation | Un reclutador niega haber enviado un mensaje o un operador niega haber leído una conversación | Mensajes inmutables con `seq` y sello de tiempo; auditoría de lecturas del operador |
+| T-D1 | Information Disclosure | Raspado de perfiles con nombre por un reclutador verificado | Cuota de perfiles únicos, límite `suggestions`, alertas por patrones, sin foto ni contacto (ADR-0025 §7, ADR-0035 §11) |
+| T-D2 | Information Disclosure | El empleador del candidato lo ve y lo identifica | Detección de empleador y exclusión por empresa (ADR-0035 §3, §4); riesgo residual si no declara su empleo, advertido en pantalla |
+| T-N2 | Tampering / Repudiation | Una nota general falsa o discriminatoria que el candidato no puede ver ni disputar | Solo quien evaluó escribe, empresa visible, no editable, caducidad visual, reporte y retiro (ADR-0036); **riesgo legal aceptado por el responsable, pendiente de TD-052** |
+| T-X1 | Tampering | Inyección de instrucciones dentro de un CV leído por el modelo | El texto es dato, el modelo no tiene herramientas, salida validada contra un esquema y confirmada por la persona (ADR-0037) |
+| T-X2 | Denial of Service | CV malformado o bomba ZIP/XML contra el lector de documentos | Límites duros de tamaño, entradas y profundidad, XML sin entidades externas, mamparo y cuota (ADR-0037) |
+
 ## 4. Priorización de riesgos
 
 | Amenaza | Probabilidad | Impacto | Prioridad |
@@ -164,6 +180,10 @@ JobSeeker no guarda credenciales ni emite tokens: es cliente OIDC de Clavaris. L
 | Denial of Service — fuerza bruta de login (responsabilidad de Clavaris; JobSeeker solo limita el callback) | Media | Medio | Media |
 | Denial of Service — recalculo masivo de score | Baja | Medio | Media |
 | Denial of Service — creación masiva de reglas/preguntas por vacante | Baja | Bajo-Medio (degradación de rendimiento, no exposición de datos) | Media |
+| Information Disclosure — raspado de perfiles con nombre (T-D1) y enumeración por intentos de contacto (T-M2), una vez que los sugeridos muestren identidad | Media | Alto (PII a gran escala) | **Alta** |
+| Tampering — suplantación de un reclutador y *phishing* por mensajes (T-M1, T-M4) | Media | Alto (estafa a candidatos) | **Alta** |
+| Tampering — notas generales falsas o discriminatorias que el candidato no ve (T-N2) | Media | Alto (oportunidades perdidas sin saberlo; riesgo legal) | **Alta** |
+| Information Disclosure — empleador del candidato lo identifica (T-D2) | Media | Alto | **Alta** |
 
 ## 5. Preguntas abiertas
 

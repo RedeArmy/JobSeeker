@@ -3,7 +3,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Estado** | 🟡 En revisión — **propuesto**. El responsable eligió el 30-nov-2026 el vector de la consulta y que se implementara a la vez; falta que apruebe este texto |
+| **Estado** | ✅ Aprobado — 11-dic-2026, a solicitud del responsable del proyecto, tras la revisión técnica senior del 11-dic-2026 (asistida por IA, mismo mecanismo que los ADR-0017, 0019 y 0030; informe en `docs/03-architecture/adr-review-2026-12.md`). Ya estaba construido (PR #87). **Condición:** calibrar el umbral de trigramas y la similitud mínima con Ollama real antes de afirmar el p95 híbrido (TD-058, TD-029) |
 | **Versión** | 1.0 |
 | **Fecha** | 30-nov-2026 |
 | **Documento relacionado** | REQ-P-03, NFR-PERF-08, `02-hld-system-design.md` §5.1, ADR-0002, ADR-0011, ADR-0018, ADR-0027, ADR-0032, BR-JOB-11, BR-ACCT-05, BR-MATCH-10, `tdd/job-module.md` §10.5 |
@@ -56,4 +56,4 @@ Con el límite de 800 ms del vector, el peor caso queda bajo 1.5 s. No se midió
 - La similitud mínima y el umbral de trigramas son **valores iniciales sin calibrar** (TD-058).
 - El p95 con Ollama real no está demostrado (TD-029, TD-058). Si el modelo no llega en 800 ms, la búsqueda funciona pero no es híbrida: la métrica `jobseeker_usecase_total{use_case="rank_jobs_by_query"}` lo delata.
 - Una vacante cerrada solo aparece por texto: los vectores recuperados son de publicadas.
-- La visibilidad por elegibilidad y por invitación (BR-ELIG-04, BR-VIS-08) es de la Ola 2 y entra como otra condición de la misma consulta.
+- La visibilidad por elegibilidad y por invitación (BR-ELIG-04, BR-VIS-08) **ya es otra condición de la misma consulta** (`EligibilitySql.VISIBLE_TO_VIEWER`, construida en la Ola 2). Las exclusiones de ADR-0035 entran de la misma forma.

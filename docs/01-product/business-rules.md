@@ -250,3 +250,77 @@ Después de recibida una postulación, si la información recolectada no fue suf
 | BR-MOD-04 | La persona que denunció recibe sus propias denuncias en la exportación de sus datos (REQ-C-05), con el motivo, la nota y el estado, **sin** la decisión ni las notas del operador | Es un dato suyo; lo que el operador escribió es de la plataforma |
 | BR-MOD-05 | Un operador puede **devolver a los sugeridos** un perfil que retiró tras una denuncia. Devolverlo quita el retiro y el perfil vuelve a lo que su dueño eligió: si él lo había puesto no descubrible, sigue así. Solo un operador lo hace (para quien no lo es la ruta no existe, `404`), queda auditado sin texto (REQ-P-04) y repetirlo no tiene efecto. La persona no puede quitar el retiro ni ve que existió | Un error de un operador o una denuncia falsa no deja a alguien fuera sin remedio (TD-089), y sigue siendo una decisión de la plataforma y no de la persona |
 
+## 10. Mensajería, descubrimiento con identidad y notas de perfil (Ola 3 — **propuestas, aún sin construir**)
+
+Estas reglas salen del análisis del 11-dic-2026 (ADR-0034, ADR-0035, ADR-0036, ADR-0025, enmiendas 1 de ADR-0029 y ADR-0030) y de las decisiones D1 a D64 del responsable (`tdd/direct-messaging-and-talent-discovery.md`). **Siguen sin regir**: cada una entra en vigor cuando se construye su paso, junto con la reescritura de las reglas de §10.4. No se editan antes las reglas vigentes para no describir un comportamiento que el código aún no tiene.
+
+### 10.1 Mensajería (ADR-0034)
+
+| ID | Regla | Razón |
+|---|---|---|
+| BR-MSG-01 | Una conversación es entre **un candidato y un reclutador**, una sola por pareja de cuentas. Nace de la solicitud del reclutador a un sugerido (D16) o del botón «Mensaje directo» de una vacante (D2) | Evita conversaciones paralelas y hace único el bloqueo |
+| BR-MSG-02 | El botón de una vacante existe solo si su dueño activó el interruptor **de esa vacante** (apagado por omisión, D15). El candidato envía **un mensaje** hasta que el reclutador responda; responderle abre la conversación en ambos sentidos. Si el reclutador no responde, el candidato puede postular igual | La mensajería no condiciona postular (D2) |
+| BR-MSG-03 | El reclutador envía **un solo mensaje de contacto** hasta que el candidato responda; la respuesta abre la conversación sin que el candidato tenga que postular (D16, D59) | Frena el correo no deseado |
+| BR-MSG-04 | Solo reclutadores **verificados** (empresa o independiente, ADR-0029 enmienda 1) inician contacto. Un independiente tiene cuota menor y no escribe a «No disponible» (D23) | Confianza en quien escribe |
+| BR-MSG-05 | Nadie puede iniciar contacto con quien las reglas de BR-DISC-03 le ocultan. La respuesta no dice el motivo | Ocultar no debe delatar |
+| BR-MSG-06 | Límites (configurables): candidato, 10 conversaciones nuevas al día; reclutador, 30 contactos nuevos al día y 5 a «No disponible»; independiente, 10 y ninguno a «No disponible» (D27) | Acota el abuso |
+| BR-MSG-07 | Solo texto y enlaces, hasta 2 000 caracteres, sin adjuntos ni vistas previas (D26). El texto nunca se interpreta como marcado | Evita archivos peligrosos y *phishing* con aspecto de vista previa |
+| BR-MSG-08 | Los mensajes son privados entre quienes conversan: nadie más los ve, ni colegas, ni el respaldo, ni un operador, **salvo una conversación reportada** y con auditoría (D36). Su contenido nunca está en logs, métricas ni trazas, ni entra al matching ni a los *embeddings* (D47) | BR-DATA-01 |
+| BR-MSG-09 | Cualquiera puede **bloquear** (silencioso) y **reportar**. Reportar congela la conversación para un operador 90 días, aunque una cuenta se elimine (D28, D39) | Pruebas de abuso |
+| BR-MSG-10 | Los mensajes no caducan. Lo que un usuario elimina desaparece de **su** bandeja; la otra parte conserva la suya (D24, D60) | Control propio sin borrar la historia ajena |
+| BR-MSG-11 | Si una cuenta se elimina, su conversación se borra para ambos (D25), salvo la reportada (BR-MSG-09) | Cumple BR-DATA-04 a 06 |
+| BR-MSG-12 | Un reclutador que deja la empresa conserva sus conversaciones, pero el candidato ve que **ya no pertenece a esa empresa**, y no puede vincularlas a una vacante. Si pierde la verificación, quedan en solo lectura (D46) | Evita suplantar a una empresa |
+| BR-MSG-13 | Un mensaje nuevo avisa dentro de la aplicación y, según sus preferencias, por correo **sin el texto** (ADR-0022, categoría `MESSAGES`) | Privacidad del contenido |
+| BR-MSG-14 | La exportación de datos del candidato incluye sus mensajes y **no** las notas de los reclutadores (D24) | REQ-C-05 con la excepción de BR-NOTE-05 |
+| BR-MSG-15 | Una exclusión nueva (BR-DISC-05/06) o un empleo nuevo **no cierran** una conversación abierta ni una postulación existente (D40, D56) | El proceso nunca se oculta |
+| BR-MSG-16 | Toda la mensajería está detrás de la bandera `direct-messaging` (`OFF`); apagada, ninguna ruta existe | ADR-0033 |
+
+### 10.2 Descubrimiento con identidad (ADR-0035)
+
+| ID | Regla | Razón |
+|---|---|---|
+| BR-DISC-01 | El reclutador ve del sugerido **nombre, perfil y puntaje**; nunca foto, correo, teléfono ni enlaces hasta que el candidato postule o responda (D1, D9) | BR-VIS-13 |
+| BR-DISC-02 | El candidato es **visible con nombre por omisión**. Apagar «descubrible» solo lo saca de los sugeridos: quien ya lo conoce puede escribirle y él puede postular a cualquier vacante (D8). Al crear el perfil se le muestra esta elección | Una elección explícita |
+| BR-DISC-03 | Un candidato **no aparece ni se le puede escribir** si: excluyó la cuenta del reclutador; trabaja en la empresa del reclutador o en su empresa cliente; excluyó a esa empresa; el reclutador lo excluyó; o otro reclutador de la empresa tiene un proceso activo con él; la primera regla que lo oculta gana y **no se delata ni con totales ni con contadores** (D3, D5, D6, D11, D63) | Defiende a quien trabaja en una empresa con reclutadores aquí |
+| BR-DISC-04 | El empleador actual se detecta por el empleo declarado: catálogo de empresas, o texto normalizado frente al nombre y los alias que aprueba un operador. Un puesto está activo sin fecha de fin o con fecha futura; vale **cada** empresa con un puesto activo, también con varios puestos a la vez, y se levanta solo al terminar el último (D3, D4, D49 a D52, D61) | Sin aprobación manual |
+| BR-DISC-05 | Mientras un candidato trabaja en una empresa, **no ve sus vacantes** (listado, búsqueda ni detalle), **no puede postular ni escribir** a ellas, sin aviso (D3) | No delatar |
+| BR-DISC-06 | El candidato puede **excluir empresas** (D5), y cada reclutador puede excluir candidatos **de forma personal, no de su empresa** (D6). La exclusión personal oculta además las vacantes de ese reclutador al candidato excluido (D18). Nadie es avisado de una exclusión | Control propio |
+| BR-DISC-07 | La exclusión de una **cuenta** (hoy BR-CAND-05) oculta el perfil completo a esa cuenta, con los tres efectos de BR-DISC-03 (D63) | Sustituye a BR-CAND-05 y BR-CAND-06 |
+| BR-DISC-08 | Un proceso **activo** de la empresa oculta al candidato a sus demás reclutadores; al **terminar**, vuelve a ser visible con el historial (quién lo entrevistó, etapas, estados, notas internas), y no se sugiere de nuevo para la misma vacante (D11, D12, D57) | Evita contactos duplicados |
+| BR-DISC-09 | La disponibilidad tiene tres estados: *Buscando activamente*, *Abierto a oportunidades* (inicial) y *No disponible*. El estado **ordena y avisa, nunca excluye ni cambia el puntaje**; «No disponible» aparece al final, marcado (D7, D20, D58) | Enmienda 1 de ADR-0030 |
+| BR-DISC-10 | El reclutador puede **guardar candidatos**; la lista es personal y un guardado deja de verse si una exclusión lo oculta, sin aviso (D10) | Seguimiento del reclutador |
+| BR-DISC-11 | El tiempo de dos puestos simultáneos **relacionados** se suma completo en el puntaje; el de roles **distintos** se muestra por separado y cuenta una vez. En la **elegibilidad** los años cuentan solo tiempo de calendario (D53, D54, D64) | No premiar ni castigar sin medir |
+| BR-DISC-12 | Una experiencia no admite fecha de inicio futura y sus años cuentan solo hasta hoy (D55) | Datos verificables |
+| BR-DISC-13 | Al contratar, el sistema **propone** la experiencia y el candidato la confirma o edita; no cierra ningún puesto suyo (D13, D42) | El candidato decide su perfil |
+| BR-DISC-14 | Cambiar de puesto es una sola operación: cierra el anterior y abre el nuevo (D48, D49) | Sin instante sin puesto |
+| BR-DISC-15 | Los reclutadores de **una misma empresa** comparten estado e historial de procesos; entre empresas, nunca (BR-VIS-03 reescrita) | Una empresa, un proceso |
+| BR-DISC-16 | La vista con identidad está detrás de la bandera `talent-discovery-identity` (`OFF`); apagada, los sugeridos siguen enmascarados | ADR-0033 |
+
+### 10.3 Notas de perfil (ADR-0036)
+
+| ID | Regla | Razón |
+|---|---|---|
+| BR-NOTE-01 | Hay **notas generales** (visibles a reclutadores verificados de cualquier empresa que ya pueden ver el perfil) y **notas internas** (solo la empresa del autor) (D31) | Dos alcances |
+| BR-NOTE-02 | Una nota **general** solo la escribe un reclutador verificado que **procesó o evaluó** al candidato, y contiene hechos observados, sin opiniones ni datos protegidos, hasta 500 caracteres (D32, D44) | Limita el abuso |
+| BR-NOTE-03 | Una nota general **no se edita**: se corrige añadiendo otra; el autor puede retirar la suya; se muestran todas, de la más reciente a la más antigua, con empresa y fecha y **sin el nombre** del autor; a los 90 días pasa a «no actualizada», sin ocultarse (D33, D34, D37, D45) | Historial verificable |
+| BR-NOTE-04 | La nota **no modifica** el perfil ni entra al puntaje ni a los *embeddings* (D34, ADR-0025 §2) | Sin sesgo oculto |
+| BR-NOTE-05 | **El candidato no ve las notas** (D35, decisión del responsable); no entran a su exportación. Cualquier reclutador puede reportar una nota general y un operador la retira, con auditoría. **La revisión legal debe aprobar esto antes de encender la función** (TD-052) | Riesgo aceptado, documentado |
+| BR-NOTE-06 | Las notas internas las ven, modifican y eliminan los reclutadores de la empresa, no caducan y forman parte del historial del proceso (D38, D62) | Memoria de la empresa |
+| BR-NOTE-07 | Las notas de un candidato se eliminan con su anonimización (BR-DATA-05) (D37, D41) | Cumple BR-DATA |
+| BR-NOTE-08 | Las notas generales van tras la bandera `profile-notes-general` y las internas tras `profile-notes`, ambas `OFF` | ADR-0033 |
+
+### 10.4 Reglas vigentes que cambian al construir (no se reescriben todavía)
+
+| Regla | Cambio que traerá | Paso |
+|---|---|---|
+| BR-VIS-03 | Los reclutadores de una empresa comparten estado e historial (BR-DISC-15) y las notas generales cruzan empresas | Descubrimiento |
+| BR-VIS-04, BR-MATCH-06 y REQ-C-07 | La tarjeta enmascarada pasa a mostrar identidad (BR-DISC-01) | Descubrimiento |
+| BR-VIS-07 | Un tercer mecanismo de ocultamiento de vacantes: la exclusión por reclutador (BR-DISC-06) | Descubrimiento |
+| BR-VIS-11 a 13 | Se puede contactar a quien ya se conoce aunque no sea descubrible o esté «No disponible»; la solicitud lleva texto (BR-MSG-03) | Descubrimiento y mensajería |
+| BR-DATA-03 | «Descubrible» deja de significar «visible sin identidad»: BR-DISC-02 | Descubrimiento |
+| BR-CAND-04, BR-MATCH-07, ADR-0030 | Tres estados de disponibilidad (BR-DISC-09) | Descubrimiento |
+| BR-CAND-05 y BR-CAND-06 | Se sustituyen por BR-DISC-05 y BR-DISC-07 | Descubrimiento |
+| BR-TRACK-03 | El motivo de un descarte lo ven los reclutadores de la empresa, no el candidato | Descubrimiento |
+| BR-ACCT-11 y ADR-0029 | Verificación por correo corporativo y aval (enmienda 1) | Verificación |
+| PRD §4 | Dejan de ser no-objetivos detectar el empleador y la exclusión por empresa | Descubrimiento |
+
