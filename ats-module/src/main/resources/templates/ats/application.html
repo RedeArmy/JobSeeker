@@ -40,7 +40,8 @@
 
     <p>Estado: <strong th:text="${app.statusLabel()}">En proceso</strong>
       · columna <strong th:text="${app.stageLabel()}">Entrevista</strong>
-      <span th:if="${app.reason() != null}" th:text="|· motivo: ${app.reason()}|">· motivo</span></p>
+      <span th:if="${app.reason() != null}" th:text="|· motivo: ${app.reason()}|">· motivo</span>
+      <span class="badge" th:if="${currentSubstage != null}" th:text="|estado interno: ${currentSubstage}|">estado interno</span></p>
     <p>Postuló el <span th:text="${app.appliedOn()}">2026-11-28</span>.</p>
 
     <section>
@@ -71,6 +72,18 @@
           </select>
         </label>
         <button type="submit">Mover</button>
+      </form>
+      <!-- REQ-R-01: solo el reclutador ve el estado interno; misma columna, no mueve ni avisa. -->
+      <form th:if="${!stageSubstages.isEmpty()}" th:attr="hx-post=@{/app/pipeline/applications/{id}/stage(id=${app.id()})}"
+            hx-target="#application-content" hx-swap="outerHTML">
+        <input type="hidden" name="version" th:value="${app.version()}"/>
+        <input type="hidden" name="stage" th:value="${app.stage()}"/>
+        <label>Estado interno
+          <select name="substageId">
+            <option th:each="s : ${stageSubstages}" th:value="${s.key}" th:text="${s.value}" th:selected="${s.value == currentSubstage}">Pendiente</option>
+          </select>
+        </label>
+        <button type="submit">Guardar estado</button>
       </form>
       <form th:attr="hx-post=@{/app/pipeline/applications/{id}/decision(id=${app.id()})}"
             hx-target="#application-content" hx-swap="outerHTML">

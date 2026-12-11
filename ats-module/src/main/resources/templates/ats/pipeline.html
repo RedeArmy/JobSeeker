@@ -30,10 +30,35 @@
           <span class="badge" th:if="${c.anonymized()}">Eliminó su cuenta</span>
           <p th:if="${c.headline() != null}" th:text="${c.headline()}">Backend</p>
           <p><strong th:text="${c.score()}">73 %</strong></p>
+          <!-- REQ-R-01: etiqueta interna; solo la ve el reclutador (BR-TRACK-03). -->
+          <p class="badge" th:if="${c.substage() != null}" th:text="${c.substage()}">Pendiente de aprobar sueldo</p>
         </li>
       </ul>
     </section>
   </div>
+
+  <section>
+    <h2>Estados internos</h2>
+    <p class="hint">Organizan tu proceso dentro de cada columna. El candidato solo ve la columna.</p>
+    <p class="error" th:if="${substageError != null}" th:text="${substageError}">Ya existe un estado con ese nombre.</p>
+    <ul>
+      <li th:each="s : ${substages}">
+        <span th:text="|${s.stage()}: ${s.name()}|">Oferta: Pendiente de aprobar sueldo</span>
+        <form class="inline" method="post" th:action="@{/app/jobs/{id}/substages/{sid}/delete(id=${jobId},sid=${s.id()})}">
+          <button type="submit" class="danger">Quitar</button>
+        </form>
+      </li>
+    </ul>
+    <form method="post" th:action="@{/app/jobs/{id}/substages(id=${jobId})}">
+      <label>Columna
+        <select name="stage">
+          <option th:each="s : ${stageChoices}" th:value="${s.key}" th:text="${s.value}">Recibida</option>
+        </select>
+      </label>
+      <label>Nombre <input type="text" name="name" maxlength="60" required/></label>
+      <button type="submit">Añadir estado</button>
+    </form>
+  </section>
 
   <section th:unless="${finished.isEmpty()}">
     <h2>Terminadas</h2>

@@ -414,6 +414,67 @@ class ApplicationTrackingAndPipelineIntegrationTest extends SharedIssuerIntegrat
     assertThat(updateNotices(candidate)).isZero();
   }
 
+  // ---- REQ-R-01 y BR-TRACK-03: estados internos del reclutador ----
+
+  // Lo que el candidato no puede ver: una etiqueta puesta por el reclutador dentro de la columna.
+  @Test
+  void aRecruiterLabelsAnApplicationAndTheCandidateNeverSeesIt() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Con etiquetas");
+    UUID candidate = candidate();
+    String application = apply(candidate, job);
+    String substages = "/api/v1/ats/jobs/" + job + "/substages";
+
+    MvcResult created =
+        mvc.perform(
+                json(
+                    post(substages),
+                    recruiter,
+                    "{\"stage\":\"OFFER\",\"name\":\"Pendiente de aprobar sueldo\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$[0].name").value("Pendiente de aprobar sueldo"))
+            .andReturn();
+    String substage = JsonPath.read(created.getResponse().getContentAsString(), "$[0].id");
+    mvc.perform(
+            move(
+                recruiter,
+                "PUT " + APPLICATIONS + application + "/stage",
+                "{\"stage\":\"OFFER\",\"version\":1,\"substageId\":\"" + substage + "\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stage").value("OFFER"));
+
+    mvc.perform(authed(get(substages), recruiter))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.assignments[0].applicationId").value(application))
+        .andExpect(jsonPath("$.assignments[0].substageId").value(substage));
+    String seen =
+        mvc.perform(authed(get(TRACKER), candidate))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].stage").value("OFFER"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(seen).doesNotContain("Pendiente de aprobar sueldo").doesNotContain(substage);
+  }
+
+  @Test
+  void substagesBelongToTheirJobAndNobodyElseTouchesThem() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter, "Propias");
+    String substages = "/api/v1/ats/jobs/" + job + "/substages";
+    String body = "{\"stage\":\"REVIEW\",\"name\":\"Filtro\"}";
+    mvc.perform(json(post(substages), recruiter, body)).andExpect(status().isCreated());
+
+    mvc.perform(json(post(substages), recruiter, body.replace("Filtro", "FILTRO")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath(ERROR_CODE).value("ALREADY_EXISTS"));
+    mvc.perform(json(post(substages), recruiter, "{\"stage\":\"FINAL\",\"name\":\"x\"}"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(authed(get(substages), account(false, true))).andExpect(status().isNotFound());
+    mvc.perform(authed(get(substages), candidate())).andExpect(status().isForbidden());
+    mvc.perform(get(substages)).andExpect(status().isUnauthorized());
+  }
+
   // ---- BR-VIS-12 y 13: la solicitud de contacto a un sugerido (REQ-C-07) ----
 
   // Lo que `matching` habría guardado al mostrarle el perfil como sugerido: el registro de lo

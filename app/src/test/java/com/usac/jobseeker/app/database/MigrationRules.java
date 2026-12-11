@@ -282,7 +282,9 @@ final class MigrationRules {
         "application_answers",
         "answer_files",
         "application_follow_up_requests",
-        "application_follow_up_items");
+        "application_follow_up_items",
+        "pipeline_substages",
+        "application_substages");
     put(
         owners,
         "app",

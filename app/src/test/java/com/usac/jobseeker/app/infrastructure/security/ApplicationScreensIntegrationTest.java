@@ -3,6 +3,7 @@ package com.usac.jobseeker.app.infrastructure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -306,6 +307,96 @@ class ApplicationScreensIntegrationTest extends SharedIssuerIntegrationTest {
                 account(true, false),
                 status().isForbidden()))
         .contains("para reclutadores");
+  }
+
+  // REQ-R-01 y BR-TRACK-06: el reclutador crea un estado interno desde el tablero, lo asigna desde
+  // el
+  // detalle y lo ve en la tarjeta; la plantilla real, el CSRF y la sesión incluidos.
+  @Test
+  void theRecruiterManagesInternalStatesFromTheBoardAndLabelsAnApplication() throws Exception {
+    UUID recruiter = account(false, true);
+    String job = published(recruiter);
+    String application = apply(candidate(), job);
+    String substages = "/app/jobs/" + job + "/substages";
+    String base = "/app/pipeline/applications/" + application;
+
+    assertThat(
+            screen(
+                post(substages)
+                    .with(csrf())
+                    .param("stage", "REVIEW")
+                    .param("name", "Prueba técnica"),
+                recruiter,
+                status().isFound()))
+        .isEmpty();
+    String id =
+        jdbc.queryForObject(
+            "select id::text from pipeline_substages where job_posting_id = ?::uuid",
+            String.class,
+            job);
+
+    assertThat(screen(get("/app/jobs/" + job + "/pipeline"), recruiter, status().isOk()))
+        .contains("Estados internos", "Prueba técnica", "Añadir estado");
+    assertThat(
+            submit(
+                base + "/stage",
+                recruiter,
+                status().isOk(),
+                "stage",
+                "REVIEW",
+                "version",
+                "1",
+                "substageId",
+                id))
+        .contains("Movida a «En revisión»");
+    assertThat(screen(get(base), recruiter, status().isOk()))
+        .contains("estado interno: Prueba técnica", "Guardar estado");
+    String board = screen(get("/app/jobs/" + job + "/pipeline"), recruiter, status().isOk());
+    assertThat(board).contains("En revisión (1)", "Prueba técnica");
+    assertSafe(board);
+
+    // Un nombre repetido vuelve al tablero con su aviso, y lo que llega en la URL nunca se refleja.
+    String back =
+        screen(
+            post(substages).with(csrf()).param("stage", "REVIEW").param("name", "PRUEBA TÉCNICA"),
+            recruiter,
+            status().isFound());
+    assertThat(back).isEmpty();
+    assertThat(
+            screen(
+                get("/app/jobs/" + job + "/pipeline?substageError=duplicate"),
+                recruiter,
+                status().isOk()))
+        .contains("Ya existe un estado con ese nombre");
+    assertThat(
+            screen(
+                get("/app/jobs/" + job + "/pipeline?substageError=<script>x</script>"),
+                recruiter,
+                status().isOk()))
+        .doesNotContain("<script>x");
+
+    screen(post(substages + "/" + id + "/delete").with(csrf()), recruiter, status().isFound());
+    assertThat(screen(get(base), recruiter, status().isOk())).doesNotContain("estado interno:");
+  }
+
+  @Test
+  void anotherRecruiterCannotUseTheInternalStatesOfAJobThatIsNotTheirs() throws Exception {
+    String job = published(account(false, true));
+    UUID stranger = account(false, true);
+
+    screen(
+        post("/app/jobs/" + job + "/substages")
+            .with(csrf())
+            .param("stage", "NEW")
+            .param("name", "x"),
+        stranger,
+        status().isNotFound());
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from pipeline_substages where job_posting_id = ?::uuid",
+                Long.class,
+                job))
+        .isZero();
   }
 
   // BR-DATA-05: tras anonimizar, el detalle sigue con el marcador y el CV ya no existe (410).

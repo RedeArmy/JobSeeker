@@ -1,0 +1,68 @@
+package com.usac.jobseeker.ats.infrastructure.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.usac.jobseeker.ats.application.support.ActorCapabilityPort;
+import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
+import com.usac.jobseeker.ats.application.support.RecruiterMoves;
+import com.usac.jobseeker.ats.domain.model.ApplicationId;
+import com.usac.jobseeker.ats.infrastructure.AtsPostgres;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import java.time.Clock;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/** El cableado de los estados internos del reclutador se arma con sus puertos reales. */
+class AtsConfigurationTest {
+
+  private final AtsConfiguration config = new AtsConfiguration();
+  private final JdbcClient jdbc = JdbcClient.create(AtsPostgres.dataSource());
+
+  private final ActorCapabilityPort capabilities =
+      new ActorCapabilityPort() {
+        @Override
+        public boolean isCandidate(AccountId accountId) {
+          return false;
+        }
+
+        @Override
+        public boolean isRecruiter(AccountId accountId) {
+          return true;
+        }
+      };
+
+  @Test
+  void theSubstageUseCasesAreBuiltFromTheirAdapters() {
+    var substages = config.jdbcSubstageRepository(jdbc);
+    var applications = config.jdbcApplicationRepository(jdbc);
+    var moves =
+        new RecruiterMoves(
+            capabilities,
+            (owner, job) -> Optional.empty(),
+            applications,
+            new RecruiterMoves.Records(event -> {}, entry -> {}),
+            (useCase, outcome) -> {},
+            UUID::randomUUID,
+            Clock.systemUTC());
+    ApplicationSnapshotPort snapshots =
+        new ApplicationSnapshotPort() {
+          @Override
+          public void snapshotOnSubmit(AccountId account, UUID job, ApplicationId id) {}
+
+          @Override
+          public void snapshotOnStageChange(AccountId account, UUID job, ApplicationId id) {}
+        };
+
+    assertThat(config.changeApplicationStageUseCase(moves, snapshots, substages)).isNotNull();
+    assertThat(
+            config.manageSubstagesUseCase(
+                capabilities, (owner, job) -> Optional.empty(), substages, (u, o) -> {}))
+        .isNotNull();
+    assertThat(
+            config.listSubstagesUseCase(
+                capabilities, (owner, job) -> Optional.empty(), substages, applications))
+        .isNotNull();
+  }
+}

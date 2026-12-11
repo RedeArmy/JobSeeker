@@ -89,6 +89,9 @@ class RecruiterMovesTest {
           UUID::randomUUID,
           Clock.fixed(NOW, ZoneOffset.UTC));
 
+  private final com.usac.jobseeker.ats.application.support.InMemorySubstages substages =
+      new com.usac.jobseeker.ats.application.support.InMemorySubstages();
+
   private final ChangeApplicationStageService stage =
       new ChangeApplicationStageService(
           moves,
@@ -102,7 +105,9 @@ class RecruiterMovesTest {
             public void snapshotOnStageChange(AccountId a, UUID j, ApplicationId id) {
               stageSnapshots.add(id);
             }
-          });
+          },
+          substages,
+          Clock.fixed(NOW, ZoneOffset.UTC));
   private final DecideApplicationService decide = new DecideApplicationService(moves);
   private final ReopenApplicationService reopen = new ReopenApplicationService(moves);
   private final GetApplicationCvService cv =
@@ -152,6 +157,76 @@ class RecruiterMovesTest {
 
   private List<StatusChange> historyOf(Application a) {
     return store.historyOf(List.of(a.id())).get(a.id());
+  }
+
+  // ---- estados internos (REQ-R-01, BR-TRACK-03) ----
+
+  private ChangeApplicationStageCommand moveWithin(
+      Application a, PipelineStage to, long version, UUID substage) {
+    return new ChangeApplicationStageCommand(recruiter, a.id().value(), to, version, substage);
+  }
+
+  @Test
+  void movingWithAnInternalStateLabelsTheApplicationAndMovingWithoutOneClearsTheOldLabel() {
+    Application a = applied();
+    UUID screening = substages.put(job, PipelineStage.REVIEW, "Filtro telefónico").id();
+
+    stage.execute(moveWithin(a, PipelineStage.REVIEW, 1, screening));
+    assertThat(substages.substageOf(a.id().value())).contains(screening);
+
+    stage.execute(moveWithin(a, PipelineStage.INTERVIEW, 2, null));
+    assertThat(substages.substageOf(a.id().value()))
+        .as("la etiqueta era de otra columna")
+        .isEmpty();
+  }
+
+  // El candidato no ve las etiquetas, así que cambiarlas no es un movimiento: ni versión, ni
+  // historial, ni evento, ni foto del puntaje.
+  @Test
+  void relabelingInTheSameColumnChangesNothingTheCandidateCouldSee() {
+    Application a = applied();
+    UUID first = substages.put(job, PipelineStage.NEW, "Sin revisar").id();
+    UUID second = substages.put(job, PipelineStage.NEW, "Revisada").id();
+    stage.execute(moveWithin(a, PipelineStage.NEW, 1, first));
+    int history = historyOf(a).size();
+
+    MovedApplication result = stage.execute(moveWithin(a, PipelineStage.NEW, 1, second));
+
+    assertThat(substages.substageOf(a.id().value())).contains(second);
+    assertThat(result.version()).isEqualTo(1);
+    assertThat(historyOf(a)).hasSize(history);
+    assertThat(events).isEmpty();
+    assertThat(stageSnapshots).isEmpty();
+    assertThat(metrics).endsWith("relabeled");
+  }
+
+  @Test
+  void theSameColumnWithoutAnInternalStateOrOnAFinishedApplicationIsNotAMove() {
+    Application a = applied();
+    UUID label = substages.put(job, PipelineStage.NEW, "Sin revisar").id();
+
+    assertThatThrownBy(() -> stage.execute(moveWithin(a, PipelineStage.NEW, 1, null)))
+        .isInstanceOf(InvalidTransitionException.class);
+    Application rejected = rejected(PipelineStage.NEW);
+    assertThatThrownBy(
+            () -> stage.execute(moveWithin(rejected, PipelineStage.NEW, rejected.version(), label)))
+        .isInstanceOf(InvalidTransitionException.class);
+    assertThat(substages.assignments).isEmpty();
+  }
+
+  @Test
+  void anInternalStateOfAnotherColumnJobOrNobodyIsRejectedBeforeAnythingMoves() {
+    Application a = applied();
+    UUID otherColumn = substages.put(job, PipelineStage.OFFER, "Oferta enviada").id();
+    UUID otherJob = substages.put(UUID.randomUUID(), PipelineStage.REVIEW, "Ajena").id();
+
+    for (UUID wrong : new UUID[] {otherColumn, otherJob, UUID.randomUUID()}) {
+      assertThatThrownBy(() -> stage.execute(moveWithin(a, PipelineStage.REVIEW, 1, wrong)))
+          .isInstanceOf(ValidationFailedException.class);
+    }
+    assertThat(store.rows.get(a.id()).stage()).isEqualTo(PipelineStage.NEW);
+    assertThat(events).isEmpty();
+    assertThat(substages.assignments).isEmpty();
   }
 
   // ---- cambiar de etapa ----

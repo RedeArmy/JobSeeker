@@ -279,6 +279,12 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry(
                 "profile_embedding_accounts", "correspondencia interna entre identificadores"),
             Map.entry("flyway_schema_history", "historial del esquema"),
+            Map.entry(
+                "pipeline_substages",
+                "etiquetas del reclutador sobre su vacante; el candidato nunca las ve (BR-TRACK-03)"),
+            Map.entry(
+                "application_substages",
+                "etiqueta interna del reclutador sobre una postulación (BR-TRACK-03)"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
             Map.entry("scheduled_job_leases", "arrendamientos de trabajos, sin datos de nadie"),
             Map.entry(

@@ -47,6 +47,10 @@ import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvita
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsUseCase;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesUseCase;
+import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesService;
+import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesUseCase;
+import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstagesService;
+import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateService;
 import com.usac.jobseeker.ats.application.usecase.notifyapplicationupdate.NotifyApplicationUpdateUseCase;
 import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.AnswerFileReconciliationPolicy;
@@ -81,6 +85,7 @@ import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplica
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcSubstageRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.idempotency.IdempotencyKeysPort;
@@ -225,9 +230,34 @@ class AtsConfiguration {
   }
 
   @Bean
+  JdbcSubstageRepository jdbcSubstageRepository(JdbcClient jdbc) {
+    return new JdbcSubstageRepository(jdbc);
+  }
+
+  @Bean
   ChangeApplicationStageUseCase changeApplicationStageUseCase(
-      RecruiterMoves moves, ApplicationSnapshotPort snapshots) {
-    return new ChangeApplicationStageService(moves, snapshots);
+      RecruiterMoves moves, ApplicationSnapshotPort snapshots, JdbcSubstageRepository substages) {
+    return new ChangeApplicationStageService(moves, snapshots, substages, Clock.systemUTC());
+  }
+
+  // REQ-R-01: los estados internos del reclutador dentro de las columnas fijas (BR-TRACK-03).
+  @Bean
+  ManageSubstagesUseCase manageSubstagesUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcSubstageRepository substages,
+      UseCaseMetricsPort metrics) {
+    return new ManageSubstagesService(
+        capabilities, jobs, substages, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  @Bean
+  ListSubstagesUseCase listSubstagesUseCase(
+      ActorCapabilityPort capabilities,
+      OwnedJobPort jobs,
+      JdbcSubstageRepository substages,
+      JdbcApplicationRepository applications) {
+    return new ListSubstagesService(capabilities, jobs, substages, applications);
   }
 
   @Bean
