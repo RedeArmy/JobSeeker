@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mi verificación de reclutador · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/account/recruiter}">Cuenta de reclutador</a></p>
+  <h1>Mi verificación de reclutador</h1>
+  <p class="notice" th:if="${sent}">Te enviamos un correo con un enlace. Ábrelo con tu sesión iniciada para confirmar.</p>
+  <p class="error" role="alert" th:if="${error != null}" th:text="${error}">error</p>
+
+  <section>
+    <h2>Estado</h2>
+    <p th:if="${state == 'UNVERIFIED'}">Sin verificar: puedes publicar pocas vacantes y no ves candidatos sugeridos.</p>
+    <p th:if="${state == 'SUSPENDED'}" class="notice">Tu cuenta está suspendida: no puedes publicar ni ver candidatos sugeridos.</p>
+    <p th:if="${state == 'VERIFIED'}"><span class="badge" th:text="${badge}">Empresa verificada</span>
+      <span th:text="${method}">por correo corporativo</span></p>
+    <p class="notice" th:if="${needsReview}">Quien te avaló perdió su verificación: un operador revisará tu cuenta. Mientras tanto sigues verificado.</p>
+  </section>
+
+  <section th:if="${state == 'UNVERIFIED' and !domains.isEmpty()}">
+    <h2>Verificarme con el correo de mi empresa</h2>
+    <p>Dominios aprobados para tu empresa: <span th:each="d, st : ${domains}" th:text="${d} + (${st.last} ? '' : ', ')">acme.com</span></p>
+    <form method="post" th:action="@{/app/recruiter-verification/email}">
+      <label>Correo de trabajo <input type="email" name="address" required="required" maxlength="254"/></label>
+      <button type="submit">Enviarme el enlace</button>
+    </form>
+  </section>
+  <p class="hint" th:if="${state == 'UNVERIFIED' and inCompany and domains.isEmpty()}">Tu empresa aún no tiene dominios de correo aprobados: un operador debe aprobarlos para poder verificarte por correo.</p>
+
+  <section th:if="${canEndorse}">
+    <h2>Avalar a un colega</h2>
+    <p>Has dado <span th:text="${given}">0</span> de <span th:text="${max}">5</span> avales. Quien avalas queda verificado como parte de tu empresa; si pierdes tu verificación, un operador revisará a quienes avalaste.</p>
+    <p th:if="${colleagues.isEmpty()}">No hay colegas de tu empresa sin verificar.</p>
+    <ul>
+      <li th:each="c : ${colleagues}">
+        <strong th:text="${c.name()}">Luis</strong>
+        <span th:if="${c.headline() != null}" th:text="|· ${c.headline()}|">· Analista</span>
+        <form class="inline" method="post" th:action="@{/app/recruiter-verification/endorsements/{id}(id=${c.id()})}">
+          <button type="submit">Avalar</button>
+        </form>
+      </li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

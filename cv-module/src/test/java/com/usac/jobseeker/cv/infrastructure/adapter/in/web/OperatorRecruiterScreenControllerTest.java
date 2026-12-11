@@ -33,6 +33,11 @@ class OperatorRecruiterScreenControllerTest {
   private final List<ListRecruitersQuery> queries = new ArrayList<>();
   private final List<ReviewRecruiterCommand> reviewed = new ArrayList<>();
   private RuntimeException failure;
+  private final List<
+          com.usac.jobseeker.auth.application.usecase.verifyindependentrecruiter
+              .VerifyIndependentRecruiterCommand>
+      independents = new ArrayList<>();
+  private RuntimeException independentFailure;
 
   private final OperatorRecruiterScreenController screen =
       new OperatorRecruiterScreenController(
@@ -58,7 +63,14 @@ class OperatorRecruiterScreenControllerTest {
                   List.of(),
                   Optional.empty(),
                   List.of(),
-                  List.of()));
+                  List.of()),
+          command -> {
+            if (independentFailure != null) {
+              throw independentFailure;
+            }
+            independents.add(command);
+            return true;
+          });
 
   private static RecruiterSummary summary(UUID account) {
     return new RecruiterSummary(new AccountId(account), Instant.parse("2026-12-01T10:00:00Z"));
@@ -81,6 +93,9 @@ class OperatorRecruiterScreenControllerTest {
                 "Reclutadora",
                 "Acme (pertenencia sin aprobar)",
                 "2026-12-01",
+                false,
+                "Sin insignia",
+                null,
                 false));
     assertThat(rows.get(1).name()).isNull();
     assertThat(rows.get(1).company()).isNull();
@@ -117,5 +132,44 @@ class OperatorRecruiterScreenControllerTest {
     assertThatThrownBy(() -> screen.decide(principal, "x", decision, null))
         .isInstanceOf(NotFoundException.class);
     assertThat(screen.notFound()).isEqualTo("cv/operator-not-found");
+  }
+
+  // ADR-0029 enmienda 1: la acción de independiente y cada rechazo con su código.
+  @Test
+  void anIndependentVerificationIsTakenByTheCallerAndEachRefusalHasItsCode() {
+    String id = known.toString();
+
+    assertThat(screen.independent(principal, id, "UNVERIFIED"))
+        .isEqualTo("redirect:/app/operator/recruiters?status=UNVERIFIED");
+    assertThat(independents)
+        .singleElement()
+        .satisfies(c -> assertThat(c.operator().value()).isEqualTo(operator));
+
+    independentFailure =
+        new ValidationFailedException(
+            List.of(
+                new com.usac.jobseeker.common.domain.error.FieldViolation(
+                    "accountId", "HAS_COMPANY")));
+    assertThat(screen.independent(principal, id, "UNVERIFIED")).endsWith("&error=company");
+    independentFailure =
+        new ValidationFailedException(
+            List.of(
+                new com.usac.jobseeker.common.domain.error.FieldViolation(
+                    "accountId", "SELF_REVIEW_FORBIDDEN")));
+    assertThat(screen.independent(principal, id, "UNVERIFIED")).endsWith("&error=self");
+    independentFailure = new StaleStateException();
+    assertThat(screen.independent(principal, id, "UNVERIFIED")).endsWith("&error=stale");
+    assertThatThrownBy(() -> screen.independent(principal, "x", null))
+        .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void theLabelsOfEveryBadgeAndMethodAreFixedTexts() {
+    for (var badge : com.usac.jobseeker.common.domain.model.RecruiterBadge.values()) {
+      assertThat(OperatorRecruiterScreenController.badgeLabel(badge)).isNotBlank();
+    }
+    for (var method : com.usac.jobseeker.common.domain.model.VerificationMethod.values()) {
+      assertThat(OperatorRecruiterScreenController.methodLabel(method)).isNotBlank();
+    }
   }
 }

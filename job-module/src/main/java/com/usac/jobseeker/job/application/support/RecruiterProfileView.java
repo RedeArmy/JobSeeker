@@ -1,11 +1,12 @@
 package com.usac.jobseeker.job.application.support;
 
+import com.usac.jobseeker.common.domain.model.RecruiterBadge;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Lo que se muestra de un reclutador a otra persona (BR-ACCT-08), con el identificador público y
- * sin la cuenta. `verified` dice si una persona de la plataforma revisó al reclutador (REQ-R-10).
+ * sin la cuenta. `badge` es la insignia que corresponde a su verificación (D43).
  */
 public record RecruiterProfileView(
     UUID publicId,
@@ -17,7 +18,7 @@ public record RecruiterProfileView(
     List<RecruiterCardPort.Experience> experiences,
     List<RecruiterCardPort.Education> education,
     boolean hasPhoto,
-    boolean verified) {
+    RecruiterBadge badge) {
 
   public RecruiterProfileView {
     specializations = List.copyOf(specializations);
@@ -25,7 +26,7 @@ public record RecruiterProfileView(
     education = List.copyOf(education);
   }
 
-  public static RecruiterProfileView of(RecruiterCardPort.Card card, boolean verified) {
+  public static RecruiterProfileView of(RecruiterCardPort.Card card, RecruiterBadge badge) {
     return new RecruiterProfileView(
         card.publicId(),
         card.fullName(),
@@ -36,6 +37,6 @@ public record RecruiterProfileView(
         card.experiences(),
         card.education(),
         card.hasPhoto(),
-        verified);
+        badge);
   }
 }
