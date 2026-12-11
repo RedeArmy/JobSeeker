@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
 <!-- Plantilla del CV (ADR-0006, tdd/cv-module.md §10.11). XHTML bien formado: Thymeleaf la procesa en
-     modo XML y todo texto del usuario entra con th:text, que escapa. Nunca th:utext ni recursos
+     modo XML y cada texto del usuario entra con th:text, que escapa. Nunca th:utext ni recursos
      externos. Los colores llegan validados como #RRGGBB. -->
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org" lang="es" xml:lang="es">
 <head>
   <meta charset="UTF-8"/>
   <title th:text="${doc.fullName()}">CV</title>

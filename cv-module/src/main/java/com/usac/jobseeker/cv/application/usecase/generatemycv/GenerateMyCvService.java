@@ -39,7 +39,10 @@ public class GenerateMyCvService implements GenerateMyCvUseCase {
   private final FeatureFlagsPort flags;
   private final UseCaseMetricsPort metrics;
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
+  @SuppressWarnings({
+    "PMD.ExcessiveParameterList",
+    "java:S107"
+  }) // un puerto por colaborador, sin fachada propia
   public GenerateMyCvService(
       CandidateCapabilityPort capabilities,
       ProfessionalProfileReadPort professionals,

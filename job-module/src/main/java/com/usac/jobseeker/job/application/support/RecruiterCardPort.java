@@ -27,7 +27,35 @@ public interface RecruiterCardPort {
   /** Una formación como se muestra. */
   record Education(String institution, String degree, String level, LocalDate completion) {}
 
-  record Photo(byte[] content, String mediaType) {}
+  /** La imagen, con el contenido copiado y comparado por sus bytes. */
+  record Photo(byte[] content, String mediaType) {
+
+    public Photo {
+      content = content.clone();
+    }
+
+    @Override
+    public byte[] content() {
+      return content.clone();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof Photo(byte[] bytes, String type)
+          && mediaType.equals(type)
+          && java.util.Arrays.equals(content, bytes);
+    }
+
+    @Override
+    public int hashCode() {
+      return java.util.Objects.hash(mediaType, java.util.Arrays.hashCode(content));
+    }
+
+    @Override
+    public String toString() {
+      return "Photo[" + mediaType + ", bytes=" + content.length + "]";
+    }
+  }
 
   /**
    * @param publicId el identificador del perfil profesional, nunca la cuenta

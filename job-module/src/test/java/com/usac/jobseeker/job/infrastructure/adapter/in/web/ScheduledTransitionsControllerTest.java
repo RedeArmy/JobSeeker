@@ -42,7 +42,7 @@ class ScheduledTransitionsControllerTest {
             received.add(command);
             return sample;
           },
-          command -> received.add(command),
+          received::add,
           (owner, id) -> List.of(sample));
 
   @Test
@@ -106,7 +106,8 @@ class ScheduledTransitionsControllerTest {
 
   @Test
   void anIdentifierThatIsNotAUuidIsNotFound() {
-    assertThatThrownBy(() -> api.remove(principal, postingId.toString(), "no-es-uuid"))
+    var input1 = postingId.toString();
+    assertThatThrownBy(() -> api.remove(principal, input1, "no-es-uuid"))
         .isInstanceOf(NotFoundException.class);
   }
 }

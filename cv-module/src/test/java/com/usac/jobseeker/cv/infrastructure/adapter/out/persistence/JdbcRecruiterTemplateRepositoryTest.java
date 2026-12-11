@@ -110,18 +110,16 @@ class JdbcRecruiterTemplateRepositoryTest {
     RecruiterTemplate created = template(owner, "Reglas");
     insert(created, 10);
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql("update recruiter_templates set primary_color = 'red' where id = :id")
-                    .param("id", created.id())
-                    .update())
+    assertThatThrownBy(() -> update("primary_color = 'red'", created))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql("update recruiter_templates set logo = '\\x01'::bytea where id = :id")
-                    .param("id", created.id())
-                    .update())
+    assertThatThrownBy(() -> update("logo = '\\x01'::bytea", created))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  private void update(String assignment, RecruiterTemplate target) {
+    jdbc.sql("update recruiter_templates set " + assignment + " where id = :id")
+        .param("id", target.id())
+        .update();
   }
 
   @Test

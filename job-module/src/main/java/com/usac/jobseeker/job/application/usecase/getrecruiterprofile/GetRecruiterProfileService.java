@@ -54,7 +54,7 @@ public class GetRecruiterProfileService implements GetRecruiterProfileUseCase {
     }
     return cards
         .byAccount(view.posting().recruiterAccountId())
-        .map(card -> present(card))
+        .map(this::present)
         .orElseThrow(NotFoundException::new);
   }
 

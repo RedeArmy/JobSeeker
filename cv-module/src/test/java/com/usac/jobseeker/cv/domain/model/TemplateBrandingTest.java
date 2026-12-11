@@ -75,16 +75,18 @@ class TemplateBrandingTest {
     assertThat(withLogo.hasLogo()).isTrue();
     assertThat(withLogo.logo()).isNotSameAs(withLogo.logo()).containsExactly(1, 2);
     assertThat(withLogo.toString()).doesNotContain("N", "1, 2");
-    assertThat(withLogo).isEqualTo(withLogo).isNotEqualTo(template).hasSameHashCodeAs(withLogo);
+    var sameAgain =
+        new RecruiterTemplate(
+            template.id(), owner, template.branding(), new byte[] {1, 2}, "image/png", 1, now, now);
+    assertThat(withLogo).isEqualTo(sameAgain).isNotEqualTo(template).hasSameHashCodeAs(sameAgain);
+    var input3 = template.id();
+    var input4 = template.branding();
     assertThatThrownBy(
-            () ->
-                new RecruiterTemplate(
-                    template.id(), owner, template.branding(), new byte[] {1}, null, 1, now, now))
+            () -> new RecruiterTemplate(input3, owner, input4, new byte[] {1}, null, 1, now, now))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new RecruiterTemplate(
-                    template.id(), owner, template.branding(), null, null, 0, now, now))
+    var input1 = template.id();
+    var input2 = template.branding();
+    assertThatThrownBy(() -> new RecruiterTemplate(input1, owner, input2, null, null, 0, now, now))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

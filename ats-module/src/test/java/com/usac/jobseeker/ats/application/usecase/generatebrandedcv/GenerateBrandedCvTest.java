@@ -138,18 +138,11 @@ class GenerateBrandedCvTest {
     Application mine = applicationOf(recruiter, job);
 
     for (Application application : List.of(foreign, mine)) {
-      assertThatThrownBy(
-              () ->
-                  service.execute(
-                      new GenerateBrandedCvQuery(
-                          recruiter, application.id().value(), template, false)))
-          .isInstanceOf(NotFoundException.class);
+      var input6 = new GenerateBrandedCvQuery(recruiter, application.id().value(), template, false);
+      assertThatThrownBy(() -> service.execute(input6)).isInstanceOf(NotFoundException.class);
     }
-    assertThatThrownBy(
-            () ->
-                service.execute(
-                    new GenerateBrandedCvQuery(recruiter, UUID.randomUUID(), template, false)))
-        .isInstanceOf(NotFoundException.class);
+    var input5 = new GenerateBrandedCvQuery(recruiter, UUID.randomUUID(), template, false);
+    assertThatThrownBy(() -> service.execute(input5)).isInstanceOf(NotFoundException.class);
     assertThat(requested).isEmpty();
     assertThat(audits).isEmpty();
   }
@@ -159,12 +152,8 @@ class GenerateBrandedCvTest {
     Application application = applicationOf(candidate, job);
     templateMissing = true;
 
-    assertThatThrownBy(
-            () ->
-                service.execute(
-                    new GenerateBrandedCvQuery(
-                        recruiter, application.id().value(), template, false)))
-        .isInstanceOf(NotFoundException.class);
+    var input4 = new GenerateBrandedCvQuery(recruiter, application.id().value(), template, false);
+    assertThatThrownBy(() -> service.execute(input4)).isInstanceOf(NotFoundException.class);
 
     assertThat(audits).isEmpty();
     assertThat(metrics).containsExactly("template_not_found");
@@ -175,13 +164,11 @@ class GenerateBrandedCvTest {
     Application application = applicationOf(candidate, job);
     isRecruiter = false;
 
-    assertThatThrownBy(
-            () ->
-                service.execute(
-                    new GenerateBrandedCvQuery(
-                        recruiter, application.id().value(), template, false)))
+    var input3 = new GenerateBrandedCvQuery(recruiter, application.id().value(), template, false);
+    assertThatThrownBy(() -> service.execute(input3))
         .isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(() -> list.execute(recruiter, application.id().value()))
+    var input2 = application.id().value();
+    assertThatThrownBy(() -> list.execute(recruiter, input2))
         .isInstanceOf(ForbiddenCapabilityException.class);
   }
 
@@ -193,8 +180,8 @@ class GenerateBrandedCvTest {
     assertThat(list.execute(recruiter, mine.id().value()))
         .extracting(BrandedCvPort.Template::name)
         .containsExactly("Mi agencia");
-    assertThatThrownBy(() -> list.execute(recruiter, foreign.id().value()))
-        .isInstanceOf(NotFoundException.class);
+    var input1 = foreign.id().value();
+    assertThatThrownBy(() -> list.execute(recruiter, input1)).isInstanceOf(NotFoundException.class);
   }
 
   @Test

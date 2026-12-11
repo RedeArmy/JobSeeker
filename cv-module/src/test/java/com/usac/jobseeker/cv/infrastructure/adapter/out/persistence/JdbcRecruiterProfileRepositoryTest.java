@@ -91,17 +91,18 @@ class JdbcRecruiterProfileRepositoryTest {
   void theDatabaseRepeatsTheLimits() {
     AccountId account = recruiter();
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into recruiter_profiles (id, account_id, company_name, version,"
-                            + " created_at, updated_at) values (:id, :account, :company, 1, now(),"
-                            + " now())")
-                    .param("id", UUID.randomUUID())
-                    .param("account", account.value())
-                    .param("company", "x".repeat(121))
-                    .update())
+    assertThatThrownBy(() -> insertWithCompany(account, "x".repeat(121)))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  private void insertWithCompany(AccountId account, String company) {
+    jdbc.sql(
+            "insert into recruiter_profiles (id, account_id, company_name, version, created_at,"
+                + " updated_at) values (:id, :account, :company, 1, now(), now())")
+        .param("id", UUID.randomUUID())
+        .param("account", account.value())
+        .param("company", company)
+        .update();
   }
 
   // BR-DATA-05: el perfil profesional anonimizado deja de encontrarse por su identificador público.

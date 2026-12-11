@@ -77,13 +77,13 @@ class BrandedCvControllersTest {
   void theApiRequiresATemplateAndValidIdentifiers() {
     String id = application.toString();
 
-    assertThatThrownBy(
-            () -> api.generate(principal, id, new BrandedCvController.Request(null, false)))
+    var input2 = new BrandedCvController.Request(null, false);
+    assertThatThrownBy(() -> api.generate(principal, id, input2))
         .isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> api.generate(principal, id, null))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(
-            () -> api.generate(principal, id, new BrandedCvController.Request("no-es-uuid", false)))
+    var input1 = new BrandedCvController.Request("no-es-uuid", false);
+    assertThatThrownBy(() -> api.generate(principal, id, input1))
         .isInstanceOf(NotFoundException.class);
     assertThat(api.templates(principal, id))
         .singleElement()

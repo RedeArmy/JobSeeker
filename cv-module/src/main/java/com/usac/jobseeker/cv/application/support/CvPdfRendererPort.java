@@ -11,17 +11,4 @@ public interface CvPdfRendererPort {
    * @throws CvRenderException si el documento no se pudo generar o excede el tamaño permitido
    */
   byte[] render(CvDocument document, CvBrand brand);
-
-  /** El documento no se pudo generar; el mensaje nunca lleva datos del CV (BR-DATA-01). */
-  final class CvRenderException extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    public CvRenderException(String message, Throwable cause) {
-      super(message, cause);
-    }
-
-    public CvRenderException(String message) {
-      super(message);
-    }
-  }
 }

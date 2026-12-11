@@ -69,9 +69,8 @@ class JdbcScheduledTransitionRepositoryTest {
   void onlyOnePendingPerDestinationAndPostingIsAllowed() {
     store.insert(schedule(JobStatus.DRAFT, JobStatus.PUBLISHED, T0.plusSeconds(100)));
 
-    assertThatThrownBy(
-            () ->
-                store.insert(schedule(JobStatus.CLOSED, JobStatus.PUBLISHED, T0.plusSeconds(200))))
+    var input2 = schedule(JobStatus.CLOSED, JobStatus.PUBLISHED, T0.plusSeconds(200));
+    assertThatThrownBy(() -> store.insert(input2))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -89,8 +88,8 @@ class JdbcScheduledTransitionRepositoryTest {
 
   @Test
   void theCatalogIsRepeatedByTheDatabase() {
-    assertThatThrownBy(
-            () -> store.insert(schedule(JobStatus.CLOSED, JobStatus.ARCHIVED, T0.plusSeconds(100))))
+    var input1 = schedule(JobStatus.CLOSED, JobStatus.ARCHIVED, T0.plusSeconds(100));
+    assertThatThrownBy(() -> store.insert(input1))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -157,6 +156,7 @@ class JdbcScheduledTransitionRepositoryTest {
             JobPostgres.dataSource());
     new org.springframework.transaction.support.TransactionTemplate(tx)
         .executeWithoutResult(status -> store.lockSchedulesOf(posting));
+    assertThat(store.findPending(posting)).isEmpty();
   }
 
   private boolean mine(ScheduledTransition s) {

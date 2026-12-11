@@ -105,19 +105,11 @@ class RecruiterProfileUseCasesTest {
 
   private final GetRecruiterPresentationService presentation =
       new GetRecruiterPresentationService(
-          new ProfessionalProfileReadPort() {
-            @Override
-            public Optional<ProfessionalProfile> findByAccountId(AccountId account) {
-              return Optional.ofNullable(professional).filter(p -> p.accountId().equals(account));
-            }
-          },
+          (ProfessionalProfileReadPort)
+              account ->
+                  Optional.ofNullable(professional).filter(p -> p.accountId().equals(account)),
           id -> Optional.ofNullable(professional).filter(p -> p.id().equals(id)),
-          new ProfileCollectionsReadPort() {
-            @Override
-            public ProfileCollections findByProfileId(ProfessionalProfileId id) {
-              return items;
-            }
-          },
+          (ProfileCollectionsReadPort) id -> items,
           store,
           recruiters::contains,
           photos);
@@ -140,9 +132,8 @@ class RecruiterProfileUseCasesTest {
     AccountId nobody = new AccountId(UUID.randomUUID());
 
     assertThatThrownBy(() -> mine.execute(nobody)).isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(
-            () -> save.execute(new SaveRecruiterProfileCommand(nobody, "Acme", List.of(), 0)))
-        .isInstanceOf(ForbiddenCapabilityException.class);
+    var input6 = new SaveRecruiterProfileCommand(nobody, "Acme", List.of(), 0);
+    assertThatThrownBy(() -> save.execute(input6)).isInstanceOf(ForbiddenCapabilityException.class);
     assertThat(stored).isEmpty();
   }
 
@@ -179,29 +170,29 @@ class RecruiterProfileUseCasesTest {
 
   @Test
   void aStaleVersionIsRejectedInEveryWay() {
-    assertThatThrownBy(() -> save.execute(command("Acme", List.of(), 3)))
-        .isInstanceOf(StaleStateException.class);
+    var input5 = command("Acme", List.of(), 3);
+    assertThatThrownBy(() -> save.execute(input5)).isInstanceOf(StaleStateException.class);
     save.execute(command("Acme", List.of(), 0));
 
-    assertThatThrownBy(() -> save.execute(command("Otra", List.of(), 0)))
-        .isInstanceOf(StaleStateException.class);
+    var input4 = command("Otra", List.of(), 0);
+    assertThatThrownBy(() -> save.execute(input4)).isInstanceOf(StaleStateException.class);
     loseTheRace = true;
-    assertThatThrownBy(() -> save.execute(command("Otra", List.of(), 1)))
-        .isInstanceOf(StaleStateException.class);
+    var input3 = command("Otra", List.of(), 1);
+    assertThatThrownBy(() -> save.execute(input3)).isInstanceOf(StaleStateException.class);
   }
 
   @Test
   void aLostCreationRaceIsStale() {
     loseTheRace = true;
 
-    assertThatThrownBy(() -> save.execute(command("Acme", List.of(), 0)))
-        .isInstanceOf(StaleStateException.class);
+    var input2 = command("Acme", List.of(), 0);
+    assertThatThrownBy(() -> save.execute(input2)).isInstanceOf(StaleStateException.class);
   }
 
   @Test
   void invalidDataIsRejectedAndCounted() {
-    assertThatThrownBy(() -> save.execute(command("x".repeat(500), List.of(), 0)))
-        .isInstanceOf(ValidationFailedException.class);
+    var input1 = command("x".repeat(500), List.of(), 0);
+    assertThatThrownBy(() -> save.execute(input1)).isInstanceOf(ValidationFailedException.class);
     assertThat(metrics).containsExactly("save_recruiter_profile:invalid");
   }
 

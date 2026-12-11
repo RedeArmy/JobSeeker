@@ -49,7 +49,10 @@ public class ManageRecruiterTemplatesService implements ManageRecruiterTemplates
   private final TransactionOperations transactions;
   private final long logoMaxInputBytes;
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
+  @SuppressWarnings({
+    "PMD.ExcessiveParameterList",
+    "java:S107"
+  }) // un puerto por colaborador, sin fachada propia
   public ManageRecruiterTemplatesService(
       RecruiterTemplateStorePort templates,
       RecruiterCapabilityPort capabilities,
@@ -111,8 +114,7 @@ public class ManageRecruiterTemplatesService implements ManageRecruiterTemplates
   }
 
   private List<RecruiterTemplateView> update(ManageRecruiterTemplatesCommand.Update u) {
-    RecruiterTemplate current =
-        templates.findOwned(u.owner(), u.id()).orElseThrow(() -> notFound());
+    RecruiterTemplate current = templates.findOwned(u.owner(), u.id()).orElseThrow(this::notFound);
     if (current.version() != u.expectedVersion()) {
       throw stale();
     }
@@ -142,7 +144,7 @@ public class ManageRecruiterTemplatesService implements ManageRecruiterTemplates
 
   private List<RecruiterTemplateView> setLogo(ManageRecruiterTemplatesCommand.SetLogo s) {
     // Existe y es suya antes de gastar un escaneo en un archivo para una plantilla ajena.
-    templates.findOwned(s.owner(), s.id()).orElseThrow(() -> notFound());
+    templates.findOwned(s.owner(), s.id()).orElseThrow(this::notFound);
     byte[] content = s.content();
     if (content.length > logoMaxInputBytes) {
       throw rejected(Reason.TOO_LARGE, "logo_too_large");

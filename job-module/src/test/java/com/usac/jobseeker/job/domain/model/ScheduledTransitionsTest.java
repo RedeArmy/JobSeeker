@@ -136,22 +136,19 @@ class ScheduledTransitionsTest {
 
   @Test
   void severalViolationsAreReportedTogether() {
-    assertThatThrownBy(
-            () ->
-                ScheduledTransitions.plan(
-                    at(JobStatus.CLOSED, JobStatus.ARCHIVED, NOW.minusSeconds(1)),
-                    List.of(),
-                    NOW,
-                    HORIZON))
+    var input3 = at(JobStatus.CLOSED, JobStatus.ARCHIVED, NOW.minusSeconds(1));
+    List<ScheduledTransition> input4 = List.of();
+    assertThatThrownBy(() -> ScheduledTransitions.plan(input3, input4, NOW, HORIZON))
         .isInstanceOf(ValidationFailedException.class);
   }
 
   @Test
   void aSkippedScheduleNeedsItsReasonAndNoOtherDoes() {
+    var input2 = UUID.randomUUID();
     assertThatThrownBy(
             () ->
                 new ScheduledTransition(
-                    UUID.randomUUID(),
+                    input2,
                     POSTING,
                     JobStatus.DRAFT,
                     JobStatus.PUBLISHED,
@@ -161,10 +158,11 @@ class ScheduledTransitionsTest {
                     NOW,
                     NOW))
         .isInstanceOf(IllegalArgumentException.class);
+    var input1 = UUID.randomUUID();
     assertThatThrownBy(
             () ->
                 new ScheduledTransition(
-                    UUID.randomUUID(),
+                    input1,
                     POSTING,
                     JobStatus.DRAFT,
                     JobStatus.PUBLISHED,

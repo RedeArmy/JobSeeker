@@ -136,7 +136,7 @@ public class ScheduledTransitionsController {
   private static JobStatus status(String field, String value) {
     try {
       return JobStatus.valueOf(value == null ? "" : value);
-    } catch (IllegalArgumentException unknown) {
+    } catch (IllegalArgumentException _) {
       throw new ValidationFailedException(List.of(new FieldViolation(field, "INVALID")));
     }
   }
@@ -144,7 +144,7 @@ public class ScheduledTransitionsController {
   private static Instant instant(String value) {
     try {
       return Instant.parse(value == null ? "" : value);
-    } catch (DateTimeParseException unreadable) {
+    } catch (DateTimeParseException _) {
       throw new ValidationFailedException(List.of(new FieldViolation("scheduledAt", "INVALID")));
     }
   }

@@ -16,6 +16,8 @@ class JobConfigurationTest {
   private final JobConfiguration config = new JobConfiguration();
   private final JdbcClient jdbc = JdbcClient.create(JobPostgres.dataSource());
 
+  // Una prueba de cableado: cada aserción es un caso de uso que debe poder construirse.
+  @SuppressWarnings("java:S5961")
   @Test
   void everyUseCaseIsBuiltFromItsAdapters() {
     JdbcJobPostingRepository postings = config.jdbcJobPostingRepository(jdbc);

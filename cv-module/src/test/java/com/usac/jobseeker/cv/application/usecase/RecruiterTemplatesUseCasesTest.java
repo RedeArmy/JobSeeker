@@ -180,20 +180,15 @@ class RecruiterTemplatesUseCasesTest {
   void anotherRecruitersTemplateIsNotFoundForEveryAction() {
     UUID id = createOne();
 
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageRecruiterTemplatesCommand.Update(
-                        other, id, "x", null, null, null, null, 1)))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> manage.execute(new ManageRecruiterTemplatesCommand.Delete(other, id)))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> manage.execute(new ManageRecruiterTemplatesCommand.RemoveLogo(other, id)))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> manage.execute(new ManageRecruiterTemplatesCommand.SetLogo(other, id, PNG)))
-        .isInstanceOf(NotFoundException.class);
+    var input10 =
+        new ManageRecruiterTemplatesCommand.Update(other, id, "x", null, null, null, null, 1);
+    assertThatThrownBy(() -> manage.execute(input10)).isInstanceOf(NotFoundException.class);
+    var input9 = new ManageRecruiterTemplatesCommand.Delete(other, id);
+    assertThatThrownBy(() -> manage.execute(input9)).isInstanceOf(NotFoundException.class);
+    var input8 = new ManageRecruiterTemplatesCommand.RemoveLogo(other, id);
+    assertThatThrownBy(() -> manage.execute(input8)).isInstanceOf(NotFoundException.class);
+    var input7 = new ManageRecruiterTemplatesCommand.SetLogo(other, id, PNG);
+    assertThatThrownBy(() -> manage.execute(input7)).isInstanceOf(NotFoundException.class);
     assertThat(stored).hasSize(1);
   }
 
@@ -201,14 +196,11 @@ class RecruiterTemplatesUseCasesTest {
   void aStaleVersionAndInvalidDataAreRejected() {
     UUID id = createOne();
 
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageRecruiterTemplatesCommand.Update(
-                        owner, id, "x", null, null, null, null, 9)))
-        .isInstanceOf(StaleStateException.class);
-    assertThatThrownBy(() -> manage.execute(create(null)))
-        .isInstanceOf(ValidationFailedException.class);
+    var input6 =
+        new ManageRecruiterTemplatesCommand.Update(owner, id, "x", null, null, null, null, 9);
+    assertThatThrownBy(() -> manage.execute(input6)).isInstanceOf(StaleStateException.class);
+    var input5 = create(null);
+    assertThatThrownBy(() -> manage.execute(input5)).isInstanceOf(ValidationFailedException.class);
   }
 
   @Test
@@ -217,8 +209,8 @@ class RecruiterTemplatesUseCasesTest {
       manage.execute(create("P" + i));
     }
 
-    assertThatThrownBy(() -> manage.execute(create("Once")))
-        .isInstanceOf(ValidationFailedException.class);
+    var input4 = create("Once");
+    assertThatThrownBy(() -> manage.execute(input4)).isInstanceOf(ValidationFailedException.class);
     assertThat(list.execute(owner)).hasSize(10);
   }
 
@@ -244,8 +236,8 @@ class RecruiterTemplatesUseCasesTest {
     UUID id = createOne();
     byte[] notImage = "MZ ejecutable".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
-    assertThatThrownBy(
-            () -> manage.execute(new ManageRecruiterTemplatesCommand.SetLogo(owner, id, notImage)))
+    var input3 = new ManageRecruiterTemplatesCommand.SetLogo(owner, id, notImage);
+    assertThatThrownBy(() -> manage.execute(input3))
         .isInstanceOf(FileRejectedException.class)
         .extracting(e -> ((FileRejectedException) e).reason())
         .isEqualTo(FileRejectedException.Reason.UNSUPPORTED_TYPE);
@@ -274,16 +266,14 @@ class RecruiterTemplatesUseCasesTest {
   void withoutTheCapabilityOrTheFlagNothingExists() {
     AccountId nobody = new AccountId(UUID.randomUUID());
     assertThatThrownBy(() -> list.execute(nobody)).isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(
-            () ->
-                manage.execute(
-                    new ManageRecruiterTemplatesCommand.Create(
-                        nobody, "x", null, null, null, null)))
+    var input2 = new ManageRecruiterTemplatesCommand.Create(nobody, "x", null, null, null, null);
+    assertThatThrownBy(() -> manage.execute(input2))
         .isInstanceOf(ForbiddenCapabilityException.class);
 
     flagOn = false;
     assertThatThrownBy(() -> list.execute(owner)).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> manage.execute(create("x"))).isInstanceOf(NotFoundException.class);
+    var input1 = create("x");
+    assertThatThrownBy(() -> manage.execute(input1)).isInstanceOf(NotFoundException.class);
     assertThat(stored).isEmpty();
     assertThat(FileType.PNG).isNotNull();
   }

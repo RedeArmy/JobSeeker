@@ -19,7 +19,6 @@ import com.usac.jobseeker.job.application.usecase.executescheduledjobpostingtran
 import com.usac.jobseeker.job.application.usecase.listscheduledjobpostingtransitions.ListScheduledJobPostingTransitionsService;
 import com.usac.jobseeker.job.application.usecase.schedulejobpostingtransition.ScheduleJobPostingTransitionCommand;
 import com.usac.jobseeker.job.application.usecase.schedulejobpostingtransition.ScheduleJobPostingTransitionService;
-import com.usac.jobseeker.job.application.usecase.transitionjobposting.TransitionJobPostingService;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobStatus;
 import com.usac.jobseeker.job.domain.model.ScheduleState;
@@ -65,8 +64,6 @@ class ScheduledTransitionsUseCasesTest {
           f.change, f.schedules, flags, audits::add, f.clock());
   private final ListScheduledJobPostingTransitionsService list =
       new ListScheduledJobPostingTransitionsService(f.change, f.schedules, flags);
-  private final TransitionJobPostingService transitions =
-      new TransitionJobPostingService(f.change, f.gate, f.clock(), audits::add, f.schedules);
 
   private ExecuteScheduledJobPostingTransitionsService runner(Duration lateness) {
     return new ExecuteScheduledJobPostingTransitionsService(
@@ -117,10 +114,11 @@ class ScheduledTransitionsUseCasesTest {
     JobPostingView draft = f.draft();
     flagOn = false;
 
-    assertThatThrownBy(() -> plan(draft, JobStatus.DRAFT, JobStatus.PUBLISHED, Duration.ofDays(1)))
+    var input9 = Duration.ofDays(1);
+    assertThatThrownBy(() -> plan(draft, JobStatus.DRAFT, JobStatus.PUBLISHED, input9))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> list.execute(f.owner, draft.posting().id()))
-        .isInstanceOf(NotFoundException.class);
+    var input8 = draft.posting().id();
+    assertThatThrownBy(() -> list.execute(f.owner, input8)).isInstanceOf(NotFoundException.class);
     assertThat(f.schedules.rows).isEmpty();
   }
 
@@ -131,26 +129,24 @@ class ScheduledTransitionsUseCasesTest {
     ScheduledTransition made =
         plan(draft, JobStatus.DRAFT, JobStatus.PUBLISHED, Duration.ofDays(1));
 
-    assertThatThrownBy(
-            () ->
-                schedule.execute(
-                    new ScheduleJobPostingTransitionCommand(
-                        f.stranger,
-                        draft.posting().id(),
-                        JobStatus.DRAFT,
-                        JobStatus.PUBLISHED,
-                        f.clock().instant().plus(Duration.ofDays(1)))))
+    var input7 =
+        new ScheduleJobPostingTransitionCommand(
+            f.stranger,
+            draft.posting().id(),
+            JobStatus.DRAFT,
+            JobStatus.PUBLISHED,
+            f.clock().instant().plus(Duration.ofDays(1)));
+    assertThatThrownBy(() -> schedule.execute(input7)).isInstanceOf(NotFoundException.class);
+    var input6 = draft.posting().id();
+    assertThatThrownBy(() -> list.execute(f.stranger, input6))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> list.execute(f.stranger, draft.posting().id()))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () ->
-                cancel.execute(
-                    new CancelScheduledJobPostingTransitionUseCase.Command(
-                        f.stranger, draft.posting().id(), made.id())))
-        .isInstanceOf(NotFoundException.class);
+    var input5 =
+        new CancelScheduledJobPostingTransitionUseCase.Command(
+            f.stranger, draft.posting().id(), made.id());
+    assertThatThrownBy(() -> cancel.execute(input5)).isInstanceOf(NotFoundException.class);
     AccountId nobody = new AccountId(UUID.randomUUID());
-    assertThatThrownBy(() -> list.execute(nobody, draft.posting().id()))
+    var input4 = draft.posting().id();
+    assertThatThrownBy(() -> list.execute(nobody, input4))
         .isInstanceOf(ForbiddenCapabilityException.class);
   }
 
@@ -158,8 +154,8 @@ class ScheduledTransitionsUseCasesTest {
   void anInvalidScheduleChangesNothing() {
     JobPostingView draft = f.draft();
 
-    assertThatThrownBy(
-            () -> plan(draft, JobStatus.DRAFT, JobStatus.PUBLISHED, Duration.ofSeconds(5)))
+    var input3 = Duration.ofSeconds(5);
+    assertThatThrownBy(() -> plan(draft, JobStatus.DRAFT, JobStatus.PUBLISHED, input3))
         .isInstanceOf(ValidationFailedException.class);
     assertThat(f.schedules.rows).isEmpty();
   }
@@ -359,6 +355,8 @@ class ScheduledTransitionsUseCasesTest {
 
   @Test
   void theBatchSizeMustBePositive() {
+    var input1 = f.clock();
+    var input2 = Duration.ofHours(24);
     assertThatThrownBy(
             () ->
                 new ExecuteScheduledJobPostingTransitionsService(
@@ -370,8 +368,8 @@ class ScheduledTransitionsUseCasesTest {
                     flags,
                     f.successions,
                     audits::add,
-                    f.clock(),
-                    Duration.ofHours(24),
+                    input1,
+                    input2,
                     0))
         .isInstanceOf(IllegalArgumentException.class);
   }

@@ -45,7 +45,7 @@ class ScheduledTransitionsScreenControllerTest {
             }
             return null;
           },
-          command -> received.add(command),
+          received::add,
           (owner, id) -> stored,
           properties);
 
@@ -137,8 +137,9 @@ class ScheduledTransitionsScreenControllerTest {
     assertThat(received)
         .singleElement()
         .isInstanceOf(CancelScheduledJobPostingTransitionUseCase.Command.class);
+    var input1 = new ConcurrentModel();
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> screen.remove(principal, posting, "no-es-uuid", new ConcurrentModel()))
+            () -> screen.remove(principal, posting, "no-es-uuid", input1))
         .isInstanceOf(NotFoundException.class);
   }
 }

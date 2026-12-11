@@ -16,6 +16,8 @@ import java.util.Set;
  */
 public record RecruiterDetails(String company, List<String> specializations) {
 
+  private static final String AREAS_FIELD = "specializations";
+
   public static final int COMPANY_MAX = 120;
   public static final int AREA_MAX = 40;
   public static final int MAX_AREAS = 8;
@@ -37,18 +39,18 @@ public record RecruiterDetails(String company, List<String> specializations) {
     List<String> clean = new ArrayList<>();
     Set<String> seen = new HashSet<>();
     for (String raw : areas == null ? List.<String>of() : areas) {
-      String area = FormatRules.singleLine("specializations", raw, AREA_MAX, false, violations);
+      String area = FormatRules.singleLine(AREAS_FIELD, raw, AREA_MAX, false, violations);
       if (area == null) {
         continue;
       }
       if (!seen.add(area.toLowerCase(Locale.ROOT))) {
-        violations.add(new FieldViolation("specializations", FormatRules.DUPLICATE));
+        violations.add(new FieldViolation(AREAS_FIELD, FormatRules.DUPLICATE));
       } else {
         clean.add(area);
       }
     }
     if (clean.size() > MAX_AREAS) {
-      violations.add(new FieldViolation("specializations", FormatRules.TOO_MANY));
+      violations.add(new FieldViolation(AREAS_FIELD, FormatRules.TOO_MANY));
     }
     if (!violations.isEmpty()) {
       throw new ValidationFailedException(violations);

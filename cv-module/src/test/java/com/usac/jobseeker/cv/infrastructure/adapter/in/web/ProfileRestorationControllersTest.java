@@ -46,8 +46,8 @@ class ProfileRestorationControllersTest {
   void theApiSaysNotFoundWhenThereWasNoRemovalAndForAMalformedIdentifier() {
     restored = false;
 
-    assertThatThrownBy(() -> api.restore(principal, profile.toString()))
-        .isInstanceOf(NotFoundException.class);
+    var input1 = profile.toString();
+    assertThatThrownBy(() -> api.restore(principal, input1)).isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> api.restore(principal, "no-uuid"))
         .isInstanceOf(NotFoundException.class);
   }

@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.cv.application.support.CvBrand;
 import com.usac.jobseeker.cv.application.support.CvDocument;
 import com.usac.jobseeker.cv.application.support.CvPdfRendererPort;
+import com.usac.jobseeker.cv.application.support.CvRenderException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +38,6 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
     "PMD.ReplaceJavaUtilCalendar") // PDFBox solo acepta `Calendar` para las fechas del documento
 public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
 
-  private static final Calendar FIXED_DATE = fixedDate();
   private static final byte[] FIXED_ID = "jobseeker-cv-0001".getBytes(StandardCharsets.US_ASCII);
   private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
@@ -111,8 +111,9 @@ public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
     try (PDDocument document = Loader.loadPDF(pdf);
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       PDDocumentInformation info = document.getDocumentInformation();
-      info.setCreationDate(FIXED_DATE);
-      info.setModificationDate(FIXED_DATE);
+      Calendar fixed = fixedDate();
+      info.setCreationDate(fixed);
+      info.setModificationDate(fixed);
       COSArray id = new COSArray();
       id.add(new COSString(FIXED_ID));
       id.add(new COSString(FIXED_ID));

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.usac.jobseeker.cv.application.support.CvBrand;
 import com.usac.jobseeker.cv.application.support.CvDocument;
-import com.usac.jobseeker.cv.application.support.CvPdfRendererPort.CvRenderException;
+import com.usac.jobseeker.cv.application.support.CvRenderException;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
@@ -90,7 +90,8 @@ class ThymeleafPdfCvRendererTest {
     CvBrand injected =
         new CvBrand(null, "red; background:url(http://x)", "#445566", null, null, null);
 
-    assertThatThrownBy(() -> renderer.render(sample("Ana", "Resumen"), injected))
+    var input1 = sample("Ana", "Resumen");
+    assertThatThrownBy(() -> renderer.render(input1, injected))
         .isInstanceOf(CvRenderException.class);
   }
 
@@ -105,10 +106,9 @@ class ThymeleafPdfCvRendererTest {
 
   // Lo que permite que `uploadcv` reconozca «la misma versión»: mismo contenido, mismos bytes.
   @Test
-  void theSameContentGivesTheSameBytes() throws Exception {
+  void theSameContentGivesTheSameBytes() {
     CvDocument doc = sample("Ana Pérez", "Resumen");
     byte[] first = renderer.render(doc, CvBrand.plain());
-    Thread.sleep(1100);
     byte[] second = renderer.render(doc, CvBrand.plain());
 
     assertThat(second).isEqualTo(first);

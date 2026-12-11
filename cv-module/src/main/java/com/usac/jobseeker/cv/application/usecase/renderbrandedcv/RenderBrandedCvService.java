@@ -47,7 +47,10 @@ public class RenderBrandedCvService implements RenderBrandedCvUseCase {
   private final UseCaseMetricsPort metrics;
   private final Stamp stamp;
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
+  @SuppressWarnings({
+    "PMD.ExcessiveParameterList",
+    "java:S107"
+  }) // un puerto por colaborador, sin fachada propia
   public RenderBrandedCvService(
       RecruiterCapabilityPort capabilities,
       RecruiterTemplateStorePort templates,

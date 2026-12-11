@@ -24,6 +24,7 @@ public class JdbcRecruiterProfileRepository implements RecruiterProfileStorePort
   private static final String ACCOUNT = "account";
   private static final String COMPANY = "company";
   private static final String AREAS = "areas";
+  private static final String VERSION = "version";
   private static final String UPDATED = "updated";
 
   private final JdbcClient jdbc;
@@ -45,7 +46,7 @@ public class JdbcRecruiterProfileRepository implements RecruiterProfileStorePort
                     account,
                     new RecruiterDetails(
                         rows.getString("company_name"), fromJson(rows.getString(AREAS))),
-                    rows.getLong("version"),
+                    rows.getLong(VERSION),
                     rows.getObject("updated_at", OffsetDateTime.class).toInstant()))
         .optional();
   }
@@ -61,7 +62,7 @@ public class JdbcRecruiterProfileRepository implements RecruiterProfileStorePort
             .param(ACCOUNT, profile.accountId().value())
             .param(COMPANY, profile.details().company())
             .param(AREAS, toJson(profile.details().specializations()))
-            .param("version", profile.version())
+            .param(VERSION, profile.version())
             .param(UPDATED, Timestamp.from(profile.updatedAt()))
             .update()
         == 1;
@@ -75,7 +76,7 @@ public class JdbcRecruiterProfileRepository implements RecruiterProfileStorePort
                     + " where account_id = :account and version = :expected")
             .param(COMPANY, profile.details().company())
             .param(AREAS, toJson(profile.details().specializations()))
-            .param("version", profile.version())
+            .param(VERSION, profile.version())
             .param(UPDATED, Timestamp.from(profile.updatedAt()))
             .param(ACCOUNT, profile.accountId().value())
             .param("expected", expectedVersion)

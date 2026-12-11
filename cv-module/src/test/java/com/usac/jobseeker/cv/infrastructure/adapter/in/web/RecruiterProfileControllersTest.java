@@ -65,10 +65,8 @@ class RecruiterProfileControllersTest {
 
   @Test
   void theApiRequiresTheVersion() {
-    assertThatThrownBy(
-            () ->
-                api.save(
-                    principal, new RecruiterProfileController.Request("Acme", List.of(), null)))
+    var input1 = new RecruiterProfileController.Request("Acme", List.of(), null);
+    assertThatThrownBy(() -> api.save(principal, input1))
         .isInstanceOf(ValidationFailedException.class);
   }
 

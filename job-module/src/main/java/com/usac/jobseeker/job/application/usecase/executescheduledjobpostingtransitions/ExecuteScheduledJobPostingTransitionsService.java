@@ -58,7 +58,10 @@ public class ExecuteScheduledJobPostingTransitionsService
   private final Duration maxLateness;
   private final int batchSize;
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
+  @SuppressWarnings({
+    "PMD.ExcessiveParameterList",
+    "java:S107"
+  }) // un puerto por colaborador, sin fachada propia
   public ExecuteScheduledJobPostingTransitionsService(
       ScheduledTransitionStorePort schedules,
       JobPostingStorePort postings,
@@ -155,9 +158,9 @@ public class ExecuteScheduledJobPostingTransitionsService
       if (schedule.to() == JobStatus.PUBLISHED) {
         gate.requireAllowed(posting.recruiterAccountId());
       }
-    } catch (PublishingDeniedException denied) {
+    } catch (PublishingDeniedException _) {
       return skip(schedule, SkipReason.PUBLISHING_DENIED, posting, now);
-    } catch (ValidationFailedException invalid) {
+    } catch (ValidationFailedException _) {
       return skip(schedule, SkipReason.REQUIRED_TO_PUBLISH, posting, now);
     }
     // Si otra escritura se adelantó, queda pendiente: la pasada siguiente la ve con el estado real.

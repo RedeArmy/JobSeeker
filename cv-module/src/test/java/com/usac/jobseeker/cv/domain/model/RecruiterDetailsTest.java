@@ -67,8 +67,9 @@ class RecruiterDetailsTest {
     assertThat(created.version()).isEqualTo(1);
     assertThat(edited.version()).isEqualTo(2);
     assertThat(edited.id()).isEqualTo(created.id());
+    var input1 = created.id();
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new RecruiterProfile(created.id(), account, RecruiterDetails.EMPTY, 0, now))
+            () -> new RecruiterProfile(input1, account, RecruiterDetails.EMPTY, 0, now))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

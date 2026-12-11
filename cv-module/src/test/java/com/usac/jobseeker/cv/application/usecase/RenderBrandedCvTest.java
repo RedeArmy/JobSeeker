@@ -192,21 +192,25 @@ class RenderBrandedCvTest {
   @Test
   void aCandidateWithoutAProfileOrAnonymizedIsNotFound() {
     hasProfessional = false;
-    assertThatThrownBy(() -> service.execute(command(false))).isInstanceOf(NotFoundException.class);
+    var input4 = command(false);
+    assertThatThrownBy(() -> service.execute(input4)).isInstanceOf(NotFoundException.class);
     hasProfessional = true;
     hasCandidate = false;
-    assertThatThrownBy(() -> service.execute(command(false))).isInstanceOf(NotFoundException.class);
+    var input3 = command(false);
+    assertThatThrownBy(() -> service.execute(input3)).isInstanceOf(NotFoundException.class);
     assertThat(exports).isEmpty();
   }
 
   @Test
   void withoutTheCapabilityOrTheFlagItIsRefused() {
     recruiters.clear();
-    assertThatThrownBy(() -> service.execute(command(false)))
+    var input2 = command(false);
+    assertThatThrownBy(() -> service.execute(input2))
         .isInstanceOf(ForbiddenCapabilityException.class);
     recruiters.add(recruiter);
     flagOn = false;
-    assertThatThrownBy(() -> service.execute(command(false))).isInstanceOf(NotFoundException.class);
+    var input1 = command(false);
+    assertThatThrownBy(() -> service.execute(input1)).isInstanceOf(NotFoundException.class);
     assertThat(exports).isEmpty();
   }
 }

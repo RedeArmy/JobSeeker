@@ -120,7 +120,8 @@ class GetRecruiterProfileTest {
     aPublishedPostingByTheRecruiter();
     flagOn = false;
 
-    assertThatThrownBy(() -> service.ofPosting(viewer, visible.posting().id()))
+    var input4 = visible.posting().id();
+    assertThatThrownBy(() -> service.ofPosting(viewer, input4))
         .isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> service.byPublicId(viewer, publicId))
         .isInstanceOf(NotFoundException.class);
@@ -142,7 +143,8 @@ class GetRecruiterProfileTest {
     aPublishedPostingByTheRecruiter();
     visible = JobStates.transition(f, visible, JobStatus.CLOSED);
 
-    assertThatThrownBy(() -> service.ofPosting(viewer, visible.posting().id()))
+    var input3 = visible.posting().id();
+    assertThatThrownBy(() -> service.ofPosting(viewer, input3))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -151,7 +153,8 @@ class GetRecruiterProfileTest {
     aPublishedPostingByTheRecruiter();
     card = null;
 
-    assertThatThrownBy(() -> service.ofPosting(viewer, visible.posting().id()))
+    var input2 = visible.posting().id();
+    assertThatThrownBy(() -> service.ofPosting(viewer, input2))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -165,7 +168,8 @@ class GetRecruiterProfileTest {
 
     assertThatThrownBy(() -> service.byPublicId(viewer, publicId))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> service.byPublicId(viewer, UUID.randomUUID()))
+    var input1 = UUID.randomUUID();
+    assertThatThrownBy(() -> service.byPublicId(viewer, input1))
         .isInstanceOf(NotFoundException.class);
   }
 
