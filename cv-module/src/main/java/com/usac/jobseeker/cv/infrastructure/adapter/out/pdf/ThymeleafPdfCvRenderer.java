@@ -9,10 +9,7 @@ import com.usac.jobseeker.cv.application.support.CvRenderException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.GregorianCalendar;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.Loader;
@@ -35,8 +32,6 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * de modo que un texto con una dirección no provoca una petición (SSRF). Las fuentes son las
  * estándar del PDF (Helvetica): un carácter fuera de su juego se sustituye sin romper el documento.
  */
-@SuppressWarnings(
-    "PMD.ReplaceJavaUtilCalendar") // PDFBox solo acepta `Calendar` para las fechas del documento
 public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
 
   private static final byte[] FIXED_ID = "jobseeker-cv-0001".getBytes(StandardCharsets.US_ASCII);
@@ -50,11 +45,6 @@ public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
       throw new IllegalArgumentException("maxBytes debe ser positivo");
     }
     this.maxBytes = maxBytes;
-  }
-
-  // La fecha viene de `java.time`; PDFBox solo la recibe como `Calendar`.
-  private static GregorianCalendar fixedDate() {
-    return GregorianCalendar.from(Instant.EPOCH.atZone(ZoneOffset.UTC));
   }
 
   private static TemplateEngine newEngine() {
@@ -111,9 +101,8 @@ public class ThymeleafPdfCvRenderer implements CvPdfRendererPort {
     try (PDDocument document = Loader.loadPDF(pdf);
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       PDDocumentInformation info = document.getDocumentInformation();
-      var fixed = fixedDate();
-      info.setCreationDate(fixed);
-      info.setModificationDate(fixed);
+      info.setCreationDate(null);
+      info.setModificationDate(null);
       COSArray id = new COSArray();
       id.add(new COSString(FIXED_ID));
       id.add(new COSString(FIXED_ID));
