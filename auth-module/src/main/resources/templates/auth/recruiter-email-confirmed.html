@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Correo confirmado · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <h1 th:text="${verified} ? 'Cuenta verificada' : 'Ya estabas verificada'">Cuenta verificada</h1>
+  <p th:if="${verified}">Tu cuenta quedó verificada como parte de tu empresa: ya puedes ver candidatos sugeridos y escribir a quien corresponda.</p>
+  <p><a th:href="@{/app/recruiter-verification}">Ver mi verificación</a></p>
+</main>
+</body>
+</html>

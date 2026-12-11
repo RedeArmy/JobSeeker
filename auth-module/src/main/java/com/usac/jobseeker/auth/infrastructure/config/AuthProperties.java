@@ -10,12 +10,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param accountDeletion el ciclo de eliminación de la cuenta (BR-DATA-04, ADR-0013)
  * @param legal los documentos que toda cuenta debe aceptar (TD-052)
  * @param notifications los correos de aviso (ADR-0022)
+ * @param verification las vías nuevas de verificación del reclutador (ADR-0029 enmienda 1)
  */
 @ConfigurationProperties("jobseeker.auth")
 public record AuthProperties(
     @DefaultValue AccountDeletion accountDeletion,
     @DefaultValue Legal legal,
-    @DefaultValue Notifications notifications) {
+    @DefaultValue Notifications notifications,
+    @DefaultValue Verification verification) {
 
   /**
    * @param baseUrl la URL pública de JobSeeker, de la que salen los enlaces del correo; vacía, los
@@ -40,6 +42,54 @@ public record AuthProperties(
       @DefaultValue("90d") Duration deliveryRetention,
       @DefaultValue("1000") int deliveryPurgeBatchSize,
       @DefaultValue("50") int deliveryPurgeMaxBatches) {}
+
+  /**
+   * @param genericDomains los dominios que no verifican a nadie; un operador no puede aprobarlos
+   *     para una empresa
+   * @param maxEndorsements avales activos que puede dar una persona (D22); 5 por omisión
+   * @param challengeValidity cuánto vale el enlace del correo; 24 horas por omisión
+   * @param maxChallengesPerDay desafíos que una cuenta puede pedir por día; 5 por omisión
+   * @param expiryBatchSize desafíos que vence cada pasada
+   */
+  public record Verification(
+      @DefaultValue({
+            "gmail.com",
+            "googlemail.com",
+            "hotmail.com",
+            "hotmail.es",
+            "outlook.com",
+            "outlook.es",
+            "live.com",
+            "msn.com",
+            "yahoo.com",
+            "yahoo.es",
+            "icloud.com",
+            "me.com",
+            "aol.com",
+            "proton.me",
+            "protonmail.com",
+            "gmx.com",
+            "mail.com"
+          })
+          java.util.List<String> genericDomains,
+      @DefaultValue("5") int maxEndorsements,
+      @DefaultValue("24h") Duration challengeValidity,
+      @DefaultValue("5") int maxChallengesPerDay,
+      @DefaultValue("100") int expiryBatchSize) {
+
+    public Verification {
+      if (maxEndorsements <= 0 || maxChallengesPerDay <= 0 || expiryBatchSize <= 0) {
+        throw new IllegalArgumentException(
+            "jobseeker.auth.verification.* debe ser positivo (max-endorsements,"
+                + " max-challenges-per-day, expiry-batch-size)");
+      }
+      if (challengeValidity.isZero() || challengeValidity.isNegative()) {
+        throw new IllegalArgumentException(
+            "jobseeker.auth.verification.challenge-validity debe ser positivo");
+      }
+      genericDomains = java.util.List.copyOf(genericDomains);
+    }
+  }
 
   /**
    * @param gracePeriodDays días durante los que un login cancela la eliminación; 30 por defecto
