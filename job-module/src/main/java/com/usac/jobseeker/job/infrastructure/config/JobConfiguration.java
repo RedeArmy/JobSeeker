@@ -23,6 +23,8 @@ import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOr
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityService;
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityUseCase;
+import com.usac.jobseeker.job.application.usecase.closereportedjobposting.CloseReportedJobPostingService;
+import com.usac.jobseeker.job.application.usecase.closereportedjobposting.CloseReportedJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingUseCase;
 import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsService;
@@ -93,6 +95,7 @@ import com.usac.jobseeker.job.application.usecase.updatejobposting.UpdateJobPost
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityService;
 import com.usac.jobseeker.job.application.usecase.validatejobeligibility.ValidateJobEligibilityUseCase;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.OwnerAccountEventsConsumer;
+import com.usac.jobseeker.job.infrastructure.adapter.in.event.ReportedJobPostingConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedQuestionsAccountEventsConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ArchiveClosedJobPostingsJob;
@@ -167,6 +170,18 @@ class JobConfiguration {
   ArchiveClosedJobPostingsJob archiveClosedJobPostingsJob(
       ArchiveExpiredClosedJobPostingsUseCase archive) {
     return new ArchiveClosedJobPostingsJob(archive);
+  }
+
+  // REQ-P-05: una denuncia atendida por un operador cierra la vacante.
+  @Bean
+  CloseReportedJobPostingUseCase closeReportedJobPostingUseCase(
+      JdbcJobPostingRepository postings, JobChange change) {
+    return new CloseReportedJobPostingService(postings, change, Clock.systemUTC());
+  }
+
+  @Bean
+  ReportedJobPostingConsumer reportedJobPostingConsumer(CloseReportedJobPostingUseCase close) {
+    return new ReportedJobPostingConsumer(close);
   }
 
   // BR-JOB-23 a 25: qué pasa con las vacantes de quien se va.

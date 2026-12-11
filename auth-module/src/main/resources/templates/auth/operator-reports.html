@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Denuncias · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Denuncias de abuso</h1>
+  <p class="hint">Estado: <strong th:text="${status}">OPEN</strong>. Ver
+    <a th:href="@{/app/operator/reports(status='OPEN')}">abiertas</a> ·
+    <a th:href="@{/app/operator/reports(status='ACTIONED')}">atendidas</a> ·
+    <a th:href="@{/app/operator/reports(status='DISMISSED')}">descartadas</a></p>
+  <p th:if="${reports.isEmpty()}">No hay denuncias en este estado.</p>
+  <article th:each="r : ${reports}">
+    <h2><span th:text="${r.kind()}">Vacante</span> · <span th:text="${r.reason()}">Fraude</span></h2>
+    <p class="hint">Denunciada el <span th:text="${r.on()}">2026-12-10</span> · objetivo <code th:text="${r.target()}">id</code></p>
+    <p th:if="${r.note() != null}" th:text="${r.note()}">Nota de quien denunció</p>
+    <form th:if="${status == 'OPEN'}" method="post" th:action="@{/app/operator/reports/{id}/resolution(id=${r.id()})}">
+      <label>Nota para el registro (opcional) <input type="text" name="note" maxlength="500"/></label>
+      <button type="submit" name="decision" value="DISMISSED">Descartar</button>
+      <button type="submit" name="decision" value="ACTIONED" class="danger">Retirar el objetivo</button>
+    </form>
+  </article>
+  <p class="notice" th:if="${hasNext}">Hay más denuncias de las que caben aquí; resuelve estas y vuelve a abrir la cola.</p>
+</main>
+</body>
+</html>

@@ -225,7 +225,8 @@ final class MigrationRules {
         "notification_deliveries",
         "account_activity",
         "survey_responses",
-        "survey_dismissals");
+        "survey_dismissals",
+        "abuse_reports");
     put(
         owners,
         "cv",

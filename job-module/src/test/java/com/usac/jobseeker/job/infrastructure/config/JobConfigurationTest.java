@@ -90,6 +90,8 @@ class JobConfigurationTest {
     var lifecycle = new JobProperties(null, null, new JobProperties.Lifecycle(4, 200));
     var archive = config.archiveExpiredClosedJobPostingsUseCase(postings, change, lifecycle);
     assertThat(config.archiveClosedJobPostingsJob(archive)).isNotNull();
+    var closeReported = config.closeReportedJobPostingUseCase(postings, change);
+    assertThat(config.reportedJobPostingConsumer(closeReported)).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();
     assertThat(config.getJobSignalsUseCase(postings, requirements, (u, o) -> {})).isNotNull();

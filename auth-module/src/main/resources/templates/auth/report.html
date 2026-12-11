@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Denunciar · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Denunciar <span th:text="${kindLabel}">esta vacante</span></h1>
+  <p class="hint">Un miembro del equipo de la plataforma la revisará. La persona denunciada no sabrá quién la reportó.</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <p th:if="${kind == null or target == null}">No sabemos qué quieres denunciar. Vuelve a la página y usa el enlace de nuevo.</p>
+  <form th:if="${kind != null and target != null}" method="post" th:action="@{/app/report}">
+    <input type="hidden" name="kind" th:value="${kind}"/>
+    <input type="hidden" name="target" th:value="${target}"/>
+    <label>Motivo
+      <select name="reason" required>
+        <option th:each="r : ${reasons}" th:value="${r.key}" th:text="${r.value}">Fraude</option>
+      </select>
+    </label>
+    <label>Cuéntanos más (opcional) <textarea name="note" rows="4" maxlength="500"></textarea></label>
+    <button type="submit">Enviar denuncia</button>
+  </form>
+</main>
+</body>
+</html>

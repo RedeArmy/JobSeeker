@@ -44,6 +44,8 @@ import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleC
 import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleClavarisWebhookUseCase;
 import com.usac.jobseeker.auth.application.usecase.leavecompany.LeaveCompanyService;
 import com.usac.jobseeker.auth.application.usecase.leavecompany.LeaveCompanyUseCase;
+import com.usac.jobseeker.auth.application.usecase.listabusereports.ListAbuseReportsService;
+import com.usac.jobseeker.auth.application.usecase.listabusereports.ListAbuseReportsUseCase;
 import com.usac.jobseeker.auth.application.usecase.listexpiredaccountdeletions.ListExpiredAccountDeletionsService;
 import com.usac.jobseeker.auth.application.usecase.listexpiredaccountdeletions.ListExpiredAccountDeletionsUseCase;
 import com.usac.jobseeker.auth.application.usecase.listmynotices.ListMyNoticesService;
@@ -62,10 +64,14 @@ import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAc
 import com.usac.jobseeker.auth.application.usecase.recordaccountcontact.RecordAccountContactUseCase;
 import com.usac.jobseeker.auth.application.usecase.removebackup.RemoveBackupService;
 import com.usac.jobseeker.auth.application.usecase.removebackup.RemoveBackupUseCase;
+import com.usac.jobseeker.auth.application.usecase.reportabuse.ReportAbuseService;
+import com.usac.jobseeker.auth.application.usecase.reportabuse.ReportAbuseUseCase;
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionService;
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionUseCase;
 import com.usac.jobseeker.auth.application.usecase.requestcompanymembership.RequestCompanyMembershipService;
 import com.usac.jobseeker.auth.application.usecase.requestcompanymembership.RequestCompanyMembershipUseCase;
+import com.usac.jobseeker.auth.application.usecase.resolveabusereport.ResolveAbuseReportService;
+import com.usac.jobseeker.auth.application.usecase.resolveabusereport.ResolveAbuseReportUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorService;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsService;
@@ -90,6 +96,7 @@ import com.usac.jobseeker.auth.infrastructure.adapter.in.job.NotificationDeliver
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.NotificationPreferencesScreenController;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.UnsubscribeController;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAbuseReportRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountContactRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
@@ -546,6 +553,38 @@ class AuthConfiguration {
       JdbcCompanyRepository notices, AuthProperties properties) {
     return new NotifyAccountService(
         notices, Clock.systemUTC(), properties.notifications().groupWindow());
+  }
+
+  // REQ-P-05: denuncias de abuso y su revisión por los operadores.
+  @Bean
+  JdbcAbuseReportRepository jdbcAbuseReportRepository(JdbcClient jdbc) {
+    return new JdbcAbuseReportRepository(jdbc);
+  }
+
+  @Bean
+  ReportAbuseUseCase reportAbuseUseCase(
+      JdbcAbuseReportRepository reports, UseCaseMetricsPort metrics) {
+    return new ReportAbuseService(reports, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  @Bean
+  ListAbuseReportsUseCase listAbuseReportsUseCase(
+      OperatorPolicyPort operators,
+      JdbcAbuseReportRepository reports,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new ListAbuseReportsService(operators, reports, audit, metrics);
+  }
+
+  @Bean
+  ResolveAbuseReportUseCase resolveAbuseReportUseCase(
+      OperatorPolicyPort operators,
+      JdbcAbuseReportRepository reports,
+      DomainEventPublisherPort events,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new ResolveAbuseReportService(
+        operators, reports, events, audit, metrics, UUID::randomUUID, Clock.systemUTC());
   }
 
   @Bean
