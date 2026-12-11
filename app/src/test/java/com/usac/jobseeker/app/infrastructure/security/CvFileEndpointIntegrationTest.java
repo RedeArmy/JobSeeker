@@ -126,6 +126,8 @@ class CvFileEndpointIntegrationTest {
     // La bandeja se entrega a mano (deliverEvents): el sondeador programado no debe competir.
     registry.add("jobseeker.outbox.poll-interval", () -> "1h");
     registry.add("jobseeker.matching.queue.poll-interval", () -> "1h");
+    // Las pruebas del generador cambian la bandera por SQL: sin caché la ven al instante.
+    registry.add("jobseeker.features.cache-ttl", () -> "0s");
   }
 
   /** Un antivirus de prueba: infectado si el contenido trae la cadena EICAR. */
@@ -352,6 +354,106 @@ class CvFileEndpointIntegrationTest {
     assertThat(storage.exists(new StoredObjectKey(removed))).isFalse();
     assertThat(storage.exists(new StoredObjectKey(anonymized))).isFalse();
     mvc.perform(authed(get(PHOTO), removing)).andExpect(status().isNotFound());
+  }
+
+  // ---- CV generado (tdd/cv-module.md §10.11, BR-CVGEN-05) ----
+
+  private void generatorFlag(String state) {
+    jdbc.update("update feature_flags set state = ? where name = 'cv-generator'", state);
+  }
+
+  // Sin la bandera la función no existe; con ella, el PDF sale de las pantallas y la API.
+  @Test
+  void aGeneratedCvIsADownloadableValidPdfOnlyWhileTheFlagIsOn() throws Exception {
+    UUID me = withCandidateProfile();
+    generatorFlag("OFF");
+    mvc.perform(authed(get(CV + "/generated"), me)).andExpect(status().isNotFound());
+
+    generatorFlag("ON");
+    try {
+      byte[] pdf =
+          mvc.perform(authed(get(CV + "/generated"), me))
+              .andExpect(status().isOk())
+              .andExpect(header().string("Content-Type", "application/pdf"))
+              .andExpect(header().string("Cache-Control", "no-store"))
+              .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+              .andReturn()
+              .getResponse()
+              .getContentAsByteArray();
+      try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+        String text = new org.apache.pdfbox.text.PDFTextStripper().getText(document);
+        assertThat(text).contains("Ana López", "ana@example.test");
+      }
+      // Sin la capacidad de candidato no hay CV propio.
+      UUID recruiter = UUID.randomUUID();
+      jdbc.update("insert into accounts (id, is_recruiter_enabled) values (?, true)", recruiter);
+      mvc.perform(authed(get(CV + "/generated"), recruiter)).andExpect(status().isForbidden());
+    } finally {
+      generatorFlag("OFF");
+    }
+  }
+
+  // BR-CVGEN-05: guardarlo pasa por el mismo camino que subirlo, y no duplica la vigente.
+  @Test
+  void savingTheGeneratedCvMakesItTheCurrentVersionAndRepeatingItDoesNotAddAnother()
+      throws Exception {
+    UUID me = withCandidateProfile();
+    generatorFlag("ON");
+    try {
+      String first =
+          mvc.perform(authed(post(CV + "/generated"), me))
+              .andExpect(status().isCreated())
+              .andExpect(jsonPath("$.type").value("PDF"))
+              .andExpect(jsonPath("$.current").value(true))
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      String second =
+          mvc.perform(authed(post(CV + "/generated"), me))
+              .andExpect(status().isCreated())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertThat(JsonPath.<String>read(second, "$.id"))
+          .isEqualTo(JsonPath.<String>read(first, "$.id"));
+      assertThat(versionsOf(me)).isEqualTo(1);
+      // Cambiar el perfil cambia el CV: ahora sí es otra versión.
+      mvc.perform(
+              authed(put(PROFILE), me)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"fullName\":\"Ana María López\",\"version\":1}"))
+          .andExpect(status().isOk());
+      mvc.perform(authed(post(CV + "/generated"), me)).andExpect(status().isCreated());
+      assertThat(versionsOf(me)).isEqualTo(2);
+      // Y puede postularse con él: el CV generado cuenta como el CV del candidato (BR-CAND-01).
+      mvc.perform(authed(get(CV), me))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.versions.length()").value(2));
+    } finally {
+      generatorFlag("OFF");
+    }
+  }
+
+  @Test
+  void theScreenOffersTheGeneratedCvAndReturnsToItWithTheResult() throws Exception {
+    UUID me = withCandidateProfile();
+    generatorFlag("ON");
+    try {
+      String page = screen(get("/app/candidate-cv").with(as(me)), 200);
+      assertThat(page).contains("Descargar mi CV generado", "Guardar como versión");
+
+      mvc.perform(post("/app/candidate-cv/generated").with(as(me)).with(csrf()))
+          .andExpect(status().is3xxRedirection())
+          .andExpect(header().string("Location", "/app/candidate-cv?generated=ok"));
+      assertThat(screen(get("/app/candidate-cv?generated=ok").with(as(me)), 200))
+          .contains("Tu CV generado quedó guardado");
+      mvc.perform(get("/app/candidate-cv/generated").with(as(me)))
+          .andExpect(status().isOk())
+          .andExpect(header().string("Content-Type", "application/pdf"));
+    } finally {
+      generatorFlag("OFF");
+    }
   }
 
   // ---- pantallas HTMX (ADR-0005) ----

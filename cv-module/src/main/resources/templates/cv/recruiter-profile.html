@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mi perfil de reclutador · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/profile}">Mi perfil profesional</a></p>
+  <h1>Mi perfil de reclutador</h1>
+  <p class="hint">La empresa y la especialización se muestran junto a tu nombre, titular, foto, experiencia y formación a quien consulte una vacante publicada por ti. Nunca se muestran datos de contacto. Edita el resto en tu <a th:href="@{/app/profile}">perfil profesional</a>.</p>
+  <p class="notice" th:if="${notice != null}" th:text="${notice}">Guardado.</p>
+  <p class="error" th:if="${error != null}" th:text="${error}">error</p>
+  <form method="post" th:action="@{/app/recruiter-profile}">
+    <input type="hidden" name="version" th:value="${version}"/>
+    <label>Empresa o agencia <input type="text" name="company" maxlength="120" th:value="${company}"/></label>
+    <label>Áreas de especialización (una por línea, hasta 8)
+      <textarea name="specializations" rows="6" th:text="${areas}"></textarea>
+    </label>
+    <button type="submit">Guardar</button>
+  </form>
+</main>
+</body>
+</html>

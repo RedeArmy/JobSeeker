@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -52,11 +52,11 @@ Corte: 9-dic-2026.
 |---|---|
 | S1 Crítica | 0 |
 | S2 Alta | 6 |
-| S3 Media | 10 |
+| S3 Media | 9 |
 | S4 Baja | 8 |
-| **Total** | **24** |
+| **Total** | **23** |
 
-- **Abiertas:** 17 · **Planificadas:** 7 · **Resueltas:** 87 · **Aceptadas:** 7.
+- **Abiertas:** 16 · **Planificadas:** 7 · **Resueltas:** 89 · **Aceptadas:** 7.
 - **S2 abiertas con disparador próximo** (decidir el siguiente sprint): TD-005 y TD-016 (primer despliegue), más TD-020 (antes de usuarios reales) y TD-066 (antes de crear el proyecto de Supabase).
 - **Métricas a seguir en cada revisión:** deuda abierta por severidad, edad de las S2 en días, número de cierres por sprint, aceptadas vencidas.
 
@@ -83,8 +83,8 @@ Corte: 9-dic-2026.
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-082 | La recuperación vectorial filtra después del índice y no usa el barrido iterativo de pgvector | Calidad | S4 | M | Hipótesis | Abierta | Un corpus de más de 100 000 perfiles, o filtros muy restrictivos |
+| TD-090 | Los CV en PDF usan la fuente estándar (Helvetica): un carácter fuera de Latin-1 se sustituye | Calidad | S4 | S | Leída | Abierta | Una persona o una marca que necesite alfabeto no latino, o la revisión visual de la Ola 3 |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
-| TD-087 | Actuar sobre la denuncia de un perfil no lo retira: `cv` no consume `moderation.report_actioned` | Producto | S3 | S | Medida | Abierta | Antes de usuarios reales o con la primera denuncia de un perfil |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
 | TD-038 | El puntaje compara habilidades por texto y alias, no por concepto de la taxonomía | Dominio | S3 | M | Leída | Planificada | Calibración de TD-037 (umbrales del escalón de embeddings) |
 | TD-049 | Fin de soporte de Spring Boot 4.2 (31-dic-2027) | Plataforma | S3 | L | Medida | Planificada | 2027-09-30 (inicio de la subida) |
@@ -162,7 +162,7 @@ Corte: 9-dic-2026.
 
 - **Evidencia:** el mecanismo existe desde el 29-nov-2026 (`tdd/account-lifecycle.md` §9): versiones y URL por configuración, registro en `legal_acceptances` y bloqueo hasta aceptar en la web y la API. Pero los textos de `docs/06-operational/` siguen siendo borradores sin revisión legal (🔴), así que no hay versión que configurar y no se exige nada.
 - **Interés (qué cuesta no pagarla):** sin aceptación registrada no hay base para tratar los datos de usuarios reales.
-- **Disparador:** la revisión legal de los textos, antes de tener usuarios reales.
+- **Disparador:** la revisión legal de los textos, antes de tener usuarios reales. La política de privacidad debe decir además que el perfil de un reclutador (nombre, foto, experiencia y formación) se muestra a quien consulta una de sus vacantes publicadas (BR-ACCT-08): hasta entonces la bandera `recruiter-public-profile` queda apagada.
 - **Remediación propuesta:** publicar los textos revisados y configurar `LEGAL_TERMS_VERSION`/`_URL` y `LEGAL_PRIVACY_VERSION`/`_URL` en cada entorno. No hace falta cambiar código.
 - **Criterio de cierre:** textos revisados publicados y sus versiones configuradas en producción.
 - **Referencias:** `docs/06-operational/`, `docs/03-architecture/tdd/account-lifecycle.md` §9
@@ -259,16 +259,16 @@ Corte: 9-dic-2026.
 - **Criterio de cierre:** el *recall* de C1 con filtros restrictivos medido antes y después, y el parámetro elegido registrado en el TDD de `matching`.
 - **Referencias:** ADR-0017, ADR-0002, TD-R68
 
-#### TD-087 — Actuar sobre la denuncia de un perfil no lo retira
+#### TD-090 — Los CV en PDF usan la fuente estándar: un carácter fuera de Latin-1 se sustituye
 
-**Producto** · **S3 Media** · esfuerzo **S** · confianza **Medida** · **Abierta**
+**Calidad** · **S4 Baja** · esfuerzo **S** · confianza **Leída** · **Abierta**
 
-- **Evidencia:** `resolveabusereport` publica `moderation.report_actioned` con el tipo y el identificador del objetivo, y `job` lo consume y cierra la vacante. Para el tipo `PROFILE` ningún módulo lo consume (`tdd/wave-2-completion.md` §7.1).
-- **Interés (qué cuesta no pagarla):** un operador confirma que un perfil es falso u ofensivo y el sistema no hace nada con él; solo le queda suspender al reclutador, que no sirve para un candidato.
-- **Disparador:** antes de usuarios reales, o con la primera denuncia de un perfil.
-- **Remediación propuesta:** un consumidor en `cv` que deje el perfil no descubrible por el sistema (sin tocar su disponibilidad ni lo que ve su dueño) y, si procede, un aviso a quien lo denunció.
-- **Criterio de cierre:** actuar sobre una denuncia de perfil lo saca de los sugeridos, probado de punta a punta como el de vacante.
-- **Referencias:** BR-MOD-03, REQ-P-05, ADR-0016
+- **Evidencia:** el generador de CV (`tdd/cv-module.md` §10.11) usa las fuentes estándar del PDF (Helvetica) para no depender de archivos de fuentes. Cubren el español, pero un carácter fuera de su juego (otro alfabeto, emojis) se sustituye sin romper el documento (`ThymeleafPdfCvRendererTest.aCharacterOutsideTheStandardFontDoesNotBreakTheDocument`).
+- **Interés (qué cuesta no pagarla):** el CV de alguien con un nombre en otro alfabeto sale con ese texto degradado.
+- **Disparador:** una persona o una marca que necesite un alfabeto no latino, o la revisión visual de la Ola 3.
+- **Remediación propuesta:** incrustar una fuente con licencia libre y amplia cobertura (por ejemplo Noto Sans) en `cv-module/src/main/resources/pdf-fonts/` y registrarla en el renderizador; medir el tamaño de los PDF antes y después, que crece con la fuente incrustada.
+- **Criterio de cierre:** un CV con un nombre en cirílico, griego y japonés se genera con los caracteres legibles, con prueba.
+- **Referencias:** ADR-0006, `tdd/cv-module.md` §10.11
 
 #### TD-083 — Imagen sin firma ni atestación de procedencia
 
@@ -450,6 +450,8 @@ Corte: 9-dic-2026.
 | TD-R85 | Claves foráneas sin índice que empiece por su columna (TD-076) | Rendimiento | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | La prueba nueva de `MigrationsIntegrationTest` halló once (una más que la ficha: `candidate_skills.skill_id`, de ESCO). Cuatro se indexan con una migración de `ats` (`create index concurrently`) y las siete restantes llevan su razón escrita en la prueba (filas de cuentas, vacantes, empresas y habilidades nunca se borran). Una clave nueva sin índice ni razón rompe la prueba. Lección: un `create index concurrently` exige desactivar el bloqueo transaccional de Flyway en todo arnés de pruebas cuyo classpath incluya esa migración (`AuthPostgres`, `CvPostgres` y `JobPostgres` lo necesitaron; de lo contrario la migración espera a su propia transacción y la prueba se cuelga más de cinco horas sin mensaje). Ahora los cinco arneses desactivan ese bloqueo y fijan `lock_timeout = 30s` como producción (un bloqueo propio falla en segundos, comprobado: 3 s con `lock_timeout = 3s`), y `FlywayTestHarnessesTest` hace fallar el build si un arnés nuevo lo olvida. |
 | TD-R86 | `notification_deliveries` sin retención y seguimiento del candidato sin tope (TD-080) | Datos | S4 | 2026-12-10 | Rama `chore/debt-td-084-075-076-080` | `purgenotificationdeliveries`: borra las entregas cerradas (`SENT`/`SKIPPED`) de más de 90 días (`delivery-retention`, **propuesta por confirmar en la política de privacidad**), por tandas y con índice parcial; las pendientes nunca se tocan (`tdd/notifications.md` §13). `findByCandidate` lleva tope (200, las más recientes primero) que acota también el historial. El tracker pagina en la API (`page`, `size`, `{content, page, size, totalElements}`) y en la pantalla («Más recientes» / «Más antiguas»), y el detalle lee por identificador, no dentro de la lista, para que una postulación antigua no deje de encontrarse (`tdd/ats-tracker-modules.md` §8). |
 | TD-R87 | Las acciones masivas no tenían pantalla (TD-088) | Producto | S4 | 2026-12-10 | Rama `feat/auto-archive-closed-postings` | `BulkScreenController` y `ats/bulk.html`, cargada con `hx-get` en el tablero: lista las postulaciones en proceso con casillas, pide **confirmar** diciendo cuántas se afectan y muestra el resultado de **cada** una en palabras; sin la bandera `bulk-application-actions` no pinta nada y las rutas responden `404`. Pruebas unitarias del controlador y de punta a punta con la sesión, el CSRF y la bandera real, incluida una postulación con versión vieja que se explica sin deshacer la otra |
+| TD-R88 | Actuar sobre la denuncia de un perfil no lo retiraba de los sugeridos (TD-087) | Producto | S3 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `cv` consume `moderation.report_actioned` (`hidereportedprofile`) y guarda el retiro en `candidate_profile_moderation`, aparte de la elección de la persona; la foto que `cv` entrega dice «no descubrible» y se publica el evento de descubribilidad para que `matching` actúe al instante. Probado de punta a punta: el perfil sale de los sugeridos, su elección y su vector no cambian y volver a elegir «visible» no lo devuelve. La reversión quedó como TD-089 y se pagó en la misma rama (TD-R89) |
+| TD-R89 | Un perfil retirado por moderación no tenía cómo volver a ser descubrible (TD-089) | Producto | S4 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `restorereportedprofile` en `cv`: solo un operador (`404` para los demás), quita el retiro, publica el evento de descubribilidad y deja la auditoría, todo en una transacción. API `DELETE /api/v1/admin/moderation/profiles/{id}/removal` y un botón en la cola de atendidas. Vuelve a lo que la persona eligió: si ella lo había ocultado, sigue oculto. Probado de punta a punta con `matching`, incluido el caso de la elección propia y la repetición |
 
 ## 7. Deuda aceptada
 
@@ -521,6 +523,7 @@ Corte: 9-dic-2026.
 | 1.51 | 2026-12-09 | Se pagan TD-085 (mamparo del almacenamiento y del correo), TD-086 (línea base de mutación de `auth`, `matching`, `ats` y `job`) y TD-072 (arrendamiento de trabajos programados) como TD-R80 a TD-R82. TD-066 avanza: la migración de RLS y permisos y sus pruebas están hechas; siguen abiertos la API de datos de Supabase y la comprobación en el proyecto real. |
 | 1.52 | 2026-12-09 | Se paga TD-084 (TD-R83): el responsable activó el reporte privado de vulnerabilidades y `SECURITY.md` quedó sin el respaldo. |
 | 1.53 | 2026-12-10 | Se pagan TD-075 (una sola recarga de banderas y memoria negativa), TD-076 (índices de claves foráneas y prueba que las vigila) y TD-080 (retención de `notification_deliveries` y paginación del seguimiento del candidato) como TD-R84 a TD-R86. Los arneses de Postgres de las pruebas fijan `lock_timeout` y el bloqueo transaccional de Flyway, y una prueba los vigila. |
+| 1.56 | 2026-12-11 | Se registra TD-090: los CV en PDF usan la fuente estándar y un carácter fuera de Latin-1 se sustituye. |
 
 ## 9. Plantilla de ficha
 

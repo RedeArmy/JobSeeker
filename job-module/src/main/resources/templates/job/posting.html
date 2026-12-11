@@ -32,6 +32,11 @@
   <!-- REQ-P-05: cualquiera puede denunciar una vacante ajena; la revisa un operador. -->
   <p th:unless="${job.owner()}"><a th:href="@{/app/report(kind='JOB_POSTING',target=${job.id()})}">Denunciar esta vacante</a></p>
 
+  <!-- BR-ACCT-08: quién publicó; es un fragmento aparte y, con la bandera apagada, responde 404 y
+       no se pinta nada. -->
+  <div th:unless="${job.owner()}"
+       th:attr="hx-get=@{/app/jobs/{id}/recruiter(id=${job.id()})}" hx-trigger="load" hx-swap="innerHTML"></div>
+
   <!-- BR-VIS-01: la compatibilidad la pinta `matching`, de quien `job` no depende: HTMX llena el
        hueco al cargar, y sin JavaScript queda el enlace. -->
   <section id="score" th:unless="${job.owner()}"

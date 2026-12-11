@@ -476,17 +476,20 @@ Versiones del CV cargado (ADR-0021, `tdd/cv-module.md` §10.7, M8). El archivo v
 
 ### 4.5 `recruiter_profiles` (contexto `cv`)
 
+Construida el 11-dic-2026 (`tdd/cv-module.md` §10.10).
+
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
-| id | uuid | PK | Identificador del perfil de reclutador |
-| account_id | uuid | FK → accounts.id, UNIQUE | Un perfil de reclutador por cuenta, solo si `is_recruiter_enabled`; requiere que exista `professional_profiles` para la misma cuenta |
-| company_name | varchar | NULL | Empresa o agencia de outsourcing que representa (opcional) |
-| specialization_areas | jsonb | NULL | Áreas de especialización de reclutamiento, formato de lista (p. ej. `["Tech","Finance"]`) — texto libre en el MVP (BR-ACCT-07) |
-| created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación |
+| id | uuid | PK | Identificador del perfil de reclutador (interno; hacia afuera se usa el del perfil profesional) |
+| account_id | uuid | FK → accounts.id, UNIQUE | Un perfil de reclutador por cuenta; la fila se crea al guardar, y sin ella empresa y especialización están vacías |
+| company_name | text | NULL, CHECK ≤ 120 | Empresa o agencia que representa (opcional, texto libre) |
+| specialization_areas | jsonb | NOT NULL DEFAULT '[]', CHECK arreglo de a lo sumo 8 | Áreas de especialización (BR-ACCT-07); el dominio acota cada texto a 40 caracteres y sin repetirse |
+| version | bigint | NOT NULL, CHECK ≥ 1 | Bloqueo optimista |
+| created_at, updated_at | timestamptz | NOT NULL | Auditoría |
 
-Deliberadamente **no** incluye ninguna columna de las orientadas a búsqueda de empleo presentes en `candidate_profiles` (`discoverable`, `availability_status`, elegibilidad, expectativa salarial, etc.) — BR-ACCT-07.
+Deliberadamente **no** incluye ninguna columna de búsqueda de empleo (`discoverable`, disponibilidad, elegibilidad, salario...) — BR-ACCT-07. Lo que otras personas ven de un reclutador (BR-ACCT-08) es esta fila más el perfil profesional compartido (nombre, titular, biografía, foto, experiencia y formación), nunca contacto, certificaciones ni proyectos.
 
-**Anonimización (BR-DATA-05, ADR-0013):** `company_name` se conserva — es información de la empresa/agencia, no PII de la persona; la fila queda huérfana de identidad solo a través de `professional_profiles` (nombre/foto ya anonimizados). Si esto no es suficiente para un caso de uso futuro donde `company_name` por sí solo permita reidentificar al reclutador (p. ej. una agencia unipersonal con su propio nombre como razón social), queda como pregunta abierta.
+**Exportación y anonimización:** la fila entra en la exportación de datos de la persona (REQ-C-05). `company_name` se conserva al anonimizar, como dice BR-DATA-05 para información de la empresa; lo que identifica a la persona es el perfil profesional, que sí se anonimiza, y desde ese momento el perfil público deja de encontrarse.
 
 ### 4.6 `job_postings` (contexto `job`)
 
@@ -605,13 +608,26 @@ Construidas el 27-nov-2026 (`V20261127130000__ats_create_applications.sql`, `tdd
 
 ### 4.9 `recruiter_templates` y `branded_cv_exports` (extensión `cv`, consumida por `ats`)
 
+Construidas el 11-dic-2026 (`tdd/cv-module.md` §10.11). En lugar de un `jsonb` de marca, la configuración va en columnas con restricciones: cada valor se valida y el estilo del PDF solo puede recibir un color `#rrggbb`.
+
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | recruiter_templates.id | uuid | PK | Plantilla de marca |
-| recruiter_templates.recruiter_account_id | uuid | FK → accounts.id | Aislamiento por reclutador (BR-CVGEN-01) |
-| recruiter_templates.branding_config | jsonb | NOT NULL | Configuración de marca (logo, colores, layout) para render Thymeleaf + openhtmltopdf |
-| branded_cv_exports.recruiter_template_id | uuid | FK | Plantilla usada |
-| branded_cv_exports.candidate_profile_id | uuid | FK | Candidato cuyos datos se usaron (BR-CVGEN-02 — no altera el perfil original) |
+| recruiter_templates.recruiter_account_id | uuid | FK → accounts.id, índice | Aislamiento por reclutador (BR-CVGEN-01): toda lectura y escritura lleva el dueño |
+| recruiter_templates.name | text | NOT NULL, CHECK 1 a 80 | Nombre interno |
+| recruiter_templates.display_name | text | NULL, CHECK ≤ 120 | Nombre de empresa que se muestra en el CV |
+| recruiter_templates.primary_color, secondary_color | text | NOT NULL, CHECK `^#[0-9a-f]{6}$` | Colores del nombre y de los títulos |
+| recruiter_templates.footer | text | NULL, CHECK ≤ 200 | Pie de página de una línea |
+| recruiter_templates.logo, logo_type | bytea, text | CHECK ambos o ninguno; ≤ 300 000 bytes; `image/png` o `image/jpeg` | El logo ya reducido y re-codificado; vive en la fila porque es pequeño y derivado |
+| recruiter_templates.version, created_at, updated_at | bigint, timestamptz | NOT NULL | Bloqueo optimista y auditoría |
+| branded_cv_exports.id | uuid | PK | Una exportación |
+| branded_cv_exports.recruiter_template_id | uuid | FK → recruiter_templates.id, `ON DELETE SET NULL` | Plantilla usada; si se borra, la historia queda |
+| branded_cv_exports.recruiter_account_id | uuid | FK → accounts.id | Quién exportó |
+| branded_cv_exports.candidate_profile_id | uuid | FK → candidate_profiles.id | Candidato cuyos datos se usaron (BR-CVGEN-02: no altera el perfil) |
+| branded_cv_exports.include_contact | boolean | NOT NULL | Si el reclutador pidió incluir correo y teléfono (BR-CVGEN-04) |
+| branded_cv_exports.created_at | timestamptz | NOT NULL | Cuándo |
+
+Hasta 10 plantillas por reclutador (el repositorio cuenta e inserta bajo un candado de transacción propio de la cuenta). **No se guarda el PDF**: cada exportación se arma al momento con los datos vigentes. **Exportación y anonimización:** las plantillas son del reclutador y entran en su exportación de datos junto con el registro de exportaciones; al anonimizar al candidato las filas de `branded_cv_exports` se conservan como historia del reclutador (BR-DATA-05).
 
 ### 4.10 `candidate_availability_exclusions` (contexto `cv`)
 
@@ -705,18 +721,22 @@ Restricción de unicidad `(job_posting_id, candidate_profile_id)` — una invita
 
 ### 4.14 `job_posting_scheduled_transitions` (contexto `job`)
 
+Construida el 11-dic-2026 (`tdd/job-module.md` §10.11). Entidad hija del agregado `JobPosting`; sin datos personales.
+
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | id | uuid | PK | Identificador de la programación |
-| job_posting_id | uuid | FK → job_postings.id | Vacante dueña de la programación; entidad hija del agregado `JobPosting` |
-| from_status | varchar | NOT NULL, mismo dominio que `job_postings.status` | Estado de origen esperado al momento de ejecutar (BR-JOB-16) |
-| to_status | varchar | NOT NULL, CHECK IN ('PUBLISHED','CLOSED','DELETED') | Estado destino programado — catálogo cerrado a las transiciones programables (BR-JOB-12/14); nunca `ARCHIVED` (BR-JOB-14) ni `DRAFT` (no hay transición programable hacia borrador) |
-| scheduled_at | timestamptz | NOT NULL | Fecha/hora futura elegida por el reclutador para ejecutar la transición, persistida en UTC |
-| state | varchar | NOT NULL DEFAULT 'PENDING', CHECK IN ('PENDING','EXECUTED','CANCELLED','SKIPPED') | Ciclo de vida de la programación en sí (distinto del ciclo de vida de la vacante) — `SKIPPED` cuando `from_status` ya no coincide al ejecutar (BR-JOB-16), `CANCELLED` por acción manual del reclutador o por una transición manual equivalente ya ejecutada (BR-JOB-17/18) |
-| created_at | timestamptz | NOT NULL DEFAULT now() | Auditoría de creación/reprogramación |
-| executed_at | timestamptz | NULL | Momento real de ejecución (o de cancelación/omisión) |
+| job_posting_id | uuid | FK → job_postings.id | Vacante dueña de la programación |
+| from_status | text | NOT NULL | Estado de origen esperado al ejecutar (BR-JOB-16) |
+| to_status | text | NOT NULL | Estado destino |
+| (par) | | CHECK `(from_status, to_status)` en `(DRAFT,PUBLISHED)`, `(PUBLISHED,CLOSED)`, `(CLOSED,PUBLISHED)`, `(ARCHIVED,DELETED)` | El catálogo cerrado de BR-JOB-12: nunca `ARCHIVED` como destino (BR-JOB-14). Va como par porque `PUBLISHED` se alcanza desde dos orígenes |
+| scheduled_at | timestamptz | NOT NULL | Fecha elegida por el reclutador, siempre en UTC |
+| state | text | NOT NULL DEFAULT 'PENDING', CHECK IN ('PENDING','EXECUTED','CANCELLED','SKIPPED') | Ciclo de vida de la programación, distinto del de la vacante |
+| skip_reason | text | NULL, CHECK solo si `state = 'SKIPPED'` y obligatorio entonces | `POSTING_GONE`, `EXPIRED` (BR-JOB-29), `STATE_CHANGED` (BR-JOB-16), `PUBLISHING_DENIED`, `OWNER_NOT_RECRUITER`, `REQUIRED_TO_PUBLISH` |
+| created_at | timestamptz | NOT NULL | Creación |
+| resolved_at | timestamptz | NULL, CHECK `(state = 'PENDING') = (resolved_at is null)` | Cuándo se ejecutó, canceló u omitió |
 
-Restricción de unicidad parcial `(job_posting_id, to_status) WHERE state = 'PENDING'` — a lo sumo una transición pendiente por estado destino y vacante (BR-JOB-15); programar una nueva marca la anterior como `CANCELLED` antes de insertar la nueva fila.
+Índice único parcial `(job_posting_id, to_status) WHERE state = 'PENDING'`: a lo sumo una pendiente por destino y vacante (BR-JOB-15); el caso de uso cancela la anterior antes de insertar y el índice es la última defensa. Índice parcial `(scheduled_at) WHERE state = 'PENDING'` para el barrido del proceso y otro `(job_posting_id, scheduled_at desc)` para listarlas. **Anonimización:** no guarda datos personales, así que no hay nada que anonimizar; las filas viven mientras viva la vacante.
 
 ### 4.15 `application_questions` (contexto `job`)
 
@@ -871,6 +891,15 @@ Denuncias de abuso (REQ-P-05, BR-MOD-01 a 04). El objetivo es un identificador o
 | saved_job_searches.query_text / modality / country | text | CHECK: al menos uno presente | Los criterios; país ISO de dos letras |
 | saved_job_searches.frequency | text | CHECK IN ('DAILY','WEEKLY') | Cada cuánto se avisa |
 | saved_job_searches.last_checked_at | timestamptz | NOT NULL | Hasta dónde ya se miró: solo cuenta lo publicado después |
+
+### 4.17.6 `candidate_profile_moderation` (contexto `cv`, 11-dic-2026)
+
+Perfiles que un operador retiró de los sugeridos tras una denuncia (REQ-P-05, BR-MOD-03, TD-087). Es una decisión de la plataforma y por eso no vive en `candidate_profiles.discoverable`, que es elección de la persona. Un operador puede quitar una fila (BR-MOD-05). No entra en su exportación de datos (BR-MOD-04).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| candidate_profile_moderation.candidate_profile_id | uuid | PK, FK → candidate_profiles.id | El perfil retirado; solo se agrega |
+| candidate_profile_moderation.hidden_at | timestamptz | NOT NULL | Cuándo se retiró |
 
 ### 4.18 `outbox_events`, `processed_events`, `idempotency_keys` y `audit_log` (módulo `app`)
 

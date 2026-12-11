@@ -90,6 +90,15 @@ class RateLimitRulesTest {
     assertThat(RateLimitRules.policyFor(json)).contains("write");
   }
 
+  // ADR-0006: generar un PDF cuesta CPU; cada generación tiene su cubo y las imágenes estáticas no.
+  @Test
+  void generatingACvHasItsOwnPolicyAndStaticImagesAreExempt() {
+    assertThat(policy("GET", "/api/v1/me/candidate-profile/cv/generated")).contains("generate");
+    assertThat(policy("POST", "/app/candidate-cv/generated")).contains("generate");
+    assertThat(policy("POST", "/api/v1/ats/applications/abc/branded-cv")).contains("generate");
+    assertThat(policy("GET", "/img/default-avatar.svg")).isEmpty();
+  }
+
   // REQ-P-05: denunciar consume tiempo de un operador; solo el POST tiene el cubo estricto.
   @Test
   void reportingAbuseHasItsOwnPolicyAndOnlyForThePost() {

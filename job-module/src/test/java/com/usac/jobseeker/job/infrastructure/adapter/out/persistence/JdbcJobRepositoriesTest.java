@@ -72,6 +72,32 @@ class JdbcJobRepositoriesTest {
     return JobPosting.create(new JobPostingId(UUID.randomUUID()), owner, details, T0);
   }
 
+  // BR-ACCT-08: solo una vacante publicada hace público el perfil del reclutador.
+  @Test
+  void onlyAPublishedPostingMakesTheRecruiterPublic() {
+    JobPosting posting = draft();
+    postings.insert(posting);
+    assertThat(postings.hasPublished(owner)).isFalse();
+
+    JobPosting published =
+        posting.transition(
+            com.usac.jobseeker.job.domain.model.JobStatus.PUBLISHED,
+            com.usac.jobseeker.job.domain.model.Initiator.OWNER,
+            true,
+            T1);
+    assertThat(postings.updateIfVersion(published, posting.version())).isTrue();
+    assertThat(postings.hasPublished(owner)).isTrue();
+
+    JobPosting closed =
+        published.transition(
+            com.usac.jobseeker.job.domain.model.JobStatus.CLOSED,
+            com.usac.jobseeker.job.domain.model.Initiator.OWNER,
+            true,
+            T1.plusSeconds(1));
+    assertThat(postings.updateIfVersion(closed, published.version())).isTrue();
+    assertThat(postings.hasPublished(owner)).isFalse();
+  }
+
   @Test
   void aSavedPostingIsReadBackIdentical() {
     JobPosting posting = draft();

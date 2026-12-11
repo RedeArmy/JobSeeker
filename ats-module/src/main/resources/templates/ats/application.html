@@ -38,6 +38,10 @@
       <a th:href="@{/app/pipeline/applications/{id}/cv(id=${app.id()})}">Descargar el CV con que postuló</a>
     </p>
 
+    <!-- BR-CVGEN-04: el formulario se pide aparte; con la bandera apagada responde 404 y no se pinta. -->
+    <div th:if="${candidate == null or !candidate.anonymized()}"
+         th:attr="hx-get=@{/app/pipeline/applications/{id}/branded-cv(id=${app.id()})}" hx-trigger="load" hx-swap="innerHTML"></div>
+
     <p>Estado: <strong th:text="${app.statusLabel()}">En proceso</strong>
       · columna <strong th:text="${app.stageLabel()}">Entrevista</strong>
       <span th:if="${app.reason() != null}" th:text="|· motivo: ${app.reason()}|">· motivo</span>

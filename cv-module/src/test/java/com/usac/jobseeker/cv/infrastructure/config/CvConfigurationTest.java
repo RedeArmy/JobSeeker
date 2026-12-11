@@ -84,6 +84,131 @@ class CvConfigurationTest {
                 config.jdbcProfileCollectionsRepository(jdbc),
                 config.jdbcCandidateProfileRepository(jdbc),
                 config.jdbcCandidateCollectionsRepository(jdbc),
+                config.jdbcProfileModerationRepository(jdbc),
+                (useCase, outcome) -> {}))
+        .isNotNull();
+  }
+
+  // BR-CVGEN-01 a 05: el generador de CV se arma con su renderizador y sus repositorios.
+  @Test
+  void theCvGeneratorUseCasesAreBuilt() {
+    var fileProperties =
+        new CvFileProperties(
+            org.springframework.util.unit.DataSize.ofMegabytes(5),
+            20,
+            java.time.Duration.ofHours(24),
+            500,
+            10_000,
+            500,
+            org.springframework.util.unit.DataSize.ofMegabytes(2),
+            512,
+            40_000_000L,
+            100);
+    var renderer = config.cvPdfRenderer(fileProperties);
+    var professional = config.jdbcProfessionalProfileRepository(jdbc);
+    var collections = config.jdbcProfileCollectionsRepository(jdbc);
+    var candidates = config.jdbcCandidateProfileRepository(jdbc);
+    var candidateCollections = config.jdbcCandidateCollectionsRepository(jdbc);
+    var templates = config.jdbcRecruiterTemplateRepository(jdbc);
+    var flags = com.usac.jobseeker.common.application.features.FeatureFlagsPort.NONE;
+
+    var generate =
+        config.generateMyCvUseCase(
+            account -> true,
+            professional,
+            collections,
+            candidates,
+            candidateCollections,
+            renderer,
+            flags,
+            (useCase, outcome) -> {});
+    assertThat(config.saveGeneratedCvUseCase(generate, command -> null)).isNotNull();
+    assertThat(
+            config.manageRecruiterTemplatesUseCase(
+                templates,
+                account -> true,
+                content ->
+                    new com.usac.jobseeker.common.application.storage.MalwareScanPort.ScanVerdict
+                        .Clean(),
+                config.imageIoPhotoProcessor(fileProperties),
+                flags,
+                (useCase, outcome) -> {},
+                fileProperties,
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(
+                    CvPostgres.dataSource())))
+        .isNotNull();
+    assertThat(config.listRecruiterTemplatesUseCase(templates, account -> true, flags)).isNotNull();
+    assertThat(
+            config.renderBrandedCvUseCase(
+                account -> true,
+                templates,
+                professional,
+                collections,
+                candidates,
+                candidateCollections,
+                renderer,
+                flags,
+                (useCase, outcome) -> {}))
+        .isNotNull();
+  }
+
+  // BR-ACCT-07 y 08: el perfil de reclutador se arma con su repositorio y el de la presentación.
+  @Test
+  void theRecruiterProfileUseCasesAreBuilt() {
+    var recruiters = config.jdbcRecruiterProfileRepository(jdbc);
+    var professional = config.jdbcProfessionalProfileRepository(jdbc);
+    var collections = config.jdbcProfileCollectionsRepository(jdbc);
+
+    assertThat(config.saveRecruiterProfileUseCase(recruiters, account -> true, (u, o) -> {}))
+        .isNotNull();
+    assertThat(config.getMyRecruiterProfileUseCase(recruiters, account -> true)).isNotNull();
+    assertThat(
+            config.getRecruiterPresentationUseCase(
+                professional,
+                collections,
+                recruiters,
+                account -> true,
+                new com.usac.jobseeker.cv.application.usecase.getmyprofilephoto
+                    .GetMyProfilePhotoUseCase() {
+                  @Override
+                  public java.util.Optional<
+                          com.usac.jobseeker.cv.application.usecase.getmyprofilephoto
+                              .ProfilePhotoView>
+                      describe(
+                          com.usac.jobseeker.cv.application.usecase.getmyprofilephoto
+                                  .GetMyProfilePhotoQuery
+                              query) {
+                    return java.util.Optional.empty();
+                  }
+
+                  @Override
+                  public java.util.Optional<
+                          com.usac.jobseeker.cv.application.usecase.getmyprofilephoto
+                              .ProfilePhotoContent>
+                      read(
+                          com.usac.jobseeker.cv.application.usecase.getmyprofilephoto
+                                  .GetMyProfilePhotoQuery
+                              query) {
+                    return java.util.Optional.empty();
+                  }
+                }))
+        .isNotNull();
+  }
+
+  // TD-087: retirar un perfil denunciado se arma con su repositorio y publica por la bandeja.
+  @Test
+  void theModerationUseCaseAndItsConsumerAreBuilt() {
+    var hide =
+        config.hideReportedProfileUseCase(
+            config.jdbcProfileModerationRepository(jdbc), event -> {}, (useCase, outcome) -> {});
+
+    assertThat(config.reportedProfileConsumer(hide).name()).isEqualTo("cv-hide-reported-profile");
+    assertThat(
+            config.restoreReportedProfileUseCase(
+                account -> false,
+                config.jdbcProfileModerationRepository(jdbc),
+                event -> {},
+                entry -> {},
                 (useCase, outcome) -> {}))
         .isNotNull();
   }

@@ -19,6 +19,10 @@
     <h2><span th:text="${r.kind()}">Vacante</span> · <span th:text="${r.reason()}">Fraude</span></h2>
     <p class="hint">Denunciada el <span th:text="${r.on()}">2026-12-10</span> · objetivo <code th:text="${r.target()}">id</code></p>
     <p th:if="${r.note() != null}" th:text="${r.note()}">Nota de quien denunció</p>
+    <!-- TD-089: un perfil retirado por una denuncia atendida se puede devolver a los sugeridos. -->
+    <form th:if="${status == 'ACTIONED' and r.kind() == 'Perfil'}" method="post" th:action="@{/app/operator/profiles/{id}/restoration(id=${r.target()})}">
+      <button type="submit">Devolver a los sugeridos</button>
+    </form>
     <form th:if="${status == 'OPEN'}" method="post" th:action="@{/app/operator/reports/{id}/resolution(id=${r.id()})}">
       <label>Nota para el registro (opcional) <input type="text" name="note" maxlength="500"/></label>
       <button type="submit" name="decision" value="DISMISSED">Descartar</button>

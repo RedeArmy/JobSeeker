@@ -50,6 +50,7 @@ public final class JobFixture {
 
   public final Store store = new Store();
   public final Successions successions = new Successions(store);
+  public final InMemoryScheduledTransitions schedules = new InMemoryScheduledTransitions();
   public final com.usac.jobseeker.job.application.support.PostingAccess access =
       new com.usac.jobseeker.job.application.support.PostingAccess(successions, successions);
   public final Capabilities capabilities = new Capabilities();
@@ -215,6 +216,11 @@ public final class JobFixture {
           .sorted(java.util.Comparator.comparing(JobPosting::closedAt))
           .limit(limit)
           .toList();
+    }
+
+    @Override
+    public boolean hasPublished(AccountId owner) {
+      return !findPublishedOwnedBy(owner).isEmpty();
     }
 
     @Override

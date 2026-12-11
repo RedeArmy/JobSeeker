@@ -1,7 +1,10 @@
 package com.usac.jobseeker.cv.infrastructure.config;
 
+import com.usac.jobseeker.common.application.audit.AuditPort;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
+import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.application.storage.MalwareScanPort;
 import com.usac.jobseeker.common.application.storage.ObjectStoragePort;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
@@ -21,6 +24,8 @@ import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.Check
 import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.CheckApplicationReadinessUseCase;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvService;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvUseCase;
+import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvService;
+import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesService;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileService;
@@ -31,12 +36,20 @@ import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.GetMyP
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.GetMyProfessionalProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmyprofilephoto.GetMyProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.getmyprofilephoto.GetMyProfilePhotoUseCase;
+import com.usac.jobseeker.cv.application.usecase.getmyrecruiterprofile.GetMyRecruiterProfileService;
+import com.usac.jobseeker.cv.application.usecase.getmyrecruiterprofile.GetMyRecruiterProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.getprofilesnapshot.GetProfileSnapshotService;
+import com.usac.jobseeker.cv.application.usecase.getrecruiterpresentation.GetRecruiterPresentationService;
+import com.usac.jobseeker.cv.application.usecase.getrecruiterpresentation.GetRecruiterPresentationUseCase;
 import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionService;
 import com.usac.jobseeker.cv.application.usecase.getskilltaxonomyversion.GetSkillTaxonomyVersionUseCase;
 import com.usac.jobseeker.cv.application.usecase.getvisibleavailability.GetVisibleAvailabilityService;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.HideReportedProfileService;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.HideReportedProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyService;
 import com.usac.jobseeker.cv.application.usecase.importskilltaxonomy.ImportSkillTaxonomyUseCase;
+import com.usac.jobseeker.cv.application.usecase.listrecruitertemplates.ListRecruiterTemplatesService;
+import com.usac.jobseeker.cv.application.usecase.listrecruitertemplates.ListRecruiterTemplatesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.AccountDirectoryPort;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsService;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsUseCase;
@@ -48,6 +61,8 @@ import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperie
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsService;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUseCase;
+import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesService;
+import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesUseCase;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadService;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadUseCase;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.OrphanReconciliationPolicy;
@@ -57,6 +72,8 @@ import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCan
 import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsUseCase;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoUseCase;
+import com.usac.jobseeker.cv.application.usecase.renderbrandedcv.RenderBrandedCvService;
+import com.usac.jobseeker.cv.application.usecase.renderbrandedcv.RenderBrandedCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.replacecandidatelanguages.ReplaceCandidateLanguagesService;
 import com.usac.jobseeker.cv.application.usecase.replacecandidatelanguages.ReplaceCandidateLanguagesUseCase;
 import com.usac.jobseeker.cv.application.usecase.replacecandidateskills.ReplaceCandidateSkillsService;
@@ -65,11 +82,18 @@ import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.Repla
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.ReplaceWorkAuthorizationsUseCase;
 import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsService;
 import com.usac.jobseeker.cv.application.usecase.resolveskills.ResolveSkillsUseCase;
+import com.usac.jobseeker.cv.application.usecase.restorereportedprofile.RestoreReportedProfileService;
+import com.usac.jobseeker.cv.application.usecase.restorereportedprofile.RestoreReportedProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileUseCase;
+import com.usac.jobseeker.cv.application.usecase.savegeneratedcv.SaveGeneratedCvService;
+import com.usac.jobseeker.cv.application.usecase.savegeneratedcv.SaveGeneratedCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.SaveProfessionalProfileService;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.SaveProfessionalProfileUseCase;
+import com.usac.jobseeker.cv.application.usecase.saverecruiterprofile.RecruiterCapabilityPort;
+import com.usac.jobseeker.cv.application.usecase.saverecruiterprofile.SaveRecruiterProfileService;
+import com.usac.jobseeker.cv.application.usecase.saverecruiterprofile.SaveRecruiterProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.uploadcv.CvFilePolicy;
 import com.usac.jobseeker.cv.application.usecase.uploadcv.CvFileSources;
 import com.usac.jobseeker.cv.application.usecase.uploadcv.UploadCvService;
@@ -79,11 +103,13 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.event.ReportedProfileConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.OrphanCvReconciliationJob;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.esco.EscoZipTaxonomySource;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.image.ImageIoPhotoProcessor;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.pdf.ThymeleafPdfCvRenderer;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAnonymizationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcApplicantProfileReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAvailabilityExclusionRepository;
@@ -97,10 +123,14 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducatio
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileModerationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfilePhotoRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProjectRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcRecruiterProfileRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcRecruiterTemplateRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcSkillTaxonomyRepository;
 import java.time.Clock;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -124,6 +154,37 @@ class CvConfiguration {
   @Bean
   JdbcProfileCollectionsRepository jdbcProfileCollectionsRepository(JdbcClient jdbc) {
     return new JdbcProfileCollectionsRepository(jdbc);
+  }
+
+  // BR-ACCT-07 y 08: lo que el perfil de reclutador añade y lo que de él se puede mostrar.
+  @Bean
+  JdbcRecruiterProfileRepository jdbcRecruiterProfileRepository(JdbcClient jdbc) {
+    return new JdbcRecruiterProfileRepository(jdbc);
+  }
+
+  @Bean
+  SaveRecruiterProfileUseCase saveRecruiterProfileUseCase(
+      JdbcRecruiterProfileRepository profiles,
+      RecruiterCapabilityPort capabilities,
+      UseCaseMetricsPort metrics) {
+    return new SaveRecruiterProfileService(profiles, capabilities, metrics, Stamp.system());
+  }
+
+  @Bean
+  GetMyRecruiterProfileUseCase getMyRecruiterProfileUseCase(
+      JdbcRecruiterProfileRepository profiles, RecruiterCapabilityPort capabilities) {
+    return new GetMyRecruiterProfileService(profiles, capabilities);
+  }
+
+  @Bean
+  GetRecruiterPresentationUseCase getRecruiterPresentationUseCase(
+      JdbcProfessionalProfileRepository professional,
+      JdbcProfileCollectionsRepository collections,
+      JdbcRecruiterProfileRepository recruiters,
+      RecruiterCapabilityPort capabilities,
+      GetMyProfilePhotoUseCase photos) {
+    return new GetRecruiterPresentationService(
+        professional, professional, collections, recruiters, capabilities, photos);
   }
 
   @Bean
@@ -349,6 +410,7 @@ class CvConfiguration {
       JdbcProfileCollectionsRepository professionalCollections,
       JdbcCandidateProfileRepository candidates,
       JdbcCandidateCollectionsRepository candidateCollections,
+      JdbcProfileModerationRepository moderation,
       UseCaseMetricsPort metrics) {
     return new GetProfileSnapshotService(
         capabilities,
@@ -356,7 +418,40 @@ class CvConfiguration {
         professionalCollections,
         candidates,
         candidateCollections,
+        moderation,
         metrics);
+  }
+
+  // TD-087: un operador retiró el perfil tras una denuncia; deja de ser descubrible.
+  @Bean
+  JdbcProfileModerationRepository jdbcProfileModerationRepository(JdbcClient jdbc) {
+    return new JdbcProfileModerationRepository(jdbc);
+  }
+
+  @Bean
+  HideReportedProfileUseCase hideReportedProfileUseCase(
+      JdbcProfileModerationRepository moderation,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new HideReportedProfileService(
+        moderation, events, metrics, UUID::randomUUID, Clock.systemUTC());
+  }
+
+  // TD-089: el camino de vuelta de un retiro, solo para operadores y auditado.
+  @Bean
+  RestoreReportedProfileUseCase restoreReportedProfileUseCase(
+      OperatorPolicyPort operators,
+      JdbcProfileModerationRepository moderation,
+      DomainEventPublisherPort events,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new RestoreReportedProfileService(
+        operators, moderation, events, audit, metrics, UUID::randomUUID);
+  }
+
+  @Bean
+  ReportedProfileConsumer reportedProfileConsumer(HideReportedProfileUseCase hide) {
+    return new ReportedProfileConsumer(hide);
   }
 
   // ---- anonimización (sub-paso 6 del diseño de cv) ----
@@ -429,6 +524,100 @@ class CvConfiguration {
       CvFilePolicy policy,
       UseCaseMetricsPort metrics) {
     return new UploadCvService(change, sources, policy, metrics, Stamp.system());
+  }
+
+  // BR-CVGEN-05: el CV propio generado; el tamaño máximo del PDF es el de un CV subido.
+  @Bean
+  ThymeleafPdfCvRenderer cvPdfRenderer(CvFileProperties properties) {
+    return new ThymeleafPdfCvRenderer((int) properties.cvMaxSize().toBytes());
+  }
+
+  @Bean
+  GenerateMyCvUseCase generateMyCvUseCase(
+      CandidateCapabilityPort capabilities,
+      JdbcProfessionalProfileRepository professionals,
+      JdbcProfileCollectionsRepository collections,
+      JdbcCandidateProfileRepository candidates,
+      JdbcCandidateCollectionsRepository candidateCollections,
+      ThymeleafPdfCvRenderer renderer,
+      FeatureFlagsPort flags,
+      UseCaseMetricsPort metrics) {
+    return new GenerateMyCvService(
+        capabilities,
+        professionals,
+        collections,
+        candidates,
+        candidateCollections,
+        renderer,
+        flags,
+        metrics);
+  }
+
+  @Bean
+  SaveGeneratedCvUseCase saveGeneratedCvUseCase(
+      GenerateMyCvUseCase generate, UploadCvUseCase upload) {
+    return new SaveGeneratedCvService(generate, upload);
+  }
+
+  // BR-CVGEN-01 a 04: las plantillas de marca y el CV de marca que `ats` pide.
+  @Bean
+  JdbcRecruiterTemplateRepository jdbcRecruiterTemplateRepository(JdbcClient jdbc) {
+    return new JdbcRecruiterTemplateRepository(jdbc);
+  }
+
+  @Bean
+  ManageRecruiterTemplatesUseCase manageRecruiterTemplatesUseCase(
+      JdbcRecruiterTemplateRepository templates,
+      RecruiterCapabilityPort capabilities,
+      MalwareScanPort scanner,
+      ImageIoPhotoProcessor processor,
+      FeatureFlagsPort flags,
+      UseCaseMetricsPort metrics,
+      CvFileProperties properties,
+      PlatformTransactionManager transactions) {
+    return new ManageRecruiterTemplatesService(
+        templates,
+        capabilities,
+        scanner,
+        processor,
+        flags,
+        metrics,
+        Stamp.system(),
+        new TransactionTemplate(transactions),
+        properties.photoMaxSize().toBytes());
+  }
+
+  @Bean
+  ListRecruiterTemplatesUseCase listRecruiterTemplatesUseCase(
+      JdbcRecruiterTemplateRepository templates,
+      RecruiterCapabilityPort capabilities,
+      FeatureFlagsPort flags) {
+    return new ListRecruiterTemplatesService(templates, capabilities, flags);
+  }
+
+  @Bean
+  RenderBrandedCvUseCase renderBrandedCvUseCase(
+      RecruiterCapabilityPort capabilities,
+      JdbcRecruiterTemplateRepository templates,
+      JdbcProfessionalProfileRepository professionals,
+      JdbcProfileCollectionsRepository collections,
+      JdbcCandidateProfileRepository candidates,
+      JdbcCandidateCollectionsRepository candidateCollections,
+      ThymeleafPdfCvRenderer renderer,
+      FeatureFlagsPort flags,
+      UseCaseMetricsPort metrics) {
+    return new RenderBrandedCvService(
+        capabilities,
+        templates,
+        professionals,
+        collections,
+        candidates,
+        candidateCollections,
+        templates,
+        renderer,
+        flags,
+        metrics,
+        Stamp.system());
   }
 
   // Interna para `ats`: firma la versión con que se postuló, tras autorizar (ADR-0021 §3).

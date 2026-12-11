@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>CV de marca · JobSeeker</title></head>
+<body>
+<section th:fragment="form" class="branded-cv">
+  <h3>CV de marca</h3>
+  <p class="hint">Genera un PDF con una de tus plantillas, sin foto. Por omisión no lleva correo ni teléfono; si lo marcas, queda registrado. <a th:href="@{/app/recruiter-templates}">Mis plantillas</a></p>
+  <p th:if="${templates.isEmpty()}">Aún no tienes plantillas: crea una en «Plantillas de marca».</p>
+  <form th:unless="${templates.isEmpty()}" method="post" th:action="@{/app/pipeline/applications/{id}/branded-cv(id=${applicationId})}">
+    <label>Plantilla
+      <select name="templateId" required="required">
+        <option th:each="t : ${templates}" th:value="${t.id()}" th:text="${t.name()}">Mi agencia</option>
+      </select>
+    </label>
+    <label><input type="checkbox" name="includeContact" value="true"/> Incluir correo y teléfono</label>
+    <button type="submit">Generar el CV de marca</button>
+  </form>
+</section>
+</body>
+</html>

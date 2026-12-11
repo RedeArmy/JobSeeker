@@ -247,7 +247,8 @@ final class MigrationRules {
         "skill_link_blocklist",
         "skill_taxonomy_imports",
         "recruiter_templates",
-        "branded_cv_exports");
+        "branded_cv_exports",
+        "candidate_profile_moderation");
     put(
         owners,
         "job",

@@ -77,6 +77,23 @@ public class JdbcCvPersonalData implements PersonalDataPort {
             + " professional_profiles p on p.id = r.professional_profile_id"
             + " where p.account_id = :account order by r.name) t");
     q.put(
+        "recruiterProfile",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select company_name,"
+            + " specialization_areas, updated_at from recruiter_profiles"
+            + " where account_id = :account) t");
+    // Las plantillas de marca son del reclutador; el logo es una imagen derivada y no se exporta.
+    q.put(
+        "recruiterTemplates",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select name, display_name,"
+            + " primary_color, secondary_color, footer, (logo is not null) as has_logo, created_at,"
+            + " updated_at from recruiter_templates where recruiter_account_id = :account"
+            + " order by created_at) t");
+    q.put(
+        "brandedCvExports",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select created_at, include_contact"
+            + " from branded_cv_exports where recruiter_account_id = :account"
+            + " order by created_at) t");
+    q.put(
         "candidateProfile",
         "select coalesce(json_agg(t), '[]'::json)::text from (select contact_email, contact_phone,"
             + " discoverable, availability_status, country_of_residence, desired_modality,"

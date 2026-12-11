@@ -39,6 +39,9 @@ final class ActivityCatalog {
           // actividad.
           ignored("/api/v1/moderation"),
           ignored("/app/report"),
+          // Ver el perfil público de un reclutador es leer; no genera actividad propia
+          // (BR-ACCT-08).
+          ignored("/app/recruiters"),
           ignored("/api/v1/webhooks"),
           ignored("/api/v1/me/deletion-request"),
           ignored("/api/v1/me/notices"),
@@ -83,6 +86,10 @@ final class ActivityCatalog {
           counts("/app/profile", ActivityCategory.PROFILE),
           counts("/app/candidate-profile", ActivityCategory.PROFILE),
           counts("/app/candidate-visibility", ActivityCategory.PROFILE),
+          counts("/app/recruiter-profile", ActivityCategory.PROFILE),
+          counts("/app/recruiter-templates", ActivityCategory.PROFILE),
+          counts("/api/v1/me/recruiter-templates", ActivityCategory.PROFILE),
+          counts("/api/v1/me/recruiter-profile", ActivityCategory.PROFILE),
           counts("/api/v1/me/professional-profile", ActivityCategory.PROFILE),
           counts("/api/v1/me/candidate-profile", ActivityCategory.PROFILE));
 

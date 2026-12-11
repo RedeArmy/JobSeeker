@@ -468,3 +468,46 @@ La revisión del 10-dic-2026 encontró que `CLOSED → ARCHIVED` solo lo puede h
 - **Disparo:** `ArchiveClosedJobPostingsJob`, cada hora (`archival-interval`) tras 5 minutos (`archival-initial-delay`). El planificador arrienda cada trabajo (TD-072), así que dos instancias no lo repiten.
 - **Índice:** `idx_jp_closed` (parcial sobre `CLOSED`) ya existía y sirve el barrido.
 - **No incluye** las transiciones programadas por el reclutador (BR-JOB-12 a 20), que siguen en la Ola 3 (`executescheduledjobpostingtransitions` sigue vacío).
+
+### 10.11 Transiciones programadas (Ola 3, 11-dic-2026; BR-JOB-12 a 20 y BR-JOB-29)
+
+El reclutador programa que una vacante cambie de estado en una fecha futura, y puede encadenar varias por adelantado (por ejemplo publicar el 15 de agosto y cerrar el 15 de septiembre). Es la mitad del bloque «Automatización del ciclo de vida» que faltaba: el archivado automático ya existe (§10.10).
+
+**Catálogo programable (BR-JOB-12, 14).** Cuatro pares: `DRAFT → PUBLISHED`, `PUBLISHED → CLOSED`, `CLOSED → PUBLISHED` y `ARCHIVED → DELETED`. Nunca `ARCHIVED`, que solo lo hace el sistema (BR-JOB-14). El par se elige entero (`from` y `to`) porque `PUBLISHED` se alcanza desde dos orígenes.
+
+**Reglas que valida el dominio al programar, en una función pura sobre las pendientes de la vacante** (el agregado dueño de la lista, BR-JOB-20):
+
+| Regla | Qué rechaza |
+|---|---|
+| BR-JOB-12 | un par fuera del catálogo (`INVALID_PAIR`) |
+| BR-JOB-19 | nada: programar no exige que la vacante esté ya en `from`; el estado solo importa al ejecutar |
+| BR-JOB-15 | no rechaza: una pendiente hacia el mismo destino se **cancela y se reemplaza** |
+| BR-JOB-20 | una fecha que rompe el orden de una cadena, es decir `to` de una igual a `from` de otra y la primera no es anterior (`CHAIN_ORDER`) |
+| BR-JOB-29 (nueva) | una fecha pasada, o a menos de 60 segundos, o más allá del horizonte configurado (`SCHEDULE_PAST`, `SCHEDULE_TOO_FAR`) |
+
+**Ejecución (`executescheduledjobpostingtransitions`).** Un proceso programado con candado (TD-072) cada minuto toma las pendientes cuya fecha ya pasó, con `FOR UPDATE SKIP LOCKED`, de la más antigua a la más reciente y en una tanda acotada. Para cada una, en este orden:
+
+1. La vacante no existe o está eliminada → `SKIPPED` (`POSTING_GONE`).
+2. La bandera `scheduled-transitions` no está encendida para su dueño → **se deja pendiente**, no se omite: reanuda al volver a encenderla.
+3. Venció (pasó más de `max-lateness` desde su fecha, 24 horas por omisión) → `SKIPPED` (`EXPIRED`). Es **BR-JOB-29**: una publicación programada para el lunes a las 8 que se ejecutara el miércoles tras una caída sería peor que no ejecutarla. BR-JOB-16 no lo decía y se añade.
+4. El estado actual ya no es `from` → `SKIPPED` (`STATE_CHANGED`), nunca se fuerza (BR-JOB-16).
+5. Al publicar: si no cumple la puerta de publicar (suspendido, tope, REQ-R-10) o no tiene un requisito estructurado (BR-JOB-02) → `SKIPPED` (`PUBLISHING_DENIED` o `REQUIRED_TO_PUBLISH`).
+6. Se ejecuta la transición con el iniciador **`SCHEDULED`**, con *compare-and-set* sobre la versión: si otra escritura se adelantó, se **deja pendiente** y se reintenta en la pasada siguiente (nunca se pierde ni se fuerza).
+7. Se marca `EXECUTED`, se publica el mismo evento que la acción manual, se audita (`JOB_POSTING_STATUS_CHANGED` con `scheduled`) y las omitidas avisan al dueño.
+
+`SCHEDULED` es un iniciador nuevo, distinto de `OWNER` y de `SYSTEM`: la tabla de la máquina de estados lo admite en los cuatro pares programables y nunca en `CLOSED → ARCHIVED`. Así la regla «archivar es del sistema» no se debilita.
+
+**Cancelaciones.** El reclutador cancela una pendiente cuando quiera (BR-JOB-18). Ejecutar a mano una transición cancela la pendiente hacia ese mismo destino (BR-JOB-17), en la misma transacción.
+
+**Aviso.** Solo cuando una se **omite**, porque es lo que el dueño no esperaba: `SCHEDULED_TRANSITION_SKIPPED`, categoría `ACCOUNT`, texto fijo sin el título de la vacante. Que una se ejecute queda en la auditoría y en el estado visible de la vacante.
+
+**Zona horaria.** Se guarda en UTC. La pantalla interpreta la hora que escribe el reclutador en una zona configurable (`jobseeker.job.scheduling.zone`, `America/Guatemala` por omisión: UTC−6 todo el año), y la API recibe un instante con su desfase.
+
+**Bandera.** `scheduled-transitions`, nacida `OFF` (ADR-0033). Apagada, programar, cancelar y listar responden `404` y nada se ejecuta.
+
+**Rutas.** `GET`, `POST` y `DELETE /api/v1/job/postings/{id}/scheduled-transitions[/{scheduleId}]`, solo del dueño (una vacante ajena es `404`, BR-JOB-01), y una sección en la pantalla de gestión.
+
+**Concurrencia al programar.** Un candado de transacción por vacante (`pg_advisory_xact_lock`) pone en fila dos programaciones simultáneas de la misma vacante, y el índice único parcial `(vacante, destino) WHERE PENDING` es la última defensa de BR-JOB-15.
+
+**No incluye:** reprogramar editando una fila (se cancela y se vuelve a crear, o se programa de nuevo el mismo destino, que reemplaza), programar desde un borrador sin publicar por correo, ni calendarios recurrentes.
+

@@ -14,13 +14,17 @@ import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.QuestionOrigins;
+import com.usac.jobseeker.job.application.support.RecruiterCardPort;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
+import com.usac.jobseeker.job.application.support.ScheduledTransitionStorePort;
 import com.usac.jobseeker.job.application.support.SkillLinkPort;
 import com.usac.jobseeker.job.application.support.SuccessionPort;
 import com.usac.jobseeker.job.application.usecase.archiveexpiredclosedjobpostings.ArchiveExpiredClosedJobPostingsService;
 import com.usac.jobseeker.job.application.usecase.archiveexpiredclosedjobpostings.ArchiveExpiredClosedJobPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingService;
 import com.usac.jobseeker.job.application.usecase.assignorphanedposting.AssignOrphanedPostingUseCase;
+import com.usac.jobseeker.job.application.usecase.cancelscheduledjobpostingtransition.CancelScheduledJobPostingTransitionService;
+import com.usac.jobseeker.job.application.usecase.cancelscheduledjobpostingtransition.CancelScheduledJobPostingTransitionUseCase;
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityService;
 import com.usac.jobseeker.job.application.usecase.checkcandidateseligibility.CheckCandidatesEligibilityUseCase;
 import com.usac.jobseeker.job.application.usecase.closereportedjobposting.CloseReportedJobPostingService;
@@ -31,6 +35,8 @@ import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.Er
 import com.usac.jobseeker.job.application.usecase.erasepersonalsavedquestions.ErasePersonalSavedQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.erasesavedjobsearches.EraseSavedJobSearchesService;
 import com.usac.jobseeker.job.application.usecase.erasesavedjobsearches.EraseSavedJobSearchesUseCase;
+import com.usac.jobseeker.job.application.usecase.executescheduledjobpostingtransitions.ExecuteScheduledJobPostingTransitionsService;
+import com.usac.jobseeker.job.application.usecase.executescheduledjobpostingtransitions.ExecuteScheduledJobPostingTransitionsUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
@@ -46,6 +52,8 @@ import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPosting
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeService;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeUseCase;
+import com.usac.jobseeker.job.application.usecase.getrecruiterprofile.GetRecruiterProfileService;
+import com.usac.jobseeker.job.application.usecase.getrecruiterprofile.GetRecruiterProfileUseCase;
 import com.usac.jobseeker.job.application.usecase.invitecandidate.InviteCandidateService;
 import com.usac.jobseeker.job.application.usecase.invitecandidate.InviteCandidateUseCase;
 import com.usac.jobseeker.job.application.usecase.listjobinvitations.ListJobInvitationsService;
@@ -60,6 +68,8 @@ import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSaved
 import com.usac.jobseeker.job.application.usecase.listsavedjobsearches.ListSavedJobSearchesUseCase;
 import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsService;
 import com.usac.jobseeker.job.application.usecase.listsavedquestions.ListSavedQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.listscheduledjobpostingtransitions.ListScheduledJobPostingTransitionsService;
+import com.usac.jobseeker.job.application.usecase.listscheduledjobpostingtransitions.ListScheduledJobPostingTransitionsUseCase;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsService;
 import com.usac.jobseeker.job.application.usecase.liststandardquestions.ListStandardQuestionsUseCase;
 import com.usac.jobseeker.job.application.usecase.manageapplicationquestions.ManageApplicationQuestionsService;
@@ -86,6 +96,8 @@ import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitat
 import com.usac.jobseeker.job.application.usecase.revokeinvitation.RevokeInvitationUseCase;
 import com.usac.jobseeker.job.application.usecase.runsavedjobsearchalerts.RunSavedJobSearchAlertsService;
 import com.usac.jobseeker.job.application.usecase.runsavedjobsearchalerts.RunSavedJobSearchAlertsUseCase;
+import com.usac.jobseeker.job.application.usecase.schedulejobpostingtransition.ScheduleJobPostingTransitionService;
+import com.usac.jobseeker.job.application.usecase.schedulejobpostingtransition.ScheduleJobPostingTransitionUseCase;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSemanticRankingPort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsService;
@@ -109,6 +121,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedQuestionsAcco
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SavedSearchesErasureConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ArchiveClosedJobPostingsJob;
+import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ExecuteScheduledJobPostingTransitionsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.RunSavedJobSearchAlertsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
@@ -119,6 +132,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequ
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedJobSearchRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedQuestionsRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcScheduledTransitionRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcStandardQuestionsRepository;
 import java.time.Clock;
 import java.util.Optional;
@@ -638,8 +652,93 @@ class JobConfiguration {
 
   @Bean
   TransitionJobPostingUseCase transitionJobPostingUseCase(
-      JobChange change, PublishingGate gate, AuditPort audit) {
-    return new TransitionJobPostingService(change, gate, Clock.systemUTC(), audit);
+      JobChange change,
+      PublishingGate gate,
+      AuditPort audit,
+      ScheduledTransitionStorePort schedules) {
+    return new TransitionJobPostingService(change, gate, Clock.systemUTC(), audit, schedules);
+  }
+
+  // BR-ACCT-08: el perfil público del reclutador, visible mientras tenga una vacante publicada.
+  @Bean
+  GetRecruiterProfileUseCase getRecruiterProfileUseCase(
+      GetJobPostingUseCase postings,
+      JdbcJobPostingRepository store,
+      RecruiterCardPort cards,
+      RecruiterStandingPort standings,
+      FeatureFlagsPort flags) {
+    return new GetRecruiterProfileService(postings, store, cards, standings, flags);
+  }
+
+  // BR-JOB-12 a 20 y 29: las transiciones programadas. Todo plazo sale de la configuración.
+  @Bean
+  JdbcScheduledTransitionRepository jdbcScheduledTransitionRepository(JdbcClient jdbc) {
+    return new JdbcScheduledTransitionRepository(jdbc);
+  }
+
+  @Bean
+  ScheduleJobPostingTransitionUseCase scheduleJobPostingTransitionUseCase(
+      JobChange change,
+      JdbcScheduledTransitionRepository schedules,
+      FeatureFlagsPort flags,
+      AuditPort audit,
+      JobProperties properties) {
+    return new ScheduleJobPostingTransitionService(
+        change,
+        schedules,
+        flags,
+        audit,
+        Clock.systemUTC(),
+        java.time.Duration.ofDays(properties.scheduling().horizonDays()),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  CancelScheduledJobPostingTransitionUseCase cancelScheduledJobPostingTransitionUseCase(
+      JobChange change,
+      JdbcScheduledTransitionRepository schedules,
+      FeatureFlagsPort flags,
+      AuditPort audit) {
+    return new CancelScheduledJobPostingTransitionService(
+        change, schedules, flags, audit, Clock.systemUTC());
+  }
+
+  @Bean
+  ListScheduledJobPostingTransitionsUseCase listScheduledJobPostingTransitionsUseCase(
+      JobChange change, JdbcScheduledTransitionRepository schedules, FeatureFlagsPort flags) {
+    return new ListScheduledJobPostingTransitionsService(change, schedules, flags);
+  }
+
+  @Bean
+  ExecuteScheduledJobPostingTransitionsUseCase executeScheduledJobPostingTransitionsUseCase(
+      JdbcScheduledTransitionRepository schedules,
+      JdbcJobPostingRepository postings,
+      JobChange change,
+      PublishingGate gate,
+      CapabilityPort capabilities,
+      FeatureFlagsPort flags,
+      SuccessionPort succession,
+      AuditPort audit,
+      JobProperties properties) {
+    JobProperties.Scheduling scheduling = properties.scheduling();
+    return new ExecuteScheduledJobPostingTransitionsService(
+        schedules,
+        postings,
+        change,
+        gate,
+        capabilities,
+        flags,
+        succession,
+        audit,
+        Clock.systemUTC(),
+        java.time.Duration.ofHours(scheduling.maxLatenessHours()),
+        scheduling.batchSize());
+  }
+
+  @Bean
+  ExecuteScheduledJobPostingTransitionsJob executeScheduledJobPostingTransitionsJob(
+      ExecuteScheduledJobPostingTransitionsUseCase execute) {
+    return new ExecuteScheduledJobPostingTransitionsJob(execute);
   }
 
   @Bean

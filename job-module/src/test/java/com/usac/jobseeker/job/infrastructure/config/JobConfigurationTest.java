@@ -16,6 +16,8 @@ class JobConfigurationTest {
   private final JobConfiguration config = new JobConfiguration();
   private final JdbcClient jdbc = JdbcClient.create(JobPostgres.dataSource());
 
+  // Una prueba de cableado: cada aserción es un caso de uso que debe poder construirse.
+  @SuppressWarnings("java:S5961")
   @Test
   void everyUseCaseIsBuiltFromItsAdapters() {
     JdbcJobPostingRepository postings = config.jdbcJobPostingRepository(jdbc);
@@ -85,9 +87,13 @@ class JobConfigurationTest {
             new JobProperties(
                 new JobProperties.Publishing(2, 100),
                 new JobProperties.Questions(200),
-                new JobProperties.Lifecycle(4, 200)));
-    assertThat(config.transitionJobPostingUseCase(change, gate, entry -> {})).isNotNull();
-    var lifecycle = new JobProperties(null, null, new JobProperties.Lifecycle(4, 200));
+                new JobProperties.Lifecycle(4, 200),
+                new JobProperties.Scheduling(365, 24, 100, "America/Guatemala")));
+    assertThat(
+            config.transitionJobPostingUseCase(
+                change, gate, entry -> {}, config.jdbcScheduledTransitionRepository(jdbc)))
+        .isNotNull();
+    var lifecycle = new JobProperties(null, null, new JobProperties.Lifecycle(4, 200), null);
     var archive = config.archiveExpiredClosedJobPostingsUseCase(postings, change, lifecycle);
     assertThat(config.archiveClosedJobPostingsJob(archive)).isNotNull();
     var closeReported = config.closeReportedJobPostingUseCase(postings, change);
@@ -112,6 +118,61 @@ class JobConfigurationTest {
             (account, type) -> {},
             (u, o) -> {});
     assertThat(config.runSavedJobSearchAlertsJob(alerts)).isNotNull();
+    var detail =
+        config.getJobPostingUseCase(
+            postings, requirements, new AllowAll(), (u, o) -> {}, access, eligibility);
+    var noCards =
+        new com.usac.jobseeker.job.application.support.RecruiterCardPort() {
+          @Override
+          public java.util.Optional<Card> byAccount(
+              com.usac.jobseeker.common.domain.model.AccountId account) {
+            return java.util.Optional.empty();
+          }
+
+          @Override
+          public java.util.Optional<Card> byPublicId(java.util.UUID publicId) {
+            return java.util.Optional.empty();
+          }
+
+          @Override
+          public java.util.Optional<Photo> photoOf(
+              com.usac.jobseeker.common.domain.model.AccountId account) {
+            return java.util.Optional.empty();
+          }
+        };
+    assertThat(
+            config.getRecruiterProfileUseCase(
+                detail,
+                postings,
+                noCards,
+                account -> com.usac.jobseeker.common.domain.model.RecruiterVerification.VERIFIED,
+                ports))
+        .isNotNull();
+    var schedules = config.jdbcScheduledTransitionRepository(jdbc);
+    var scheduling = new JobProperties.Scheduling(365, 24, 100, "America/Guatemala");
+    var withScheduling = new JobProperties(null, null, null, scheduling);
+    assertThat(
+            config.scheduleJobPostingTransitionUseCase(
+                change, schedules, ports, entry -> {}, withScheduling))
+        .isNotNull();
+    assertThat(
+            config.cancelScheduledJobPostingTransitionUseCase(
+                change, schedules, ports, entry -> {}))
+        .isNotNull();
+    assertThat(config.listScheduledJobPostingTransitionsUseCase(change, schedules, ports))
+        .isNotNull();
+    var execute =
+        config.executeScheduledJobPostingTransitionsUseCase(
+            schedules,
+            postings,
+            change,
+            gate,
+            new AllowAll(),
+            ports,
+            succession,
+            entry -> {},
+            withScheduling);
+    assertThat(config.executeScheduledJobPostingTransitionsJob(execute)).isNotNull();
     assertThat(config.setAcceptingApplicationsUseCase(change)).isNotNull();
     assertThat(config.setRecruitingStageUseCase(change)).isNotNull();
     assertThat(config.getJobSignalsUseCase(postings, requirements, (u, o) -> {})).isNotNull();
@@ -130,6 +191,24 @@ class JobConfigurationTest {
     }
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> new JobProperties.Lifecycle(4, 0))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  // BR-JOB-29: los plazos de la programación son positivos y la zona existe.
+  @Test
+  void theSchedulingSettingsAreValidated() {
+    assertThat(new JobProperties.Scheduling(1, 1, 1, "UTC").zone()).isEqualTo("UTC");
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new JobProperties.Scheduling(0, 24, 100, "UTC"))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new JobProperties.Scheduling(365, 0, 100, "UTC"))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new JobProperties.Scheduling(365, 24, 0, "UTC"))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new JobProperties.Scheduling(365, 24, 100, "Marte/Olimpo"))
+        .isInstanceOf(java.time.DateTimeException.class);
   }
 
   private static final class AllowAll

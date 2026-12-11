@@ -3,6 +3,7 @@ package com.usac.jobseeker.cv.application.usecase.getprofilesnapshot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.cv.application.usecase.hidereportedprofile.InMemoryProfileModeration;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.InMemoryProfessionalProfiles;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
 import com.usac.jobseeker.cv.domain.model.CandidateDetails;
@@ -65,6 +66,7 @@ class GetProfileSnapshotServiceTest {
   private final List<String> metrics = new ArrayList<>();
   private boolean isCandidate = true;
   private CandidateProfile candidate;
+  private final InMemoryProfileModeration moderation = new InMemoryProfileModeration();
   private ProfileCollections items = ProfileCollections.empty();
   private CandidateCollections sets = CandidateCollections.empty();
 
@@ -75,6 +77,7 @@ class GetProfileSnapshotServiceTest {
           profileId -> items,
           a -> Optional.ofNullable(candidate),
           profileId -> sets,
+          moderation,
           (useCase, outcome) -> metrics.add(useCase + ":" + outcome));
 
   private void aFullProfile() {
@@ -147,6 +150,20 @@ class GetProfileSnapshotServiceTest {
 
   private ProfileSnapshot snapshot() {
     return service.execute(new GetProfileSnapshotQuery(account)).orElseThrow();
+  }
+
+  // TD-087: lo que un operador retiró no es descubrible aunque la persona lo haya elegido así, y su
+  // propia elección no cambia.
+  @Test
+  void aProfileRemovedByModerationIsNotDiscoverableEvenIfThePersonChoseToBe() {
+    aFullProfile();
+    candidate = candidate.withDiscoverable(true, T0);
+
+    assertThat(snapshot().discoverable()).isTrue();
+    moderation.hidden.add(candidate.id().value());
+
+    assertThat(snapshot().discoverable()).isFalse();
+    assertThat(candidate.discoverable()).as("la elección de la persona no se toca").isTrue();
   }
 
   @Test

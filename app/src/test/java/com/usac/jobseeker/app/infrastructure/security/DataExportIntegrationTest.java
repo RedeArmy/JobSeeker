@@ -240,6 +240,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("certifications", List.of("certifications")),
             Map.entry("projects", List.of("projects")),
             Map.entry("candidate_profiles", List.of("candidateProfile")),
+            Map.entry("recruiter_profiles", List.of("recruiterProfile")),
+            Map.entry("recruiter_templates", List.of("recruiterTemplates")),
+            Map.entry("branded_cv_exports", List.of("brandedCvExports")),
             Map.entry("candidate_skills", List.of("skills")),
             Map.entry("candidate_languages", List.of("languages")),
             Map.entry("candidate_work_authorizations", List.of("workAuthorizations")),
@@ -282,6 +285,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 "profile_embedding_accounts", "correspondencia interna entre identificadores"),
             Map.entry("flyway_schema_history", "historial del esquema"),
             Map.entry(
+                "candidate_profile_moderation",
+                "decisión de la plataforma sobre un perfil, no un dato de la persona (BR-MOD-04)"),
+            Map.entry(
                 "pipeline_substages",
                 "etiquetas del reclutador sobre su vacante; el candidato nunca las ve (BR-TRACK-03)"),
             Map.entry(
@@ -293,6 +299,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry(
                 "application_substages",
                 "etiqueta interna del reclutador sobre una postulación (BR-TRACK-03)"),
+            Map.entry(
+                "job_posting_scheduled_transitions",
+                "programaciones de una vacante del reclutador, sin datos de una persona; la vacante ya se exporta"),
             Map.entry("feature_flags", "configuración de la plataforma, sin datos de nadie"),
             Map.entry("scheduled_job_leases", "arrendamientos de trabajos, sin datos de nadie"),
             Map.entry(

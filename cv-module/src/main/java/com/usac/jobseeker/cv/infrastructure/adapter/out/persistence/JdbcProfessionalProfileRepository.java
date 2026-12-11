@@ -17,7 +17,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Adaptador JDBC de `professional_profiles` (data-model.md §4.2); implementa los dos puertos. */
 public class JdbcProfessionalProfileRepository
-    implements ProfessionalProfileReadPort, ProfessionalProfileStorePort {
+    implements ProfessionalProfileReadPort,
+        ProfessionalProfileStorePort,
+        com.usac.jobseeker.cv.application.usecase.getrecruiterpresentation
+            .ProfessionalProfileByPublicIdPort {
 
   // Nombres que se repiten entre las consultas, como parámetro y como columna.
   private static final String ACCOUNT = "account";
@@ -33,6 +36,18 @@ public class JdbcProfessionalProfileRepository
   @Override
   public Optional<ProfessionalProfile> findByAccountId(AccountId accountId) {
     return Optional.ofNullable(findAllByAccountIds(List.of(accountId)).get(accountId));
+  }
+
+  // El identificador del perfil es el que se expone hacia afuera; una anonimizada no se encuentra.
+  @Override
+  public Optional<ProfessionalProfile> findById(ProfessionalProfileId profileId) {
+    return jdbc.sql(
+            "select account_id from professional_profiles where id = :id"
+                + " and anonymized_at is null")
+        .param("id", profileId.value())
+        .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
+        .optional()
+        .flatMap(this::findByAccountId);
   }
 
   // Una consulta para varias cuentas (TD-039); la individual es el caso de una.

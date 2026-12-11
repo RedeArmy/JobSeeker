@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<!-- Plantilla del CV (ADR-0006, tdd/cv-module.md §10.11). XHTML bien formado: Thymeleaf la procesa en
+     modo XML y cada texto del usuario entra con th:text, que escapa. Nunca th:utext ni recursos
+     externos. Los colores llegan validados como #RRGGBB. -->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org" lang="es" xml:lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${doc.fullName()}">CV</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm 20mm 16mm; @bottom-center { content: element(footer); } }
+    body { font-family: Helvetica, sans-serif; font-size: 10pt; line-height: 1.35; color: #111827; }
+    h1 { font-size: 20pt; margin: 0 0 2pt 0; }
+    h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: 0.5pt; margin: 14pt 0 4pt 0;
+         padding-bottom: 2pt; border-bottom: 1pt solid #d1d5db; }
+    p { margin: 2pt 0; }
+    .headline { font-size: 11.5pt; margin: 0 0 4pt 0; }
+    .meta { color: #4b5563; }
+    .item { margin: 0 0 7pt 0; page-break-inside: avoid; }
+    .when { color: #6b7280; font-size: 9pt; }
+    .brand { margin: 0 0 8pt 0; }
+    .brand img { max-height: 40pt; max-width: 160pt; }
+    .footer { position: running(footer); font-size: 8pt; color: #6b7280; text-align: center; }
+    .multiline { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="brand" th:if="${logo != null}">
+    <img th:src="${logo}" alt=""/>
+  </div>
+  <p class="brand" th:if="${brand.displayName() != null}"><strong th:text="${brand.displayName()}"
+     th:style="'color:' + ${brand.primaryColor()}">Empresa</strong></p>
+
+  <h1 th:text="${doc.fullName()}" th:style="'color:' + ${brand.primaryColor()}">Nombre</h1>
+  <p class="headline" th:if="${doc.headline() != null}" th:text="${doc.headline()}">Titular</p>
+  <p class="meta" th:if="${doc.contactEmail() != null or doc.contactPhone() != null}"
+     th:text="${(doc.contactEmail() != null ? doc.contactEmail() : '') + (doc.contactEmail() != null and doc.contactPhone() != null ? '  ·  ' : '') + (doc.contactPhone() != null ? doc.contactPhone() : '')}">correo · teléfono</p>
+
+  <th:block th:if="${doc.summary() != null}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Resumen</h2>
+    <p class="multiline" th:text="${doc.summary()}">Resumen</p>
+  </th:block>
+
+  <th:block th:if="${!doc.skills().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Habilidades</h2>
+    <p th:text="${#strings.listJoin(doc.skills(), ', ')}">Java, SQL</p>
+  </th:block>
+
+  <th:block th:if="${!doc.languages().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Idiomas</h2>
+    <p th:text="${#strings.listJoin(doc.languages(), ', ')}">Español, Inglés</p>
+  </th:block>
+
+  <th:block th:if="${!doc.experience().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Experiencia</h2>
+    <div class="item" th:each="e : ${doc.experience()}">
+      <p><strong th:text="${e.title()}">Cargo</strong> · <span th:text="${e.company()}">Empresa</span></p>
+      <p class="when" th:text="${e.start()} + ' – ' + (${e.end()} != null ? ${e.end()} : 'actual')">2020-01-01 – actual</p>
+      <p class="multiline" th:if="${e.description() != null}" th:text="${e.description()}">Descripción</p>
+    </div>
+  </th:block>
+
+  <th:block th:if="${!doc.education().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Formación</h2>
+    <div class="item" th:each="s : ${doc.education()}">
+      <p><strong th:text="${s.degree()}">Título</strong> · <span th:text="${s.institution()}">Institución</span></p>
+      <p class="when" th:if="${s.completion() != null}" th:text="${s.completion()}">2019-12-01</p>
+    </div>
+  </th:block>
+
+  <th:block th:if="${!doc.certifications().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Certificaciones</h2>
+    <div class="item" th:each="c : ${doc.certifications()}">
+      <p><strong th:text="${c.name()}">Certificación</strong>
+        <span th:if="${c.organization() != null}" th:text="'· ' + ${c.organization()}">· Organización</span></p>
+      <p class="when" th:if="${c.issued() != null}" th:text="${c.issued()}">2022-05-01</p>
+    </div>
+  </th:block>
+
+  <th:block th:if="${!doc.projects().isEmpty()}">
+    <h2 th:style="'color:' + ${brand.secondaryColor()}">Proyectos</h2>
+    <div class="item" th:each="p : ${doc.projects()}">
+      <p><strong th:text="${p.name()}">Proyecto</strong>
+        <span th:if="${p.role() != null}" th:text="'· ' + ${p.role()}">· Rol</span></p>
+      <p class="multiline" th:if="${p.description() != null}" th:text="${p.description()}">Descripción</p>
+    </div>
+  </th:block>
+
+  <div class="footer" th:if="${brand.footer() != null}" th:text="${brand.footer()}">Pie</div>
+</body>
+</html>

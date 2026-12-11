@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -289,6 +290,151 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
         .extracting(n -> n.candidate().value())
         .as("después: ya no")
         .doesNotContain(profileId);
+  }
+
+  // Una persona denuncia el perfil y un operador actúa: es lo que lo retira de los sugeridos.
+  private void removeByOperator(UUID profileId) throws Exception {
+    UUID reporter = candidate();
+    mvc.perform(
+            json(
+                post("/api/v1/moderation/reports"),
+                reporter,
+                "{\"kind\":\"PROFILE\",\"targetId\":\""
+                    + profileId
+                    + "\",\"reason\":\"FALSE_DATA\"}"))
+        .andExpect(status().isAccepted());
+    java.util.List<String> reports =
+        com.jayway.jsonpath.JsonPath.read(
+            mvc.perform(authed(get("/api/v1/admin/moderation/reports?size=100"), OPERATOR))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.content[?(@.targetId=='" + profileId + "')].id");
+    mvc.perform(
+            json(
+                post("/api/v1/admin/moderation/reports/" + reports.get(0) + "/resolution"),
+                OPERATOR,
+                "{\"decision\":\"ACTIONED\"}"))
+        .andExpect(status().isNoContent());
+  }
+
+  private void deliverUntilQuiet() {
+    // La orden pasa por la bandeja de `auth` a `cv`, que publica el cambio, y luego a `matching`.
+    for (int pass = 0; pass < 4; pass++) {
+      deliverEvents();
+    }
+    runWorker();
+  }
+
+  // TD-087: un operador retira un perfil denunciado. Sale de los sugeridos aunque la persona lo
+  // haya
+  // elegido visible, sin tocar su elección ni su vector, y sin que ella tenga cómo volver a
+  // activarlo.
+  @Test
+  void anOperatorRemovingAReportedProfileTakesItOutOfTheSuggestionsWithoutTouchingTheChoice()
+      throws Exception {
+    UUID id = candidateWithEverything();
+    deliverEvents();
+    runWorker();
+    UUID profileId =
+        jdbc.queryForObject(
+            "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
+            UUID.class,
+            id);
+    float[] query = new float[1024];
+    query[0] = 1f;
+    var queryVector = com.usac.jobseeker.matching.domain.model.EmbeddingVector.of(query);
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+        .extracting(n -> n.candidate().value())
+        .as("antes: sí es sugerible")
+        .contains(profileId);
+
+    removeByOperator(profileId);
+    deliverUntilQuiet();
+
+    assertThat(discoverableCopy(id)).isFalse();
+    assertThat(hasVector(id)).as("el vector se conserva").isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "select discoverable from candidate_profiles where account_id = ?",
+                Boolean.class,
+                id))
+        .as("la elección de la persona no cambia")
+        .isTrue();
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+        .extracting(n -> n.candidate().value())
+        .as("después: ya no es sugerible")
+        .doesNotContain(profileId);
+    // Si la persona vuelve a elegir «visible», la decisión de la plataforma sigue valiendo.
+    mvc.perform(
+        json(put(CANDIDATE + "/discoverability"), id, "{\"discoverable\":true,\"version\":2}"));
+    for (int pass = 0; pass < 3; pass++) {
+      deliverEvents();
+    }
+    runWorker();
+    assertThat(discoverableCopy(id)).isFalse();
+  }
+
+  // TD-089: un operador devuelve el perfil retirado y vuelve a lo que su dueño eligió.
+  @Test
+  void anOperatorRestoringARemovedProfileBringsItBackToWhatThePersonChose() throws Exception {
+    UUID id = candidateWithEverything();
+    deliverEvents();
+    runWorker();
+    UUID profileId =
+        jdbc.queryForObject(
+            "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
+            UUID.class,
+            id);
+    removeByOperator(profileId);
+    deliverUntilQuiet();
+    assertThat(discoverableCopy(id)).isFalse();
+    String removal = "/api/v1/admin/moderation/profiles/" + profileId + "/removal";
+
+    // Quien no es operador no ve ni el canal; y mientras tanto no cambia nada.
+    mvc.perform(authed(delete(removal), id)).andExpect(status().isNotFound());
+    deliverUntilQuiet();
+    assertThat(discoverableCopy(id)).isFalse();
+
+    mvc.perform(authed(delete(removal), OPERATOR)).andExpect(status().isNoContent());
+    deliverUntilQuiet();
+
+    assertThat(discoverableCopy(id)).as("vuelve a su elección: visible").isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from audit_log where action ="
+                    + " 'PROFILE_RESTORED_TO_SUGGESTIONS' and target_id = ?",
+                Long.class,
+                profileId))
+        .as("quedó quién lo devolvió")
+        .isOne();
+    // Devolver dos veces no es un efecto doble: la segunda no encuentra retiro.
+    mvc.perform(authed(delete(removal), OPERATOR)).andExpect(status().isNotFound());
+  }
+
+  // Si la persona lo había puesto no descubrible, devolverlo no lo hace aparecer.
+  @Test
+  void restoringAProfileThePersonHidThemselvesDoesNotMakeItAppear() throws Exception {
+    UUID id = candidateWithEverything();
+    deliverEvents();
+    runWorker();
+    UUID profileId =
+        jdbc.queryForObject(
+            "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
+            UUID.class,
+            id);
+    mvc.perform(
+            json(put(CANDIDATE + "/discoverability"), id, "{\"discoverable\":false,\"version\":2}"))
+        .andExpect(status().isOk());
+    removeByOperator(profileId);
+    deliverUntilQuiet();
+
+    mvc.perform(
+            authed(delete("/api/v1/admin/moderation/profiles/" + profileId + "/removal"), OPERATOR))
+        .andExpect(status().isNoContent());
+    deliverUntilQuiet();
+
+    assertThat(discoverableCopy(id)).isFalse();
   }
 
   @Test

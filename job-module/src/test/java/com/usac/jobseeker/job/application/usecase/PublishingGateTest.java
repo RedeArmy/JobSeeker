@@ -24,7 +24,7 @@ class PublishingGateTest {
 
   private final JobFixture f = new JobFixture();
   private final TransitionJobPostingService transitions =
-      new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {});
+      new TransitionJobPostingService(f.change, f.gate, f.clock(), entry -> {}, f.schedules);
 
   private JobPostingView draftWithASkill() {
     return JobStates.withSkill(f, f.draft());
