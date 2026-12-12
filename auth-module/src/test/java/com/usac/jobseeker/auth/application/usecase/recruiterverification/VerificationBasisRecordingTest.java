@@ -118,4 +118,28 @@ class VerificationBasisRecordingTest {
                     recruiter, RecruiterVerification.VERIFIED, other))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void staysVerifiedWithAnotherCauseChangesTheBasisButNotTheStateAndRepeatingItDoesNothing() {
+    states.put(recruiter, RecruiterVerification.VERIFIED);
+    bases.upsert(VerificationBasis.byOperator(recruiter, colleague, NOW));
+    var independent =
+        new VerificationBasis(
+            recruiter,
+            VerificationKind.INDEPENDENT,
+            VerificationMethod.INDEPENDENT_OPERATOR,
+            null,
+            colleague,
+            null,
+            false,
+            NOW);
+    var command =
+        new ChangeRecruiterVerificationCommand(
+            recruiter, RecruiterVerification.VERIFIED, independent);
+
+    assertThat(change.execute(command)).isTrue();
+    assertThat(bases.bases.get(recruiter).kind()).isEqualTo(VerificationKind.INDEPENDENT);
+    assertThat(change.execute(command)).isFalse();
+    assertThat(states).containsEntry(recruiter, RecruiterVerification.VERIFIED);
+  }
 }
