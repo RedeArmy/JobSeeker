@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/root/.m2 \
  && java -Djarmode=tools -jar /tmp/app.jar extract --layers --launcher --destination /layers
 
 # ---- etapa de ejecución ----
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5 AS runtime
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS runtime
 # Fuentes empaquetadas: la generación de PDF (openhtmltopdf) no debe depender de las del anfitrión.
 # `libc-bin` se nombra para actualizarlo al parche de seguridad de Ubuntu (CVE-2026-136270, HIGH) que
 # la imagen base fijada aún no trae; el escaneo de CI (Trivy) falla con vulnerabilidades corregibles.
