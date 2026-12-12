@@ -112,12 +112,13 @@ class JdbcVerificationBasisRepositoryTest {
 
     var badges = store.badgesOf(List.of(company, legacy, independent, suspended, none));
 
-    assertThat(badges).containsEntry(company, RecruiterBadge.COMPANY);
-    // Verificada sin fila (anterior a las vías nuevas): de empresa.
-    assertThat(badges).containsEntry(legacy, RecruiterBadge.COMPANY);
-    assertThat(badges).containsEntry(independent, RecruiterBadge.INDEPENDENT);
-    assertThat(badges).containsEntry(suspended, RecruiterBadge.NONE);
-    assertThat(badges).containsEntry(none, RecruiterBadge.NONE);
+    // `legacy` es una verificada sin fila (anterior a las vías nuevas): de empresa.
+    assertThat(badges)
+        .containsEntry(company, RecruiterBadge.COMPANY)
+        .containsEntry(legacy, RecruiterBadge.COMPANY)
+        .containsEntry(independent, RecruiterBadge.INDEPENDENT)
+        .containsEntry(suspended, RecruiterBadge.NONE)
+        .containsEntry(none, RecruiterBadge.NONE);
     assertThat(store.badgesOf(List.of())).isEmpty();
   }
 

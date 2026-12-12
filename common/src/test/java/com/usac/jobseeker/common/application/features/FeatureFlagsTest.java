@@ -11,8 +11,8 @@ class FeatureFlagsTest {
 
   @Test
   void everyFlagIsListedWithADescriptionAndAKebabCaseName() {
-    assertThat(FeatureFlags.CATALOG).hasSize(8);
     assertThat(FeatureFlags.CATALOG)
+        .hasSize(8)
         .containsKey(FeatureFlags.RECRUITER_EMAIL_VERIFICATION)
         .containsKey(FeatureFlags.CV_GENERATOR)
         .containsKey(FeatureFlags.RECRUITER_PUBLIC_PROFILE);
