@@ -77,7 +77,7 @@ class VerificationBasisRecordingTest {
         new ChangeRecruiterVerificationCommand(
             recruiter, RecruiterVerification.VERIFIED, independent));
 
-    assertThat(bases.bases.get(recruiter)).isEqualTo(independent);
+    assertThat(bases.bases).containsEntry(recruiter, independent);
   }
 
   // D78: quien deja de estar verificado quita su causa y deja a sus avalados para revisión.
@@ -104,7 +104,7 @@ class VerificationBasisRecordingTest {
 
     assertThat(bases.bases).doesNotContainKey(recruiter);
     assertThat(bases.bases.get(colleague).needsReview()).isTrue();
-    assertThat(states.get(colleague)).isEqualTo(RecruiterVerification.VERIFIED);
+    assertThat(states).containsEntry(colleague, RecruiterVerification.VERIFIED);
     assertThat(bases.endorsements).isEmpty();
   }
 

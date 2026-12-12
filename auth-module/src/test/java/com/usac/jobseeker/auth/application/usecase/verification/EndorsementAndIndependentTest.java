@@ -99,7 +99,7 @@ class EndorsementAndIndependentTest {
   void aVerifiedColleagueEndorsesAndTheEndorsedGetsTheCompanyBadge() {
     endorse.execute(new EndorseRecruiterCommand(ana, luis, false));
 
-    assertThat(world.states.get(luis)).isEqualTo(RecruiterVerification.VERIFIED);
+    assertThat(world.states).containsEntry(luis, RecruiterVerification.VERIFIED);
     VerificationBasis basis = world.bases.bases.get(luis);
     assertThat(basis.method()).isEqualTo(VerificationMethod.ENDORSEMENT);
     assertThat(basis.endorsedBy()).isEqualTo(ana);
@@ -155,7 +155,7 @@ class EndorsementAndIndependentTest {
 
     endorse.execute(new EndorseRecruiterCommand(ana, luis, true));
 
-    assertThat(world.states.get(luis)).isEqualTo(RecruiterVerification.VERIFIED);
+    assertThat(world.states).containsEntry(luis, RecruiterVerification.VERIFIED);
     assertThat(world.bases.bases.get(luis).needsReview()).isTrue();
     var again = new EndorseRecruiterCommand(ana, luis, true);
     assertThatThrownBy(() -> endorse.execute(again)).isInstanceOf(NotFoundException.class);

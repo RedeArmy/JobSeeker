@@ -79,16 +79,8 @@ public class JdbcRecruiterVerificationRepository
               return new RecruiterSummary(
                   new AccountId(rows.getObject("id", java.util.UUID.class)),
                   rows.getObject("since", java.time.OffsetDateTime.class).toInstant(),
-                  !verified
-                      ? RecruiterBadge.NONE
-                      : kind == null
-                          ? RecruiterBadge.COMPANY
-                          : VerificationKind.valueOf(kind).badge(),
-                  !verified
-                      ? null
-                      : method == null
-                          ? VerificationMethod.OPERATOR
-                          : VerificationMethod.valueOf(method),
+                  verified ? badgeOf(kind) : RecruiterBadge.NONE,
+                  verified ? methodOf(method) : null,
                   rows.getBoolean("needs_review"));
             })
         .list();
@@ -121,5 +113,14 @@ public class JdbcRecruiterVerificationRepository
       observer.accountChanged(accountId);
     }
     return updated;
+  }
+
+  // Una verificada sin fila es la de un operador, de empresa (anterior a las vías nuevas).
+  private static RecruiterBadge badgeOf(String kind) {
+    return kind == null ? RecruiterBadge.COMPANY : VerificationKind.valueOf(kind).badge();
+  }
+
+  private static VerificationMethod methodOf(String method) {
+    return method == null ? VerificationMethod.OPERATOR : VerificationMethod.valueOf(method);
   }
 }

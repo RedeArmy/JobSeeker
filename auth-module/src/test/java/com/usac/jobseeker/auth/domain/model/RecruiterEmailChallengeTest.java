@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 class RecruiterEmailChallengeTest {
 
   private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+  private static final UUID ID = UUID.randomUUID();
+  private static final UUID COMPANY = UUID.randomUUID();
   private final AccountId account = new AccountId(UUID.randomUUID());
 
   @Test
@@ -30,43 +32,21 @@ class RecruiterEmailChallengeTest {
     assertThat(open.toString()).doesNotContain("ana@acme.com");
   }
 
+  private RecruiterEmailChallenge challenge(
+      RecruiterEmailChallenge.Status status, String address, Instant sentAt) {
+    return new RecruiterEmailChallenge(ID, account, COMPANY, address, status, sentAt, NOW, NOW);
+  }
+
   @Test
   void theAddressMustDisappearOnceSentOrFinished() {
-    assertThatThrownBy(
-            () ->
-                new RecruiterEmailChallenge(
-                    UUID.randomUUID(),
-                    account,
-                    UUID.randomUUID(),
-                    "ana@acme.com",
-                    RecruiterEmailChallenge.Status.CONFIRMED,
-                    null,
-                    NOW,
-                    NOW))
+    var confirmedWithAddress = RecruiterEmailChallenge.Status.CONFIRMED;
+    var pending = RecruiterEmailChallenge.Status.PENDING;
+
+    assertThatThrownBy(() -> challenge(confirmedWithAddress, "ana@acme.com", null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new RecruiterEmailChallenge(
-                    UUID.randomUUID(),
-                    account,
-                    UUID.randomUUID(),
-                    "ana@acme.com",
-                    RecruiterEmailChallenge.Status.PENDING,
-                    NOW,
-                    NOW,
-                    NOW))
+    assertThatThrownBy(() -> challenge(pending, "ana@acme.com", NOW))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new RecruiterEmailChallenge(
-                    UUID.randomUUID(),
-                    account,
-                    UUID.randomUUID(),
-                    null,
-                    RecruiterEmailChallenge.Status.PENDING,
-                    null,
-                    NOW,
-                    NOW))
+    assertThatThrownBy(() -> challenge(pending, null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

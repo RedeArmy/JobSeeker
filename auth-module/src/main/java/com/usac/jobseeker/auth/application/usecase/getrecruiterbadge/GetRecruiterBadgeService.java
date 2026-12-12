@@ -20,12 +20,17 @@ public class GetRecruiterBadgeService implements GetRecruiterBadgeUseCase {
   @Override
   @Transactional(readOnly = true)
   public RecruiterBadge of(AccountId account) {
-    return ofAll(java.util.List.of(account)).get(account);
+    return resolve(java.util.List.of(account)).get(account);
   }
 
   @Override
   @Transactional(readOnly = true)
   public Map<AccountId, RecruiterBadge> ofAll(Collection<AccountId> accounts) {
+    return resolve(accounts);
+  }
+
+  // Compartido por `of` y `ofAll` para no llamar un método transaccional desde otro (`this`).
+  private Map<AccountId, RecruiterBadge> resolve(Collection<AccountId> accounts) {
     Map<AccountId, RecruiterBadge> found = badges.badgesOf(accounts);
     Map<AccountId, RecruiterBadge> all = new HashMap<>();
     for (AccountId account : accounts) {

@@ -121,7 +121,7 @@ class EmailVerificationFlowTest {
         .satisfies(e -> assertThat(e.payload()).doesNotContain("ana@"));
     assertThat(confirm.execute(new ConfirmRecruiterEmailVerificationCommand(ana, token))).isTrue();
 
-    assertThat(world.states.get(ana)).isEqualTo(RecruiterVerification.VERIFIED);
+    assertThat(world.states).containsEntry(ana, RecruiterVerification.VERIFIED);
     var basis = world.bases.bases.get(ana);
     assertThat(basis.method()).isEqualTo(VerificationMethod.CORPORATE_EMAIL);
     assertThat(basis.kind().badge()).isEqualTo(RecruiterBadge.COMPANY);
@@ -157,7 +157,7 @@ class EmailVerificationFlowTest {
 
     var stolen = new ConfirmRecruiterEmailVerificationCommand(luis, token);
     assertThatThrownBy(() -> confirm.execute(stolen)).isInstanceOf(NotFoundException.class);
-    assertThat(world.states.get(luis)).isEqualTo(RecruiterVerification.UNVERIFIED);
+    assertThat(world.states).containsEntry(luis, RecruiterVerification.UNVERIFIED);
   }
 
   @Test
@@ -187,7 +187,7 @@ class EmailVerificationFlowTest {
 
     var suspended = new ConfirmRecruiterEmailVerificationCommand(ana, token);
     assertThatThrownBy(() -> confirm.execute(suspended)).isInstanceOf(NotFoundException.class);
-    assertThat(world.states.get(ana)).isEqualTo(RecruiterVerification.SUSPENDED);
+    assertThat(world.states).containsEntry(ana, RecruiterVerification.SUSPENDED);
   }
 
   @Test

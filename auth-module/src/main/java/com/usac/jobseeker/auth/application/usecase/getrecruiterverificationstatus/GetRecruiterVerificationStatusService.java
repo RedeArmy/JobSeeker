@@ -61,9 +61,9 @@ public class GetRecruiterVerificationStatusService
     Optional<VerificationBasis> basis =
         state == RecruiterVerification.VERIFIED ? bases.find(account) : Optional.empty();
     RecruiterBadge badge =
-        state != RecruiterVerification.VERIFIED
-            ? RecruiterBadge.NONE
-            : basis.map(b -> b.kind().badge()).orElse(RecruiterBadge.COMPANY);
+        state == RecruiterVerification.VERIFIED
+            ? basis.map(b -> b.kind().badge()).orElse(RecruiterBadge.COMPANY)
+            : RecruiterBadge.NONE;
     // Una verificada sin fila es la de un operador (anterior a las vías nuevas).
     VerificationMethod method =
         state == RecruiterVerification.VERIFIED

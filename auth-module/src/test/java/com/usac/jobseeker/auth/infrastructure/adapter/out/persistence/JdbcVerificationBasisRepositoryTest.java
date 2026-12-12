@@ -45,6 +45,17 @@ class JdbcVerificationBasisRepositoryTest {
     return id;
   }
 
+  // La inserción cruda va aparte para que la prueba espere la excepción de una sola llamada.
+  private void insertBasis(AccountId account, String kind, String method) {
+    jdbc.sql(
+            "insert into recruiter_verifications (account_id, kind, method, verified_at)"
+                + " values (:id, :kind, :method, now())")
+        .param("id", account.value())
+        .param("kind", kind)
+        .param("method", method)
+        .update();
+  }
+
   @Test
   void aBasisIsReadBackIdenticalAndReplacedOnUpsert() {
     AccountId account = recruiter("VERIFIED");
@@ -74,21 +85,9 @@ class JdbcVerificationBasisRepositoryTest {
   void theDatabaseRepeatsTheKindAndMethodRules() {
     AccountId account = recruiter("VERIFIED");
 
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into recruiter_verifications (account_id, kind, method,"
-                            + " verified_at) values (:id, 'INDEPENDENT', 'OPERATOR', now())")
-                    .param("id", account.value())
-                    .update())
+    assertThatThrownBy(() -> insertBasis(account, "INDEPENDENT", "OPERATOR"))
         .isInstanceOf(DataIntegrityViolationException.class);
-    assertThatThrownBy(
-            () ->
-                jdbc.sql(
-                        "insert into recruiter_verifications (account_id, kind, method,"
-                            + " verified_at) values (:id, 'COMPANY', 'ENDORSEMENT', now())")
-                    .param("id", account.value())
-                    .update())
+    assertThatThrownBy(() -> insertBasis(account, "COMPANY", "ENDORSEMENT"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -113,12 +112,12 @@ class JdbcVerificationBasisRepositoryTest {
 
     var badges = store.badgesOf(List.of(company, legacy, independent, suspended, none));
 
-    assertThat(badges.get(company)).isEqualTo(RecruiterBadge.COMPANY);
+    assertThat(badges).containsEntry(company, RecruiterBadge.COMPANY);
     // Verificada sin fila (anterior a las vías nuevas): de empresa.
-    assertThat(badges.get(legacy)).isEqualTo(RecruiterBadge.COMPANY);
-    assertThat(badges.get(independent)).isEqualTo(RecruiterBadge.INDEPENDENT);
-    assertThat(badges.get(suspended)).isEqualTo(RecruiterBadge.NONE);
-    assertThat(badges.get(none)).isEqualTo(RecruiterBadge.NONE);
+    assertThat(badges).containsEntry(legacy, RecruiterBadge.COMPANY);
+    assertThat(badges).containsEntry(independent, RecruiterBadge.INDEPENDENT);
+    assertThat(badges).containsEntry(suspended, RecruiterBadge.NONE);
+    assertThat(badges).containsEntry(none, RecruiterBadge.NONE);
     assertThat(store.badgesOf(List.of())).isEmpty();
   }
 
@@ -127,7 +126,9 @@ class JdbcVerificationBasisRepositoryTest {
     AccountId account = recruiter("SUSPENDED");
     store.upsert(VerificationBasis.byOperator(account, null, NOW));
 
-    assertThat(store.badgesOf(List.of(account)).get(account)).isEqualTo(RecruiterBadge.NONE);
+    var badges = store.badgesOf(List.of(account));
+
+    assertThat(badges).containsEntry(account, RecruiterBadge.NONE);
   }
 
   // D78: perder la verificación revoca los avales dados y deja a los avalados para revisión.
