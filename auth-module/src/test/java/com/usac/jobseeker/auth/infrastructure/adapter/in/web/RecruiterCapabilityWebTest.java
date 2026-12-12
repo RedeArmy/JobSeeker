@@ -75,7 +75,7 @@ class RecruiterCapabilityWebTest {
     assertThat(response.content())
         .containsExactly(
             new RecruiterListController.Response.Item(
-                account.value().toString(), "1970-01-01T00:00:00Z"));
+                account.value().toString(), "1970-01-01T00:00:00Z", "NONE", null, false));
     assertThat(queries.get(0).operator().value()).isEqualTo(caller);
     assertThat(queries.get(0).page()).isEqualTo(2);
   }

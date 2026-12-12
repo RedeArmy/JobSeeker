@@ -34,7 +34,7 @@ class RecruiterPublicControllersTest {
                   "Acme", "Reclutadora", LocalDate.of(2020, 1, 1), null, "Búsqueda")),
           List.of(new RecruiterCardPort.Education("USAC", "Ingeniería", "BACHELOR", null)),
           true,
-          true);
+          com.usac.jobseeker.common.domain.model.RecruiterBadge.INDEPENDENT);
 
   private final GetRecruiterProfileUseCase profiles =
       new GetRecruiterProfileUseCase() {
@@ -70,7 +70,7 @@ class RecruiterPublicControllersTest {
     assertThat(profile.fullName()).isEqualTo("Ana Pérez");
     assertThat(profile.experience()).singleElement().extracting("title").isEqualTo("Reclutadora");
     assertThat(profile.education()).singleElement().extracting("institution").isEqualTo("USAC");
-    assertThat(profile.verified()).isTrue();
+    assertThat(profile.badge()).isEqualTo("INDEPENDENT");
     assertThat(api.ofPosting(principal, UUID.randomUUID().toString()).company()).isEqualTo("Acme");
   }
 

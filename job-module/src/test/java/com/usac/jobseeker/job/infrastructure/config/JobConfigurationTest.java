@@ -145,7 +145,7 @@ class JobConfigurationTest {
                 detail,
                 postings,
                 noCards,
-                account -> com.usac.jobseeker.common.domain.model.RecruiterVerification.VERIFIED,
+                account -> com.usac.jobseeker.common.domain.model.RecruiterBadge.COMPANY,
                 ports))
         .isNotNull();
     var schedules = config.jdbcScheduledTransitionRepository(jdbc);

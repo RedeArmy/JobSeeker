@@ -27,6 +27,8 @@ class JdbcAuthPersonalDataTest {
             "legalAcceptances",
             "companyMemberships",
             "backups",
+            "recruiterVerification",
+            "recruiterEndorsements",
             "notices",
             "contact",
             "notificationPreferences",

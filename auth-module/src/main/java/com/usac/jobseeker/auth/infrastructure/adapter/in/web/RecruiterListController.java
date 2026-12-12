@@ -37,12 +37,25 @@ public class RecruiterListController {
 
     /** Una cuenta reclutadora. */
     @Schema(name = "RecruiterPageItem")
-    public record Item(String accountId, String since) {}
+    public record Item(
+        String accountId,
+        String since,
+        @Schema(allowableValues = {"NONE", "COMPANY", "INDEPENDENT"}) String badge,
+        @Schema(description = "Cómo se verificó; nulo si no lo está.") String method,
+        @Schema(description = "Quien la avaló perdió la verificación: un operador debe decidir.")
+            boolean needsReview) {}
 
     static Response from(RecruiterPage page) {
       return new Response(
           page.items().stream()
-              .map(r -> new Item(r.account().value().toString(), r.since().toString()))
+              .map(
+                  r ->
+                      new Item(
+                          r.account().value().toString(),
+                          r.since().toString(),
+                          r.badge().name(),
+                          r.method() == null ? null : r.method().name(),
+                          r.needsReview()))
               .toList(),
           page.hasNext());
     }

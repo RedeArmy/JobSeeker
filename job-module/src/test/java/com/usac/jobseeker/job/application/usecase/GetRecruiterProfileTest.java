@@ -7,7 +7,7 @@ import com.usac.jobseeker.common.application.features.FeatureFlags;
 import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
-import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.common.domain.model.RecruiterBadge;
 import com.usac.jobseeker.job.application.support.JobPostingView;
 import com.usac.jobseeker.job.application.support.RecruiterCardPort;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
@@ -28,6 +28,7 @@ class GetRecruiterProfileTest {
   private final UUID publicId = UUID.randomUUID();
   private final AccountId viewer = new AccountId(UUID.randomUUID());
   private boolean flagOn = true;
+  private final java.util.Map<AccountId, RecruiterBadge> badges = new java.util.HashMap<>();
   private JobPostingView visible;
   private RecruiterCardPort.Card card;
   private RecruiterCardPort.Photo photo;
@@ -73,7 +74,7 @@ class GetRecruiterProfileTest {
           },
           f.store,
           cards,
-          account -> f.standings.getOrDefault(account, RecruiterVerification.UNVERIFIED),
+          account -> badges.getOrDefault(account, RecruiterBadge.NONE),
           flags);
 
   private void aPublishedPostingByTheRecruiter() {
@@ -97,22 +98,28 @@ class GetRecruiterProfileTest {
   @Test
   void theCardOfAPublishedPostingCarriesThePublicDataAndNeverTheAccount() {
     aPublishedPostingByTheRecruiter();
-    f.standings.put(f.owner, RecruiterVerification.VERIFIED);
+    badges.put(f.owner, RecruiterBadge.COMPANY);
 
     var shown = service.ofPosting(viewer, visible.posting().id());
 
     assertThat(shown.publicId()).isEqualTo(publicId);
     assertThat(shown.fullName()).isEqualTo("Ana Pérez");
     assertThat(shown.company()).isEqualTo("Acme");
-    assertThat(shown.verified()).isTrue();
+    assertThat(shown.badge()).isEqualTo(RecruiterBadge.COMPANY);
     assertThat(shown.toString()).doesNotContain(f.owner.value().toString());
   }
 
   @Test
-  void anUnverifiedRecruiterIsNotMarkedVerified() {
+  void anUnverifiedRecruiterHasNoBadgeAndAnIndependentOneHasItsOwn() {
     aPublishedPostingByTheRecruiter();
+    assertThat(service.ofPosting(viewer, visible.posting().id()).badge())
+        .isEqualTo(RecruiterBadge.NONE);
 
-    assertThat(service.ofPosting(viewer, visible.posting().id()).verified()).isFalse();
+    badges.put(f.owner, RecruiterBadge.INDEPENDENT);
+
+    assertThat(service.ofPosting(viewer, visible.posting().id()).badge())
+        .isEqualTo(RecruiterBadge.INDEPENDENT);
+    assertThat(service.byPublicId(viewer, publicId).badge()).isEqualTo(RecruiterBadge.INDEPENDENT);
   }
 
   @Test

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Confirmar tu correo de trabajo · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <h1>Confirmar tu correo de trabajo</h1>
+  <p>Al confirmar, tu cuenta queda verificada como parte de tu empresa. Hazlo solo si tú pediste este correo.</p>
+  <form method="post" th:action="@{/app/recruiter-verification/confirm}">
+    <input type="hidden" name="t" th:value="${token}"/>
+    <button type="submit">Confirmar mi correo</button>
+  </form>
+</main>
+</body>
+</html>

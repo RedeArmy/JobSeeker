@@ -55,9 +55,16 @@ class RecruiterVerificationServiceTest {
   }
 
   private final Store store = new Store();
+  private final com.usac.jobseeker.auth.application.support.InMemoryVerificationBases bases =
+      new com.usac.jobseeker.auth.application.support.InMemoryVerificationBases();
   private final List<String> metrics = new ArrayList<>();
   private final ChangeRecruiterVerificationService change =
-      new ChangeRecruiterVerificationService(store, (u, o) -> metrics.add(u + ":" + o));
+      new ChangeRecruiterVerificationService(
+          store,
+          bases,
+          (u, o) -> metrics.add(u + ":" + o),
+          java.time.Clock.fixed(
+              java.time.Instant.parse("2026-12-11T10:00:00Z"), java.time.ZoneOffset.UTC));
   private final GetRecruiterVerificationService get =
       new GetRecruiterVerificationService(store, (u, o) -> metrics.add(u + ":" + o));
 

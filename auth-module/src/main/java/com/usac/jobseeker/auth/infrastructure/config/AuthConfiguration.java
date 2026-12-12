@@ -7,6 +7,9 @@ import com.usac.jobseeker.auth.application.support.CompanyDeparture;
 import com.usac.jobseeker.auth.application.support.DeletionEvents;
 import com.usac.jobseeker.auth.application.support.LegalPolicy;
 import com.usac.jobseeker.auth.application.support.NoticeEmailComposer;
+import com.usac.jobseeker.auth.application.support.RecruiterEmailComposer;
+import com.usac.jobseeker.auth.application.support.RecruiterEmailTokenPort;
+import com.usac.jobseeker.auth.application.support.RevokeCompanyVerificationOnDeparture;
 import com.usac.jobseeker.auth.application.support.UnsubscribeTokenPort;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupService;
 import com.usac.jobseeker.auth.application.usecase.acceptbackup.AcceptBackupUseCase;
@@ -22,11 +25,17 @@ import com.usac.jobseeker.auth.application.usecase.completeaccountdeletion.Compl
 import com.usac.jobseeker.auth.application.usecase.completeaccountdeletion.CompleteAccountDeletionUseCase;
 import com.usac.jobseeker.auth.application.usecase.configurebackup.ConfigureBackupService;
 import com.usac.jobseeker.auth.application.usecase.configurebackup.ConfigureBackupUseCase;
+import com.usac.jobseeker.auth.application.usecase.confirmrecruiteremailverification.ConfirmRecruiterEmailVerificationService;
+import com.usac.jobseeker.auth.application.usecase.confirmrecruiteremailverification.ConfirmRecruiterEmailVerificationUseCase;
 import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.EnableRecruiterCapabilityService;
 import com.usac.jobseeker.auth.application.usecase.enablerecruitercapability.EnableRecruiterCapabilityUseCase;
+import com.usac.jobseeker.auth.application.usecase.endorserecruiter.EndorseRecruiterService;
+import com.usac.jobseeker.auth.application.usecase.endorserecruiter.EndorseRecruiterUseCase;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityService;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.EraseClavarisIdentityUseCase;
 import com.usac.jobseeker.auth.application.usecase.eraseclavarisidentity.IdentityErasurePort;
+import com.usac.jobseeker.auth.application.usecase.expirerecruiteremailchallenges.ExpireRecruiterEmailChallengesService;
+import com.usac.jobseeker.auth.application.usecase.expirerecruiteremailchallenges.ExpireRecruiterEmailChallengesUseCase;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataService;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataUseCase;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
@@ -36,8 +45,12 @@ import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyServ
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyUseCase;
 import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesService;
 import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesUseCase;
+import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeService;
+import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationUseCase;
+import com.usac.jobseeker.auth.application.usecase.getrecruiterverificationstatus.GetRecruiterVerificationStatusService;
+import com.usac.jobseeker.auth.application.usecase.getrecruiterverificationstatus.GetRecruiterVerificationStatusUseCase;
 import com.usac.jobseeker.auth.application.usecase.getsuccessionplan.GetSuccessionPlanService;
 import com.usac.jobseeker.auth.application.usecase.getsuccessionplan.GetSuccessionPlanUseCase;
 import com.usac.jobseeker.auth.application.usecase.handleclavariswebhook.HandleClavarisWebhookService;
@@ -54,6 +67,8 @@ import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPe
 import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPendingMembershipsUseCase;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersService;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersUseCase;
+import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsService;
+import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsUseCase;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountService;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
@@ -70,6 +85,8 @@ import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.Reques
 import com.usac.jobseeker.auth.application.usecase.requestaccountdeletion.RequestAccountDeletionUseCase;
 import com.usac.jobseeker.auth.application.usecase.requestcompanymembership.RequestCompanyMembershipService;
 import com.usac.jobseeker.auth.application.usecase.requestcompanymembership.RequestCompanyMembershipUseCase;
+import com.usac.jobseeker.auth.application.usecase.requestrecruiteremailverification.RequestRecruiterEmailVerificationService;
+import com.usac.jobseeker.auth.application.usecase.requestrecruiteremailverification.RequestRecruiterEmailVerificationUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveabusereport.ResolveAbuseReportService;
 import com.usac.jobseeker.auth.application.usecase.resolveabusereport.ResolveAbuseReportUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorService;
@@ -84,16 +101,23 @@ import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruit
 import com.usac.jobseeker.auth.application.usecase.reviewrecruiter.ReviewRecruiterUseCase;
 import com.usac.jobseeker.auth.application.usecase.sendnoticeemail.SendNoticeEmailService;
 import com.usac.jobseeker.auth.application.usecase.sendnoticeemail.SendNoticeEmailUseCase;
+import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.SendRecruiterEmailChallengeService;
+import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.SendRecruiterEmailChallengeUseCase;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceService;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceUseCase;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsService;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsUseCase;
+import com.usac.jobseeker.auth.application.usecase.verifyindependentrecruiter.VerifyIndependentRecruiterService;
+import com.usac.jobseeker.auth.application.usecase.verifyindependentrecruiter.VerifyIndependentRecruiterUseCase;
 import com.usac.jobseeker.auth.domain.model.LegalDocument;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.AccountAnonymizedConsumer;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.event.SendNoticeEmailConsumer;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.event.SendRecruiterEmailChallengeConsumer;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.job.ExpireRecruiterEmailChallengesJob;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.job.IdentityErasureRetryJob;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.job.NotificationDeliveriesRetentionJob;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.NotificationPreferencesScreenController;
+import com.usac.jobseeker.auth.infrastructure.adapter.in.web.RecruiterEmailConfirmScreenController;
 import com.usac.jobseeker.auth.infrastructure.adapter.in.web.UnsubscribeController;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.metrics.IdentityErasureMetrics;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAbuseReportRepository;
@@ -101,14 +125,20 @@ import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccoun
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyEmailDomainRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcLegalAcceptanceRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcNotificationRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcRecruiterEmailChallengeRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcRecruiterEndorsementRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcRecruiterVerificationRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcVerificationBasisRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.token.HmacRecruiterEmailTokens;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.token.HmacUnsubscribeTokens;
 import com.usac.jobseeker.common.application.account.AccountChangeObserver;
 import com.usac.jobseeker.common.application.audit.AuditPort;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.idempotency.ProcessedEventsPort;
 import com.usac.jobseeker.common.application.mail.EmailSenderPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
@@ -117,6 +147,7 @@ import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -284,6 +315,214 @@ class AuthConfiguration {
         jdbc, observer.getIfAvailable(() -> AccountChangeObserver.NONE));
   }
 
+  // ADR-0029 enmienda 1: correo corporativo, aval e independiente. Las fichas del enlace usan la
+  // clave de las bajas con un prefijo propio; sin clave real no hay correo posible, como con los
+  // avisos.
+  @Bean
+  JdbcRecruiterEmailChallengeRepository jdbcRecruiterEmailChallengeRepository(JdbcClient jdbc) {
+    return new JdbcRecruiterEmailChallengeRepository(jdbc);
+  }
+
+  @Bean
+  JdbcCompanyEmailDomainRepository jdbcCompanyEmailDomainRepository(JdbcClient jdbc) {
+    return new JdbcCompanyEmailDomainRepository(jdbc);
+  }
+
+  @Bean
+  JdbcRecruiterEndorsementRepository jdbcRecruiterEndorsementRepository(JdbcClient jdbc) {
+    return new JdbcRecruiterEndorsementRepository(jdbc);
+  }
+
+  @Bean
+  RecruiterEmailTokenPort recruiterEmailTokenPort(AuthProperties properties) {
+    String key = properties.notifications().unsubscribeKey();
+    boolean hasKey = key != null && !key.isBlank();
+    return new HmacRecruiterEmailTokens(
+        hasKey ? key : UUID.randomUUID() + UUID.randomUUID().toString());
+  }
+
+  @Bean
+  RecruiterEmailComposer recruiterEmailComposer(AuthProperties properties) {
+    AuthProperties.Notifications notifications = properties.notifications();
+    boolean hasKey =
+        notifications.unsubscribeKey() != null && !notifications.unsubscribeKey().isBlank();
+    boolean hasUrl = notifications.baseUrl() != null && !notifications.baseUrl().isBlank();
+    return new RecruiterEmailComposer(
+        hasKey && hasUrl ? notifications.baseUrl() : "",
+        RecruiterEmailConfirmScreenController.PATH);
+  }
+
+  @Bean
+  ManageCompanyEmailDomainsUseCase manageCompanyEmailDomainsUseCase(
+      OperatorPolicyPort operators,
+      JdbcCompanyEmailDomainRepository domains,
+      FeatureFlagsPort flags,
+      AuditPort audit,
+      UseCaseMetricsPort metrics,
+      AuthProperties properties) {
+    return new ManageCompanyEmailDomainsService(
+        operators,
+        domains,
+        flags,
+        audit,
+        metrics,
+        Set.copyOf(properties.verification().genericDomains()),
+        Clock.systemUTC());
+  }
+
+  @Bean
+  RequestRecruiterEmailVerificationUseCase requestRecruiterEmailVerificationUseCase(
+      FeatureFlagsPort flags,
+      JdbcRecruiterVerificationRepository verifications,
+      JdbcCompanyRepository companies,
+      JdbcCompanyEmailDomainRepository domains,
+      JdbcRecruiterEmailChallengeRepository challenges,
+      DomainEventPublisherPort events,
+      ObjectProvider<EmailSenderPort> sender,
+      UseCaseMetricsPort metrics,
+      AuthProperties properties) {
+    return new RequestRecruiterEmailVerificationService(
+        flags,
+        verifications,
+        companies,
+        domains,
+        challenges,
+        events,
+        sender.getIfAvailable(() -> EmailSenderPort.NONE),
+        metrics,
+        new RequestRecruiterEmailVerificationService.Settings(
+            Clock.systemUTC(),
+            properties.verification().challengeValidity(),
+            properties.verification().maxChallengesPerDay()),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  SendRecruiterEmailChallengeUseCase sendRecruiterEmailChallengeUseCase(
+      JdbcRecruiterEmailChallengeRepository challenges,
+      RecruiterEmailTokenPort tokens,
+      RecruiterEmailComposer composer,
+      ObjectProvider<EmailSenderPort> sender,
+      UseCaseMetricsPort metrics) {
+    return new SendRecruiterEmailChallengeService(
+        challenges,
+        tokens,
+        composer,
+        sender.getIfAvailable(() -> EmailSenderPort.NONE),
+        metrics,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  SendRecruiterEmailChallengeConsumer sendRecruiterEmailChallengeConsumer(
+      SendRecruiterEmailChallengeUseCase send) {
+    return new SendRecruiterEmailChallengeConsumer(send);
+  }
+
+  @Bean
+  ConfirmRecruiterEmailVerificationUseCase confirmRecruiterEmailVerificationUseCase(
+      FeatureFlagsPort flags,
+      RecruiterEmailTokenPort tokens,
+      JdbcRecruiterEmailChallengeRepository challenges,
+      JdbcCompanyRepository companies,
+      JdbcRecruiterVerificationRepository verifications,
+      ChangeRecruiterVerificationUseCase change,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new ConfirmRecruiterEmailVerificationService(
+        flags,
+        tokens,
+        challenges,
+        companies,
+        verifications,
+        change,
+        audit,
+        metrics,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  EndorseRecruiterUseCase endorseRecruiterUseCase(
+      FeatureFlagsPort flags,
+      JdbcRecruiterVerificationRepository verifications,
+      JdbcVerificationBasisRepository bases,
+      JdbcCompanyRepository companies,
+      JdbcRecruiterEndorsementRepository endorsements,
+      ChangeRecruiterVerificationUseCase change,
+      AuditPort audit,
+      UseCaseMetricsPort metrics,
+      AuthProperties properties) {
+    return new EndorseRecruiterService(
+        flags,
+        verifications,
+        bases,
+        companies,
+        endorsements,
+        change,
+        audit,
+        metrics,
+        Clock.systemUTC(),
+        properties.verification().maxEndorsements());
+  }
+
+  @Bean
+  VerifyIndependentRecruiterUseCase verifyIndependentRecruiterUseCase(
+      OperatorPolicyPort operators,
+      FeatureFlagsPort flags,
+      JdbcRecruiterVerificationRepository verifications,
+      JdbcCompanyRepository companies,
+      ChangeRecruiterVerificationUseCase change,
+      AuditPort audit,
+      UseCaseMetricsPort metrics) {
+    return new VerifyIndependentRecruiterService(
+        operators, flags, verifications, companies, change, audit, metrics, Clock.systemUTC());
+  }
+
+  @Bean
+  GetRecruiterVerificationStatusUseCase getRecruiterVerificationStatusUseCase(
+      FeatureFlagsPort flags,
+      JdbcRecruiterVerificationRepository verifications,
+      JdbcVerificationBasisRepository bases,
+      JdbcCompanyRepository companies,
+      JdbcCompanyEmailDomainRepository domains,
+      JdbcRecruiterEndorsementRepository endorsements,
+      AuthProperties properties) {
+    return new GetRecruiterVerificationStatusService(
+        flags,
+        verifications,
+        bases,
+        companies,
+        domains,
+        endorsements,
+        properties.verification().maxEndorsements());
+  }
+
+  @Bean
+  ExpireRecruiterEmailChallengesUseCase expireRecruiterEmailChallengesUseCase(
+      JdbcRecruiterEmailChallengeRepository challenges,
+      UseCaseMetricsPort metrics,
+      AuthProperties properties) {
+    return new ExpireRecruiterEmailChallengesService(
+        challenges, metrics, Clock.systemUTC(), properties.verification().expiryBatchSize());
+  }
+
+  @Bean
+  ExpireRecruiterEmailChallengesJob expireRecruiterEmailChallengesJob(
+      ExpireRecruiterEmailChallengesUseCase expire) {
+    return new ExpireRecruiterEmailChallengesJob(expire);
+  }
+
+  // ADR-0029 enmienda 1: por qué está verificado un reclutador y la insignia que se muestra.
+  @Bean
+  JdbcVerificationBasisRepository jdbcVerificationBasisRepository(JdbcClient jdbc) {
+    return new JdbcVerificationBasisRepository(jdbc);
+  }
+
+  @Bean
+  GetRecruiterBadgeUseCase getRecruiterBadgeUseCase(JdbcVerificationBasisRepository bases) {
+    return new GetRecruiterBadgeService(bases);
+  }
+
   @Bean
   GetRecruiterVerificationUseCase getRecruiterVerificationUseCase(
       JdbcRecruiterVerificationRepository repository, UseCaseMetricsPort metrics) {
@@ -292,8 +531,10 @@ class AuthConfiguration {
 
   @Bean
   ChangeRecruiterVerificationUseCase changeRecruiterVerificationUseCase(
-      JdbcRecruiterVerificationRepository repository, UseCaseMetricsPort metrics) {
-    return new ChangeRecruiterVerificationService(repository, metrics);
+      JdbcRecruiterVerificationRepository repository,
+      JdbcVerificationBasisRepository bases,
+      UseCaseMetricsPort metrics) {
+    return new ChangeRecruiterVerificationService(repository, bases, metrics, Clock.systemUTC());
   }
 
   // ---- ciclo de eliminación de la cuenta (tdd/account-lifecycle.md) ----
@@ -464,8 +705,17 @@ class AuthConfiguration {
 
   @Bean
   CompanyDeparture companyDeparture(
-      JdbcCompanyRepository companies, BackupLinks links, DomainEventPublisherPort events) {
-    return new CompanyDeparture(companies, links, events, UUID::randomUUID);
+      JdbcCompanyRepository companies,
+      BackupLinks links,
+      DomainEventPublisherPort events,
+      JdbcVerificationBasisRepository bases,
+      ChangeRecruiterVerificationUseCase change) {
+    return new CompanyDeparture(
+        companies,
+        links,
+        events,
+        UUID::randomUUID,
+        new RevokeCompanyVerificationOnDeparture(bases, change));
   }
 
   @Bean
@@ -593,7 +843,7 @@ class AuthConfiguration {
       ChangeRecruiterVerificationUseCase change,
       AuditPort audit,
       UseCaseMetricsPort metrics) {
-    return new ReviewRecruiterService(operators, change, audit, metrics);
+    return new ReviewRecruiterService(operators, change, audit, metrics, Clock.systemUTC());
   }
 
   @Bean

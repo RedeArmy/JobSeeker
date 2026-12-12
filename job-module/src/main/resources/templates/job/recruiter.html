@@ -16,7 +16,8 @@
          th:src="${r.hasPhoto()} ? @{/app/recruiters/{id}/photo(id=${r.publicId()})} : @{/img/default-avatar.svg}"/>
     <p>Publicada por
       <a th:href="@{/app/recruiters/{id}(id=${r.publicId()})}" th:text="${r.fullName()}">Ana Pérez</a>
-      <span class="badge" th:if="${r.verified()}">Verificado</span><br/>
+      <span class="badge" th:if="${r.badge() == 'COMPANY'}">Empresa verificada</span>
+      <span class="badge" th:if="${r.badge() == 'INDEPENDENT'}">Independiente verificado</span><br/>
       <span th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora técnica</span>
       <span th:if="${r.company() != null}" th:text="|· ${r.company()}|">· Acme</span>
     </p>
@@ -26,7 +27,8 @@
     <img class="avatar" width="128" height="128" alt=""
          th:src="${r.hasPhoto()} ? @{/app/recruiters/{id}/photo(id=${r.publicId()})} : @{/img/default-avatar.svg}"/>
     <h1 th:text="${r.fullName()}">Ana Pérez</h1>
-    <p><span class="badge" th:if="${r.verified()}">Verificado por la plataforma</span></p>
+    <p><span class="badge" th:if="${r.badge() == 'COMPANY'}">Empresa verificada</span>
+      <span class="badge" th:if="${r.badge() == 'INDEPENDENT'}">Independiente verificado</span></p>
     <p th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora técnica</p>
     <p th:if="${r.company() != null}"><strong>Empresa:</strong> <span th:text="${r.company()}">Acme</span></p>
     <p th:if="${!r.specializations().isEmpty()}"><strong>Especialización:</strong>

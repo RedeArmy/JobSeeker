@@ -4,11 +4,10 @@ import com.usac.jobseeker.common.application.features.FeatureFlags;
 import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
-import com.usac.jobseeker.common.domain.model.RecruiterVerification;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.RecruiterBadgePort;
 import com.usac.jobseeker.job.application.support.RecruiterCardPort;
 import com.usac.jobseeker.job.application.support.RecruiterProfileView;
-import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUseCase;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
@@ -28,19 +27,19 @@ public class GetRecruiterProfileService implements GetRecruiterProfileUseCase {
   private final GetJobPostingUseCase postings;
   private final JobPostingStorePort store;
   private final RecruiterCardPort cards;
-  private final RecruiterStandingPort standings;
+  private final RecruiterBadgePort badges;
   private final FeatureFlagsPort flags;
 
   public GetRecruiterProfileService(
       GetJobPostingUseCase postings,
       JobPostingStorePort store,
       RecruiterCardPort cards,
-      RecruiterStandingPort standings,
+      RecruiterBadgePort badges,
       FeatureFlagsPort flags) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.store = Objects.requireNonNull(store, "store");
     this.cards = Objects.requireNonNull(cards, "cards");
-    this.standings = Objects.requireNonNull(standings, "standings");
+    this.badges = Objects.requireNonNull(badges, "badges");
     this.flags = Objects.requireNonNull(flags, "flags");
   }
 
@@ -86,7 +85,6 @@ public class GetRecruiterProfileService implements GetRecruiterProfileUseCase {
   }
 
   private RecruiterProfileView present(RecruiterCardPort.Card card) {
-    return RecruiterProfileView.of(
-        card, standings.standingOf(card.account()) == RecruiterVerification.VERIFIED);
+    return RecruiterProfileView.of(card, badges.badgeOf(card.account()));
   }
 }

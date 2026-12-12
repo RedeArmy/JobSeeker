@@ -2,6 +2,7 @@ package com.usac.jobseeker.auth.application.usecase.reviewrecruiter;
 
 import com.usac.jobseeker.auth.application.usecase.changerecruiterverification.ChangeRecruiterVerificationCommand;
 import com.usac.jobseeker.auth.application.usecase.changerecruiterverification.ChangeRecruiterVerificationUseCase;
+import com.usac.jobseeker.auth.domain.model.VerificationBasis;
 import com.usac.jobseeker.common.application.audit.AuditEntry;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
@@ -9,6 +10,8 @@ import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,16 +44,19 @@ public class ReviewRecruiterService implements ReviewRecruiterUseCase {
   private final ChangeRecruiterVerificationUseCase change;
   private final AuditPort audit;
   private final UseCaseMetricsPort metrics;
+  private final Clock clock;
 
   public ReviewRecruiterService(
       OperatorPolicyPort operators,
       ChangeRecruiterVerificationUseCase change,
       AuditPort audit,
-      UseCaseMetricsPort metrics) {
+      UseCaseMetricsPort metrics,
+      Clock clock) {
     this.operators = Objects.requireNonNull(operators, "operators");
     this.change = Objects.requireNonNull(change, "change");
     this.audit = Objects.requireNonNull(audit, "audit");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   @Override
@@ -67,7 +73,14 @@ public class ReviewRecruiterService implements ReviewRecruiterUseCase {
     }
     boolean changed =
         change.execute(
-            new ChangeRecruiterVerificationCommand(command.target(), command.decision()));
+            new ChangeRecruiterVerificationCommand(
+                command.target(),
+                command.decision(),
+                // La vía del operador es de empresa y queda con su nombre (REQ-P-04).
+                command.decision() == RecruiterVerification.VERIFIED
+                    ? VerificationBasis.byOperator(
+                        command.target(), command.operator(), clock.instant())
+                    : null));
     if (changed) {
       audit.append(
           new AuditEntry(
@@ -75,7 +88,9 @@ public class ReviewRecruiterService implements ReviewRecruiterUseCase {
               AUDIT_ACTION,
               AUDIT_TARGET,
               command.target().value(),
-              Map.of("to", command.decision().name())));
+              command.decision() == RecruiterVerification.VERIFIED
+                  ? Map.of("to", command.decision().name(), "method", "OPERATOR")
+                  : Map.of("to", command.decision().name())));
     }
     metrics.count(USE_CASE, changed ? "changed" : "unchanged");
     return changed;

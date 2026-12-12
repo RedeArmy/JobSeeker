@@ -30,23 +30,32 @@ public final class FeatureFlags {
   /** Generar el CV propio en PDF y el CV de marca de un reclutador (BR-CVGEN-01 a 05). */
   public static final String CV_GENERATOR = "cv-generator";
 
+  /** Verificar al reclutador por correo corporativo, aval o como independiente (ADR-0029). */
+  public static final String RECRUITER_EMAIL_VERIFICATION = "recruiter-email-verification";
+
   /** Cada bandera con la descripción que ve el operador. */
   public static final Map<String, String> CATALOG =
-      Map.of(
-          APPLICATION_UPDATE_NOTICES,
-          "Avisos al candidato cuando cambia el estado de una de sus postulaciones",
-          APPLICATION_QUESTIONS,
-          "Configurar las preguntas de postulación de una vacante",
-          BULK_APPLICATION_ACTIONS,
-          "Mover o descartar varias postulaciones de una vacante de una vez",
-          SAVED_SEARCH_ALERTS,
-          "Guardar búsquedas de vacantes y recibir un aviso con las nuevas",
-          SCHEDULED_TRANSITIONS,
-          "Programar para una fecha el cambio de estado de una vacante",
-          RECRUITER_PUBLIC_PROFILE,
-          "Mostrar el perfil del reclutador a quien consulta una de sus vacantes",
-          CV_GENERATOR,
-          "Generar el CV propio en PDF y el CV de marca de un reclutador");
+      Map.ofEntries(
+          Map.entry(
+              APPLICATION_UPDATE_NOTICES,
+              "Avisos al candidato cuando cambia el estado de una de sus postulaciones"),
+          Map.entry(
+              APPLICATION_QUESTIONS, "Configurar las preguntas de postulación de una vacante"),
+          Map.entry(
+              BULK_APPLICATION_ACTIONS,
+              "Mover o descartar varias postulaciones de una vacante de una vez"),
+          Map.entry(
+              SAVED_SEARCH_ALERTS,
+              "Guardar búsquedas de vacantes y recibir un aviso con las nuevas"),
+          Map.entry(
+              SCHEDULED_TRANSITIONS, "Programar para una fecha el cambio de estado de una vacante"),
+          Map.entry(
+              RECRUITER_PUBLIC_PROFILE,
+              "Mostrar el perfil del reclutador a quien consulta una de sus vacantes"),
+          Map.entry(CV_GENERATOR, "Generar el CV propio en PDF y el CV de marca de un reclutador"),
+          Map.entry(
+              RECRUITER_EMAIL_VERIFICATION,
+              "Verificar al reclutador por correo corporativo, aval de un colega o como independiente"));
 
   private FeatureFlags() {}
 }

@@ -40,6 +40,13 @@ class AuthConfigurationTest {
   private final ResolveActorUseCase resolve = configuration.resolveActorUseCase(repository);
 
   /** El proveedor que Spring inyectaría: con un observador registrado o sin ninguno. */
+  // Sin proveedor de correo: `app` lo aporta y aquí no hay ninguno.
+  private static ObjectProvider<com.usac.jobseeker.common.application.mail.EmailSenderPort>
+      noMail() {
+    return new StaticListableBeanFactory()
+        .getBeanProvider(com.usac.jobseeker.common.application.mail.EmailSenderPort.class);
+  }
+
   private static ObjectProvider<AccountChangeObserver> providerOf(AccountChangeObserver observer) {
     StaticListableBeanFactory beans = new StaticListableBeanFactory();
     if (observer != null) {
@@ -139,7 +146,9 @@ class AuthConfigurationTest {
                 java.time.Duration.ofHours(1),
                 java.time.Duration.ofDays(90),
                 1000,
-                50));
+                50),
+            new AuthProperties.Verification(
+                java.util.List.of("gmail.com"), 5, java.time.Duration.ofHours(24), 5, 100));
     var metrics =
         (com.usac.jobseeker.common.application.observability.UseCaseMetricsPort)
             (useCase, outcome) -> {};
@@ -241,7 +250,13 @@ class AuthConfigurationTest {
                             java.time.Duration.ofHours(1),
                             java.time.Duration.ofDays(90),
                             1000,
-                            50)))
+                            50),
+                        new AuthProperties.Verification(
+                            java.util.List.of("gmail.com"),
+                            5,
+                            java.time.Duration.ofHours(24),
+                            5,
+                            100)))
                 .enabled())
         .isFalse();
   }
@@ -255,7 +270,9 @@ class AuthConfigurationTest {
         (useCase, outcome) -> {};
     var eligibility = configuration.backupEligibility(companies, recruiters);
     var links = configuration.backupLinks(companies);
-    var departure = configuration.companyDeparture(companies, links, event -> {});
+    var bases = configuration.jdbcVerificationBasisRepository(jdbc);
+    var change = configuration.changeRecruiterVerificationUseCase(recruiters, bases, metrics);
+    var departure = configuration.companyDeparture(companies, links, event -> {}, bases, change);
 
     assertThat(
             java.util.List.of(
@@ -285,7 +302,96 @@ class AuthConfigurationTest {
                             java.time.Duration.ofHours(1),
                             java.time.Duration.ofDays(90),
                             1000,
-                            50)))))
+                            50),
+                        new AuthProperties.Verification(
+                            java.util.List.of("gmail.com"),
+                            5,
+                            java.time.Duration.ofHours(24),
+                            5,
+                            100)))))
         .doesNotContainNull();
+  }
+
+  // ADR-0029 enmienda 1: las vías nuevas de verificación se arman con sus repositorios reales.
+  @Test
+  void theRecruiterVerificationUseCasesAreAssembled() {
+    com.usac.jobseeker.common.application.observability.UseCaseMetricsPort metrics =
+        (useCase, outcome) -> {};
+    var flags = com.usac.jobseeker.common.application.features.FeatureFlagsPort.NONE;
+    var properties =
+        new AuthProperties(
+            new AuthProperties.AccountDeletion(30, 200),
+            new AuthProperties.Legal(
+                new AuthProperties.Document(null, null), new AuthProperties.Document(null, null)),
+            new AuthProperties.Notifications(
+                "https://jobseeker.example",
+                "clave-de-prueba",
+                true,
+                false,
+                java.time.Duration.ofHours(1),
+                java.time.Duration.ofDays(90),
+                1000,
+                50),
+            new AuthProperties.Verification(
+                java.util.List.of("gmail.com"), 5, java.time.Duration.ofHours(24), 5, 100));
+    var recruiters = configuration.jdbcRecruiterVerificationRepository(jdbc, providerOf(null));
+    var companies = configuration.jdbcCompanyRepository(jdbc, event -> {});
+    var bases = configuration.jdbcVerificationBasisRepository(jdbc);
+    var change = configuration.changeRecruiterVerificationUseCase(recruiters, bases, metrics);
+    var challenges = configuration.jdbcRecruiterEmailChallengeRepository(jdbc);
+    var domains = configuration.jdbcCompanyEmailDomainRepository(jdbc);
+    var endorsements = configuration.jdbcRecruiterEndorsementRepository(jdbc);
+    var tokens = configuration.recruiterEmailTokenPort(properties);
+    var composer = configuration.recruiterEmailComposer(properties);
+
+    assertThat(composer.ready()).isTrue();
+    assertThat(
+            configuration.manageCompanyEmailDomainsUseCase(
+                account -> false, domains, flags, entry -> {}, metrics, properties))
+        .isNotNull();
+    assertThat(
+            configuration.requestRecruiterEmailVerificationUseCase(
+                flags,
+                recruiters,
+                companies,
+                domains,
+                challenges,
+                event -> {},
+                noMail(),
+                metrics,
+                properties))
+        .isNotNull();
+    var send =
+        configuration.sendRecruiterEmailChallengeUseCase(
+            challenges, tokens, composer, noMail(), metrics);
+    assertThat(configuration.sendRecruiterEmailChallengeConsumer(send)).isNotNull();
+    assertThat(
+            configuration.confirmRecruiterEmailVerificationUseCase(
+                flags, tokens, challenges, companies, recruiters, change, entry -> {}, metrics))
+        .isNotNull();
+    assertThat(
+            configuration.endorseRecruiterUseCase(
+                flags,
+                recruiters,
+                bases,
+                companies,
+                endorsements,
+                change,
+                entry -> {},
+                metrics,
+                properties))
+        .isNotNull();
+    assertThat(
+            configuration.verifyIndependentRecruiterUseCase(
+                account -> false, flags, recruiters, companies, change, entry -> {}, metrics))
+        .isNotNull();
+    assertThat(
+            configuration.getRecruiterVerificationStatusUseCase(
+                flags, recruiters, bases, companies, domains, endorsements, properties))
+        .isNotNull();
+    var expire =
+        configuration.expireRecruiterEmailChallengesUseCase(challenges, metrics, properties);
+    assertThat(configuration.expireRecruiterEmailChallengesJob(expire)).isNotNull();
+    assertThat(configuration.getRecruiterBadgeUseCase(bases)).isNotNull();
   }
 }

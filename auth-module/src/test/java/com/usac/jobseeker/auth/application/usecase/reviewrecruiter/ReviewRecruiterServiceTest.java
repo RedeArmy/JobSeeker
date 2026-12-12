@@ -45,7 +45,9 @@ class ReviewRecruiterServiceTest {
             return !alreadyHasThatValue;
           },
           audit::add,
-          (useCase, outcome) -> metrics.add(useCase + ":" + outcome));
+          (useCase, outcome) -> metrics.add(useCase + ":" + outcome),
+          java.time.Clock.fixed(
+              java.time.Instant.parse("2026-12-11T10:00:00Z"), java.time.ZoneOffset.UTC));
 
   private boolean review(AccountId operator, AccountId target, RecruiterVerification decision) {
     return service.execute(new ReviewRecruiterCommand(operator, target, decision));
@@ -57,8 +59,15 @@ class ReviewRecruiterServiceTest {
 
     assertThat(changed).isTrue();
     assertThat(changes)
-        .containsExactly(
-            new ChangeRecruiterVerificationCommand(RECRUITER, RecruiterVerification.VERIFIED));
+        .singleElement()
+        .satisfies(
+            c -> {
+              assertThat(c.accountId()).isEqualTo(RECRUITER);
+              assertThat(c.target()).isEqualTo(RecruiterVerification.VERIFIED);
+              // La vía del operador es de empresa y queda con su nombre.
+              assertThat(c.basis().method().name()).isEqualTo("OPERATOR");
+              assertThat(c.basis().decidedBy()).isEqualTo(OPERATOR);
+            });
     assertThat(audit)
         .singleElement()
         .satisfies(
@@ -67,7 +76,9 @@ class ReviewRecruiterServiceTest {
               assertThat(e.action()).isEqualTo("RECRUITER_VERIFICATION_CHANGED");
               assertThat(e.targetType()).isEqualTo("ACCOUNT");
               assertThat(e.targetId()).isEqualTo(RECRUITER.value());
-              assertThat(e.details()).containsExactlyEntriesOf(java.util.Map.of("to", "VERIFIED"));
+              assertThat(e.details())
+                  .containsExactlyInAnyOrderEntriesOf(
+                      java.util.Map.of("to", "VERIFIED", "method", "OPERATOR"));
             });
     assertThat(metrics).containsExactly("review_recruiter:changed");
   }

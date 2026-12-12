@@ -22,13 +22,22 @@
       <h2 th:text="${r.name() != null ? r.name() : 'Sin perfil profesional'}">Ana</h2>
       <p th:if="${r.headline() != null}" th:text="${r.headline()}">Reclutadora</p>
       <p th:text="${r.company() != null ? r.company() : 'Sin empresa indicada'}">Empresa</p>
+      <p th:if="${r.method() != null}"><span class="badge" th:text="${r.badge()}">Empresa verificada</span>
+        <span th:text="${r.method()}">por un operador</span></p>
+      <p class="notice" th:if="${r.needsReview()}">Quien la avaló perdió la verificación: decide si se queda verificada. «Verificar» la confirma como de un operador.</p>
       <p class="hint" th:text="|Desde el ${r.since()} · cuenta ${r.id()}|">Desde</p>
       <p th:if="${r.self()}">Es tu propia cuenta: la decide otro operador.</p>
       <form th:unless="${r.self()}" method="post" th:action="@{/app/operator/recruiters/{id}/verification(id=${r.id()})}">
         <input type="hidden" name="status" th:value="${status}"/>
         <button type="submit" name="decision" value="VERIFIED" th:if="${status != 'VERIFIED'}">Verificar</button>
+        <button type="submit" name="decision" value="VERIFIED" th:if="${r.needsReview()}">Confirmar la verificación</button>
         <button type="submit" name="decision" value="UNVERIFIED" th:if="${status != 'UNVERIFIED'}">Dejar sin verificar</button>
         <button type="submit" name="decision" value="SUSPENDED" class="danger" th:if="${status != 'SUSPENDED'}">Suspender</button>
+      </form>
+      <!-- ADR-0029 enmienda 1: tras revisar identidad y actividad; sin empresa. Con la bandera apagada responde 404. -->
+      <form th:unless="${r.self()}" method="post" th:action="@{/app/operator/recruiters/{id}/independent(id=${r.id()})}">
+        <input type="hidden" name="status" th:value="${status}"/>
+        <button type="submit" th:if="${r.badge() != 'Independiente verificado'}">Verificar como independiente</button>
       </form>
     </li>
   </ul>

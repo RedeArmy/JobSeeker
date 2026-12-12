@@ -51,6 +51,18 @@ public class JdbcAuthPersonalData implements PersonalDataPort {
             + " :account then 'OWNER' else 'BACKUP' end as role, status, created_at, accepted_at"
             + " from recruiter_backups where owner_account_id = :account"
             + " or backup_account_id = :account order by created_at) t");
+    // Cómo y cuándo se verificó la cuenta, y los avales que dio o recibió; los nombres de las otras
+    // cuentas no salen: solo el rol y el estado (BR-DATA-01).
+    q.put(
+        "recruiterVerification",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select kind, method, needs_review,"
+            + " verified_at from recruiter_verifications where account_id = :account) t");
+    q.put(
+        "recruiterEndorsements",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select case when"
+            + " endorser_account_id = :account then 'ENDORSER' else 'ENDORSED' end as role, status,"
+            + " created_at, revoked_at from recruiter_endorsements where endorser_account_id ="
+            + " :account or endorsed_account_id = :account order by created_at) t");
     q.put(
         "notices",
         "select coalesce(json_agg(t), '[]'::json)::text from (select notice_type, created_at,"

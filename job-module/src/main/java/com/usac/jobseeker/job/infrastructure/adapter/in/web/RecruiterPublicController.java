@@ -54,8 +54,10 @@ public class RecruiterPublicController {
       List<Experience> experience,
       List<Education> education,
       @Schema(description = "Si hay foto en `/app/recruiters/{id}/photo`.") boolean hasPhoto,
-      @Schema(description = "Una persona de la plataforma revisó al reclutador.")
-          boolean verified) {
+      @Schema(
+              description = "La insignia de verificación: de empresa, de independiente o ninguna.",
+              allowableValues = {"NONE", "COMPANY", "INDEPENDENT"})
+          String badge) {
 
     static Profile of(RecruiterProfileView v) {
       return new Profile(
@@ -68,7 +70,7 @@ public class RecruiterPublicController {
           v.experiences().stream().map(Experience::of).toList(),
           v.education().stream().map(Education::of).toList(),
           v.hasPhoto(),
-          v.verified());
+          v.badge().name());
     }
   }
 

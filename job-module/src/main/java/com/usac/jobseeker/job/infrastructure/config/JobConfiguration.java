@@ -14,6 +14,7 @@ import com.usac.jobseeker.job.application.support.PostingAccess;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.QuestionOrigins;
+import com.usac.jobseeker.job.application.support.RecruiterBadgePort;
 import com.usac.jobseeker.job.application.support.RecruiterCardPort;
 import com.usac.jobseeker.job.application.support.RecruiterStandingPort;
 import com.usac.jobseeker.job.application.support.ScheduledTransitionStorePort;
@@ -665,9 +666,9 @@ class JobConfiguration {
       GetJobPostingUseCase postings,
       JdbcJobPostingRepository store,
       RecruiterCardPort cards,
-      RecruiterStandingPort standings,
+      RecruiterBadgePort badges,
       FeatureFlagsPort flags) {
-    return new GetRecruiterProfileService(postings, store, cards, standings, flags);
+    return new GetRecruiterProfileService(postings, store, cards, badges, flags);
   }
 
   // BR-JOB-12 a 20 y 29: las transiciones programadas. Todo plazo sale de la configuración.
