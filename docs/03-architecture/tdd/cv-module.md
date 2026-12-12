@@ -503,3 +503,9 @@ Las siete preguntas que dejó la primera versión de este documento están resue
 - Las vistas de un candidato desde el pipeline y desde los sugeridos (TDD de `ats` y de `matching`).
 - La notificación a un candidato por cambios en su perfil: ninguna regla la pide.
 - Comparar habilidades por concepto en el puntaje, el escalón de embeddings de la taxonomía y mostrar o corregir el enlace en pantalla (§10.9, TD-038).
+
+## 14. Tres estados de disponibilidad (12-dic-2026, ADR-0035 D7)
+
+`AvailabilityStatus` pasa a `ACTIVELY_LOOKING` (antes `OPEN_TO_WORK`), `OPEN` (el inicial) y `UNAVAILABLE` (antes `NOT_LOOKING`). `UNSET` deja de ser un estado que se declare: es solo lo que ve quien el candidato excluyó (BR-VIS-06) y lo que `ck_cp_anonymized` exige tras anonimizar, así que la pantalla ofrece `declarable()` y `ChangeAvailabilityCommand` lo rechaza. La migración `V20261212100000` mapea lo existente (`OPEN_TO_WORK`→`ACTIVELY_LOOKING`, `NOT_LOOKING`→`UNAVAILABLE`, `UNSET`→`OPEN`, salvo lo anonimizado) y deja `OPEN` como valor por defecto. Es un cambio de nombre en la API (`PUT .../availability`, `GET` de sugeridos): se hace sin bandera porque no cambia a quién se muestra nada.
+
+En `matching` (`tdd/matching-module.md` §17) `SuggestionRanking` pone a `UNAVAILABLE` en un apartado final con su puntaje, da la tolerancia solo a `ACTIVELY_LOOKING` y deja a `OPEN` sin ventaja. El contacto de BR-VIS-11 sigue limitado a `ACTIVELY_LOOKING` hasta reescribir BR-VIS en el último paso.
