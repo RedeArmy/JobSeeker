@@ -916,12 +916,13 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     return found;
   }
 
-  // BR-MATCH-07: entre porcentajes iguales, OPEN_TO_WORK primero; el estado no cambia el puntaje.
+  // BR-MATCH-07: entre porcentajes iguales, ACTIVELY_LOOKING primero; el estado no cambia el
+  // puntaje.
   @Test
   void anOpenToWorkCandidateComesFirstAmongEqualScoresWithoutChangingTheScore() throws Exception {
     UUID plain = candidateWithEverything();
     UUID open = candidateWithEverything();
-    declareAvailability(open, "OPEN_TO_WORK", 2);
+    declareAvailability(open, "ACTIVELY_LOOKING", 2);
     UUID owner = recruiterWith("VERIFIED");
     String jobId = publishedJob(owner, "Backend");
     deliverEvents();
@@ -931,9 +932,9 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     String openProfile = profileOf(open).toString();
     assertThat(first(body, "$.candidates[0].candidateProfileId")).isEqualTo(openProfile);
-    assertThat(first(body, "$.candidates[0].availability")).isEqualTo("OPEN_TO_WORK");
+    assertThat(first(body, "$.candidates[0].availability")).isEqualTo("ACTIVELY_LOOKING");
     UUID plainProfile = profileOf(plain);
-    assertThat(first(body, candidateOf(plainProfile) + ".availability")).isEqualTo("UNSET");
+    assertThat(first(body, candidateOf(plainProfile) + ".availability")).isEqualTo("OPEN");
     assertThat(first(body, candidateOf(plainProfile) + ".score.overall"))
         .isEqualTo(first(body, candidateOf(profileOf(open)) + ".score.overall"));
   }
@@ -944,7 +945,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
   void aCandidateWhoExcludedTheRecruiterAppearsAsUnsetWithTheSameScore() throws Exception {
     UUID owner = recruiterWith("VERIFIED");
     UUID excluding = candidateWithEverything();
-    declareAvailability(excluding, "OPEN_TO_WORK", 2);
+    declareAvailability(excluding, "ACTIVELY_LOOKING", 2);
     mvc.perform(
             json(
                 post(CANDIDATE + "/availability-exclusions"),

@@ -51,7 +51,8 @@ class CvContactableCandidatesTest {
             query ->
                 query.candidates().stream()
                     .collect(
-                        Collectors.toMap(a -> a, a -> a.equals(open) ? "OPEN_TO_WORK" : "UNSET")),
+                        Collectors.toMap(
+                            a -> a, a -> a.equals(open) ? "ACTIVELY_LOOKING" : "UNSET")),
             query ->
                 List.of(
                     new ApplicantProfile(
@@ -73,7 +74,7 @@ class CvContactableCandidatesTest {
     var closed =
         new CvContactableCandidates(
             query -> List.of(snapshot(notLooking, true)),
-            query -> Map.of(notLooking, "NOT_LOOKING"),
+            query -> Map.of(notLooking, "UNAVAILABLE"),
             query -> {
               throw new AssertionError("no debe pedir nombres");
             });

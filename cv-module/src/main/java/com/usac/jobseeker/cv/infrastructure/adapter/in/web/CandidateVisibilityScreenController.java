@@ -176,6 +176,6 @@ public class CandidateVisibilityScreenController {
             : AvailabilityExclusionsResponse.from(
                     exclusions.list(new ListAvailabilityExclusionsQuery(account)))
                 .exclusions());
-    model.addAttribute("statuses", AvailabilityStatus.values());
+    model.addAttribute("statuses", AvailabilityStatus.declarable());
   }
 }

@@ -11,7 +11,7 @@ import java.util.Map;
 public interface GetVisibleAvailabilitiesUseCase {
 
   /**
-   * Por cada cuenta pedida, el nombre del estado (`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET`) como
+   * Por cada cuenta pedida, el nombre del estado (`ACTIVELY_LOOKING`, `UNAVAILABLE` o `UNSET`) como
    * texto: `UNSET` si el candidato excluyó al reclutador o aún no tiene perfil. Todas las cuentas
    * pedidas aparecen en la respuesta.
    */

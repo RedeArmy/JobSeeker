@@ -113,7 +113,7 @@ class CandidateProfileEndpointIntegrationTest extends SharedIssuerIntegrationTes
         .andExpect(jsonPath("$.created").value(true))
         .andExpect(jsonPath("$.version").value(1))
         .andExpect(jsonPath("$.discoverable").value(true))
-        .andExpect(jsonPath("$.availabilityStatus").value("UNSET"));
+        .andExpect(jsonPath("$.availabilityStatus").value("OPEN"));
     mvc.perform(
             json(
                 put(CANDIDATE),

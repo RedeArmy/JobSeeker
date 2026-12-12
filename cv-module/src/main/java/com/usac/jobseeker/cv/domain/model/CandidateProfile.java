@@ -9,7 +9,7 @@ import java.util.Objects;
  * perfil profesional compartido. Uno por cuenta, creado la primera vez que se usa. Es inmutable:
  * editar produce una versión nueva.
  *
- * <p>La descubribilidad nace en `true` y la disponibilidad en `UNSET` (BR-DATA-03, BR-CAND-04);
+ * <p>La descubribilidad nace en `true` y la disponibilidad en `OPEN` (BR-DATA-03, BR-CAND-04);
  * editarlas es de sus propios casos de uso. `version` es la del bloqueo optimista: la primera de un
  * perfil guardado es 1 y el 0 se reserva para «aún no existe».
  */
@@ -38,7 +38,7 @@ public record CandidateProfile(
   public static CandidateProfile create(
       CandidateProfileId id, AccountId accountId, CandidateDetails details, Instant now) {
     return new CandidateProfile(
-        id, accountId, details, true, AvailabilityStatus.UNSET, FIRST_VERSION, now);
+        id, accountId, details, true, AvailabilityStatus.OPEN, FIRST_VERSION, now);
   }
 
   /** La siguiente versión con los datos nuevos; descubribilidad y disponibilidad no cambian. */

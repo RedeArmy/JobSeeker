@@ -541,12 +541,12 @@ class SuggestCandidatesForJobServiceTest {
 
   // ---- orden final (BR-MATCH-07, BR-MATCH-09) ----
 
-  // Mismo porcentaje mostrado: OPEN_TO_WORK primero. Un 90,0 y un 89,6 muestran ambos 90 %.
+  // Mismo porcentaje mostrado: ACTIVELY_LOOKING primero. Un 90,0 y un 89,6 muestran ambos 90 %.
   @Test
   void openToWorkBreaksATieAtTheDisplayedPercentage() {
     // overall = 100 · (0,7 · 1 + 0,3 · coseno): 0,9 → 97; 0,899 → 96,97, ambos muestran 97 %.
     var unset = candidate(0.9, Availability.UNSET);
-    var open = candidate(0.899, Availability.OPEN_TO_WORK);
+    var open = candidate(0.899, Availability.ACTIVELY_LOOKING);
 
     assertThat(profiles(ask(5)))
         .containsExactly(open.nearest().candidate(), unset.nearest().candidate());
@@ -554,11 +554,21 @@ class SuggestCandidatesForJobServiceTest {
 
   @Test
   void openToWorkNeverOutranksAHigherDisplayedPercentage() {
-    var high = candidate(0.9, Availability.NOT_LOOKING);
-    var openButLower = candidate(0.3, Availability.OPEN_TO_WORK);
+    var high = candidate(0.9, Availability.OPEN);
+    var openButLower = candidate(0.3, Availability.ACTIVELY_LOOKING);
 
     assertThat(profiles(ask(5)))
         .containsExactly(high.nearest().candidate(), openButLower.nearest().candidate());
+  }
+
+  // ADR-0030 enmienda 1: «No disponible» aparece con su puntaje, pero al final aunque sea el mayor.
+  @Test
+  void anUnavailableCandidateIsListedLastEvenWithTheHighestScore() {
+    var unavailable = candidate(0.9, Availability.UNAVAILABLE);
+    var lower = candidate(0.3, Availability.OPEN);
+
+    assertThat(profiles(ask(5)))
+        .containsExactly(lower.nearest().candidate(), unavailable.nearest().candidate());
   }
 
   // BR-MATCH-09: la disponibilidad es la que ve ESTE reclutador. Si `cv` la entrega como UNSET por
@@ -566,7 +576,7 @@ class SuggestCandidatesForJobServiceTest {
   @Test
   void aCandidateWhoExcludedTheRecruiterGetsNoPriorityBoost() {
     var excludedButOpen = candidate(0.899, Availability.UNSET);
-    var open = candidate(0.9, Availability.OPEN_TO_WORK);
+    var open = candidate(0.9, Availability.ACTIVELY_LOOKING);
     var plain = candidate(0.9, Availability.UNSET);
 
     var ranked = profiles(ask(5));
@@ -576,25 +586,25 @@ class SuggestCandidatesForJobServiceTest {
     assertThat(availabilityAsked).contains(open.nearest().account());
   }
 
-  // La tolerancia configurada llega al orden: con 4 puntos un OPEN_TO_WORK cercano adelanta.
+  // La tolerancia configurada llega al orden: con 4 puntos un ACTIVELY_LOOKING cercano adelanta.
   @Test
   void theConfiguredTieToleranceReachesTheOrdering() {
     // overall = 100 · (0,7 + 0,3 · coseno): 0,9 → 97; 0,5 → 85; 0,4 → 82.
     var higher = candidate(0.9, Availability.UNSET);
-    var closeOpen = candidate(0.6, Availability.OPEN_TO_WORK);
+    var closeOpen = candidate(0.6, Availability.ACTIVELY_LOOKING);
     var narrow = profiles(ask(5));
     pool.clear();
     byAccount.clear();
     viewed.clear();
     var higher2 = candidate(0.9, Availability.UNSET);
-    var closeOpen2 = candidate(0.8, Availability.OPEN_TO_WORK);
+    var closeOpen2 = candidate(0.8, Availability.ACTIVELY_LOOKING);
     tieTolerance = 4;
 
     var wide = profiles(ask(5));
 
     assertThat(narrow)
         .containsExactly(higher.nearest().candidate(), closeOpen.nearest().candidate());
-    // 97 y 94 difieren en 3 puntos, dentro de la tolerancia de 4: OPEN_TO_WORK va primero.
+    // 97 y 94 difieren en 3 puntos, dentro de la tolerancia de 4: ACTIVELY_LOOKING va primero.
     assertThat(wide)
         .containsExactly(closeOpen2.nearest().candidate(), higher2.nearest().candidate());
   }
@@ -718,14 +728,14 @@ class SuggestCandidatesForJobServiceTest {
 
   @Test
   void theAvailabilityIsShownAsTheRecruiterSeesIt() {
-    candidate(0.9, Availability.NOT_LOOKING);
+    candidate(0.9, Availability.UNAVAILABLE);
 
-    assertThat(ask(5).candidates().get(0).availability()).isEqualTo(Availability.NOT_LOOKING);
+    assertThat(ask(5).candidates().get(0).availability()).isEqualTo(Availability.UNAVAILABLE);
   }
 
   @Test
   void theAvailabilityDoesNotChangeTheScore() {
-    var open = candidate(0.7, Availability.OPEN_TO_WORK);
+    var open = candidate(0.7, Availability.ACTIVELY_LOOKING);
     var unset = candidate(0.7, Availability.UNSET);
 
     var scores = ask(5).candidates().stream().map(c -> c.score().overall()).distinct().toList();

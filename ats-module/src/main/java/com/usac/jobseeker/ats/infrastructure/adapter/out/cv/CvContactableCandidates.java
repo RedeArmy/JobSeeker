@@ -18,14 +18,14 @@ import org.springframework.stereotype.Component;
 
 /**
  * BR-VIS-11 con las reglas de `cv`, sin reimplementarlas: perfil legible (candidata activa, no
- * anonimizada), descubrible (BR-DATA-03) y `OPEN_TO_WORK` **tal como la ve este reclutador** (la
- * exclusión la convierte en `UNSET`, BR-VIS-06). De `getapplicantprofiles` solo se toman nombre y
- * titular: el contacto no sale de aquí.
+ * anonimizada), descubrible (BR-DATA-03) y `ACTIVELY_LOOKING` **tal como la ve este reclutador**
+ * (la exclusión la convierte en `UNSET`, BR-VIS-06). De `getapplicantprofiles` solo se toman nombre
+ * y titular: el contacto no sale de aquí.
  */
 @Component
 public class CvContactableCandidates implements ContactableCandidatesPort {
 
-  private static final String OPEN = "OPEN_TO_WORK";
+  private static final String ACTIVE = "ACTIVELY_LOOKING";
 
   private final GetProfileSnapshotsUseCase snapshots;
   private final GetVisibleAvailabilitiesUseCase availability;
@@ -53,7 +53,8 @@ public class CvContactableCandidates implements ContactableCandidatesPort {
     }
     Map<AccountId, String> visible =
         availability.execute(new GetVisibleAvailabilitiesQuery(recruiter, discoverable));
-    List<AccountId> open = discoverable.stream().filter(a -> OPEN.equals(visible.get(a))).toList();
+    List<AccountId> open =
+        discoverable.stream().filter(a -> ACTIVE.equals(visible.get(a))).toList();
     if (open.isEmpty()) {
       return Map.of();
     }

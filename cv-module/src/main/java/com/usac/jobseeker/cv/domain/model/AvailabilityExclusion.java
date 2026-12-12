@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Una cuenta a la que el candidato oculta su estado `OPEN_TO_WORK` (BR-CAND-05): se le muestra como
- * `UNSET` (BR-VIS-06). Es por identidad de cuenta y de cualquier rol, no por empresa. Nunca limita
- * que esa cuenta vea el resto del perfil ni que el candidato postule (BR-CAND-06).
+ * Una cuenta a la que el candidato oculta su estado `ACTIVELY_LOOKING` (BR-CAND-05): se le muestra
+ * como `UNSET` (BR-VIS-06). Es por identidad de cuenta y de cualquier rol, no por empresa. Nunca
+ * limita que esa cuenta vea el resto del perfil ni que el candidato postule (BR-CAND-06).
  */
 public record AvailabilityExclusion(AccountId excludedAccount, Instant createdAt) {
 

@@ -72,7 +72,7 @@ class SuggestionsControllerTest {
             return new SuggestionsResult(
                 SuggestionsResult.Status.OK,
                 List.of(
-                    suggested(first, 78.4, Availability.OPEN_TO_WORK),
+                    suggested(first, 78.4, Availability.ACTIVELY_LOOKING),
                     suggested(second, 51.6, Availability.UNSET)),
                 7,
                 VERSION,
@@ -119,7 +119,7 @@ class SuggestionsControllerTest {
               assertThat(d.status()).isEqualTo("AVAILABLE");
               assertThat(d.explanation()).contains("4 de 5");
             });
-    assertThat(top.availability()).isEqualTo("OPEN_TO_WORK");
+    assertThat(top.availability()).isEqualTo("ACTIVELY_LOOKING");
     assertThat(top.profile().topSkills()).containsExactly("Java");
     assertThat(top.profile().yearsOfExperience()).isEqualTo(4.5);
   }

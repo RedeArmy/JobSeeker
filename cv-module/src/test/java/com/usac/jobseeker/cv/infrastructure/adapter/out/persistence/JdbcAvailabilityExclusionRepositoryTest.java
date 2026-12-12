@@ -60,7 +60,7 @@ class JdbcAvailabilityExclusionRepositoryTest {
 
     var read = profiles.findByAccountId(saved.accountId()).orElseThrow();
     assertThat(read.discoverable()).isFalse();
-    assertThat(read.availability()).isEqualTo(AvailabilityStatus.UNSET);
+    assertThat(read.availability()).isEqualTo(AvailabilityStatus.OPEN);
     assertThat(read.details()).isEqualTo(saved.details());
     assertThat(read.version()).isEqualTo(2);
   }
@@ -71,12 +71,12 @@ class JdbcAvailabilityExclusionRepositoryTest {
     jdbc.sql("update candidate_profiles set discoverable = false where id = :id")
         .param("id", saved.id().value())
         .update();
-    var open = saved.withAvailability(AvailabilityStatus.OPEN_TO_WORK, T0.plusSeconds(1));
+    var open = saved.withAvailability(AvailabilityStatus.ACTIVELY_LOOKING, T0.plusSeconds(1));
 
     assertThat(profiles.updateAvailabilityIfVersion(open, 1)).isTrue();
 
     var read = profiles.findByAccountId(saved.accountId()).orElseThrow();
-    assertThat(read.availability()).isEqualTo(AvailabilityStatus.OPEN_TO_WORK);
+    assertThat(read.availability()).isEqualTo(AvailabilityStatus.ACTIVELY_LOOKING);
     assertThat(read.discoverable()).isFalse();
   }
 

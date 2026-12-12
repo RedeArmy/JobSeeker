@@ -101,13 +101,13 @@ class CandidateVisibilityControllersTest {
   void theApiPassesTheCallerAndEveryFieldToItsCommand() {
     api.changeDiscoverability(principal, new VisibilityRequests.Discoverability(false, 4L));
     api.changeAvailability(
-        principal, new VisibilityRequests.Availability(AvailabilityStatus.OPEN_TO_WORK, 5L));
+        principal, new VisibilityRequests.Availability(AvailabilityStatus.ACTIVELY_LOOKING, 5L));
 
     assertThat(commands)
         .containsExactly(
             new ChangeDiscoverabilityCommand(new AccountId(caller), false, 4),
             new ChangeAvailabilityCommand(
-                new AccountId(caller), AvailabilityStatus.OPEN_TO_WORK, 5));
+                new AccountId(caller), AvailabilityStatus.ACTIVELY_LOOKING, 5));
   }
 
   @Test
@@ -167,8 +167,12 @@ class CandidateVisibilityControllersTest {
         .extracting(CandidateProfileResponse::created)
         .isEqualTo(false);
     assertThat((List<?>) filled.getAttribute("exclusions")).hasSize(1);
-    assertThat((AvailabilityStatus[]) filled.getAttribute("statuses"))
-        .contains(AvailabilityStatus.OPEN_TO_WORK);
+    assertThat(filled.getAttribute("statuses"))
+        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+        .containsExactly(
+            AvailabilityStatus.ACTIVELY_LOOKING,
+            AvailabilityStatus.OPEN,
+            AvailabilityStatus.UNAVAILABLE);
   }
 
   @Test
@@ -186,7 +190,7 @@ class CandidateVisibilityControllersTest {
                 principal,
                 model,
                 new CandidateVisibilityScreenController.AvailabilityForm(
-                    AvailabilityStatus.NOT_LOOKING, 4L)),
+                    AvailabilityStatus.UNAVAILABLE, 4L)),
             screen.addExclusion(
                 principal,
                 model,
@@ -197,7 +201,7 @@ class CandidateVisibilityControllersTest {
     assertThat(commands)
         .contains(
             new ChangeDiscoverabilityCommand(new AccountId(caller), false, 4),
-            new ChangeAvailabilityCommand(new AccountId(caller), AvailabilityStatus.NOT_LOOKING, 4),
+            new ChangeAvailabilityCommand(new AccountId(caller), AvailabilityStatus.UNAVAILABLE, 4),
             new AddAvailabilityExclusionCommand(new AccountId(caller), new AccountId(other)),
             new RemoveAvailabilityExclusionCommand(new AccountId(caller), new AccountId(other)));
   }

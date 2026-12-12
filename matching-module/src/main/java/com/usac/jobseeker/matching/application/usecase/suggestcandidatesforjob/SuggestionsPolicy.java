@@ -12,8 +12,8 @@ import java.time.Duration;
  * @param maxPageSize el máximo de candidatos por petición
  * @param retrievalCap cuántos candidatos recupera la etapa 1 para puntuar en la etapa 2; con
  *     `ef_search` y la página que se muestra, es lo que el *recall* de ADR-0017 (control C1) mide
- * @param tieTolerance puntos que `OPEN_TO_WORK` puede sacarle de ventaja a otro para adelantarlo en
- *     el orden (BR-MATCH-07, ADR-0030); 1 es la resolución del porcentaje mostrado
+ * @param tieTolerance puntos que `ACTIVELY_LOOKING` puede sacarle de ventaja a otro para
+ *     adelantarlo en el orden (BR-MATCH-07, ADR-0030); 1 es la resolución del porcentaje mostrado
  */
 public record SuggestionsPolicy(
     int viewQuota, Duration window, int maxPageSize, int retrievalCap, double tieTolerance) {

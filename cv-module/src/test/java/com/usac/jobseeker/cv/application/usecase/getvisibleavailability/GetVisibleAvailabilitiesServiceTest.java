@@ -92,17 +92,17 @@ class GetVisibleAvailabilitiesServiceTest {
   @Test
   void aCandidateWhoExcludedTheViewerIsUnsetAndTheOthersShowTheirRealStatus() {
     var viewer = new AccountId(UUID.randomUUID());
-    var open = candidate(AvailabilityStatus.OPEN_TO_WORK);
-    var excluding = candidate(AvailabilityStatus.OPEN_TO_WORK);
-    var notLooking = candidate(AvailabilityStatus.NOT_LOOKING);
+    var open = candidate(AvailabilityStatus.ACTIVELY_LOOKING);
+    var excluding = candidate(AvailabilityStatus.ACTIVELY_LOOKING);
+    var notLooking = candidate(AvailabilityStatus.UNAVAILABLE);
     exclusions.add(profiles.get(excluding).id().value() + ":" + viewer.value());
 
     var visible = ask(viewer, open, excluding, notLooking);
 
     assertThat(visible)
-        .containsEntry(open, "OPEN_TO_WORK")
+        .containsEntry(open, "ACTIVELY_LOOKING")
         .containsEntry(excluding, "UNSET")
-        .containsEntry(notLooking, "NOT_LOOKING");
+        .containsEntry(notLooking, "UNAVAILABLE");
   }
 
   @Test
@@ -116,17 +116,17 @@ class GetVisibleAvailabilitiesServiceTest {
   // El candidato siempre ve su propio estado, aunque se hubiera excluido a sí mismo por error.
   @Test
   void theOwnerAlwaysSeesItsOwnStatus() {
-    var me = candidate(AvailabilityStatus.OPEN_TO_WORK);
+    var me = candidate(AvailabilityStatus.ACTIVELY_LOOKING);
     exclusions.add(profiles.get(me).id().value() + ":" + me.value());
 
-    assertThat(ask(me, me)).containsEntry(me, "OPEN_TO_WORK");
+    assertThat(ask(me, me)).containsEntry(me, "ACTIVELY_LOOKING");
   }
 
   @Test
   void theBatchGivesTheSameAnswerAsTheSingleRead() {
     var viewer = new AccountId(UUID.randomUUID());
-    var a = candidate(AvailabilityStatus.OPEN_TO_WORK);
-    var b = candidate(AvailabilityStatus.NOT_LOOKING);
+    var a = candidate(AvailabilityStatus.ACTIVELY_LOOKING);
+    var b = candidate(AvailabilityStatus.UNAVAILABLE);
     exclusions.add(profiles.get(b).id().value() + ":" + viewer.value());
 
     var batch = ask(viewer, a, b);

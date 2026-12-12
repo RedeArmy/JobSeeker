@@ -236,7 +236,7 @@ class CandidateDomainTest {
   // ---- el perfil ----
 
   @Test
-  void aNewProfileIsDiscoverableWithUnsetAvailabilityAtVersionOne() {
+  void aNewProfileIsDiscoverableWithOpenAvailabilityAtVersionOne() {
     var profile =
         CandidateProfile.create(
             new CandidateProfileId(UUID.randomUUID()),
@@ -245,7 +245,7 @@ class CandidateDomainTest {
             T0);
 
     assertThat(profile.discoverable()).isTrue();
-    assertThat(profile.availability()).isEqualTo(AvailabilityStatus.UNSET);
+    assertThat(profile.availability()).isEqualTo(AvailabilityStatus.OPEN);
     assertThat(profile.version()).isEqualTo(1);
   }
 
@@ -257,7 +257,7 @@ class CandidateDomainTest {
             new AccountId(UUID.randomUUID()),
             details("a@b.co", null, null, null, null, null),
             false,
-            AvailabilityStatus.OPEN_TO_WORK,
+            AvailabilityStatus.ACTIVELY_LOOKING,
             4,
             T0);
 
@@ -266,7 +266,7 @@ class CandidateDomainTest {
     assertThat(edited.version()).isEqualTo(5);
     assertThat(edited.details().contact().email()).isEqualTo("otro@b.co");
     assertThat(edited.discoverable()).isFalse();
-    assertThat(edited.availability()).isEqualTo(AvailabilityStatus.OPEN_TO_WORK);
+    assertThat(edited.availability()).isEqualTo(AvailabilityStatus.ACTIVELY_LOOKING);
     assertThat(base.version()).isEqualTo(4);
     assertThat(base.touched(T0).version()).isEqualTo(5);
     assertThat(base.touched(T0).details()).isEqualTo(base.details());
@@ -282,12 +282,12 @@ class CandidateDomainTest {
             T0);
 
     var hidden = base.withDiscoverable(false, T0.plusSeconds(1));
-    var open = hidden.withAvailability(AvailabilityStatus.OPEN_TO_WORK, T0.plusSeconds(2));
+    var open = hidden.withAvailability(AvailabilityStatus.ACTIVELY_LOOKING, T0.plusSeconds(2));
 
     assertThat(hidden.discoverable()).isFalse();
-    assertThat(hidden.availability()).isEqualTo(AvailabilityStatus.UNSET);
+    assertThat(hidden.availability()).isEqualTo(AvailabilityStatus.OPEN);
     assertThat(open.discoverable()).isFalse();
-    assertThat(open.availability()).isEqualTo(AvailabilityStatus.OPEN_TO_WORK);
+    assertThat(open.availability()).isEqualTo(AvailabilityStatus.ACTIVELY_LOOKING);
     assertThat(open.version()).isEqualTo(3);
     assertThat(open.details()).isEqualTo(base.details());
     assertThatThrownBy(() -> base.withAvailability(null, T0))

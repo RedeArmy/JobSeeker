@@ -42,7 +42,7 @@ from seed_candidates c join titles t on t.i = c.n % 8;
 insert into candidate_profiles (id, account_id, contact_email, discoverable, availability_status,
                                 country_of_residence, desired_modality, version)
 select cp_id, account_id, 'carga-' || n || '@example.test', true,
-       (array['OPEN_TO_WORK', 'NOT_LOOKING', 'UNSET'])[1 + n % 3], 'GT',
+       (array['ACTIVELY_LOOKING', 'UNAVAILABLE', 'OPEN'])[1 + n % 3], 'GT',
        (array['REMOTE', 'HYBRID', 'ONSITE'])[1 + n % 3], 1
 from seed_candidates;
 
@@ -73,7 +73,7 @@ insert into professional_profiles (id, account_id, full_name, headline, version)
 values (gen_random_uuid(), :'candidate', 'Candidata de carga', 'Desarrolladora backend', 1);
 insert into candidate_profiles (id, account_id, contact_email, discoverable, availability_status,
                                 country_of_residence, desired_modality, version)
-values (gen_random_uuid(), :'candidate', 'candidata-carga@example.test', true, 'OPEN_TO_WORK',
+values (gen_random_uuid(), :'candidate', 'candidata-carga@example.test', true, 'ACTIVELY_LOOKING',
         'GT', 'REMOTE', 1);
 insert into candidate_skills (id, candidate_profile_id, raw_name, proficiency)
 select gen_random_uuid(), cp.id, s.name, 3

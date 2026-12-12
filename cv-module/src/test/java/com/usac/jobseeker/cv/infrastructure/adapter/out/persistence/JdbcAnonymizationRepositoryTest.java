@@ -107,7 +107,7 @@ class JdbcAnonymizationRepositoryTest {
         CandidateProfile.create(new CandidateProfileId(UUID.randomUUID()), account, details, T0);
     candidates.insertIfAbsent(candidate);
     candidates.updateAvailabilityIfVersion(
-        candidate.withAvailability(AvailabilityStatus.OPEN_TO_WORK, T0), 1);
+        candidate.withAvailability(AvailabilityStatus.ACTIVELY_LOOKING, T0), 1);
     sets.replaceSkills(candidate.id(), List.of(new CandidateSkill("Java", 4)));
     sets.replaceLanguages(
         candidate.id(), List.of(new CandidateLanguage("en", LanguageProficiency.B2)));
@@ -284,7 +284,7 @@ class JdbcAnonymizationRepositoryTest {
             .param("id", person.candidate().value());
     var availability =
         jdbc.sql(
-                "update candidate_profiles set availability_status = 'OPEN_TO_WORK' where id = :id")
+                "update candidate_profiles set availability_status = 'ACTIVELY_LOOKING' where id = :id")
             .param("id", person.candidate().value());
 
     assertThatThrownBy(salary::update).isInstanceOf(DataAccessException.class);

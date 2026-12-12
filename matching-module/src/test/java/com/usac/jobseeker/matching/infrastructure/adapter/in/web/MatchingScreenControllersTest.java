@@ -165,7 +165,7 @@ class MatchingScreenControllersTest {
                     SuggestionsResult.Status.OK,
                     List.of(
                         SuggestionsControllerTest.suggested(
-                            profile, 78.4, Availability.OPEN_TO_WORK)),
+                            profile, 78.4, Availability.ACTIVELY_LOOKING)),
                     7,
                     score(false).version(),
                     false),
@@ -187,7 +187,7 @@ class MatchingScreenControllersTest {
               assertThat(c.rank()).isEqualTo(1);
               assertThat(c.experience()).isEqualTo("4.5 años de experiencia");
               assertThat(c.education()).isEqualTo("Licenciatura o grado");
-              assertThat(c.availability()).isEqualTo("Abierto a oportunidades");
+              assertThat(c.availability()).isEqualTo("Buscando activamente");
               assertThat(c.score().overall()).isEqualTo("78 %");
               // BR-VIS-12: solo el identificador opaco del perfil, el mismo que da la API, para
               // poder pedir contacto; nunca la cuenta ni el nombre.
@@ -198,8 +198,10 @@ class MatchingScreenControllersTest {
   @Test
   void anUnsetAvailabilityAndAMissingEducationAreNotPainted() {
     assertThat(MatchingLabels.availability(Availability.UNSET)).isNull();
-    assertThat(MatchingLabels.availability(Availability.OPEN_TO_WORK))
-        .isEqualTo("Abierto a oportunidades");
+    assertThat(MatchingLabels.availability(Availability.ACTIVELY_LOOKING))
+        .isEqualTo("Buscando activamente");
+    assertThat(MatchingLabels.availability(Availability.OPEN)).isEqualTo("Abierto a oportunidades");
+    assertThat(MatchingLabels.availability(Availability.UNAVAILABLE)).isEqualTo("No disponible");
     assertThat(MatchingLabels.education(null)).isNull();
     assertThat(MatchingLabels.education("MASTERS")).isEqualTo("Maestría");
     assertThat(MatchingLabels.status(DataStatus.NOT_DECLARED, false))

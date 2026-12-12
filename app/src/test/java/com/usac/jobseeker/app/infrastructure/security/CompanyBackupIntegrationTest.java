@@ -374,7 +374,7 @@ class CompanyBackupIntegrationTest extends SharedIssuerIntegrationTest {
             json(
                 put("/api/v1/me/candidate-profile/availability"),
                 candidate,
-                "{\"status\":\"OPEN_TO_WORK\",\"version\":1}"))
+                "{\"status\":\"ACTIVELY_LOOKING\",\"version\":1}"))
         .andExpect(status().isOk());
     String listed =
         mvc.perform(api(get("/api/v1/ats/past-candidates"), ana))

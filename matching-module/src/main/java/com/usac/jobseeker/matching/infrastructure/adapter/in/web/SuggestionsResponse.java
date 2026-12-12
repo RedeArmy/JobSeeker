@@ -32,7 +32,7 @@ public record SuggestionsResponse(
         boolean calibrated,
     @Schema(
             description =
-                "Los candidatos, en el orden final: porcentaje mostrado y, a igualdad, `OPEN_TO_WORK` primero (BR-MATCH-07).")
+                "Los candidatos, en el orden final: porcentaje mostrado y, a igualdad, `ACTIVELY_LOOKING` primero (BR-MATCH-07).")
         List<Candidate> candidates,
     @Schema(
             description =
@@ -50,7 +50,7 @@ public record SuggestionsResponse(
       Score score,
       @Schema(
               description =
-                  "`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET`, tal como lo ve esta cuenta: `UNSET` si el candidato"
+                  "`ACTIVELY_LOOKING`, `OPEN`, `UNAVAILABLE` o `UNSET`, tal como lo ve esta cuenta: `UNSET` si el candidato"
                       + " la excluyó de ver su estado (BR-VIS-06). Solo ordena; nunca cambia el puntaje.")
           String availability,
       Profile profile,

@@ -112,7 +112,7 @@ class JdbcCandidateRepositoriesTest {
   void anUpdateOnlyWritesWithTheExpectedVersionAndNeverTouchesDiscoverabilityOrAvailability() {
     var saved = created(minimal());
     jdbc.sql(
-            "update candidate_profiles set discoverable = false, availability_status = 'OPEN_TO_WORK' where id = :id")
+            "update candidate_profiles set discoverable = false, availability_status = 'ACTIVELY_LOOKING' where id = :id")
         .param("id", saved.id().value())
         .update();
 
@@ -125,7 +125,7 @@ class JdbcCandidateRepositoriesTest {
     assertThat(read.version()).isEqualTo(2);
     assertThat(read.details()).isEqualTo(full());
     assertThat(read.discoverable()).isFalse();
-    assertThat(read.availability().name()).isEqualTo("OPEN_TO_WORK");
+    assertThat(read.availability().name()).isEqualTo("ACTIVELY_LOOKING");
   }
 
   @Test
