@@ -70,6 +70,24 @@ Es el caso del que advertía el anexo: sin escaneo iterativo, el filtro por mode
 - **Supabase.** Que su pgvector sea ≥ 0,8.0 (`iterative_scan`) sigue sin verificarse (doc 07 §7); si no lo fuera, el ajuste sería inocuo pero el recall volvería a caer con filtros selectivos. Comprobarlo con `select * from pg_available_extensions where name = 'vector'` antes del primer despliegue (TD-005).
 - **Filtros adicionales futuros** (exclusión BR-MATCH-09, cuenta activa): cuando existan, repetir la medición B con ellos.
 
+### 2.5 Filtros restrictivos (TD-082, 12-dic-2026)
+
+ADR-0035 añade filtros muy restrictivos a la recuperación (exclusiones por empresa y por reclutador, procesos activos): se aplican **después** del índice, igual que el filtro por modelo. Una lista corta delataría el filtro, así que lo que importa es que la página salga **completa**. Se midió con el mismo arnés, 30.000 perfiles y `otherShare` 0,90 y 0,98 (equivale a dejar fuera al 90 % y al 98 %), HNSW forzado, 30 consultas por celda:
+
+| Filtrado | Página | Con la regla (`iterative_scan` + `ef_search` ≥ página) | Sin la regla |
+|---|---|---|---|
+| 90 % | 10 / 20 | recall 1,000; página completa | recall 0,09 a 0,93; página de 4 a 18 filas |
+| 90 % | 50 / 200 | recall 0,94 a 0,98; página completa | recall 0,02 a 0,80; página de 4 a 40 filas |
+| 98 % | 10 a 50 | recall 0,89 a 0,95; página completa | recall 0,09 a 0,41; menos de 5 filas |
+| 98 % | 200 | recall 0,98; página completa | — |
+
+- **La página sale siempre completa** con la regla, incluso con el 98 % filtrado (unos 600 candidatos válidos entre 30.000); sin ella queda en una fracción. Es lo que evita que la longitud de la lista delate el filtro.
+- El recall baja a 0,89 con filtrado extremo porque `relaxed_order` entrega algo desordenado y la consulta reordena después; para una lista de sugeridos que el reclutador revisa es aceptable.
+- Latencia con filtrado extremo: p50 40 a 90 ms para páginas de hasta 50 y ≈ 185 ms para 200 (el tope de recuperación), p95 hasta ≈ 270 ms.
+- **`hnsw.max_scan_tuples`** se deja en el valor por omisión de pgvector (20.000): con un 98 % filtrado se alcanzan unos 10.000 tuplas por consulta, dentro del tope. Con más de ~100.000 perfiles o filtros aún más selectivos hay que volver a medir y subirlo; es el disparador que ya tenía TD-082.
+- Regresión permanente: `JdbcEmbeddingRetrievalRecallTest.aVeryRestrictiveFilterStillReturnsAFullPageWithGoodRecall` (4.000 perfiles, 97 % filtrado: página completa y recall ≥ 0,85).
+- **Pendiente:** repetir la medición con las subconsultas reales de exclusión cuando existan (paso de «elegibilidad de contacto»), porque un `not exists` por fila cuesta más que la comparación de modelo.
+
 ## 3. TD-029: latencia de embeddings
 
 ### 3.1 Por qué no se puede cerrar hoy

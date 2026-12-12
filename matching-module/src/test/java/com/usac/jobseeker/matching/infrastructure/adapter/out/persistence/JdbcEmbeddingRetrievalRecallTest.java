@@ -29,6 +29,8 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   private static final int PROFILES = 4000;
   private static final int PAGE = 50;
+  private static final int RESTRICTIVE_PAGE = 20;
+  private static final double RESTRICTIVE_OTHER_SHARE = 0.97;
   private static final int QUERIES = 12;
   private static final int JOBS = 600;
   // El tope de recuperación de los sugeridos (`retrieval-cap`) y la página de la búsqueda.
@@ -141,6 +143,38 @@ class JdbcEmbeddingRetrievalRecallTest {
     }
 
     assertThat(total / QUERIES).as("recall@50 medio frente al exacto").isGreaterThanOrEqualTo(0.95);
+  }
+
+  // TD-082 / ADR-0035: un filtro muy restrictivo (aquí 97 % de otro modelo, que queda fuera del
+  // índice igual que lo estarán las exclusiones por empresa o por reclutador) no debe acortar la
+  // página: una lista corta delataría el filtro. Mide 0,89 a 0,98 con 30.000 perfiles
+  // (`11-medicion-recuperacion-vectorial...` §2.5).
+  @Test
+  void aVeryRestrictiveFilterStillReturnsAFullPageWithGoodRecall() {
+    corpus.load(DATA_SOURCE, PROFILES, RESTRICTIVE_OTHER_SHARE, 0.2);
+    try {
+      var repository = new JdbcEmbeddingRepository(JDBC, TX);
+      double total = 0;
+      for (int q = 0; q < QUERIES; q++) {
+        EmbeddingVector query = corpus.query();
+
+        List<NearestProfile> found =
+            withIndexForced(
+                () ->
+                    repository.nearestDiscoverable(query, RetrievalCorpus.MODEL, RESTRICTIVE_PAGE));
+
+        assertThat(found)
+            .as("página completa aunque casi todo quede filtrado")
+            .hasSize(RESTRICTIVE_PAGE);
+        total += recall(ids(found), exact(query, RESTRICTIVE_PAGE));
+      }
+
+      assertThat(total / QUERIES)
+          .as("recall medio con el 97 % filtrado")
+          .isGreaterThanOrEqualTo(0.85);
+    } finally {
+      corpus.load(DATA_SOURCE, PROFILES, 0.3, 0.2);
+    }
   }
 
   @Test

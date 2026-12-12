@@ -330,3 +330,7 @@ Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del p
 ## 16. Sugerencia del vínculo de una pregunta (8-dic-2026, BR-APPQ-04)
 
 `job` pide, por `QuestionFieldSuggestionPort`, los campos del perfil parecidos al texto de una pregunta de postulación. `matching` lo responde con `suggestprofilefields`: compara el vector de la pregunta con los de unas descripciones fijas de cada campo y devuelve hasta 3 por encima de un umbral. No lee ni escribe la base. El diseño y lo construido están en `tdd/job-module.md` §10.9 (sub-paso 5); el umbral es provisional (TD-064).
+
+## 17. Recuperación con filtros restrictivos (12-dic-2026, TD-082)
+
+La recuperación de sugeridos ya fija `hnsw.iterative_scan = relaxed_order` y `ef_search` no menor que la página, local a la transacción (TD-012, TD-R68). TD-082 pedía medir su *recall* con **filtros restrictivos** antes de que ADR-0035 añada exclusiones por empresa y por reclutador. Resultado (informe `11-medicion-recuperacion-vectorial...` §2.5, 30.000 perfiles, 90 % y 98 % filtrados): con la regla la página sale **siempre completa** y el recall es 0,89 a 1,00; sin ella queda en 0,02 a 0,93 con páginas cortas. Parámetros elegidos: `relaxed_order`, `ef_search` configurable (100 por omisión) y `hnsw.max_scan_tuples` en el valor de pgvector (20.000), a revisar con más de ~100.000 perfiles. Los filtros nuevos **van dentro** de la consulta de recuperación, no después del *top-K*.

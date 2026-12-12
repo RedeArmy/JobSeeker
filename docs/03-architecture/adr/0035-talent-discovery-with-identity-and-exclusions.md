@@ -3,7 +3,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Estado** | ✅ Aprobado con condiciones — 11-dic-2026, a solicitud del responsable del proyecto, tras la revisión técnica senior del 11-dic-2026 (asistida por IA, mismo mecanismo que los ADR-0017, 0019 y 0030; informe en `docs/03-architecture/adr-review-2026-12.md`). **Condiciones:** TD-082 cerrado (barrido iterativo y *recall* medido con filtros restrictivos) antes de encender `talent-discovery-identity`; la elección de visibilidad al crear el perfil y el texto de la política de privacidad (TD-052); la enmienda 1 de ADR-0024 construida |
+| **Estado** | ✅ Aprobado con condiciones — 11-dic-2026, a solicitud del responsable del proyecto, tras la revisión técnica senior del 11-dic-2026 (asistida por IA, mismo mecanismo que los ADR-0017, 0019 y 0030; informe en `docs/03-architecture/adr-review-2026-12.md`). **Condiciones:** ~~TD-082 cerrado~~ (**cumplida el 12-dic-2026**, TD-R90: barrido iterativo ya aplicado y *recall* medido con filtros restrictivos; falta repetir la medición con las subconsultas reales de exclusión) antes de encender `talent-discovery-identity`; la elección de visibilidad al crear el perfil y el texto de la política de privacidad (TD-052); la enmienda 1 de ADR-0024 construida |
 | **Versión** | 1.0 |
 | **Fecha** | Diciembre 2026 |
 | **Documento relacionado** | `tdd/direct-messaging-and-talent-discovery.md` (D1, D3 a D14, D18 a D20, D40, D48 a D58, D61, D63, D64), ADR-0017, ADR-0024, ADR-0025, ADR-0029, ADR-0030 (enmienda 1), ADR-0034, BR-DISC-01 a 16, BR-VIS-03/04/07/12/13, BR-CAND-04 a 06, BR-DATA-03 |
