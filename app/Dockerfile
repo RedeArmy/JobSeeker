@@ -15,8 +15,15 @@ WORKDIR /src
 COPY . .
 # La calidad (formato, PMD, pruebas) ya la valida el CI con `mvn verify`; aquí solo se empaqueta.
 # La caché de Maven evita descargar las dependencias en cada construcción.
+# Maven Central responde 429 a los ejecutores compartidos del CI cuando se descarga de golpe (el
+# límite por IP también tumbó el escaneo de Trivy): por omisión se reintenta 3 veces con esperas de
+# 5 s, que no alcanzan. Se piden más reintentos con espera creciente (obedece `Retry-After`); se
+# nombran las dos familias de propiedades porque el prefijo depende de la versión del resolvedor.
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp -q -pl app -am -DskipTests -Dspotless.skip=true -Dpmd.skip=true -Djacoco.skip=true package \
+    mvn -B -ntp -q -pl app -am -DskipTests -Dspotless.skip=true -Dpmd.skip=true -Djacoco.skip=true \
+        -Daether.connector.http.retryHandler.count=8 -Daether.connector.http.retryHandler.interval=15000 \
+        -Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=15000 \
+        package \
  && (javap -v -cp app/target/classes com.usac.jobseeker.app.JobSeekerApplication | grep -q 'major version: 69' \
      || { echo 'ERROR: el bytecode no es de Java 25 (ADR-0014)' >&2; exit 1; }) \
  && cp app/target/app-*-SNAPSHOT.jar /tmp/app.jar \
