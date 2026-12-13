@@ -77,6 +77,14 @@ class CompanyAliasesTest {
         public Optional<UUID> companyOf(String key) {
           return Optional.ofNullable(owners.get(key));
         }
+
+        @Override
+        public java.util.Set<UUID> companiesOf(java.util.Collection<String> keys) {
+          return keys.stream()
+              .filter(owners::containsKey)
+              .map(owners::get)
+              .collect(java.util.stream.Collectors.toSet());
+        }
       };
 
   private ManageCompanyAliasesService manage;

@@ -80,4 +80,15 @@ public class JdbcCompanyAliasRepository implements CompanyAliasStorePort {
         .query(UUID.class)
         .optional();
   }
+
+  @Override
+  public java.util.Set<UUID> companiesOf(java.util.Collection<String> keys) {
+    return java.util.Set.copyOf(
+        jdbc.sql(
+                "select distinct company_id from company_aliases"
+                    + " where alias_key = any(cast(:keys as text[]))")
+            .param("keys", keys.toArray(String[]::new))
+            .query((rows, n) -> rows.getObject("company_id", UUID.class))
+            .list());
+  }
 }

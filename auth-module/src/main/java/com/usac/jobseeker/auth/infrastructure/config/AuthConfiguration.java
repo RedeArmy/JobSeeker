@@ -39,6 +39,8 @@ import com.usac.jobseeker.auth.application.usecase.expirerecruiteremailchallenge
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataService;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataUseCase;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
+import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersService;
+import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountService;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyService;
@@ -377,6 +379,11 @@ class AuthConfiguration {
   @Bean
   ResolveCompanyUseCase resolveCompanyUseCase(JdbcCompanyAliasRepository aliases) {
     return new ResolveCompanyService(aliases);
+  }
+
+  @Bean
+  GetCompanyMembersUseCase getCompanyMembersUseCase(JdbcCompanyRepository companies) {
+    return new GetCompanyMembersService(companies);
   }
 
   @Bean

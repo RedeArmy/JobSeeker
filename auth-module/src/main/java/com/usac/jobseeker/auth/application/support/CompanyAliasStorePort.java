@@ -30,4 +30,7 @@ public interface CompanyAliasStorePort {
 
   /** La empresa a la que pertenece exactamente esa clave. */
   Optional<UUID> companyOf(String key);
+
+  /** Las empresas de cualquiera de las claves. */
+  java.util.Set<UUID> companiesOf(java.util.Collection<String> keys);
 }
