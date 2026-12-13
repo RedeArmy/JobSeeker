@@ -336,3 +336,23 @@ Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del p
 La recuperación de sugeridos ya fija `hnsw.iterative_scan = relaxed_order` y `ef_search` no menor que la página, local a la transacción (TD-012, TD-R68). TD-082 pedía medir su *recall* con **filtros restrictivos** antes de que ADR-0035 añada exclusiones por empresa y por reclutador. Resultado (informe `11-medicion-recuperacion-vectorial...` §2.5, 30.000 perfiles, 90 % y 98 % filtrados): con la regla la página sale **siempre completa** y el recall es 0,89 a 1,00; sin ella queda en 0,02 a 0,93 con páginas cortas. Parámetros elegidos: `relaxed_order`, `ef_search` configurable (100 por omisión) y `hnsw.max_scan_tuples` en el valor de pgvector (20.000), a revisar con más de ~100.000 perfiles. Los filtros nuevos **van dentro** de la consulta de recuperación, no después del *top-K*.
 
 Orden con tres estados (12-dic-2026, ADR-0030 enmienda 1): primero la lista principal ordenada por puntaje con la tolerancia solo para `ACTIVELY_LOOKING`; `OPEN` va detrás a puntaje similar; `UNAVAILABLE` aparece al final, con su puntaje y marcado «No disponible», sin ocultarse ni alterar nada (`SuggestionRanking`, prueba `anUnavailableCandidateComesLastEvenWithTheHighestScore`).
+
+## 18. Elegibilidad de contacto (13-dic-2026, ADR-0035 §2 y §5)
+
+`ContactRestrictions` reúne a quién no puede ver ni escribir un reclutador. La respuesta es un conjunto de cuentas: nadie sabe por qué regla se ocultó a alguien, y no se publica ningún total.
+
+| Regla | Quién la conoce | Vale con la bandera apagada |
+|---|---|---|
+| El reclutador excluyó al candidato (D6) | `cv` | Sí (el canal para excluir exige la bandera) |
+| El candidato excluyó a la empresa (D5) | `cv` | Sí (ídem) |
+| El candidato excluyó la cuenta del reclutador (D63) | `cv` | No: antes solo ocultaba la disponibilidad |
+| El candidato trabaja en la empresa o en su cliente (D3, D19) | `cv` | No |
+| Un colega de la empresa tiene un proceso activo (D11) | `ats`, con las vacantes que da `job` | No |
+| Ya tuvo un proceso en esa vacante (D12), solo en sugeridos | `ats` | No |
+
+- **Dependencias.** `matching` declara `CompanyProcessPort` y lo implementa un adaptador de entrada de `ats`, porque `matching` no puede depender de él.
+- **Dentro de la consulta.** Las cuentas restringidas se filtran en la consulta de vecinos (`NEAREST_PROFILES_SQL`), así la lista no sale más corta por ellas. Se comparan contra un arreglo calculado una vez y no con un `not exists`, para no sacar al plan del índice HNSW. Con el 97 % de las cuentas excluidas la página sigue completa (`JdbcEmbeddingRetrievalRecallTest`).
+- **Haberlo visto no basta.** `resolvesuggestedcandidate` (solicitud de contacto e invitación directa) vuelve a preguntar y responde `404`.
+- **Recontacto (BR-VIS-09 a 11).** Con la bandera encendida, a quien ya se conoce se le puede invitar aunque no sea descubrible ni esté buscando (D7, D8); las exclusiones y los procesos de colegas siguen mandando. Apagada, sigue pidiendo descubrible y «buscando activamente».
+- **Alcance de D11.** Solo restringe lo que inician los demás reclutadores (D57): el candidato puede postular a otra vacante de la empresa, y las postulaciones existentes no cambian (D56).
+- **Pendiente.** El historial de procesos terminados con sus notas internas (D12) se construye con la vista con identidad, que es donde se muestra.
