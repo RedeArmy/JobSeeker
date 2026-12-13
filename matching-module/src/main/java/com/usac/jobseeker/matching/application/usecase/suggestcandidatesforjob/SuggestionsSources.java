@@ -22,9 +22,10 @@ public record SuggestionsSources(
     AvailabilityPort availability,
     ScoreStorePort scores,
     SuggestionEligibilityPort eligibility,
-    ExperienceAffinityPort experiences) {
+    ExperienceAffinityPort experiences,
+    ContactRestrictions restrictions) {
 
-  /** Sin afinidades de experiencia: todas cuentan enteras. */
+  /** Sin afinidades de experiencia (todas cuentan enteras) ni restricciones de contacto. */
   public SuggestionsSources(
       OwnedJobPort ownedJobs,
       EmbeddingStorePort embeddings,
@@ -43,7 +44,8 @@ public record SuggestionsSources(
         availability,
         scores,
         eligibility,
-        ExperienceAffinityPort.NONE);
+        ExperienceAffinityPort.NONE,
+        ContactRestrictions.NONE);
   }
 
   public SuggestionsSources {
@@ -56,5 +58,6 @@ public record SuggestionsSources(
     Objects.requireNonNull(scores, "scores");
     Objects.requireNonNull(eligibility, "eligibility");
     Objects.requireNonNull(experiences, "experiences");
+    Objects.requireNonNull(restrictions, "restrictions");
   }
 }

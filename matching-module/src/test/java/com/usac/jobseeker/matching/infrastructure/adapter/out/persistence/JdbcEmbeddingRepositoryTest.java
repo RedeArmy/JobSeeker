@@ -18,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
@@ -290,7 +291,7 @@ class JdbcEmbeddingRepositoryTest {
     repository.saveProfileEmbedding(orthogonal, true, embedding(vector(0f, 1f), model));
     repository.saveProfileEmbedding(opposite, true, embedding(vector(-1f), model));
 
-    List<NearestProfile> nearest = repository.nearestDiscoverable(vector(1f), model, 10);
+    List<NearestProfile> nearest = repository.nearestDiscoverable(vector(1f), model, 10, Set.of());
 
     assertThat(nearest)
         .extracting(NearestProfile::candidate)
@@ -318,7 +319,7 @@ class JdbcEmbeddingRepositoryTest {
     repository.clearProfileEmbedding(anonymized);
     repository.setProfileDiscoverable(withoutVector, true);
 
-    assertThat(repository.nearestDiscoverable(vector(1f), model, 10))
+    assertThat(repository.nearestDiscoverable(vector(1f), model, 10, Set.of()))
         .extracting(NearestProfile::candidate)
         .containsExactly(visible);
   }
@@ -333,7 +334,7 @@ class JdbcEmbeddingRepositoryTest {
     repository.registerProfile(owner, mine);
     repository.saveProfileEmbedding(mine, true, embedding(vector(1f), model));
 
-    assertThat(repository.nearestDiscoverable(vector(1f), model, 5))
+    assertThat(repository.nearestDiscoverable(vector(1f), model, 5, Set.of()))
         .singleElement()
         .satisfies(
             n -> {
@@ -354,7 +355,7 @@ class JdbcEmbeddingRepositoryTest {
         .param("a", gone.value())
         .update();
 
-    assertThat(repository.nearestDiscoverable(vector(1f), model, 5)).isEmpty();
+    assertThat(repository.nearestDiscoverable(vector(1f), model, 5, Set.of())).isEmpty();
   }
 
   // Un perfil con vector pero sin cuenta conocida no puede puntuarse: no se devuelve.
@@ -363,7 +364,7 @@ class JdbcEmbeddingRepositoryTest {
     String model = "modelo-" + UUID.randomUUID();
     repository.saveProfileEmbedding(profile(), true, embedding(vector(1f), model));
 
-    assertThat(repository.nearestDiscoverable(vector(1f), model, 5)).isEmpty();
+    assertThat(repository.nearestDiscoverable(vector(1f), model, 5, Set.of())).isEmpty();
   }
 
   @Test
@@ -376,14 +377,14 @@ class JdbcEmbeddingRepositoryTest {
     repository.saveProfileEmbedding(b, true, embedding(vector(1f, 1f), current));
     repository.saveProfileEmbedding(otherModel, true, embedding(vector(1f), "otro-" + current));
 
-    assertThat(repository.nearestDiscoverable(vector(1f), current, 10))
+    assertThat(repository.nearestDiscoverable(vector(1f), current, 10, Set.of()))
         .extracting(NearestProfile::candidate)
         .containsExactly(a, b);
-    assertThat(repository.nearestDiscoverable(vector(1f), current, 1))
+    assertThat(repository.nearestDiscoverable(vector(1f), current, 1, Set.of()))
         .extracting(NearestProfile::candidate)
         .containsExactly(a);
-    assertThat(repository.nearestDiscoverable(vector(1f), current, 0)).isEmpty();
-    assertThat(repository.nearestDiscoverable(vector(1f), current, -3)).isEmpty();
+    assertThat(repository.nearestDiscoverable(vector(1f), current, 0, Set.of())).isEmpty();
+    assertThat(repository.nearestDiscoverable(vector(1f), current, -3, Set.of())).isEmpty();
   }
 
   @Test

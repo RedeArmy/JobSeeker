@@ -51,6 +51,9 @@ import com.usac.jobseeker.matching.application.usecase.resolvesuggestedcandidate
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileService;
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.AvailabilityPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CompanyProcessPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictionPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictions;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.OwnedJobPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.RecruiterTrustPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ScoringModel;
@@ -252,7 +255,14 @@ class MatchingConfiguration {
   }
 
   @Bean
+  ContactRestrictions contactRestrictions(
+      ContactRestrictionPort candidates, CompanyProcessPort processes) {
+    return new ContactRestrictions(candidates, processes);
+  }
+
+  @Bean
   SuggestCandidatesForJobUseCase suggestCandidatesForJobUseCase(
+      ContactRestrictions restrictions,
       RecruiterTrustPort trust,
       OwnedJobPort ownedJobs,
       JdbcEmbeddingRepository embeddings,
@@ -277,7 +287,8 @@ class MatchingConfiguration {
             availability,
             scoreStore,
             eligibility,
-            embeddings),
+            embeddings,
+            restrictions),
         views,
         new SuggestionsPolicy(
             s.viewQuota(), s.window(), s.maxPageSize(), s.retrievalCap(), s.tieTolerance()),
@@ -385,10 +396,16 @@ class MatchingConfiguration {
   ResolveSuggestedCandidateUseCase resolveSuggestedCandidateUseCase(
       RecruiterTrustPort trust,
       JdbcSuggestionLookup lookup,
+      ContactRestrictions restrictions,
       UseCaseMetricsPort metrics,
       MatchingProperties properties) {
     return new ResolveSuggestedCandidateService(
-        trust, lookup, metrics, properties.suggestions().viewLogRetention(), Clock.systemUTC());
+        trust,
+        lookup,
+        restrictions,
+        metrics,
+        properties.suggestions().viewLogRetention(),
+        Clock.systemUTC());
   }
 
   // BR-MATCH-11: valorar un puntaje que se vio; nunca es una etiqueta (TD-037).

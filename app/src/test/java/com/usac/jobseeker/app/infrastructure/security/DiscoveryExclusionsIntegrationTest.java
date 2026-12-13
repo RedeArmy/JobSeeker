@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CompanyProcessPort;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +32,7 @@ class DiscoveryExclusionsIntegrationTest extends SharedIssuerIntegrationTest {
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private CompanyProcessPort companyProcesses;
 
   @Test
   void aRecruiterExclusionACompanyExclusionAndTheEmployerHideTheirPostings() throws Exception {
@@ -80,6 +83,59 @@ class DiscoveryExclusionsIntegrationTest extends SharedIssuerIntegrationTest {
     jdbc.update(
         "update experiences set end_date = date '2021-01-01' where company_id = ?", company);
     assertSees(candidate, job, true);
+  }
+
+  // ADR-0035 D11 y D12, con `ats`, `job`, `auth` y `matching` reales: el proceso de un colega y el
+  // de la propia vacante dejan de permitir el contacto, solo con la bandera encendida.
+  @Test
+  void aColleaguesProcessAndAPastOneRestrictOnlyWithDiscovery() throws Exception {
+    UUID recruiter = account(false, true);
+    UUID colleague = account(false, true);
+    UUID company = companyOf(recruiter);
+    jdbc.update(
+        "insert into company_memberships (id, account_id, company_id, requested_name, status,"
+            + " requested_at, decided_at) values (?, ?, ?, 'x', 'ACTIVE', now(), now())",
+        UUID.randomUUID(),
+        colleague,
+        company);
+    String theirs = published(colleague);
+    String mine = published(recruiter);
+    UUID candidate = candidate();
+    applied(candidate, theirs);
+
+    assertThat(companyProcesses.inProcessWithColleagues(new AccountId(recruiter))).isEmpty();
+    pilot(recruiter, colleague);
+    assertThat(companyProcesses.inProcessWithColleagues(new AccountId(recruiter)))
+        .containsExactly(new AccountId(candidate));
+    assertThat(companyProcesses.inProcessWithColleagues(new AccountId(colleague))).isEmpty();
+    assertThat(companyProcesses.alreadyApplied(new AccountId(recruiter), UUID.fromString(theirs)))
+        .containsExactly(new AccountId(candidate));
+    assertThat(companyProcesses.alreadyApplied(new AccountId(recruiter), UUID.fromString(mine)))
+        .isEmpty();
+  }
+
+  private void applied(UUID candidate, String job) {
+    UUID profile =
+        jdbc.queryForObject(
+            "select id from candidate_profiles where account_id = ?", UUID.class, candidate);
+    UUID cv = UUID.randomUUID();
+    jdbc.update(
+        "insert into candidate_cv_files (id, candidate_profile_id, object_key, display_name,"
+            + " file_type, size_bytes, sha256, is_current, uploaded_at)"
+            + " values (?, ?, ?, 'cv.pdf', 'PDF', 1, ?, true, now())",
+        cv,
+        profile,
+        "cv/" + cv,
+        "0".repeat(64));
+    jdbc.update(
+        "insert into applications (id, candidate_profile_id, candidate_account_id, job_posting_id,"
+            + " cv_file_id, status, stage, version, applied_at, updated_at)"
+            + " values (?, ?, ?, ?, ?, 'ACTIVE', 'NEW', 1, now(), now())",
+        UUID.randomUUID(),
+        profile,
+        candidate,
+        UUID.fromString(job),
+        cv);
   }
 
   private void assertSees(UUID candidate, String job, boolean sees) throws Exception {

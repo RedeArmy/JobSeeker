@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -273,7 +274,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
             "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
             UUID.class,
             id);
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("antes: sí es sugerible")
         .contains(profileId);
@@ -286,7 +287,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     assertThat(discoverableCopy(id)).isFalse();
     assertThat(hasVector(id)).isTrue();
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("después: ya no")
         .doesNotContain(profileId);
@@ -344,7 +345,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     float[] query = new float[1024];
     query[0] = 1f;
     var queryVector = com.usac.jobseeker.matching.domain.model.EmbeddingVector.of(query);
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("antes: sí es sugerible")
         .contains(profileId);
@@ -361,7 +362,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
                 id))
         .as("la elección de la persona no cambia")
         .isTrue();
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("después: ya no es sugerible")
         .doesNotContain(profileId);

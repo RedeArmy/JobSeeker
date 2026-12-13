@@ -6,6 +6,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictions;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.RecruiterTrustPort;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
@@ -25,6 +26,7 @@ public class ResolveSuggestedCandidateService implements ResolveSuggestedCandida
 
   private final RecruiterTrustPort trust;
   private final SuggestionLookupPort lookup;
+  private final ContactRestrictions restrictions;
   private final UseCaseMetricsPort metrics;
   private final Duration shownWithin;
   private final Clock clock;
@@ -32,11 +34,13 @@ public class ResolveSuggestedCandidateService implements ResolveSuggestedCandida
   public ResolveSuggestedCandidateService(
       RecruiterTrustPort trust,
       SuggestionLookupPort lookup,
+      ContactRestrictions restrictions,
       UseCaseMetricsPort metrics,
       Duration shownWithin,
       Clock clock) {
     this.trust = Objects.requireNonNull(trust, "trust");
     this.lookup = Objects.requireNonNull(lookup, "lookup");
+    this.restrictions = Objects.requireNonNull(restrictions, "restrictions");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.shownWithin = Objects.requireNonNull(shownWithin, "shownWithin");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -71,6 +75,8 @@ public class ResolveSuggestedCandidateService implements ResolveSuggestedCandida
     // responde igual, para no confirmar nada de un perfil que el reclutador no debe conocer.
     AccountId account =
         (shown ? lookup.contactableAccount(profile) : java.util.Optional.<AccountId>empty())
+            // ADR-0035 §2: mostrado antes de una exclusión o de un proceso ya no alcanza.
+            .filter(a -> !restrictions.forContact(query.recruiter()).contains(a))
             .orElseThrow(
                 () -> {
                   metrics.count(USE_CASE, "not_found");

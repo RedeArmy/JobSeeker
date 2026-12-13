@@ -73,6 +73,10 @@ public class JdbcEmbeddingRepository
           + " 1 - (embedding <=> cast(:query as vector)) as similarity"
           + " from profile_embeddings where discoverable and embedding is not null"
           + " and embedding_model = :model"
+          // Un arreglo calculado una vez y no un `not exists`: un anti-join podría sacar al plan
+          // del recorrido por el índice HNSW (TD-062).
+          + " and candidate_profile_id <> all(array(select x.candidate_profile_id"
+          + " from profile_embedding_accounts x where x.account_id = any(cast(:excluded as uuid[]))))"
           + " order by embedding <=> cast(:query as vector) limit :limit) n"
           + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
           + " where a.anonymized_at is null order by n.distance";
@@ -457,7 +461,8 @@ public class JdbcEmbeddingRepository
   // índice y es un filtro adicional (data-model.md §5.1). La unión con la cuenta va FUERA de la
   // consulta ordenada por distancia; una cuenta con lápida (anonimizada) no se devuelve nunca.
   @Override
-  public List<NearestProfile> nearestDiscoverable(EmbeddingVector query, String model, int limit) {
+  public List<NearestProfile> nearestDiscoverable(
+      EmbeddingVector query, String model, int limit, Set<AccountId> excluded) {
     if (limit <= 0) {
       return List.of();
     }
@@ -466,6 +471,7 @@ public class JdbcEmbeddingRepository
         () ->
             jdbc.sql(NEAREST_PROFILES_SQL)
                 .param("query", toLiteral(query))
+                .param("excluded", excluded.stream().map(AccountId::value).toArray(UUID[]::new))
                 .param(MODEL_PARAM, model)
                 .param("limit", limit)
                 .query(

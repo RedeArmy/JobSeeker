@@ -37,6 +37,9 @@ import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationS
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.ColleaguePostingsPort;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.GetCompanyProcessesService;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.GetCompanyProcessesUseCase;
 import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageService;
 import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageUseCase;
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.DirectInvitationPort;
@@ -103,6 +106,7 @@ import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplica
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationNotesRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcCompanyProcessRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcStageMessageRepository;
@@ -137,6 +141,12 @@ class AtsConfiguration {
   @Bean
   JdbcApplicationRepository jdbcApplicationRepository(JdbcClient jdbc) {
     return new JdbcApplicationRepository(jdbc);
+  }
+
+  @Bean
+  GetCompanyProcessesUseCase getCompanyProcessesUseCase(
+      ColleaguePostingsPort postings, JdbcClient jdbc, FeatureFlagsPort flags) {
+    return new GetCompanyProcessesService(postings, new JdbcCompanyProcessRepository(jdbc), flags);
   }
 
   @Bean

@@ -10,6 +10,7 @@ import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException.Reason;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.ExperienceAffinityPort;
 import com.usac.jobseeker.matching.application.usecase.calculatecompatibilityscore.InMemoryScoreStore;
 import com.usac.jobseeker.matching.application.usecase.embedentity.CandidateSignalsReader;
 import com.usac.jobseeker.matching.application.usecase.embedentity.EmbeddingStorePort;
@@ -105,6 +106,25 @@ class SuggestCandidatesForJobServiceTest {
                 throw new UnsupportedOperationException(method.getName());
               });
 
+  private Set<AccountId> excludedFromRetrieval;
+  private final Set<AccountId> restricted = new HashSet<>();
+  private final Set<AccountId> withColleagues = new HashSet<>();
+  private final Set<AccountId> applied = new HashSet<>();
+
+  private CompanyProcessPort processes() {
+    return new CompanyProcessPort() {
+      @Override
+      public Set<AccountId> inProcessWithColleagues(AccountId asker) {
+        return withColleagues;
+      }
+
+      @Override
+      public Set<AccountId> alreadyApplied(AccountId asker, UUID posting) {
+        return applied;
+      }
+    };
+  }
+
   private SuggestCandidatesForJobService service() {
     return new SuggestCandidatesForJobService(
         account -> {
@@ -117,11 +137,16 @@ class SuggestCandidatesForJobServiceTest {
               return owned;
             },
             store,
-            (vector, model, limit) -> {
+            (vector, model, limit, excluded) -> {
               calls.add("retrieval");
               retrievedLimit = limit;
               retrievedModel = model;
-              return pool.stream().limit(limit).map(Pooled::nearest).toList();
+              excludedFromRetrieval = excluded;
+              return pool.stream()
+                  .map(Pooled::nearest)
+                  .filter(n -> !excluded.contains(n.account()))
+                  .limit(limit)
+                  .toList();
             },
             new CandidateSignalsReader() {
               public Optional<CandidateSignals> read(AccountId account) {
@@ -167,7 +192,9 @@ class SuggestCandidatesForJobServiceTest {
               candidates.forEach(c -> found.put(c, eligibilityOf.get(c)));
               found.values().removeIf(java.util.Objects::isNull);
               return found;
-            }),
+            },
+            ExperienceAffinityPort.NONE,
+            new ContactRestrictions(asker -> restricted, processes())),
         new ProfileViewLogPort() {
           public void lock(AccountId viewer) {
             calls.add("lock");
@@ -254,6 +281,30 @@ class SuggestCandidatesForJobServiceTest {
     assertThat(result.remainingQuota()).isEqualTo(2);
     assertThat(recorded).containsExactly(profiles(result));
     assertThat(metrics).containsExactly("ok");
+  }
+
+  // ADR-0035 §2: las reglas se unen y llegan a la recuperación, que no las devuelve ni acorta la
+  // lista por ellas.
+  @Test
+  void excludedAndAlreadyProcessedCandidatesNeverReachTheRanking() {
+    var excluded = candidate(0.9, Availability.UNSET);
+    var colleague = candidate(0.8, Availability.UNSET);
+    var processed = candidate(0.7, Availability.UNSET);
+    var free = candidate(0.4, Availability.UNSET);
+    restricted.add(excluded.nearest().account());
+    withColleagues.add(colleague.nearest().account());
+    applied.add(processed.nearest().account());
+
+    var result = service().execute(new SuggestCandidatesForJobQuery(recruiter, job, 10));
+
+    assertThat(excludedFromRetrieval)
+        .containsExactlyInAnyOrder(
+            excluded.nearest().account(),
+            colleague.nearest().account(),
+            processed.nearest().account());
+    assertThat(result.candidates())
+        .extracting(SuggestedCandidate::profile)
+        .containsExactly(free.nearest().candidate());
   }
 
   @Test

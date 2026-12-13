@@ -119,7 +119,10 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
         sources
             .retrieval()
             .nearestDiscoverable(
-                embedding.get().vector(), embedding.get().model(), policy.retrievalCap());
+                embedding.get().vector(),
+                embedding.get().model(),
+                policy.retrievalCap(),
+                sources.restrictions().forSuggestions(query.recruiter(), query.job()));
     Map<CandidateProfileId, SuggestedCandidate> scored = new HashMap<>();
     List<SuggestionRanking.Entry> entries = new ArrayList<>();
     int incomplete =
