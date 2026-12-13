@@ -511,3 +511,6 @@ El reclutador programa que una vacante cambie de estado en una fecha futura, y p
 
 **No incluye:** reprogramar editando una fila (se cancela y se vuelve a crear, o se programa de nuevo el mismo destino, que reemplaza), programar desde un borrador sin publicar por correo, ni calendarios recurrentes.
 
+### 10.10 Vacantes ocultas por el descubrimiento (12-dic-2026, ADR-0035 §3 y §4)
+
+Un candidato no ve las vacantes de su empleador actual, de las empresas que excluyó ni de los reclutadores que excluyó o lo excluyeron. `job` pide la lista a `cv` (`HiddenPostingsPort`) y la aplica **dentro** de las consultas (`HiddenSql`), para que ni la paginación ni el total delaten lo oculto: listado, búsqueda (también las alertas de búsquedas guardadas), detalle, puerta de postulación y formulario. Para quien está oculto, la vacante **no existe** (`404`), también con invitación directa, que salta reglas de elegibilidad y no la voluntad de las personas. `matching` usa la misma puerta para no dar puntaje. Las postulaciones ya enviadas no cambian (D56). Una invitación de recontacto pendiente queda en la bandeja y aceptarla responde `404`; impedir que se envíen nuevas es del paso de elegibilidad de contacto.

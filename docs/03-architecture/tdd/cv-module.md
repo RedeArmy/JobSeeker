@@ -520,3 +520,13 @@ En `matching` (`tdd/matching-module.md` §17) `SuggestionRanking` pone a `UNAVAI
 - **No cubierto:** jornada y relación del puesto (D50), TD-092.
 
 Un independiente verificado no tiene empleador que detectar: cuenta como su propia empresa en las reglas de procesos (D61, paso de elegibilidad).
+
+## 16. Exclusiones y vacantes ocultas (12-dic-2026, ADR-0035 D3, D5, D6, D18, D19, D63)
+
+Todo detrás de `talent-discovery-identity`: apagada, los canales nuevos responden `404` y no se oculta nada.
+
+- **Empresas que excluye el candidato.** `GET|POST|DELETE /api/v1/me/candidate-profile/company-exclusions`, hasta 50. Se guarda **el nombre escrito**, no un identificador: se resuelve al consultar contra las empresas registradas (nombre y alias, igualdad exacta), así vale también para una que se registre después y el canal no sirve para sondear cuáles existen.
+- **Candidatos que excluye un reclutador.** `GET /api/v1/me/candidate-exclusions` y `PUT|DELETE .../{candidateProfileId}`, hasta 500, personales (un colega sigue viéndolo). Un perfil inexistente es `404`.
+- **Qué se oculta.** `GetHiddenRecruitingUseCase` devuelve, para un candidato, empresas (las de sus puestos vigentes y las excluidas) y cuentas de reclutador (los miembros de esas empresas, su lista por cuenta de D63 y quienes lo excluyeron). No dice por qué regla, y nunca incluye a la propia persona. Lo aplica `job` (`tdd/job-module.md` §10.10) y lo usará la elegibilidad de contacto.
+- **Datos personales.** La exportación lleva al candidato sus empresas excluidas y al reclutador su lista; nadie recibe quién lo excluyó. Al anonimizar se borran las dos listas, la propia y las filas que apuntan al perfil.
+- **No cubierto:** la pantalla de estas listas y los candidatos guardados (D10) se construyen con la vista con identidad, que es la que les da uso.
