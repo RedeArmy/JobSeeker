@@ -49,6 +49,8 @@ import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.Ge
 import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeUseCase;
+import com.usac.jobseeker.auth.application.usecase.getrecruitercompany.GetRecruiterCompanyService;
+import com.usac.jobseeker.auth.application.usecase.getrecruitercompany.GetRecruiterCompanyUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverificationstatus.GetRecruiterVerificationStatusService;
@@ -73,6 +75,8 @@ import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCo
 import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCompanyAliasesUseCase;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsService;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsUseCase;
+import com.usac.jobseeker.auth.application.usecase.normalizecompanyname.NormalizeCompanyNameService;
+import com.usac.jobseeker.auth.application.usecase.normalizecompanyname.NormalizeCompanyNameUseCase;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountService;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
@@ -379,6 +383,17 @@ class AuthConfiguration {
   @Bean
   ResolveCompanyUseCase resolveCompanyUseCase(JdbcCompanyAliasRepository aliases) {
     return new ResolveCompanyService(aliases);
+  }
+
+  @Bean
+  GetRecruiterCompanyUseCase getRecruiterCompanyUseCase(
+      JdbcCompanyRepository companies, JdbcCompanyAliasRepository aliases) {
+    return new GetRecruiterCompanyService(companies, aliases);
+  }
+
+  @Bean
+  NormalizeCompanyNameUseCase normalizeCompanyNameUseCase() {
+    return new NormalizeCompanyNameService();
   }
 
   @Bean
