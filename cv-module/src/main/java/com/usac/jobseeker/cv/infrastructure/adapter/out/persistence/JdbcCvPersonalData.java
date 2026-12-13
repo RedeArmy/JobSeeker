@@ -126,6 +126,18 @@ public class JdbcCvPersonalData implements PersonalDataPort {
             + " on c.id = x.candidate_profile_id where c.account_id = :account"
             + " order by x.created_at) t");
     q.put(
+        "companyExclusions",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select x.company_name,"
+            + " x.created_at from candidate_company_exclusions x join candidate_profiles c"
+            + " on c.id = x.candidate_profile_id where c.account_id = :account"
+            + " order by x.created_at) t");
+    // La lista de un reclutador es suya; el candidato nunca recibe quién lo excluyó (ADR-0035 §4).
+    q.put(
+        "candidateExclusions",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select candidate_profile_id,"
+            + " created_at from recruiter_candidate_exclusions"
+            + " where recruiter_account_id = :account order by created_at) t");
+    q.put(
         "cvFiles",
         "select coalesce(json_agg(t), '[]'::json)::text from (select f.display_name, f.file_type,"
             + " f.size_bytes, f.is_current, f.uploaded_at, f.deleted_at from candidate_cv_files f"

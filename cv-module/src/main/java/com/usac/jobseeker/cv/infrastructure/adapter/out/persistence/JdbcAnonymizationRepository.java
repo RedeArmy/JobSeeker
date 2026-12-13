@@ -136,5 +136,19 @@ public class JdbcAnonymizationRepository implements AnonymizationStorePort {
     jdbc.sql("delete from candidate_availability_exclusions where candidate_profile_id = :profile")
         .param(PROFILE, profile.profileId())
         .update();
+    jdbc.sql("delete from candidate_company_exclusions where candidate_profile_id = :profile")
+        .param(PROFILE, profile.profileId())
+        .update();
+    // Quién lo excluyó deja de tener a quién excluir.
+    jdbc.sql("delete from recruiter_candidate_exclusions where candidate_profile_id = :profile")
+        .param(PROFILE, profile.profileId())
+        .update();
+  }
+
+  @Override
+  public void discardRecruiterExclusions(AccountId accountId) {
+    jdbc.sql("delete from recruiter_candidate_exclusions where recruiter_account_id = :account")
+        .param("account", accountId.value())
+        .update();
   }
 }

@@ -30,6 +30,9 @@ import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplica
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
 import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersService;
 import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersUseCase;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.CompanyRegistryPort;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.GetHiddenRecruitingService;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.GetHiddenRecruitingUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycv.GetMyCvService;
@@ -57,6 +60,8 @@ import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.Ma
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCertificationsService;
 import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCertificationsUseCase;
+import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.ManageCompanyExclusionsService;
+import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.ManageCompanyExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationService;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.EmployerDirectoryPort;
@@ -64,6 +69,8 @@ import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperie
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsService;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUseCase;
+import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.ManageRecruiterExclusionsService;
+import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.ManageRecruiterExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesService;
 import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesUseCase;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadService;
@@ -123,6 +130,7 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidat
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateSkillLinksRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcContactExclusionRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCurrentEmployers;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
@@ -406,6 +414,36 @@ class CvConfiguration {
   }
 
   // ---- descubribilidad, disponibilidad y lista de exclusión (sub-paso 4 del diseño de cv) ----
+
+  // ---- exclusiones del descubrimiento (ADR-0035 §4) ----
+
+  @Bean
+  JdbcContactExclusionRepository jdbcContactExclusionRepository(JdbcClient jdbc) {
+    return new JdbcContactExclusionRepository(jdbc);
+  }
+
+  @Bean
+  ManageCompanyExclusionsUseCase manageCompanyExclusionsUseCase(
+      JdbcContactExclusionRepository exclusions, CandidateChange change, FeatureFlagsPort flags) {
+    return new ManageCompanyExclusionsService(exclusions, change, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  ManageRecruiterExclusionsUseCase manageRecruiterExclusionsUseCase(
+      JdbcContactExclusionRepository exclusions,
+      RecruiterCapabilityPort recruiters,
+      FeatureFlagsPort flags) {
+    return new ManageRecruiterExclusionsService(exclusions, recruiters, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  GetHiddenRecruitingUseCase getHiddenRecruitingUseCase(
+      JdbcContactExclusionRepository lists,
+      CompanyRegistryPort registry,
+      GetCurrentEmployersUseCase employers,
+      FeatureFlagsPort flags) {
+    return new GetHiddenRecruitingService(lists, registry, employers, flags);
+  }
 
   @Bean
   JdbcAvailabilityExclusionRepository jdbcAvailabilityExclusionRepository(JdbcClient jdbc) {

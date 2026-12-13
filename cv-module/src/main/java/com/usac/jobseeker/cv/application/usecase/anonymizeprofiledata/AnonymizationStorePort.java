@@ -44,4 +44,7 @@ public interface AnonymizationStorePort {
    * a nulo.
    */
   Optional<String> discardProfilePhoto(AccountId accountId);
+
+  /** Borra la lista personal de candidatos que excluyó como reclutador (ADR-0035 D6). */
+  void discardRecruiterExclusions(AccountId accountId);
 }

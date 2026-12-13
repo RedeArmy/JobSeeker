@@ -51,6 +51,8 @@ class AnonymizeProfileDataServiceTest {
               calls.add("photo");
               return photoKey;
             }
+
+            public void discardRecruiterExclusions(AccountId id) {}
           },
           events::add,
           (useCase, outcome) -> metrics.add(useCase + ":" + outcome),
