@@ -19,7 +19,8 @@ public record AddExperienceCommand(
     LocalDate startDate,
     LocalDate endDate,
     String description,
-    EmploymentTerm term) {
+    EmploymentTerm term,
+    String clientCompany) {
 
   public AddExperienceCommand {
     Objects.requireNonNull(accountId, "accountId");
@@ -34,6 +35,18 @@ public record AddExperienceCommand(
       LocalDate startDate,
       LocalDate endDate,
       String description) {
-    this(accountId, expectedVersion, company, title, startDate, endDate, description, null);
+    this(accountId, expectedVersion, company, title, startDate, endDate, description, null, null);
+  }
+
+  public AddExperienceCommand(
+      AccountId accountId,
+      long expectedVersion,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      EmploymentTerm term) {
+    this(accountId, expectedVersion, company, title, startDate, endDate, description, term, null);
   }
 }

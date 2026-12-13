@@ -60,6 +60,7 @@
             <input type="hidden" name="version" th:value="${profile.version()}"/>
             <label>Empresa <input type="text" name="company" maxlength="200" required th:value="${e.company()}"/></label>
             <label>Puesto <input type="text" name="title" maxlength="200" required th:value="${e.title()}"/></label>
+            <label>Empresa cliente (si trabaja para un tercero) <input type="text" name="clientCompany" maxlength="200" th:value="${e.clientCompany()}"/></label>
             <label>Inicio <input type="date" name="startDate" required th:value="${e.startDate()}"/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate" th:value="${e.endDate()}"/></label>
             <label>Tipo (si deja la fecha de fin en el futuro, es temporal)
@@ -80,6 +81,7 @@
             <input type="hidden" name="version" th:value="${profile.version()}"/>
             <label>Empresa <input type="text" name="company" maxlength="200" required/></label>
             <label>Puesto <input type="text" name="title" maxlength="200" required/></label>
+            <label>Empresa cliente (si trabaja para un tercero) <input type="text" name="clientCompany" maxlength="200"/></label>
             <label>Inicio <input type="date" name="startDate" required/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate"/></label>
             <label>Tipo (si deja la fecha de fin en el futuro, es temporal)

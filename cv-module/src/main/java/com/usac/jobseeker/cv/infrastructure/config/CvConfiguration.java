@@ -28,6 +28,8 @@ import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvServic
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesService;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersService;
+import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycv.GetMyCvService;
@@ -57,6 +59,7 @@ import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCert
 import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCertificationsUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationService;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationUseCase;
+import com.usac.jobseeker.cv.application.usecase.manageexperiences.EmployerDirectoryPort;
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesService;
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsService;
@@ -70,6 +73,8 @@ import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.Reconcil
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesUseCase;
 import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsService;
 import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsUseCase;
+import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.RelinkExperienceEmployersService;
+import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.RelinkExperienceEmployersUseCase;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoUseCase;
 import com.usac.jobseeker.cv.application.usecase.renderbrandedcv.RenderBrandedCvService;
@@ -103,6 +108,7 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.event.EmployerRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.ReportedProfileConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
@@ -117,9 +123,11 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidat
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateSkillLinksRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCurrentEmployers;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducationRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceEmployerLinks;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
@@ -221,9 +229,43 @@ class CvConfiguration {
   }
 
   @Bean
-  ManageExperiencesUseCase manageExperiencesUseCase(JdbcClient jdbc, ProfileChange change) {
+  ManageExperiencesUseCase manageExperiencesUseCase(
+      JdbcClient jdbc, ProfileChange change, EmployerDirectoryPort employers) {
     return new ManageExperiencesService(
-        new JdbcExperienceRepository(jdbc), change, Clock.systemUTC());
+        new JdbcExperienceRepository(jdbc), change, Clock.systemUTC(), employers);
+  }
+
+  @Bean
+  GetCurrentEmployersUseCase getCurrentEmployersUseCase(JdbcClient jdbc) {
+    return new GetCurrentEmployersService(new JdbcCurrentEmployers(jdbc), Clock.systemUTC());
+  }
+
+  @Bean
+  RelinkExperienceEmployersUseCase relinkExperienceEmployersUseCase(
+      JdbcClient jdbc, EmployerDirectoryPort employers, UseCaseMetricsPort metrics) {
+    return new RelinkExperienceEmployersService(
+        new JdbcExperienceEmployerLinks(jdbc), employers, metrics);
+  }
+
+  // ADR-0035 D4: dos eventos de `auth` obligan a re-enlazar los empleos ya declarados.
+  @Bean
+  EmployerRelinkConsumer employerRelinkOnAliasChange(
+      RelinkExperienceEmployersUseCase relink, SkillTaxonomyProperties properties) {
+    return new EmployerRelinkConsumer(
+        "cv-relink-employers-on-alias",
+        "company.aliases_changed",
+        relink,
+        properties.relinkBatchSize());
+  }
+
+  @Bean
+  EmployerRelinkConsumer employerRelinkOnNewCompany(
+      RelinkExperienceEmployersUseCase relink, SkillTaxonomyProperties properties) {
+    return new EmployerRelinkConsumer(
+        "cv-relink-employers-on-member",
+        "company.member_joined",
+        relink,
+        properties.relinkBatchSize());
   }
 
   @Bean

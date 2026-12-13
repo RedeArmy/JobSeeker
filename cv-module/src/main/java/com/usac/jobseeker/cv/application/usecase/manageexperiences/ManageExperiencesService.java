@@ -4,6 +4,7 @@ import com.usac.jobseeker.cv.application.support.ProfileChange;
 import com.usac.jobseeker.cv.application.support.ProfileItemChanges;
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileView;
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
+import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -18,9 +19,19 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
 
   private final ProfileItemChanges<Experience> changes;
   private final Clock clock;
+  private final EmployerDirectoryPort employers;
 
   public ManageExperiencesService(ExperienceStorePort items, ProfileChange change, Clock clock) {
+    this(items, change, clock, EmployerDirectoryPort.NONE);
+  }
+
+  public ManageExperiencesService(
+      ExperienceStorePort items,
+      ProfileChange change,
+      Clock clock,
+      EmployerDirectoryPort employers) {
     this.clock = clock;
+    this.employers = employers;
     this.changes =
         new ProfileItemChanges<>(
             "manage_experiences", "experiences", ProfileUpdated.CHANGE_EXPERIENCE, items, change);
@@ -33,8 +44,16 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.accountId(),
         c.expectedVersion(),
         id ->
-            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
-                .declaredOn(LocalDate.now(clock), c.term()));
+            built(
+                Experience.of(
+                    id,
+                    c.company(),
+                    c.title(),
+                    c.startDate(),
+                    c.endDate(),
+                    c.description(),
+                    c.clientCompany()),
+                c.term()));
   }
 
   @Override
@@ -45,8 +64,27 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
         c.expectedVersion(),
         c.itemId(),
         id ->
-            Experience.of(id, c.company(), c.title(), c.startDate(), c.endDate(), c.description())
-                .declaredOn(LocalDate.now(clock), c.term()));
+            built(
+                Experience.of(
+                    id,
+                    c.company(),
+                    c.title(),
+                    c.startDate(),
+                    c.endDate(),
+                    c.description(),
+                    c.clientCompany()),
+                c.term()));
+  }
+
+  // ADR-0035 D4: al guardar se enlaza el empleo (y la empresa cliente, D19) con las empresas
+  // registradas por nombre exacto; el enlace lo calcula el sistema, nunca la persona.
+  private Experience built(Experience declared, EmploymentTerm term) {
+    Experience experience = declared.declaredOn(LocalDate.now(clock), term);
+    return experience.linkedTo(
+        employers.companyOf(experience.company()).orElse(null),
+        experience.clientCompany() == null
+            ? null
+            : employers.companyOf(experience.clientCompany()).orElse(null));
   }
 
   @Override

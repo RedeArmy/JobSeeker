@@ -20,7 +20,8 @@ public record UpdateExperienceCommand(
     LocalDate startDate,
     LocalDate endDate,
     String description,
-    EmploymentTerm term) {
+    EmploymentTerm term,
+    String clientCompany) {
 
   public UpdateExperienceCommand {
     Objects.requireNonNull(accountId, "accountId");
@@ -37,6 +38,39 @@ public record UpdateExperienceCommand(
       LocalDate startDate,
       LocalDate endDate,
       String description) {
-    this(accountId, expectedVersion, itemId, company, title, startDate, endDate, description, null);
+    this(
+        accountId,
+        expectedVersion,
+        itemId,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        null,
+        null);
+  }
+
+  public UpdateExperienceCommand(
+      AccountId accountId,
+      long expectedVersion,
+      UUID itemId,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      EmploymentTerm term) {
+    this(
+        accountId,
+        expectedVersion,
+        itemId,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        term,
+        null);
   }
 }

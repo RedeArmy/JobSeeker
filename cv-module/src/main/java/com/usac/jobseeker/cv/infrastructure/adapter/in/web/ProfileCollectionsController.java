@@ -92,7 +92,8 @@ public class ProfileCollectionsController {
                         body.startDate(),
                         body.endDate(),
                         body.description(),
-                        body.term()))));
+                        body.term(),
+                        body.clientCompany()))));
   }
 
   @PutMapping(PATH + "/experiences/{id}")
@@ -115,7 +116,8 @@ public class ProfileCollectionsController {
                 body.startDate(),
                 body.endDate(),
                 body.description(),
-                body.term())));
+                body.term(),
+                body.clientCompany())));
   }
 
   @DeleteMapping(PATH + "/experiences/{id}")

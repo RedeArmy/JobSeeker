@@ -22,4 +22,22 @@ public record ExperienceRequest(
             description =
                 "Opcional. Con una fecha de fin futura y sin indicarlo, se guarda TEMPORARY.",
             example = "TEMPORARY_CONTRACT")
-        EmploymentTerm term) {}
+        EmploymentTerm term,
+    @Schema(
+            description =
+                "Opcional, hasta 200 caracteres. La empresa para la que se trabaja cuando el empleador es"
+                    + " otro (una consultora). Cuenta como empleador igual que la propia.",
+            example = "Banco Industrial")
+        String clientCompany) {
+
+  public ExperienceRequest(
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      Long version,
+      EmploymentTerm term) {
+    this(company, title, startDate, endDate, description, version, term, null);
+  }
+}

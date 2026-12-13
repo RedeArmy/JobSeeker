@@ -76,7 +76,8 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
     Map<UUID, List<Experience>> byProfile = new HashMap<>();
     jdbc.sql(
             "select id, professional_profile_id, company, title, start_date, end_date, description,"
-                + " term from experiences where professional_profile_id = any(:profiles)"
+                + " term, client_company, company_id, client_company_id from experiences"
+                + " where professional_profile_id = any(:profiles)"
                 + " order by end_date desc nulls first, start_date desc, id")
         .param(PROFILES, profiles)
         .query(
@@ -91,7 +92,10 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
                             rows.getObject(START_DATE, LocalDate.class),
                             rows.getObject(END_DATE, LocalDate.class),
                             rows.getString(DESCRIPTION),
-                            term(rows.getString("term")))))
+                            term(rows.getString("term")),
+                            rows.getString("client_company"),
+                            rows.getObject("company_id", UUID.class),
+                            rows.getObject("client_company_id", UUID.class))))
         .list();
     return byProfile;
   }

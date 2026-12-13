@@ -80,6 +80,29 @@ class ProfileItemsTest {
     assertThat(Experience.of(ID, "A", "B", today, null, null).declaredOn(today, null)).isNotNull();
   }
 
+  // ADR-0035 D19: la empresa cliente es opcional y el enlace lo pone el sistema.
+  @Test
+  void aClientCompanyIsOptionalTrimmedAndBoundedAndLinksAreDerived() {
+    var withClient = Experience.of(ID, "A", "B", LocalDate.of(2020, 1, 1), null, null, "  Banco  ");
+    var linked = withClient.linkedTo(new UUID(0, 1), new UUID(0, 2));
+
+    assertThat(withClient.clientCompany()).isEqualTo("Banco");
+    assertThat(
+            Experience.of(ID, "A", "B", LocalDate.of(2020, 1, 1), null, null, " ").clientCompany())
+        .isNull();
+    assertThat(linked.companyId()).isEqualTo(new UUID(0, 1));
+    assertThat(linked.clientCompanyId()).isEqualTo(new UUID(0, 2));
+    assertThat(linked.declaredOn(LocalDate.of(2026, 12, 10), null).companyId())
+        .as("declarar no pierde el enlace")
+        .isEqualTo(new UUID(0, 1));
+    assertThat(
+            violationsOf(
+                () ->
+                    Experience.of(
+                        ID, "A", "B", LocalDate.of(2020, 1, 1), null, null, "x".repeat(201))))
+        .containsExactly(new FieldViolation("clientCompany", "TOO_LONG"));
+  }
+
   // Un contrato o un puesto temporal declara de antemano cuándo termina.
   @Test
   void aFutureEndDateMakesTheExperienceTemporaryUnlessThePersonSaysOtherwise() {

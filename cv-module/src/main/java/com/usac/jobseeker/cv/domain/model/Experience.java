@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Una experiencia laboral. Sin fecha de fin es la actual. Se construye por {@link #of}, que valida
@@ -20,7 +21,10 @@ public record Experience(
     LocalDate startDate,
     LocalDate endDate,
     String description,
-    EmploymentTerm term) {
+    EmploymentTerm term,
+    String clientCompany,
+    UUID companyId,
+    UUID clientCompanyId) {
 
   public static final int NAME_MAX = 200;
   public static final int DESCRIPTION_MAX = 4000;
@@ -44,6 +48,18 @@ public record Experience(
     this(id, company, title, startDate, endDate, description, null);
   }
 
+  /** Una experiencia con término y sin empresa cliente ni enlace a empresas registradas. */
+  public Experience(
+      ProfileItemId id,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      EmploymentTerm term) {
+    this(id, company, title, startDate, endDate, description, term, null, null, null);
+  }
+
   public static Experience of(
       ProfileItemId id,
       String company,
@@ -51,6 +67,21 @@ public record Experience(
       LocalDate startDate,
       LocalDate endDate,
       String description) {
+    return of(id, company, title, startDate, endDate, description, null);
+  }
+
+  /**
+   * Con la empresa cliente que la persona declara cuando trabaja para un tercero (ADR-0035 D19):
+   * cuenta como empleador igual que la propia.
+   */
+  public static Experience of(
+      ProfileItemId id,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      String clientCompany) {
     List<FieldViolation> violations = new ArrayList<>();
     String cleanCompany = FormatRules.singleLine("company", company, NAME_MAX, true, violations);
     String cleanTitle = FormatRules.singleLine("title", title, NAME_MAX, true, violations);
@@ -59,10 +90,13 @@ public record Experience(
     TextRules.order("endDate", start, end, violations);
     String cleanDescription =
         FormatRules.multiLine("description", description, DESCRIPTION_MAX, false, violations);
+    String cleanClient =
+        FormatRules.singleLine("clientCompany", clientCompany, NAME_MAX, false, violations);
     if (!violations.isEmpty()) {
       throw new ValidationFailedException(violations);
     }
-    return new Experience(id, cleanCompany, cleanTitle, start, end, cleanDescription);
+    return new Experience(
+        id, cleanCompany, cleanTitle, start, end, cleanDescription, null, cleanClient, null, null);
   }
 
   /**
@@ -79,7 +113,27 @@ public record Experience(
     if (type == null && endDate != null && endDate.isAfter(today)) {
       type = EmploymentTerm.TEMPORARY;
     }
-    return new Experience(id, company, title, startDate, endDate, description, type);
+    return new Experience(
+        id,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        type,
+        clientCompany,
+        companyId,
+        clientCompanyId);
+  }
+
+  /**
+   * La experiencia enlazada a las empresas registradas que coinciden por nombre (ADR-0035 D4). El
+   * enlace es un dato derivado: lo recalcula el sistema al escribir y cuando un operador cambia los
+   * alias, nunca lo elige la persona.
+   */
+  public Experience linkedTo(UUID employer, UUID client) {
+    return new Experience(
+        id, company, title, startDate, endDate, description, term, clientCompany, employer, client);
   }
 
   public boolean isCurrent() {
