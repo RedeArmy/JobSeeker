@@ -67,6 +67,8 @@ import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPe
 import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPendingMembershipsUseCase;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersService;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersUseCase;
+import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCompanyAliasesService;
+import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCompanyAliasesUseCase;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsService;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsUseCase;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountService;
@@ -93,6 +95,8 @@ import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorServ
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsService;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsUseCase;
+import com.usac.jobseeker.auth.application.usecase.resolvecompany.ResolveCompanyService;
+import com.usac.jobseeker.auth.application.usecase.resolvecompany.ResolveCompanyUseCase;
 import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresService;
 import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresUseCase;
 import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.ReviewCompanyMembershipService;
@@ -125,6 +129,7 @@ import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccoun
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyAliasRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyEmailDomainRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
@@ -350,6 +355,28 @@ class AuthConfiguration {
     return new RecruiterEmailComposer(
         hasKey && hasUrl ? notifications.baseUrl() : "",
         RecruiterEmailConfirmScreenController.PATH);
+  }
+
+  @Bean
+  JdbcCompanyAliasRepository jdbcCompanyAliasRepository(JdbcClient jdbc) {
+    return new JdbcCompanyAliasRepository(jdbc);
+  }
+
+  @Bean
+  ManageCompanyAliasesUseCase manageCompanyAliasesUseCase(
+      OperatorPolicyPort operators,
+      JdbcCompanyAliasRepository aliases,
+      FeatureFlagsPort flags,
+      AuditPort audit,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new ManageCompanyAliasesService(
+        operators, aliases, flags, audit, events, metrics, Clock.systemUTC(), UUID::randomUUID);
+  }
+
+  @Bean
+  ResolveCompanyUseCase resolveCompanyUseCase(JdbcCompanyAliasRepository aliases) {
+    return new ResolveCompanyService(aliases);
   }
 
   @Bean

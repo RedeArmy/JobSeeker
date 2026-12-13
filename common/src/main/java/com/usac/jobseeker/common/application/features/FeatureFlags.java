@@ -33,6 +33,9 @@ public final class FeatureFlags {
   /** Verificar al reclutador por correo corporativo, aval o como independiente (ADR-0029). */
   public static final String RECRUITER_EMAIL_VERIFICATION = "recruiter-email-verification";
 
+  /** Descubrir candidatos con nombre, empleador actual y exclusiones (ADR-0035). */
+  public static final String TALENT_DISCOVERY_IDENTITY = "talent-discovery-identity";
+
   /** Cada bandera con la descripción que ve el operador. */
   public static final Map<String, String> CATALOG =
       Map.ofEntries(
@@ -55,7 +58,10 @@ public final class FeatureFlags {
           Map.entry(CV_GENERATOR, "Generar el CV propio en PDF y el CV de marca de un reclutador"),
           Map.entry(
               RECRUITER_EMAIL_VERIFICATION,
-              "Verificar al reclutador por correo corporativo, aval de un colega o como independiente"));
+              "Verificar al reclutador por correo corporativo, aval de un colega o como independiente"),
+          Map.entry(
+              TALENT_DISCOVERY_IDENTITY,
+              "Descubrir candidatos con nombre y perfil, con empleador actual y exclusiones"));
 
   private FeatureFlags() {}
 }

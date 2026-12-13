@@ -305,6 +305,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
                 "job_posting_scheduled_transitions",
                 "programaciones de una vacante del reclutador, sin datos de una persona; la vacante ya se exporta"),
             Map.entry(
+                "company_aliases",
+                "nombres de una empresa que aprueba un operador, sin datos de una persona"),
+            Map.entry(
                 "company_email_domains",
                 "dominios de una empresa que aprueba un operador, sin datos de una persona"),
             Map.entry(

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.auth.domain.event.AccountNoticeCreated;
 import com.usac.jobseeker.auth.domain.model.CompanyMembership;
+import com.usac.jobseeker.auth.domain.model.CompanyNameKey;
 import com.usac.jobseeker.auth.domain.model.NoticeType;
 import com.usac.jobseeker.auth.infrastructure.AuthPostgres;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
@@ -77,6 +78,17 @@ class JdbcCompanyRepositoryTest {
     assertThat(other.companyId()).isEqualTo(approved.companyId());
     assertThat(repository.activeMembers(approved.companyId()))
         .containsExactlyInAnyOrder(ana, other.account());
+    // ADR-0035 D4: aprobar registra el nombre propio con la clave normalizada, una sola vez aunque
+    // la empresa se reencuentre por su nombre en mayúsculas.
+    assertThat(
+            new JdbcCompanyAliasRepository(JdbcClient.create(AuthPostgres.dataSource()))
+                .aliasesOf(approved.companyId()))
+        .singleElement()
+        .satisfies(
+            a -> {
+              assertThat(a.ownName()).isTrue();
+              assertThat(a.key()).isEqualTo(CompanyNameKey.of(name));
+            });
     assertThat(repository.approve(ana, T0)).isEmpty();
     assertThat(repository.reject(ana, T0)).isFalse();
     assertThat(repository.end(ana, T0)).isTrue();

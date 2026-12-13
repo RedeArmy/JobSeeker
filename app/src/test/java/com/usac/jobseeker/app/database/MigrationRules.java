@@ -226,6 +226,7 @@ final class MigrationRules {
         "account_activity",
         "recruiter_verifications",
         "company_email_domains",
+        "company_aliases",
         "recruiter_email_challenges",
         "recruiter_endorsements",
         "survey_responses",

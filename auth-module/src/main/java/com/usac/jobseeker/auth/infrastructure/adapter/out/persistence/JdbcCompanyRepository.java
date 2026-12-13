@@ -4,6 +4,7 @@ import com.usac.jobseeker.auth.application.support.CompanyStorePort;
 import com.usac.jobseeker.auth.application.support.NoticeStorePort;
 import com.usac.jobseeker.auth.domain.event.AccountNoticeCreated;
 import com.usac.jobseeker.auth.domain.model.CompanyMembership;
+import com.usac.jobseeker.auth.domain.model.CompanyNameKey;
 import com.usac.jobseeker.auth.domain.model.NoticeType;
 import com.usac.jobseeker.auth.domain.model.RecruiterBackup;
 import com.usac.jobseeker.common.application.outbox.DomainEventPublisherPort;
@@ -103,6 +104,16 @@ public class JdbcCompanyRepository implements CompanyStorePort, NoticeStorePort 
             .param(NAME, name)
             .query(UUID.class)
             .single();
+    // ADR-0035 D4: el nombre propio también se reconoce al detectar un empleo declarado. Si otro
+    // nombre ya ocupa esa clave se respeta (la ocupó un operador a propósito).
+    jdbc.sql(
+            "insert into company_aliases (alias_key, company_id, alias, own_name, created_at)"
+                + " values (:key, :company, :name, true, :now) on conflict (alias_key) do nothing")
+        .param("key", CompanyNameKey.of(name))
+        .param(COMPANY, company)
+        .param(NAME, name)
+        .param(NOW, utc(now))
+        .update();
     int updated =
         jdbc.sql(
                 "update company_memberships set status = 'ACTIVE', company_id = :company,"
