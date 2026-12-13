@@ -1,6 +1,7 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.ContactRestrictionsPort;
 import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.HiddenListsPort;
 import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.CompanyExclusion;
 import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.CompanyExclusionStorePort;
@@ -8,6 +9,8 @@ import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.Recru
 import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.RecruiterExclusionStorePort;
 import com.usac.jobseeker.cv.domain.model.CandidateProfileId;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,8 +20,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Las listas de exclusión del descubrimiento (ADR-0035 §4), con SQL constante (ADR-0032). */
 public class JdbcContactExclusionRepository
-    implements CompanyExclusionStorePort, RecruiterExclusionStorePort, HiddenListsPort {
+    implements CompanyExclusionStorePort,
+        RecruiterExclusionStorePort,
+        HiddenListsPort,
+        ContactRestrictionsPort {
 
+  private static final String JOIN_PROFILE =
+      " join candidate_profiles c on c.id = x.candidate_profile_id";
   private static final String PROFILE = "profile";
   private static final String RECRUITER = "recruiter";
   private static final String CANDIDATE = "candidate";
@@ -48,11 +56,12 @@ public class JdbcContactExclusionRepository
   }
 
   @Override
-  public boolean insert(CandidateProfileId profile, CompanyExclusion exclusion) {
+  public boolean insert(CandidateProfileId profile, CompanyExclusion exclusion, String nameKey) {
     return jdbc.sql(
                 "insert into candidate_company_exclusions"
-                    + " (id, candidate_profile_id, company_name, created_at)"
-                    + " values (:id, :profile, :name, :at) on conflict do nothing")
+                    + " (id, candidate_profile_id, company_name, name_key, created_at)"
+                    + " values (:id, :profile, :name, :key, :at) on conflict do nothing")
+            .param("key", nameKey)
             .param(ID, exclusion.id())
             .param(PROFILE, profile.value())
             .param("name", exclusion.companyName())
@@ -136,7 +145,7 @@ public class JdbcContactExclusionRepository
   public List<String> excludedCompanyNames(AccountId candidate) {
     return jdbc.sql(
             "select x.company_name from candidate_company_exclusions x"
-                + " join candidate_profiles c on c.id = x.candidate_profile_id"
+                + JOIN_PROFILE
                 + " where c.account_id = :candidate")
         .param(CANDIDATE, candidate.value())
         .query(String.class)
@@ -149,7 +158,7 @@ public class JdbcContactExclusionRepository
         jdbc.sql(
                 "select x.excluded_account_id as account_id"
                     + " from candidate_availability_exclusions x"
-                    + " join candidate_profiles c on c.id = x.candidate_profile_id"
+                    + JOIN_PROFILE
                     + " where c.account_id = :candidate")
             .param(CANDIDATE, candidate.value())
             .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
@@ -161,10 +170,64 @@ public class JdbcContactExclusionRepository
     return Set.copyOf(
         jdbc.sql(
                 "select x.recruiter_account_id from recruiter_candidate_exclusions x"
-                    + " join candidate_profiles c on c.id = x.candidate_profile_id"
+                    + JOIN_PROFILE
                     + " where c.account_id = :candidate")
             .param(CANDIDATE, candidate.value())
             .query((rows, n) -> new AccountId(rows.getObject("recruiter_account_id", UUID.class)))
+            .list());
+  }
+
+  // ---- a quién no puede contactar un reclutador (ADR-0035 §2) ----
+
+  @Override
+  public Set<AccountId> whoExcludedCompany(Collection<String> nameKeys) {
+    if (nameKeys.isEmpty()) {
+      return Set.of();
+    }
+    return accounts(
+        jdbc.sql(
+                "select c.account_id from candidate_company_exclusions x"
+                    + JOIN_PROFILE
+                    + " where x.name_key = any(cast(:keys as text[]))")
+            .param("keys", nameKeys.toArray(String[]::new)));
+  }
+
+  @Override
+  public Set<AccountId> excludedByRecruiter(AccountId recruiter) {
+    return accounts(
+        jdbc.sql(
+                "select c.account_id from recruiter_candidate_exclusions x"
+                    + JOIN_PROFILE
+                    + " where x.recruiter_account_id = :recruiter")
+            .param(RECRUITER, recruiter.value()));
+  }
+
+  @Override
+  public Set<AccountId> whoExcludedAccount(AccountId recruiter) {
+    return accounts(
+        jdbc.sql(
+                "select c.account_id from candidate_availability_exclusions x"
+                    + JOIN_PROFILE
+                    + " where x.excluded_account_id = :recruiter")
+            .param(RECRUITER, recruiter.value()));
+  }
+
+  @Override
+  public Set<AccountId> employedAt(UUID companyId, LocalDate today) {
+    return accounts(
+        jdbc.sql(
+                "select p.account_id from experiences e"
+                    + " join professional_profiles p on p.id = e.professional_profile_id"
+                    + " where (e.company_id = :company or e.client_company_id = :company)"
+                    + " and (e.end_date is null or e.end_date >= :today)")
+            .param("company", companyId)
+            .param("today", today));
+  }
+
+  private static Set<AccountId> accounts(JdbcClient.StatementSpec statement) {
+    return Set.copyOf(
+        statement
+            .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
             .list());
   }
 }

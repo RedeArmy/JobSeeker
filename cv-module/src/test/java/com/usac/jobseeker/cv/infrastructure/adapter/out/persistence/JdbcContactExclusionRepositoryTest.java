@@ -47,9 +47,11 @@ class JdbcContactExclusionRepositoryTest {
     var zeta = new CompanyExclusion(UUID.randomUUID(), "Zeta", NOW);
     var acme = new CompanyExclusion(UUID.randomUUID(), "Acme", NOW);
 
-    assertThat(repository.insert(profile, zeta)).isTrue();
-    assertThat(repository.insert(profile, acme)).isTrue();
-    assertThat(repository.insert(profile, new CompanyExclusion(UUID.randomUUID(), "ACME", NOW)))
+    assertThat(repository.insert(profile, zeta, "zeta")).isTrue();
+    assertThat(repository.insert(profile, acme, "acme")).isTrue();
+    assertThat(
+            repository.insert(
+                profile, new CompanyExclusion(UUID.randomUUID(), "ACME", NOW), "acme"))
         .isFalse();
 
     assertThat(repository.list(profile)).containsExactly(acme, zeta);

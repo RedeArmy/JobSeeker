@@ -11,6 +11,9 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
 import com.usac.jobseeker.cv.application.support.Stamp;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.ContactRestrictionsPort;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsService;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.RecruiterCompanyPort;
 import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.CompanyRegistryPort;
 import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.GetHiddenRecruitingService;
 import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.HiddenListsPort;
@@ -69,7 +72,7 @@ class DiscoveryExclusionsUseCasesTest {
     }
 
     @Override
-    public boolean insert(CandidateProfileId profile, CompanyExclusion exclusion) {
+    public boolean insert(CandidateProfileId profile, CompanyExclusion exclusion, String nameKey) {
       if (rows.stream().anyMatch(r -> r.companyName().equalsIgnoreCase(exclusion.companyName()))) {
         return false;
       }
@@ -116,7 +119,24 @@ class DiscoveryExclusionsUseCasesTest {
             event -> {},
             (u, o) -> {},
             new Stamp(CLOCK, UUID::randomUUID));
-    return new ManageCompanyExclusionsService(companies, change, flags, CLOCK);
+    CompanyRegistryPort registry =
+        new CompanyRegistryPort() {
+          @Override
+          public Set<UUID> companiesNamed(java.util.Collection<String> names) {
+            return Set.of();
+          }
+
+          @Override
+          public Optional<String> keyOf(String name) {
+            return Optional.of(name.toLowerCase(java.util.Locale.ROOT));
+          }
+
+          @Override
+          public Set<AccountId> membersOf(java.util.Collection<UUID> of) {
+            return Set.of();
+          }
+        };
+    return new ManageCompanyExclusionsService(companies, change, registry, flags, CLOCK);
   }
 
   @Test
@@ -260,6 +280,11 @@ class DiscoveryExclusionsUseCasesTest {
           }
 
           @Override
+          public Optional<String> keyOf(String name) {
+            return Optional.of(name);
+          }
+
+          @Override
           public Set<AccountId> membersOf(java.util.Collection<UUID> of) {
             registryReads++;
             return members;
@@ -301,5 +326,54 @@ class DiscoveryExclusionsUseCasesTest {
   void withoutEmployerOrExclusionsTheRegistryIsNotAsked() {
     assertThat(hiddenService().execute(account)).isEqualTo(HiddenRecruiting.NONE);
     assertThat(registryReads).isZero();
+  }
+
+  // ---- a quién no puede contactar un reclutador ----
+
+  private GetContactRestrictionsService restrictionsService(
+      AccountId byMe, AccountId byCompany, AccountId byAccount, AccountId employee) {
+    ContactRestrictionsPort lists =
+        new ContactRestrictionsPort() {
+          @Override
+          public Set<AccountId> whoExcludedCompany(java.util.Collection<String> nameKeys) {
+            return nameKeys.contains("acme") ? Set.of(byCompany) : Set.of();
+          }
+
+          @Override
+          public Set<AccountId> excludedByRecruiter(AccountId recruiter) {
+            return Set.of(byMe, recruiter);
+          }
+
+          @Override
+          public Set<AccountId> whoExcludedAccount(AccountId recruiter) {
+            return Set.of(byAccount);
+          }
+
+          @Override
+          public Set<AccountId> employedAt(UUID companyId, java.time.LocalDate today) {
+            return Set.of(employee);
+          }
+        };
+    return new GetContactRestrictionsService(
+        lists,
+        recruiter ->
+            Optional.of(new RecruiterCompanyPort.Company(UUID.randomUUID(), Set.of("acme"))),
+        flags,
+        CLOCK);
+  }
+
+  @Test
+  void explicitExclusionsAlwaysRestrictAndEmploymentOnlyWithDiscovery() {
+    AccountId byMe = new AccountId(UUID.randomUUID());
+    AccountId byCompany = new AccountId(UUID.randomUUID());
+    AccountId byAccount = new AccountId(UUID.randomUUID());
+    AccountId employee = new AccountId(UUID.randomUUID());
+    var service = restrictionsService(byMe, byCompany, byAccount, employee);
+
+    enabled = false;
+    assertThat(service.execute(account)).containsExactlyInAnyOrder(byMe, byCompany);
+    enabled = true;
+    assertThat(service.execute(account))
+        .containsExactlyInAnyOrder(byMe, byCompany, byAccount, employee);
   }
 }

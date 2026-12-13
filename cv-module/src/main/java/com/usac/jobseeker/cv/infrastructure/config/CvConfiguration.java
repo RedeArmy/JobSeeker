@@ -28,6 +28,9 @@ import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvServic
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesService;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsService;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.RecruiterCompanyPort;
 import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersService;
 import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersUseCase;
 import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.CompanyRegistryPort;
@@ -424,8 +427,12 @@ class CvConfiguration {
 
   @Bean
   ManageCompanyExclusionsUseCase manageCompanyExclusionsUseCase(
-      JdbcContactExclusionRepository exclusions, CandidateChange change, FeatureFlagsPort flags) {
-    return new ManageCompanyExclusionsService(exclusions, change, flags, Clock.systemUTC());
+      JdbcContactExclusionRepository exclusions,
+      CandidateChange change,
+      CompanyRegistryPort registry,
+      FeatureFlagsPort flags) {
+    return new ManageCompanyExclusionsService(
+        exclusions, change, registry, flags, Clock.systemUTC());
   }
 
   @Bean
@@ -434,6 +441,14 @@ class CvConfiguration {
       RecruiterCapabilityPort recruiters,
       FeatureFlagsPort flags) {
     return new ManageRecruiterExclusionsService(exclusions, recruiters, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  GetContactRestrictionsUseCase getContactRestrictionsUseCase(
+      JdbcContactExclusionRepository restrictions,
+      RecruiterCompanyPort companies,
+      FeatureFlagsPort flags) {
+    return new GetContactRestrictionsService(restrictions, companies, flags, Clock.systemUTC());
   }
 
   @Bean

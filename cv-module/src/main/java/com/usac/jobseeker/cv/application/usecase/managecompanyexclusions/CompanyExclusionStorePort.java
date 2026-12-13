@@ -9,7 +9,7 @@ public interface CompanyExclusionStorePort {
   List<CompanyExclusion> list(CandidateProfileId profile);
 
   /** `false` si ese nombre ya estaba, sin distinguir mayúsculas. */
-  boolean insert(CandidateProfileId profile, CompanyExclusion exclusion);
+  boolean insert(CandidateProfileId profile, CompanyExclusion exclusion, String nameKey);
 
   boolean delete(CandidateProfileId profile, UUID id);
 }

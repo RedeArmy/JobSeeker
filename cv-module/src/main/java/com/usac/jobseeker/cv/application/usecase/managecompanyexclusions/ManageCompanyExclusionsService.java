@@ -8,6 +8,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.support.CandidateChange;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.CompanyRegistryPort;
 import com.usac.jobseeker.cv.domain.model.CandidateProfile;
 import java.time.Clock;
 import java.util.List;
@@ -25,14 +26,17 @@ public class ManageCompanyExclusionsService implements ManageCompanyExclusionsUs
 
   private final CompanyExclusionStorePort store;
   private final CandidateChange change;
+  private final CompanyRegistryPort registry;
   private final FeatureFlagsPort flags;
   private final Clock clock;
 
   public ManageCompanyExclusionsService(
       CompanyExclusionStorePort store,
       CandidateChange change,
+      CompanyRegistryPort registry,
       FeatureFlagsPort flags,
       Clock clock) {
+    this.registry = Objects.requireNonNull(registry, "registry");
     this.store = Objects.requireNonNull(store, "store");
     this.change = Objects.requireNonNull(change, "change");
     this.flags = Objects.requireNonNull(flags, "flags");
@@ -56,8 +60,9 @@ public class ManageCompanyExclusionsService implements ManageCompanyExclusionsUs
     if (store.list(profile.id()).size() >= CompanyExclusion.MAX_PER_CANDIDATE) {
       throw invalid("TOO_MANY");
     }
+    String key = registry.keyOf(name).orElseThrow(() -> invalid("INVALID"));
     if (!store.insert(
-        profile.id(), new CompanyExclusion(UUID.randomUUID(), name, clock.instant()))) {
+        profile.id(), new CompanyExclusion(UUID.randomUUID(), name, clock.instant()), key)) {
       throw new AlreadyExistsException();
     }
     return store.list(profile.id());
