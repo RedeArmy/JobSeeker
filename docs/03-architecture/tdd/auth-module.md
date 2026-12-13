@@ -550,3 +550,10 @@ Mismo montaje que §11.5 (Clavaris `2a33b2f2`, JobSeeker `d515416`, infraestruct
 | Métricas y log | ✅ `jobseeker_usecase_total{get_my_account,found}` y `jobseeker_ratelimit_total` suben; `event=account_viewed` lleva `traceId`; ni el `sub` ni el correo salen en esa línea |
 
 Las migraciones (incluida la de `identity_state`, con su excepción de squawk) se aplicaron limpias sobre Postgres 17 real.
+
+## 8. Alias de empresa y detección del empleador (12-dic-2026, ADR-0024 enmienda 1, ADR-0035 D4)
+
+`company_aliases (alias_key, company_id, alias, own_name)`: la clave es el nombre normalizado por `CompanyNameKey` (sin mayúsculas, acentos, puntuación ni formas legales finales como S.A. o Ltda.) y es la clave primaria, así que un nombre es de **una sola** empresa y una carrera entre operadores la resuelve el índice. El nombre propio de cada empresa es una fila con `own_name = true` (se registra al aprobar la pertenencia y no se puede quitar); la migración rellena las existentes solo con minúsculas, y lo que difiera (acentos, S.A.) lo cubre un alias.
+
+- `ResolveCompanyUseCase`: igualdad exacta de la clave, nunca parcial («Banco» no es «Banco Industrial»); devuelve solo el identificador. Lo usa `cv` (adaptador `AuthEmployerDirectory`).
+- `ManageCompanyAliasesUseCase`: solo operadores y tras `talent-discovery-identity` (para el resto el canal no existe, `404`); repetir lo mismo no cambia nada ni audita; un nombre de otra empresa es `409`. La auditoría lleva la empresa como objetivo pero no el texto del alias, porque sus detalles solo admiten valores simples; el alias vive en su tabla. Publica `company.aliases_changed` (solo el identificador de la empresa) para que `cv` re-enlace.
