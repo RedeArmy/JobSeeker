@@ -11,6 +11,7 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.EligibilityRulesView;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesQuery;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
@@ -197,10 +198,21 @@ class EligibilityRulesUseCasesTest {
     replace(hidden, RELOCATION);
     ListJobPostingsService list =
         new ListJobPostingsService(
-            f.store, f.capabilities, (u, o) -> {}, f.successions, f.store.eligibility);
+            f.store,
+            f.capabilities,
+            (u, o) -> {},
+            f.successions,
+            f.store.eligibility,
+            f.store.hiding);
     GetJobPostingService detail =
         new GetJobPostingService(
-            f.store, f.store, f.capabilities, (u, o) -> {}, f.access, validate);
+            f.store,
+            f.store,
+            f.capabilities,
+            (u, o) -> {},
+            f.access,
+            validate,
+            new PostingVisibility(f.store, f.store.hiding));
 
     assertThat(
             list.execute(

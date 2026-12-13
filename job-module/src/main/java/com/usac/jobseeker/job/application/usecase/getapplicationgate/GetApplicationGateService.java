@@ -2,6 +2,7 @@ package com.usac.jobseeker.job.application.usecase.getapplicationgate;
 
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.domain.model.JobPosting;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import com.usac.jobseeker.job.domain.model.JobStatus;
@@ -20,8 +21,11 @@ public class GetApplicationGateService implements GetApplicationGateUseCase {
 
   private final JobPostingStorePort postings;
   private final UseCaseMetricsPort metrics;
+  private final PostingVisibility visibility;
 
-  public GetApplicationGateService(JobPostingStorePort postings, UseCaseMetricsPort metrics) {
+  public GetApplicationGateService(
+      JobPostingStorePort postings, UseCaseMetricsPort metrics, PostingVisibility visibility) {
+    this.visibility = Objects.requireNonNull(visibility, "visibility");
     this.postings = Objects.requireNonNull(postings, "postings");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
@@ -37,7 +41,7 @@ public class GetApplicationGateService implements GetApplicationGateUseCase {
   // El orden importa. La propia va primero: su dueño la ve en cualquier estado, y BR-ACCT-05 es el
   // motivo real por el que no puede postular. Para cualquier otro, una vacante que no puede ver no
   // existe (BR-JOB-11), antes de decir si acepta postulaciones: así no se confirma que exista.
-  private static ApplicationGate decide(Optional<JobPosting> found, GetApplicationGateQuery query) {
+  private ApplicationGate decide(Optional<JobPosting> found, GetApplicationGateQuery query) {
     if (found.isEmpty()) {
       return ApplicationGate.NOT_FOUND;
     }
@@ -45,7 +49,8 @@ public class GetApplicationGateService implements GetApplicationGateUseCase {
     if (posting.isOwnedBy(query.applicant())) {
       return ApplicationGate.OWN_JOB;
     }
-    if (!posting.status().isVisibleToCandidates()) {
+    if (!posting.status().isVisibleToCandidates()
+        || visibility.isHidden(posting.id(), query.applicant())) {
       return ApplicationGate.NOT_FOUND;
     }
     // Una cerrada sigue visible pero no recibe postulaciones; la pausa solo cuenta mientras está

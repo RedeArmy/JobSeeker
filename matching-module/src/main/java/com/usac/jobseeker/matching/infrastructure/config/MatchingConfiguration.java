@@ -27,6 +27,7 @@ import com.usac.jobseeker.matching.application.usecase.explainscore.CandidateAcc
 import com.usac.jobseeker.matching.application.usecase.explainscore.CandidateJobAccess;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreService;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreUseCase;
+import com.usac.jobseeker.matching.application.usecase.explainscore.HiddenPostingPort;
 import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreService;
 import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreUseCase;
 import com.usac.jobseeker.matching.application.usecase.getapplicantscores.GetApplicantScoresService;
@@ -459,8 +460,11 @@ class MatchingConfiguration {
 
   @Bean
   CandidateJobAccess candidateJobAccess(
-      CandidateAccessPort access, OwnedJobPort owned, JobSignalsReader jobs) {
-    return new CandidateJobAccess(access, owned, jobs);
+      CandidateAccessPort access,
+      OwnedJobPort owned,
+      JobSignalsReader jobs,
+      HiddenPostingPort hidden) {
+    return new CandidateJobAccess(access, owned, jobs, hidden);
   }
 
   @Bean

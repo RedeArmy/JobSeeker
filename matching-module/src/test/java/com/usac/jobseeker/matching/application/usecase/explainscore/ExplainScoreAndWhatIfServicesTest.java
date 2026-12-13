@@ -40,6 +40,7 @@ class ExplainScoreAndWhatIfServicesTest {
   private final Set<AccountId> candidates = new HashSet<>();
   private final Set<String> owners = new HashSet<>();
   private final Set<String> pending = new HashSet<>();
+  private final Set<Object> hidden = new HashSet<>();
 
   private final CandidateJobAccess access =
       new CandidateJobAccess(
@@ -51,7 +52,8 @@ class ExplainScoreAndWhatIfServicesTest {
           id -> {
             world.jobReads++;
             return Optional.ofNullable(world.jobs.get(id));
-          });
+          },
+          (candidate, job) -> hidden.contains(job));
 
   private final EmbeddingWorkQueuePort queue =
       new EmbeddingWorkQueuePort() {
@@ -168,6 +170,19 @@ class ExplainScoreAndWhatIfServicesTest {
     var job = world.job("PUBLISHED");
     world.similar(c, job, 0.8);
     owners.add(c.accountId().value() + ":" + job.jobId().value());
+
+    assertThatThrownBy(() -> explain(c, job)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> whatIf(c, job, List.of(), List.of()))
+        .isInstanceOf(NotFoundException.class);
+  }
+
+  // ADR-0035: lo que `job` le oculta tampoco tiene puntaje.
+  @Test
+  void aJobHiddenFromTheCandidateDoesNotExist() {
+    var c = candidate();
+    var job = world.job("PUBLISHED");
+    world.similar(c, job, 0.8);
+    hidden.add(job.jobId());
 
     assertThatThrownBy(() -> explain(c, job)).isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> whatIf(c, job, List.of(), List.of()))

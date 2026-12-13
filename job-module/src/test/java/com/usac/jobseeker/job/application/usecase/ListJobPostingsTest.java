@@ -24,7 +24,8 @@ class ListJobPostingsTest {
           f.capabilities,
           (u, o) -> f.metrics.add(u + ":" + o),
           f.successions,
-          f.store.eligibility);
+          f.store.eligibility,
+          f.store.hiding);
 
   @Test
   void theOwnListingHasDraftsAndClosedButNotDeletedAndCountsThem() {

@@ -8,9 +8,11 @@ import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CandidateNoticePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.HiddenPostingsPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.OrphanedPostings;
 import com.usac.jobseeker.job.application.support.PostingAccess;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.QuestionOrigins;
@@ -240,13 +242,15 @@ class JobConfiguration {
       CapabilityPort capabilities,
       FeatureFlagsPort flags,
       CandidateFactsPort facts,
+      HiddenPostingsPort hidden,
       CandidateNoticePort notices,
       UseCaseMetricsPort metrics) {
     return new RunSavedJobSearchAlertsService(
         searches,
         search,
         postings,
-        new RunSavedJobSearchAlertsService.Effects(capabilities, flags, facts, notices, metrics),
+        new RunSavedJobSearchAlertsService.Effects(
+            capabilities, flags, facts, hidden, notices, metrics),
         Clock.systemUTC(),
         200);
   }
@@ -332,15 +336,22 @@ class JobConfiguration {
   }
 
   @Bean
+  PostingVisibility postingVisibility(
+      JdbcJobPostingRepository postings, HiddenPostingsPort hidden) {
+    return new PostingVisibility(postings, hidden);
+  }
+
+  @Bean
   GetJobPostingUseCase getJobPostingUseCase(
       JdbcJobPostingRepository postings,
       JdbcJobRequirementsRepository requirements,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
       PostingAccess access,
-      ValidateJobEligibilityUseCase eligibility) {
+      ValidateJobEligibilityUseCase eligibility,
+      PostingVisibility visibility) {
     return new GetJobPostingService(
-        postings, requirements, capabilities, metrics, access, eligibility);
+        postings, requirements, capabilities, metrics, access, eligibility, visibility);
   }
 
   @Bean
@@ -349,8 +360,9 @@ class JobConfiguration {
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
       SuccessionPort succession,
-      CandidateFactsPort facts) {
-    return new ListJobPostingsService(postings, capabilities, metrics, succession, facts);
+      CandidateFactsPort facts,
+      HiddenPostingsPort hidden) {
+    return new ListJobPostingsService(postings, capabilities, metrics, succession, facts, hidden);
   }
 
   // ADR-0023: el umbral de trigramas es un valor inicial sin calibrar (TD-058).
@@ -368,14 +380,16 @@ class JobConfiguration {
       CapabilityPort capabilities,
       ObjectProvider<JobSemanticRankingPort> semantic,
       UseCaseMetricsPort metrics,
-      CandidateFactsPort facts) {
+      CandidateFactsPort facts,
+      HiddenPostingsPort hidden) {
     return new SearchJobPostingsService(
         search,
         postings,
         capabilities,
         semantic.getIfAvailable(() -> text -> Optional.empty()),
         metrics,
-        facts);
+        facts,
+        hidden);
   }
 
   // Reglas de elegibilidad (BR-ELIG-01 a 08) e invitación (BR-ELIG-10), TDD de job §6.
@@ -440,12 +454,13 @@ class JobConfiguration {
       JdbcEligibilityRulesRepository rules,
       JdbcCandidateInvitationRepository invitations,
       CandidateFactsPort facts,
+      PostingVisibility visibility,
       ObjectProvider<FeatureFlagsPort> flags,
       UseCaseMetricsPort metrics) {
     return new PrefillApplicationFormService(
         postings,
         questions,
-        new PrefillApplicationFormService.Eligibility(rules, invitations, facts),
+        new PrefillApplicationFormService.Eligibility(rules, invitations, facts, visibility),
         flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
         metrics);
   }
@@ -762,8 +777,8 @@ class JobConfiguration {
   // Interna para `ats`: si una cuenta puede postular (tdd/ats-tracker-modules.md §5).
   @Bean
   GetApplicationGateUseCase getApplicationGateUseCase(
-      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics) {
-    return new GetApplicationGateService(postings, metrics);
+      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics, PostingVisibility visibility) {
+    return new GetApplicationGateService(postings, metrics, visibility);
   }
 
   @Bean

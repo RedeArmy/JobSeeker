@@ -1,6 +1,7 @@
 package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.PostingTransferPort;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
@@ -120,13 +121,18 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
   // regla 4). Las cerradas van detrás de las publicadas: siguen visibles, pero ya no reciben.
   @Override
   public List<JobPosting> findVisibleToCandidates(
-      AccountId viewer, CandidateFacts facts, long offset, int limit) {
-    return jdbc.sql(
-            SELECT
-                + " p where status in ('PUBLISHED', 'CLOSED') and recruiter_account_id <> :viewer"
-                + " and"
-                + EligibilitySql.VISIBLE_TO_VIEWER
-                + " order by status = 'CLOSED', published_at desc, id limit :limit offset :offset")
+      AccountId viewer, CandidateFacts facts, HiddenPostings hidden, long offset, int limit) {
+    return HiddenSql.bind(
+            jdbc.sql(
+                SELECT
+                    + " p where status in ('PUBLISHED', 'CLOSED') and recruiter_account_id <> :viewer"
+                    + " and"
+                    + HiddenSql.NOT_HIDDEN
+                    + " and"
+                    + EligibilitySql.VISIBLE_TO_VIEWER
+                    + " order by status = 'CLOSED', published_at desc, id"
+                    + " limit :limit offset :offset"),
+            hidden)
         .param(VIEWER, viewer.value())
         .param(FACTS, EligibilityJson.facts(facts))
         .param(LIMIT, limit)
@@ -136,14 +142,32 @@ public class JdbcJobPostingRepository implements JobPostingStorePort, PostingTra
   }
 
   @Override
-  public long countVisibleToCandidates(AccountId viewer, CandidateFacts facts) {
-    return jdbc.sql(
-            "select count(*) from job_postings p where status in ('PUBLISHED', 'CLOSED')"
-                + " and recruiter_account_id <> :viewer and"
-                + EligibilitySql.VISIBLE_TO_VIEWER)
+  public long countVisibleToCandidates(
+      AccountId viewer, CandidateFacts facts, HiddenPostings hidden) {
+    return HiddenSql.bind(
+            jdbc.sql(
+                "select count(*) from job_postings p where status in ('PUBLISHED', 'CLOSED')"
+                    + " and recruiter_account_id <> :viewer and"
+                    + HiddenSql.NOT_HIDDEN
+                    + " and"
+                    + EligibilitySql.VISIBLE_TO_VIEWER),
+            hidden)
         .param(VIEWER, viewer.value())
         .param(FACTS, EligibilityJson.facts(facts))
         .query(Long.class)
+        .single();
+  }
+
+  @Override
+  public boolean isHidden(JobPostingId posting, HiddenPostings hidden) {
+    return HiddenSql.bind(
+            jdbc.sql(
+                "select exists (select 1 from job_postings p where p.id = :id and not ("
+                    + HiddenSql.NOT_HIDDEN
+                    + "))"),
+            hidden)
+        .param("id", posting.value())
+        .query(Boolean.class)
         .single();
   }
 

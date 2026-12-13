@@ -72,7 +72,14 @@ class JobConfigurationTest {
     assertThat(config.getEligibilityRulesUseCase(rules, change, (u, o) -> {})).isNotNull();
     assertThat(
             config.getJobPostingUseCase(
-                postings, requirements, new AllowAll(), (u, o) -> {}, access, eligibility))
+                postings,
+                requirements,
+                new AllowAll(),
+                (u, o) -> {},
+                access,
+                eligibility,
+                new com.usac.jobseeker.job.application.support.PostingVisibility(
+                    postings, a -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE)))
         .isNotNull();
     com.usac.jobseeker.job.application.support.SkillLinkPort skillLinks =
         names -> java.util.Map.of();
@@ -108,19 +115,27 @@ class JobConfigurationTest {
     var alerts =
         config.runSavedJobSearchAlertsUseCase(
             saved,
-            (criteria, semantic, facts) ->
+            (criteria, semantic, facts, hidden) ->
                 new com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort
                     .Hits(java.util.List.of(), 0),
             postings,
             new AllowAll(),
             ports,
             account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE,
+            account -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE,
             (account, type) -> {},
             (u, o) -> {});
     assertThat(config.runSavedJobSearchAlertsJob(alerts)).isNotNull();
     var detail =
         config.getJobPostingUseCase(
-            postings, requirements, new AllowAll(), (u, o) -> {}, access, eligibility);
+            postings,
+            requirements,
+            new AllowAll(),
+            (u, o) -> {},
+            access,
+            eligibility,
+            new com.usac.jobseeker.job.application.support.PostingVisibility(
+                postings, a -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE));
     var noCards =
         new com.usac.jobseeker.job.application.support.RecruiterCardPort() {
           @Override

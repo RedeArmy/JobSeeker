@@ -8,6 +8,7 @@ import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.ApplicationForm;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormQuery;
 import com.usac.jobseeker.job.application.usecase.prefillapplicationform.PrefillApplicationFormService;
@@ -38,7 +39,10 @@ class PrefillApplicationFormTest {
           f.store,
           questions,
           new PrefillApplicationFormService.Eligibility(
-              f.store.eligibility, f.store.eligibility, f.store.eligibility),
+              f.store.eligibility,
+              f.store.eligibility,
+              f.store.eligibility,
+              new PostingVisibility(f.store, f.store.hiding)),
           new FeatureFlagsPort() {
             @Override
             public boolean isEnabled(String flag) {

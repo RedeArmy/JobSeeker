@@ -3,6 +3,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsQuery;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
@@ -101,7 +102,8 @@ class JdbcJobSearchRepositoryTest {
         .search(
             query(text),
             java.util.Arrays.stream(semantic).map(p -> p.id().value()).toList(),
-            CandidateFacts.NONE)
+            CandidateFacts.NONE,
+            HiddenPostings.NONE)
         .ids();
   }
 
@@ -150,7 +152,8 @@ class JdbcJobSearchRepositoryTest {
                     new SearchJobPostingsQuery(
                         viewer, "plutonio", null, null, null, null, null, true, 0, 20),
                     List.of(),
-                    CandidateFacts.NONE)
+                    CandidateFacts.NONE,
+                    HiddenPostings.NONE)
                 .ids())
         .containsExactly(open.id());
   }
@@ -191,7 +194,7 @@ class JdbcJobSearchRepositoryTest {
             false,
             0,
             20);
-    assertThat(search.search(filtered, List.of(), CandidateFacts.NONE).ids())
+    assertThat(search.search(filtered, List.of(), CandidateFacts.NONE, HiddenPostings.NONE).ids())
         .containsExactly(match.id());
     var otherCurrency =
         new SearchJobPostingsQuery(
@@ -205,7 +208,9 @@ class JdbcJobSearchRepositoryTest {
             false,
             0,
             20);
-    assertThat(search.search(otherCurrency, List.of(), CandidateFacts.NONE).ids()).isEmpty();
+    assertThat(
+            search.search(otherCurrency, List.of(), CandidateFacts.NONE, HiddenPostings.NONE).ids())
+        .isEmpty();
   }
 
   @Test
@@ -220,13 +225,15 @@ class JdbcJobSearchRepositoryTest {
     var beyond =
         new SearchJobPostingsQuery(viewer, "adamantio", null, null, null, null, null, false, 9, 2);
 
-    JobSearchStorePort.Hits one = search.search(first, List.of(), CandidateFacts.NONE);
-    JobSearchStorePort.Hits two = search.search(second, List.of(), CandidateFacts.NONE);
+    JobSearchStorePort.Hits one =
+        search.search(first, List.of(), CandidateFacts.NONE, HiddenPostings.NONE);
+    JobSearchStorePort.Hits two =
+        search.search(second, List.of(), CandidateFacts.NONE, HiddenPostings.NONE);
 
     assertThat(one.total()).isEqualTo(3);
     assertThat(one.ids()).hasSize(2).doesNotContainAnyElementsOf(two.ids());
     assertThat(two.ids()).hasSize(1);
-    assertThat(search.search(beyond, List.of(), CandidateFacts.NONE))
+    assertThat(search.search(beyond, List.of(), CandidateFacts.NONE, HiddenPostings.NONE))
         .isEqualTo(new JobSearchStorePort.Hits(List.of(), 3));
   }
 }

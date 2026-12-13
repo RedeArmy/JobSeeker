@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.ApplicationGate;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateQuery;
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateService;
@@ -20,7 +21,10 @@ class GetApplicationGateTest {
 
   private final JobFixture f = new JobFixture();
   private final GetApplicationGateService gate =
-      new GetApplicationGateService(f.store, (u, o) -> f.metrics.add(u + ":" + o));
+      new GetApplicationGateService(
+          f.store,
+          (u, o) -> f.metrics.add(u + ":" + o),
+          new PostingVisibility(f.store, f.store.hiding));
   private final AccountId candidate = new AccountId(UUID.randomUUID());
 
   private ApplicationGate askFor(AccountId account, JobPostingView view) {

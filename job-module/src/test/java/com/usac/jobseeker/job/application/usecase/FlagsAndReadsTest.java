@@ -8,6 +8,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingView;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingCommand;
 import com.usac.jobseeker.job.application.usecase.createjobposting.CreateJobPostingService;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingQuery;
@@ -52,7 +53,8 @@ class FlagsAndReadsTest {
           f.access,
           new com.usac.jobseeker.job.application.usecase.validatejobeligibility
               .ValidateJobEligibilityService(
-              f.store.eligibility, f.store.eligibility, f.store.eligibility, (u, o) -> {}));
+              f.store.eligibility, f.store.eligibility, f.store.eligibility, (u, o) -> {}),
+          new PostingVisibility(f.store, f.store.hiding));
   private final GetJobSignalsService signals =
       new GetJobSignalsService(f.store, f.store, (u, o) -> f.metrics.add(u + ":" + o));
   private final AccountId candidate = new AccountId(UUID.randomUUID());

@@ -60,7 +60,7 @@ class SearchJobPostingsServiceTest {
 
   private final SearchJobPostingsService service =
       new SearchJobPostingsService(
-          (criteria, semantic, facts) -> {
+          (criteria, semantic, facts, hidden) -> {
             asked.add(criteria);
             neighboursSent.add(semantic);
             return new JobSearchStorePort.Hits(List.of(second.id(), vanished, first.id()), 3);
@@ -73,7 +73,8 @@ class SearchJobPostingsServiceTest {
             return neighbours;
           },
           (useCase, outcome) -> outcomes.add(outcome),
-          account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE);
+          account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE,
+          candidate -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE);
 
   private static SearchJobPostingsQuery query(
       String text, String country, BigDecimal salary, String currency, SalaryPeriod period) {

@@ -8,6 +8,7 @@ import com.usac.jobseeker.common.domain.rules.FormatRules;
 import com.usac.jobseeker.common.domain.rules.SalaryRules;
 import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.HiddenPostingsPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.usecase.listjobpostings.JobPostingPage;
 import com.usac.jobseeker.job.domain.model.JobPosting;
@@ -36,6 +37,7 @@ public class SearchJobPostingsService implements SearchJobPostingsUseCase {
   private final JobSemanticRankingPort semantic;
   private final UseCaseMetricsPort metrics;
   private final CandidateFactsPort facts;
+  private final HiddenPostingsPort hidden;
 
   public SearchJobPostingsService(
       JobSearchStorePort search,
@@ -43,13 +45,15 @@ public class SearchJobPostingsService implements SearchJobPostingsUseCase {
       CapabilityPort capabilities,
       JobSemanticRankingPort semantic,
       UseCaseMetricsPort metrics,
-      CandidateFactsPort facts) {
+      CandidateFactsPort facts,
+      HiddenPostingsPort hidden) {
     this.search = Objects.requireNonNull(search, "search");
     this.postings = Objects.requireNonNull(postings, "postings");
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
     this.semantic = Objects.requireNonNull(semantic, "semantic");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.facts = Objects.requireNonNull(facts, "facts");
+    this.hidden = Objects.requireNonNull(hidden, "hidden");
   }
 
   @Override
@@ -63,7 +67,11 @@ public class SearchJobPostingsService implements SearchJobPostingsUseCase {
     Optional<List<UUID>> neighbours =
         clean.text() == null ? Optional.empty() : semantic.nearest(clean.text());
     JobSearchStorePort.Hits hits =
-        search.search(clean, neighbours.orElse(List.of()), facts.of(clean.viewer()));
+        search.search(
+            clean,
+            neighbours.orElse(List.of()),
+            facts.of(clean.viewer()),
+            hidden.of(clean.viewer()));
     metrics.count(USE_CASE, neighbours.isPresent() ? "hybrid" : "text_only");
     return new SearchJobPostingsResult(
         new JobPostingPage(inOrder(hits.ids()), clean.page(), clean.size(), hits.total(), false),

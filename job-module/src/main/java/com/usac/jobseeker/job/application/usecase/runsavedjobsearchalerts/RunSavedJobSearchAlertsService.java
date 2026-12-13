@@ -6,6 +6,7 @@ import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
 import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CandidateNoticePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.HiddenPostingsPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
 import com.usac.jobseeker.job.application.support.SavedJobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
@@ -50,6 +51,7 @@ public class RunSavedJobSearchAlertsService implements RunSavedJobSearchAlertsUs
       CapabilityPort capabilities,
       FeatureFlagsPort flags,
       CandidateFactsPort facts,
+      HiddenPostingsPort hidden,
       CandidateNoticePort notices,
       UseCaseMetricsPort metrics) {}
 
@@ -115,7 +117,12 @@ public class RunSavedJobSearchAlertsService implements RunSavedJobSearchAlertsUs
             saved.onlyOpen(),
             0,
             PAGE);
-    var hits = search.search(criteria, List.of(), effects.facts().of(saved.account()));
+    var hits =
+        search.search(
+            criteria,
+            List.of(),
+            effects.facts().of(saved.account()),
+            effects.hidden().of(saved.account()));
     List<JobPosting> found = postings.findAllByIds(hits.ids());
     return found.stream()
         .map(JobPosting::publishedAt)

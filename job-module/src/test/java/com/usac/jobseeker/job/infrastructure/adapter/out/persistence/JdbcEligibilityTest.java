@@ -3,6 +3,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.CandidateInvitation;
 import com.usac.jobseeker.job.domain.model.EligibilityCases;
@@ -182,19 +183,25 @@ class JdbcEligibilityTest {
     rules.replace(hidden.id(), List.of(EligibilityCases.rules().get(8)));
 
     List<JobPostingId> seen =
-        postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, 0, 1000).stream()
+        postings
+            .findVisibleToCandidates(viewer, CandidateFacts.NONE, HiddenPostings.NONE, 0, 1000)
+            .stream()
             .map(JobPosting::id)
             .toList();
     List<JobPostingId> seenByFit =
-        postings.findVisibleToCandidates(viewer, EligibilityCases.fits(), 0, 1000).stream()
+        postings
+            .findVisibleToCandidates(viewer, EligibilityCases.fits(), HiddenPostings.NONE, 0, 1000)
+            .stream()
             .map(JobPosting::id)
             .toList();
 
     assertThat(seen).contains(open.id()).doesNotContain(hidden.id());
     assertThat(seenByFit).contains(open.id(), hidden.id());
     // La base es compartida: otras pruebas dejan vacantes con reglas, así que se compara por cota.
-    assertThat(postings.countVisibleToCandidates(viewer, EligibilityCases.fits()))
-        .isGreaterThan(postings.countVisibleToCandidates(viewer, CandidateFacts.NONE));
+    assertThat(
+            postings.countVisibleToCandidates(viewer, EligibilityCases.fits(), HiddenPostings.NONE))
+        .isGreaterThan(
+            postings.countVisibleToCandidates(viewer, CandidateFacts.NONE, HiddenPostings.NONE));
   }
 
   private static EligibilityRule blockingOnly() {

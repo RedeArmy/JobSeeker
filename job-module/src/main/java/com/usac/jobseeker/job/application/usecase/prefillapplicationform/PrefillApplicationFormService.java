@@ -9,6 +9,7 @@ import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.EligibilityRulesStorePort;
 import com.usac.jobseeker.job.application.support.InvitationLookupPort;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.domain.model.ApplicationQuestion;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.EligibilityRule;
@@ -34,12 +35,16 @@ public class PrefillApplicationFormService implements PrefillApplicationFormUseC
 
   /** Lo que hace falta para saber si la vacante existe para este candidato (BR-ELIG-04). */
   public record Eligibility(
-      EligibilityRulesStorePort rules, InvitationLookupPort invitations, CandidateFactsPort facts) {
+      EligibilityRulesStorePort rules,
+      InvitationLookupPort invitations,
+      CandidateFactsPort facts,
+      PostingVisibility visibility) {
 
     public Eligibility {
       Objects.requireNonNull(rules, "rules");
       Objects.requireNonNull(invitations, "invitations");
       Objects.requireNonNull(facts, "facts");
+      Objects.requireNonNull(visibility, "visibility");
     }
   }
 
@@ -65,6 +70,9 @@ public class PrefillApplicationFormService implements PrefillApplicationFormUseC
             .findById(id)
             .filter(p -> p.status().isVisibleToCandidates())
             .orElseThrow(this::notFound);
+    if (eligibility.visibility().isHidden(id, query.candidate())) {
+      throw notFound();
+    }
     CandidateFacts facts = eligibility.facts().of(query.candidate());
     // BR-ELIG-04: una vacante que una regla le oculta no existe para él, tampoco su formulario.
     List<EligibilityRule> rules = eligibility.rules().findByPosting(id);

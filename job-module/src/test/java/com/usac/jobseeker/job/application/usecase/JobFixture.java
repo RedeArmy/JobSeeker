@@ -8,6 +8,8 @@ import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CandidateInvitationStorePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
 import com.usac.jobseeker.job.application.support.EligibilityRulesStorePort;
+import com.usac.jobseeker.job.application.support.HiddenPostings;
+import com.usac.jobseeker.job.application.support.HiddenPostingsPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.JobDetailsInput;
 import com.usac.jobseeker.job.application.support.JobPostingStorePort;
@@ -200,13 +202,32 @@ public final class JobFixture {
 
     @Override
     public List<JobPosting> findVisibleToCandidates(
-        AccountId excluded, CandidateFacts facts, long offset, int limit) {
-      return visible(excluded, facts).skip(offset).limit(limit).toList();
+        AccountId excluded, CandidateFacts facts, HiddenPostings hidden, long offset, int limit) {
+      return visible(excluded, facts)
+          .filter(p -> !isHidden(p.id(), hidden))
+          .skip(offset)
+          .limit(limit)
+          .toList();
     }
 
     @Override
-    public long countVisibleToCandidates(AccountId excluded, CandidateFacts facts) {
-      return visible(excluded, facts).count();
+    public long countVisibleToCandidates(
+        AccountId excluded, CandidateFacts facts, HiddenPostings hidden) {
+      return visible(excluded, facts).filter(p -> !isHidden(p.id(), hidden)).count();
+    }
+
+    /** Lo que `cv` diría que hay que ocultar a cada candidato. */
+    public final Map<AccountId, HiddenPostings> hiddenFrom = new HashMap<>();
+
+    public final HiddenPostingsPort hiding =
+        candidate -> hiddenFrom.getOrDefault(candidate, HiddenPostings.NONE);
+
+    @Override
+    public boolean isHidden(JobPostingId id, HiddenPostings hidden) {
+      JobPosting posting = postings.get(id);
+      return posting != null
+          && (hidden.recruiters().contains(posting.recruiterAccountId())
+              || companies.containsKey(id) && hidden.companies().contains(companies.get(id)));
     }
 
     @Override
