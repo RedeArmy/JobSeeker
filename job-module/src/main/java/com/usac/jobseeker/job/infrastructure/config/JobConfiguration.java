@@ -44,6 +44,9 @@ import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicat
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.ColleaguePostingsPort;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsService;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingService;
@@ -128,6 +131,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ExecuteSchedul
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.RunSavedJobSearchAlertsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcColleaguePostings;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
@@ -333,6 +337,12 @@ class JobConfiguration {
   @Bean
   UpdateJobPostingUseCase updateJobPostingUseCase(JobChange change) {
     return new UpdateJobPostingService(change, Clock.systemUTC());
+  }
+
+  @Bean
+  GetColleaguePostingsUseCase getColleaguePostingsUseCase(
+      ColleaguePostingsPort.Companies companies, JdbcClient jdbc) {
+    return new GetColleaguePostingsService(companies, new JdbcColleaguePostings(jdbc));
   }
 
   @Bean
