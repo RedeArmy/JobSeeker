@@ -22,7 +22,7 @@
 ## 2. Reglas
 
 - **BR-ACCT-12** pertenencia pedida por el reclutador y aprobada o rechazada por un operador; una viva por cuenta.
-- **BR-ACCT-13** respaldo: otro reclutador **activo** de la misma empresa, con la capacidad, no suspendido; no uno mismo; vale cuando acepta.
+- **BR-ACCT-13** respaldo: otro reclutador **activo** de la misma empresa, con la capacidad, no suspendido; no uno mismo; vale cuando acepta. Quien designa debe estar verificado (ADR-0029, enmienda 1; `422` `verification` `REQUIRED`).
 - **BR-ACCT-14** salir de la empresa: el titular o un operador.
 - **BR-ACCT-15** cuando un reclutador sale o pide eliminar su cuenta, se retira de las configuraciones donde era respaldo, automáticamente.
 - **BR-ACCT-16** a cada afectado se le avisa y se le pide configurar otro.

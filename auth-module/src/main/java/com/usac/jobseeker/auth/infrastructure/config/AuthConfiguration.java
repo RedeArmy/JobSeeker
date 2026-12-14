@@ -833,9 +833,12 @@ class AuthConfiguration {
 
   @Bean
   ConfigureBackupUseCase configureBackupUseCase(
-      JdbcCompanyRepository companies, BackupEligibility eligibility, UseCaseMetricsPort metrics) {
+      JdbcCompanyRepository companies,
+      BackupEligibility eligibility,
+      JdbcRecruiterVerificationRepository recruiters,
+      UseCaseMetricsPort metrics) {
     return new ConfigureBackupService(
-        companies, companies, eligibility, metrics, Clock.systemUTC());
+        companies, companies, eligibility, recruiters, metrics, Clock.systemUTC());
   }
 
   @Bean

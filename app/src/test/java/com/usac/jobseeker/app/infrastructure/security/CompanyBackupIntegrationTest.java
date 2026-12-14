@@ -72,6 +72,12 @@ class CompanyBackupIntegrationTest extends SharedIssuerIntegrationTest {
         .andExpect(status().isAccepted());
     mvc.perform(api(post("/api/v1/admin/company-memberships/" + id + "/approval"), OPERATOR))
         .andExpect(status().isNoContent());
+    mvc.perform(
+            json(
+                put("/api/v1/admin/recruiters/" + id + "/verification"),
+                OPERATOR,
+                "{\"status\":\"VERIFIED\"}"))
+        .andExpect(status().isOk());
     return id;
   }
 
