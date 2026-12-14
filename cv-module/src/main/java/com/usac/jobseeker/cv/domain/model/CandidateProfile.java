@@ -41,6 +41,18 @@ public record CandidateProfile(
         id, accountId, details, true, AvailabilityStatus.OPEN, FIRST_VERSION, now);
   }
 
+  /** Con la visibilidad elegida al crearlo (ADR-0035 §7); sin elegir, la de {@link #create}. */
+  public CandidateProfile chosenAtCreation(Boolean visible, AvailabilityStatus chosen) {
+    return new CandidateProfile(
+        id,
+        accountId,
+        details,
+        visible == null ? discoverable : visible,
+        chosen == null ? availability : chosen,
+        version,
+        updatedAt);
+  }
+
   /** La siguiente versión con los datos nuevos; descubribilidad y disponibilidad no cambian. */
   public CandidateProfile edit(CandidateDetails newDetails, Instant now) {
     return new CandidateProfile(

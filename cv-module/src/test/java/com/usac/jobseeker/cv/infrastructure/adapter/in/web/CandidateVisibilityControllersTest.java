@@ -3,6 +3,7 @@ package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -33,6 +34,19 @@ import org.springframework.ui.ConcurrentModel;
 /** Los dos adaptadores solo traducen: la identidad sale del token o la sesión, nunca del cuerpo. */
 @SuppressWarnings("unchecked")
 class CandidateVisibilityControllersTest {
+
+  private static final FeatureFlagsPort NO_FLAGS =
+      new FeatureFlagsPort() {
+        @Override
+        public boolean isEnabled(String flag) {
+          return false;
+        }
+
+        @Override
+        public boolean isEnabledFor(String flag, AccountId account) {
+          return false;
+        }
+      };
 
   private static final Instant T0 = Instant.parse("2026-11-24T10:00:00Z");
 
@@ -93,7 +107,9 @@ class CandidateVisibilityControllersTest {
             commands.add(c);
             return view;
           },
-          exclusionsUseCase);
+          exclusionsUseCase,
+          null,
+          NO_FLAGS);
 
   // ---- API JSON ----
 

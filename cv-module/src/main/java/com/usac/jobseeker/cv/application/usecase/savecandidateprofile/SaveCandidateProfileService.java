@@ -13,6 +13,7 @@ import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.Candidate
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
+import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
 import com.usac.jobseeker.cv.domain.model.CandidateDetails;
 import com.usac.jobseeker.cv.domain.model.CandidateProfile;
@@ -133,12 +134,18 @@ public class SaveCandidateProfileService implements SaveCandidateProfileUseCase 
       throw new ValidationFailedException(
           List.of(new FieldViolation("professionalProfile", "REQUIRED")));
     }
+    AvailabilityStatus chosen = command.visibility().availability();
+    if (chosen != null && !AvailabilityStatus.declarable().contains(chosen)) {
+      metrics.count(USE_CASE, "invalid");
+      throw new ValidationFailedException(List.of(new FieldViolation("availability", "INVALID")));
+    }
     CandidateProfile profile =
         CandidateProfile.create(
-            new CandidateProfileId(stamp.ids().get()),
-            command.accountId(),
-            details,
-            stamp.clock().instant());
+                new CandidateProfileId(stamp.ids().get()),
+                command.accountId(),
+                details,
+                stamp.clock().instant())
+            .chosenAtCreation(command.visibility().discoverable(), chosen);
     if (!profiles.insertIfAbsent(profile)) {
       throw stale();
     }

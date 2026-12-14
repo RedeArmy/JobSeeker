@@ -1,5 +1,6 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import com.usac.jobseeker.cv.domain.model.SalaryPeriod;
 import com.usac.jobseeker.cv.domain.model.WorkModality;
 import com.usac.jobseeker.cv.domain.model.WorkSchedule;
@@ -34,4 +35,7 @@ public record SaveCandidateProfileRequest(
     @Schema(
             description = "La versión que el cliente leyó; `0` al crear el perfil. Obligatoria.",
             example = "3")
-        Long version) {}
+        Long version,
+    @Schema(description = "Solo al crear: si apareces en las sugerencias a reclutadores.")
+        Boolean discoverable,
+    @Schema(description = "Solo al crear: tu disponibilidad.") AvailabilityStatus availability) {}

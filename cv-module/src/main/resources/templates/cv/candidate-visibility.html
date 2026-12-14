@@ -56,6 +56,23 @@
         </form>
       </section>
 
+      <section th:if="${discovery}">
+        <h2>Empresas excluidas</h2>
+        <p>No verás sus vacantes, y sus reclutadores no te verán entre las sugerencias ni podrán escribirte. No se enteran.</p>
+        <ul th:if="${!companyExclusions.isEmpty()}">
+          <li th:each="c : ${companyExclusions}">
+            <span th:text="${c.companyName()}">Empresa</span>
+            <button type="button" class="danger" hx-confirm="¿Quitar esta empresa de la lista?" hx-target="#visibility-content" hx-swap="outerHTML"
+                    th:attr="hx-delete=@{/app/candidate-visibility/company-exclusions/{id}(id=${c.id()})}">Quitar</button>
+          </li>
+        </ul>
+        <p th:if="${companyExclusions.isEmpty()}">No has excluido ninguna empresa.</p>
+        <form th:attr="hx-post=@{/app/candidate-visibility/company-exclusions}" hx-target="#visibility-content" hx-swap="outerHTML">
+          <label>Nombre de la empresa <input type="text" name="companyName" maxlength="200" required/></label>
+          <button type="submit">Excluir empresa</button>
+        </form>
+      </section>
+
       <section>
         <h2>Ocultar mi disponibilidad a ciertas cuentas</h2>
         <p>Estas cuentas ven tu estado como «sin declarar». Siguen viendo el resto de tu perfil y tú puedes postular normalmente.</p>
