@@ -115,6 +115,8 @@ import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.S
 import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.SendRecruiterEmailChallengeUseCase;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceService;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceUseCase;
+import com.usac.jobseeker.auth.application.usecase.suggestcompanynames.SuggestCompanyNamesService;
+import com.usac.jobseeker.auth.application.usecase.suggestcompanynames.SuggestCompanyNamesUseCase;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsService;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsUseCase;
 import com.usac.jobseeker.auth.application.usecase.verifyindependentrecruiter.VerifyIndependentRecruiterService;
@@ -137,6 +139,7 @@ import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccoun
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyAliasRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyEmailDomainRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyNames;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcLegalAcceptanceRepository;
@@ -383,6 +386,11 @@ class AuthConfiguration {
   @Bean
   ResolveCompanyUseCase resolveCompanyUseCase(JdbcCompanyAliasRepository aliases) {
     return new ResolveCompanyService(aliases);
+  }
+
+  @Bean
+  SuggestCompanyNamesUseCase suggestCompanyNamesUseCase(JdbcClient jdbc) {
+    return new SuggestCompanyNamesService(new JdbcCompanyNames(jdbc));
   }
 
   @Bean

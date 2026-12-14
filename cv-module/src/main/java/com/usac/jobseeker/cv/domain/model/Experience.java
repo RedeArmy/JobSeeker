@@ -24,7 +24,8 @@ public record Experience(
     EmploymentTerm term,
     String clientCompany,
     UUID companyId,
-    UUID clientCompanyId) {
+    UUID clientCompanyId,
+    PositionDetails details) {
 
   public static final int NAME_MAX = 200;
   public static final int DESCRIPTION_MAX = 4000;
@@ -35,6 +36,33 @@ public record Experience(
     Objects.requireNonNull(company, "company");
     Objects.requireNonNull(title, "title");
     Objects.requireNonNull(startDate, START_DATE);
+    Objects.requireNonNull(details, "details");
+  }
+
+  /** Sin jornada ni relación declaradas. */
+  public Experience(
+      ProfileItemId id,
+      String company,
+      String title,
+      LocalDate startDate,
+      LocalDate endDate,
+      String description,
+      EmploymentTerm term,
+      String clientCompany,
+      UUID companyId,
+      UUID clientCompanyId) {
+    this(
+        id,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        term,
+        clientCompany,
+        companyId,
+        clientCompanyId,
+        PositionDetails.NONE);
   }
 
   /** Una experiencia sin término declarado. */
@@ -123,7 +151,24 @@ public record Experience(
         type,
         clientCompany,
         companyId,
-        clientCompanyId);
+        clientCompanyId,
+        details);
+  }
+
+  /** La misma experiencia con la jornada y la relación que declaró la persona (ADR-0035 D50). */
+  public Experience described(PositionDetails declared) {
+    return new Experience(
+        id,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        term,
+        clientCompany,
+        companyId,
+        clientCompanyId,
+        declared);
   }
 
   /**
@@ -133,7 +178,17 @@ public record Experience(
    */
   public Experience linkedTo(UUID employer, UUID client) {
     return new Experience(
-        id, company, title, startDate, endDate, description, term, clientCompany, employer, client);
+        id,
+        company,
+        title,
+        startDate,
+        endDate,
+        description,
+        term,
+        clientCompany,
+        employer,
+        client,
+        details);
   }
 
   public boolean isCurrent() {

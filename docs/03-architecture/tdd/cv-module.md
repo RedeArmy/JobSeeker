@@ -517,7 +517,7 @@ En `matching` (`tdd/matching-module.md` §17) `SuggestionRanking` pone a `UNAVAI
 - **Reenlace.** `company.aliases_changed` (un operador añade o quita un alias) y `company.member_joined` (aparece una empresa con su nombre propio) disparan `EmployerRelinkConsumer`, que recorre las experiencias por tandas con `RelinkExperienceEmployersUseCase`. No emite `profile.updated`: el puntaje no usa la empresa. Es idempotente.
 - **Activo se evalúa al consultar.** `GetCurrentEmployersUseCase` devuelve, por cuenta, las empresas (propias y cliente) donde tiene un puesto con `end_date is null or end_date >= hoy` (D52); un puesto temporal que vence se levanta solo sin que nadie lo edite. Solo salen identificadores de empresa. Lo consumirá la elegibilidad de contacto (paso siguiente).
 - **Cambiar de puesto (D48, D49; decisión del responsable, 12-dic-2026).** No hay botón ni endpoint aparte: como en LinkedIn, es actualizar el perfil con los formularios de experiencia (editar el puesto, o añadir el nuevo y ponerle fin al anterior). Cada guardado vuelve a enlazar la empresa y publica `profile.updated`.
-- **No cubierto:** jornada y relación del puesto (D50), TD-092.
+- Jornada, relación y sugerencias de empresa se cubren en el §17.
 
 Un independiente verificado no tiene empleador que detectar: cuenta como su propia empresa en las reglas de procesos (D61, paso de elegibilidad).
 
@@ -531,3 +531,9 @@ Todo detrás de `talent-discovery-identity`: apagada, los canales nuevos respond
 - **A quién no puede contactar un reclutador.** `GetContactRestrictionsUseCase` es la pregunta inversa (`tdd/matching-module.md` §18). Cada empresa excluida guarda además la clave normalizada de su nombre (`name_key`) para poder preguntarlo en una consulta.
 - **Datos personales.** La exportación lleva al candidato sus empresas excluidas y al reclutador su lista; nadie recibe quién lo excluyó. Al anonimizar se borran las dos listas, la propia y las filas que apuntan al perfil.
 - **No cubierto:** la pantalla de estas listas y los candidatos guardados (D10) se construyen con la vista con identidad, que es la que les da uso.
+
+## 17. Jornada, relación y sugerencias de empresa (13-dic-2026, ADR-0035 D4 y D50; TD-092 pagada)
+
+- Cada experiencia admite `schedule` (`FULL_TIME`, `PART_TIME`, `NIGHT`) y `relationship` (`EMPLOYEE`, `FOUNDER`, `SELF_EMPLOYED`), opcionales y solo de presentación: no cambian quién ve a quién ni el puntaje. Están en la API, la pantalla y la descarga de datos.
+- Al escribir la empresa o la empresa cliente, el formulario sugiere nombres registrados (`suggestcompanynames` de `auth`; mínimo 2 letras, máximo 10 resultados). Elegir es escribir el nombre: el enlace lo sigue calculando el sistema.
+- Las experiencias anteriores al enlace se reenlazan una vez: la migración `V20261213120100` deja un `company.aliases_changed` en la bandeja de salida.

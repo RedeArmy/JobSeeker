@@ -1,6 +1,9 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
+import com.usac.jobseeker.cv.domain.model.PositionDetails;
+import com.usac.jobseeker.cv.domain.model.PositionRelationship;
+import com.usac.jobseeker.cv.domain.model.PositionSchedule;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
@@ -28,7 +31,14 @@ public record ExperienceRequest(
                 "Opcional, hasta 200 caracteres. La empresa para la que se trabaja cuando el empleador es"
                     + " otro (una consultora). Cuenta como empleador igual que la propia.",
             example = "Banco Industrial")
-        String clientCompany) {
+        String clientCompany,
+    @Schema(description = "Opcional: la jornada.") PositionSchedule schedule,
+    @Schema(description = "Opcional: tu relación con el puesto.")
+        PositionRelationship relationship) {
+
+  PositionDetails details() {
+    return new PositionDetails(schedule, relationship);
+  }
 
   public ExperienceRequest(
       String company,
@@ -38,6 +48,6 @@ public record ExperienceRequest(
       String description,
       Long version,
       EmploymentTerm term) {
-    this(company, title, startDate, endDate, description, version, term, null);
+    this(company, title, startDate, endDate, description, version, term, null, null, null);
   }
 }

@@ -6,6 +6,7 @@ import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.Profes
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
 import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
+import com.usac.jobseeker.cv.domain.model.PositionDetails;
 import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +54,8 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
                     c.endDate(),
                     c.description(),
                     c.clientCompany()),
-                c.term()));
+                c.term(),
+                c.details()));
   }
 
   @Override
@@ -73,13 +75,14 @@ public class ManageExperiencesService implements ManageExperiencesUseCase {
                     c.endDate(),
                     c.description(),
                     c.clientCompany()),
-                c.term()));
+                c.term(),
+                c.details()));
   }
 
   // ADR-0035 D4: al guardar se enlaza el empleo (y la empresa cliente, D19) con las empresas
   // registradas por nombre exacto; el enlace lo calcula el sistema, nunca la persona.
-  private Experience built(Experience declared, EmploymentTerm term) {
-    Experience experience = declared.declaredOn(LocalDate.now(clock), term);
+  private Experience built(Experience declared, EmploymentTerm term, PositionDetails details) {
+    Experience experience = declared.declaredOn(LocalDate.now(clock), term).described(details);
     return experience.linkedTo(
         employers.companyOf(experience.company()).orElse(null),
         experience.clientCompany() == null

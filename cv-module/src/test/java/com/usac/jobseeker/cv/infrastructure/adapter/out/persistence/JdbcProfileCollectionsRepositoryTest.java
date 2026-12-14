@@ -9,6 +9,9 @@ import com.usac.jobseeker.cv.domain.model.Education;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
 import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
+import com.usac.jobseeker.cv.domain.model.PositionDetails;
+import com.usac.jobseeker.cv.domain.model.PositionRelationship;
+import com.usac.jobseeker.cv.domain.model.PositionSchedule;
 import com.usac.jobseeker.cv.domain.model.ProfessionalIdentity;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfile;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfileId;
@@ -89,6 +92,21 @@ class JdbcProfileCollectionsRepositoryTest {
       experiences.update(profile, cleared);
       assertThat(reader.findByProfileId(profile).experiences()).contains(cleared);
     }
+  }
+
+  @Test
+  void theScheduleAndRelationshipOfAPositionSurviveTheRoundTripAndAnUpdate() {
+    var profile = newProfile();
+    var item =
+        new Experience(id(), "Acme", "Dev", JAN, DEC, null)
+            .described(
+                new PositionDetails(PositionSchedule.NIGHT, PositionRelationship.SELF_EMPLOYED));
+    experiences.insert(profile, item);
+    assertThat(reader.findByProfileId(profile).experiences()).containsExactly(item);
+
+    var cleared = item.described(PositionDetails.NONE);
+    experiences.update(profile, cleared);
+    assertThat(reader.findByProfileId(profile).experiences()).containsExactly(cleared);
   }
 
   @Test

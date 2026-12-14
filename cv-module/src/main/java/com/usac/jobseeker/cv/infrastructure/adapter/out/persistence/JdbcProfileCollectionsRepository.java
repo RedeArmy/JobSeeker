@@ -6,11 +6,16 @@ import com.usac.jobseeker.cv.domain.model.Education;
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
 import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
 import com.usac.jobseeker.cv.domain.model.Experience;
+import com.usac.jobseeker.cv.domain.model.PositionDetails;
+import com.usac.jobseeker.cv.domain.model.PositionRelationship;
+import com.usac.jobseeker.cv.domain.model.PositionSchedule;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfileId;
 import com.usac.jobseeker.cv.domain.model.ProfileCollections;
 import com.usac.jobseeker.cv.domain.model.ProfileItemId;
 import com.usac.jobseeker.cv.domain.model.Project;
 import com.usac.jobseeker.cv.domain.model.ProjectType;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -76,7 +81,7 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
     Map<UUID, List<Experience>> byProfile = new HashMap<>();
     jdbc.sql(
             "select id, professional_profile_id, company, title, start_date, end_date, description,"
-                + " term, client_company, company_id, client_company_id from experiences"
+                + " term, client_company, company_id, client_company_id, schedule, relationship from experiences"
                 + " where professional_profile_id = any(:profiles)"
                 + " order by end_date desc nulls first, start_date desc, id")
         .param(PROFILES, profiles)
@@ -95,9 +100,18 @@ public class JdbcProfileCollectionsRepository implements ProfileCollectionsReadP
                             term(rows.getString("term")),
                             rows.getString("client_company"),
                             rows.getObject("company_id", UUID.class),
-                            rows.getObject("client_company_id", UUID.class))))
+                            rows.getObject("client_company_id", UUID.class),
+                            details(rows))))
         .list();
     return byProfile;
+  }
+
+  private static PositionDetails details(ResultSet rows) throws SQLException {
+    String schedule = rows.getString("schedule");
+    String relationship = rows.getString("relationship");
+    return new PositionDetails(
+        schedule == null ? null : PositionSchedule.valueOf(schedule),
+        relationship == null ? null : PositionRelationship.valueOf(relationship));
   }
 
   private static EmploymentTerm term(String code) {

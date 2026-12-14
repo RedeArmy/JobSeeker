@@ -50,7 +50,9 @@ public record ProfessionalProfileResponse(
       LocalDate endDate,
       String description,
       String term,
-      String clientCompany) {
+      String clientCompany,
+      String schedule,
+      String relationship) {
 
     static ExperienceItem from(Experience e) {
       return new ExperienceItem(
@@ -61,7 +63,9 @@ public record ProfessionalProfileResponse(
           e.endDate(),
           e.description(),
           e.term() == null ? null : e.term().name(),
-          e.clientCompany());
+          e.clientCompany(),
+          e.details().schedule() == null ? null : e.details().schedule().name(),
+          e.details().relationship() == null ? null : e.details().relationship().name());
     }
   }
 

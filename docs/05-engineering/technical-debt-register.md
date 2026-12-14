@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 1.60 — se registra TD-092 (jornada y relación del puesto), 12-dic-2026; antes 1.59 — se paga TD-082 (TD-R90); antes 1.58 — TD-082 sube a S2 por la revisión de los ADR (11-dic-2026); antes 1.57 — se registra TD-091 (cifrado de los mensajes), 11-dic-2026; antes 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
+| **Versión** | 1.61 — se paga TD-092 (TD-R91), 13-dic-2026; antes 1.60 — se registra TD-092 (jornada y relación del puesto), 12-dic-2026; antes 1.59 — se paga TD-082 (TD-R90); antes 1.58 — TD-082 sube a S2 por la revisión de los ADR (11-dic-2026); antes 1.57 — se registra TD-091 (cifrado de los mensajes), 11-dic-2026; antes 1.56 — se registra TD-090 (fuente Unicode en los PDF), 11-dic-2026; antes 1.55 — se pagan TD-087 (TD-R88) y TD-089 (TD-R89, reversión del retiro de un perfil), 11-dic-2026; antes 1.54 — se registra TD-087 y se paga TD-088 (TD-R87), cierre de la Ola 2, 10-dic-2026; antes 1.53 — se pagan TD-075, TD-076 y TD-080 (TD-R84 a TD-R86): una sola recarga de banderas, índices en las claves foráneas y retención de entregas de correo |
 | **Fecha** | 9 de diciembre de 2026 |
 | **Dueño del documento** | Responsable del proyecto |
 | **Revisión del registro** | Al cerrar cada sprint y antes de cada hito de la hoja de ruta |
@@ -83,7 +83,6 @@ Corte: 9-dic-2026.
 | TD-078 | Cincuenta y nueve páginas HTML completas repiten cabecera y CSRF; faltan puntos de referencia de accesibilidad y confirmaciones | Producto | S4 | M | Medida | Planificada | Refactorización de las páginas (después de la Ola 3, TD-060) |
 | TD-081 | El reclamo de la bandeja es proporcional a la cola pendiente y toma un bloqueo global | Rendimiento | S4 | M | Hipótesis | Abierta | Una ráfaga que deje más de unos miles de eventos pendientes |
 | TD-091 | Los mensajes de la mensajería directa no se cifran a nivel de aplicación (solo RLS y el cifrado en reposo del proveedor) | Seguridad | S3 | M | Hipótesis | Abierta | Que la revisión legal (TD-052) o una auditoría lo pida, o antes de abrir la función a usuarios reales |
-| TD-092 | El puesto no declara jornada ni relación (D50) y las experiencias anteriores al enlace no se enlazan hasta el siguiente evento de empresa | Producto | S4 | M | Leída | Abierta | Antes de encender `talent-discovery-identity`, o la revisión visual de la Ola 3 |
 | TD-090 | Los CV en PDF usan la fuente estándar (Helvetica): un carácter fuera de Latin-1 se sustituye | Calidad | S4 | S | Leída | Abierta | Una persona o una marca que necesite alfabeto no latino, o la revisión visual de la Ola 3 |
 | TD-083 | Imagen sin firma ni atestación de procedencia (no hay registro de imágenes) | Seguridad | S3 | M | Leída | Planificada | Al elegir el registro de imágenes (ADR-0026) |
 | TD-037 | El puntaje se publica sin calibrar: `α`, pesos y Platt son valores iniciales | Calidad | S2 | M | Leída | Planificada | Pares etiquetados reales (protocolo de 300 pares); las herramientas ya existen |
@@ -248,17 +247,6 @@ Corte: 9-dic-2026.
 - **Remediación propuesta:** medirlo con 50 000 eventos pendientes en una base de pruebas; si el plan lo confirma, acotar el conjunto elegible antes del `distinct on` (ventana por `available_at`) o partir el bloqueo por tipo de agregado.
 - **Criterio de cierre:** el tiempo de una pasada con una cola de 50 000 eventos medido y dentro del objetivo, o descartada la hipótesis con esa medición.
 - **Referencias:** ADR-0016, TD-018
-
-#### TD-092 — El puesto no declara jornada ni relación, y lo anterior al enlace no se detecta
-
-**Producto** · **S4 Baja** · esfuerzo **M** · confianza **Leída** · **Abierta**
-
-- **Evidencia:** el paso del empleador actual (`tdd/cv-module.md` §15) enlaza el empleo y la empresa cliente con las empresas registradas pero deja fuera la **jornada** (completa, media, nocturna) y la **relación** (empleado, fundador, independiente) de D50, que son datos de presentación y no cambian quién ve a quién. Tampoco se sugieren empresas registradas al declarar un empleo (D4): se enlaza solo por nombre exacto o alias. Las experiencias guardadas antes de la migración quedan sin enlace hasta que `company.member_joined` o `company.aliases_changed` dispare el reenlace.
-- **Interés (qué cuesta no pagarla):** el perfil no distingue a quien es fundador de su propia empresa o trabaja de noche, y un perfil anterior al enlace no se detecta como empleado de su empresa hasta el siguiente evento.
-- **Disparador:** antes de encender `talent-discovery-identity` (el reenlace inicial), o la revisión visual de la Ola 3.
-- **Remediación propuesta:** columnas `schedule` y `relationship` con su catálogo cerrado; las sugerencias de empresa en el formulario; un reenlace inicial al activar la bandera.
-- **Criterio de cierre:** el perfil guarda y muestra jornada y relación, el formulario sugiere empresas registradas y una experiencia previa al enlace se detecta sin esperar a otro evento, con pruebas.
-- **Referencias:** ADR-0035 D48 a D52, `tdd/direct-messaging-and-talent-discovery.md` §2
 
 #### TD-091 — Los mensajes no se cifran a nivel de aplicación
 
@@ -465,6 +453,7 @@ Corte: 9-dic-2026.
 | TD-R88 | Actuar sobre la denuncia de un perfil no lo retiraba de los sugeridos (TD-087) | Producto | S3 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `cv` consume `moderation.report_actioned` (`hidereportedprofile`) y guarda el retiro en `candidate_profile_moderation`, aparte de la elección de la persona; la foto que `cv` entrega dice «no descubrible» y se publica el evento de descubribilidad para que `matching` actúe al instante. Probado de punta a punta: el perfil sale de los sugeridos, su elección y su vector no cambian y volver a elegir «visible» no lo devuelve. La reversión quedó como TD-089 y se pagó en la misma rama (TD-R89) |
 | TD-R89 | Un perfil retirado por moderación no tenía cómo volver a ser descubrible (TD-089) | Producto | S4 | 2026-12-11 | Rama `fix/td-087-hide-reported-profile` | `restorereportedprofile` en `cv`: solo un operador (`404` para los demás), quita el retiro, publica el evento de descubribilidad y deja la auditoría, todo en una transacción. API `DELETE /api/v1/admin/moderation/profiles/{id}/removal` y un botón en la cola de atendidas. Vuelve a lo que la persona eligió: si ella lo había ocultado, sigue oculto. Probado de punta a punta con `matching`, incluido el caso de la elección propia y la repetición |
 | TD-R90 | La recuperación vectorial no tenía medido su *recall* con filtros restrictivos (TD-082) | Calidad | S2 | 2026-12-12 | Rama `feat/talent-discovery-identity` | El barrido iterativo ya estaba (TD-012); se midió con 30.000 perfiles y 90 % y 98 % filtrados: con la regla la página sale siempre completa (recall 0,89 a 1,00) y sin ella queda en 0,02 a 0,93 con páginas cortas. `hnsw.max_scan_tuples` se deja en el valor de pgvector y se revisa con más de ~100.000 perfiles. Prueba de regresión nueva en `JdbcEmbeddingRetrievalRecallTest`; parámetros en `tdd/matching-module.md` §17. Queda repetir la medición con las subconsultas reales de exclusión, en el paso de elegibilidad de contacto |
+| TD-R91 | El puesto no declaraba jornada ni relación y lo anterior al enlace no se detectaba (TD-092) | Producto | S4 | 2026-12-13 | Rama `feat/talent-discovery-identity` | Jornada y relación opcionales en la experiencia; el formulario sugiere empresas registradas; una migración pide el reenlace de las experiencias existentes |
 
 ## 7. Deuda aceptada
 
@@ -541,6 +530,7 @@ Corte: 9-dic-2026.
 | 1.58 | 2026-12-11 | TD-082 sube de S4 a S2: es prerrequisito de ADR-0035. La revisión senior de los ADR aprueba 0023, 0024, 0025, 0034 a 0037 y las enmiendas de 0029 y 0030 (`adr-review-2026-12.md`). |
 | 1.59 | 2026-12-12 | Se paga TD-082 (TD-R90): el barrido iterativo ya existía; se midió el *recall* con filtros restrictivos (página completa, 0,89 a 1,00) y se registraron los parámetros. |
 | 1.60 | 2026-12-12 | Se registra TD-092: el paso del empleador actual deja la jornada y la relación del puesto (D50) para después. |
+| 1.61 | 2026-12-13 | Se paga TD-092 (TD-R91): jornada y relación del puesto, sugerencias de empresa y reenlace inicial. |
 
 ## 9. Plantilla de ficha
 
