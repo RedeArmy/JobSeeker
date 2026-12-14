@@ -364,3 +364,13 @@ Orden con tres estados (12-dic-2026, ADR-0030 enmienda 1): primero la lista prin
 - **Quién no sale.** Quien no es descubrible según `cv` o está anonimizado queda como tarjeta enmascarada o fuera.
 - **Dónde.** La API añade `identity` (ausente con la bandera apagada, así la respuesta no cambia) y la pantalla muestra el nombre y «Ver el perfil».
 - **Antes de encender la bandera** faltan la elección de visibilidad al crear el perfil y el texto de la política de privacidad (TD-052), condiciones del ADR-0035. La alerta por patrones de consulta atípicos (§11 del ADR) no está construida; hoy actúan la verificación, la cuota de perfiles únicos, el registro de vistos y el límite de peticiones.
+
+## 20. Puestos simultáneos en la experiencia (ADR-0035 D53, D54, D64), 13-dic-2026
+
+Amplía el §15. `CODE_VERSION` pasa a **4**: los puntajes guardados se recalculan.
+
+- Cada tramo en que coinciden varias experiencias vale la suma del **grupo de mayor peso en que todas están relacionadas entre sí**. Una sola experiencia es un grupo, así que sin relaciones es el máximo de siempre; una cadena de parecidos no suma dos roles distintos y declarar una experiencia más nunca baja el puntaje (control C3).
+- «Relacionadas» es coseno entre sus *embeddings* (`experience_embeddings`, mismo modelo) **≥ 0,75**, provisional y por modelo (`experience-related`, parte del *hash* de calibración). Sin coseno, o con la vacante sin vector, se tratan como distintas. El mismo texto es el mismo rol.
+- El desglose dice cuando hubo suma y lista los puestos simultáneos distintos con su tiempo; el cargo va redactado.
+- La tarjeta del sugerido y la elegibilidad siguen con el tiempo de calendario.
+- El umbral 0,75 **no está medido** con un modelo real: se ajusta con los pares etiquetados (TD-037).

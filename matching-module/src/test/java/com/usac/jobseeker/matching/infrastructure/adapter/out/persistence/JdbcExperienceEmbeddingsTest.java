@@ -81,6 +81,10 @@ class JdbcExperienceEmbeddingsTest {
     ExperienceAffinities pair = repository.forPair(id, same);
     assertThat(pair.of(A)).hasValueSatisfying(c -> assertThat(c).isCloseTo(1.0, within(1e-6)));
     assertThat(pair.of(B)).hasValueSatisfying(c -> assertThat(c).isCloseTo(0.6, within(1e-6)));
+    // Entre sí, para saber si son el mismo rol (ADR-0035 D53): solo con el mismo modelo.
+    assertThat(pair.between(B, A))
+        .hasValueSatisfying(c -> assertThat(c).isCloseTo(0.6, within(1e-6)));
+    assertThat(repository.forProfile(id, List.of(same)).get(same)).isEqualTo(pair);
     assertThat(repository.forPair(id, other)).isEqualTo(ExperienceAffinities.NONE);
 
     assertThat(repository.forProfile(id, List.of(same, other, noVector))).containsOnlyKeys(same);

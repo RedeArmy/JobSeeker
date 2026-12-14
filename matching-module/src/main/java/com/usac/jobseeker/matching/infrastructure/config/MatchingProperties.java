@@ -133,7 +133,8 @@ public record MatchingProperties(
       Double a,
       Double b,
       @DefaultValue("0.40") double experienceLow,
-      @DefaultValue("0.65") double experienceHigh) {
+      @DefaultValue("0.65") double experienceHigh,
+      @DefaultValue("0.75") double experienceRelated) {
 
     public boolean fitted() {
       return a != null && b != null;

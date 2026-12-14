@@ -315,9 +315,21 @@ class MatchingConfiguration {
     Calibration calibration =
         c.fitted()
             ? new Calibration(
-                model, Calibration.Kind.PLATT, c.a(), c.b(), c.experienceLow(), c.experienceHigh())
+                model,
+                Calibration.Kind.PLATT,
+                c.a(),
+                c.b(),
+                c.experienceLow(),
+                c.experienceHigh(),
+                c.experienceRelated())
             : new Calibration(
-                model, Calibration.Kind.UNCALIBRATED, 0, 0, c.experienceLow(), c.experienceHigh());
+                model,
+                Calibration.Kind.UNCALIBRATED,
+                0,
+                0,
+                c.experienceLow(),
+                c.experienceHigh(),
+                c.experienceRelated());
     return new ScoringModel(
         new Weights(weights, scoring.alpha(), scoring.minCompleteness(), scoring.mandatoryFactor()),
         calibration);
