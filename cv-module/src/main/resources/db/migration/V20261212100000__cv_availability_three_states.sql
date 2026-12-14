@@ -14,9 +14,8 @@ set availability_status = case availability_status
   end
 where anonymized_at is null;
 
--- squawk-ignore constraint-missing-not-valid
 alter table candidate_profiles
   add constraint ck_cp_availability
-    check (availability_status in ('ACTIVELY_LOOKING', 'OPEN', 'UNAVAILABLE', 'UNSET'));
+    check (availability_status in ('ACTIVELY_LOOKING', 'OPEN', 'UNAVAILABLE', 'UNSET')) not valid;
 
 alter table candidate_profiles alter column availability_status set default 'OPEN';

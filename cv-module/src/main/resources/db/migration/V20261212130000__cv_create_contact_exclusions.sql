@@ -5,8 +5,9 @@
 create table candidate_company_exclusions (
     id uuid primary key,
     candidate_profile_id uuid not null references candidate_profiles (id),
-    company_name varchar(120) not null,
-    created_at timestamptz not null default now()
+    company_name text not null,
+    created_at timestamptz not null default now(),
+    constraint ck_cce_name_length check (char_length(company_name) <= 120)
 );
 
 create unique index uq_cce_candidate_name
