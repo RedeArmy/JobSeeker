@@ -13,6 +13,7 @@ import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.Candidate
 import com.usac.jobseeker.cv.application.usecase.getmyprofessionalprofile.ProfessionalProfileReadPort;
 import com.usac.jobseeker.cv.application.usecase.saveprofessionalprofile.CandidateCapabilityPort;
 import com.usac.jobseeker.cv.domain.event.ProfileUpdated;
+import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import com.usac.jobseeker.cv.domain.model.CandidateCollections;
 import com.usac.jobseeker.cv.domain.model.CandidateDetails;
 import com.usac.jobseeker.cv.domain.model.CandidateProfile;
@@ -35,6 +36,7 @@ public class SaveCandidateProfileService implements SaveCandidateProfileUseCase 
 
   private static final Logger LOG = LoggerFactory.getLogger(SaveCandidateProfileService.class);
   private static final String USE_CASE = "save_candidate_profile";
+  private static final String INVALID = "invalid";
   private static final String TRACE_ID_KEY = "traceId";
 
   private final CandidateProfileStorePort profiles;
@@ -107,7 +109,7 @@ public class SaveCandidateProfileService implements SaveCandidateProfileUseCase 
           c.salaryCurrency(),
           c.salaryPeriod());
     } catch (ValidationFailedException invalid) {
-      metrics.count(USE_CASE, "invalid");
+      metrics.count(USE_CASE, INVALID);
       throw invalid;
     }
   }
@@ -129,16 +131,22 @@ public class SaveCandidateProfileService implements SaveCandidateProfileUseCase 
     }
     // BR-ACCT-02: el perfil de candidato se construye sobre el profesional, que se crea primero.
     if (professionalProfiles.findByAccountId(command.accountId()).isEmpty()) {
-      metrics.count(USE_CASE, "invalid");
+      metrics.count(USE_CASE, INVALID);
       throw new ValidationFailedException(
           List.of(new FieldViolation("professionalProfile", "REQUIRED")));
     }
+    AvailabilityStatus chosen = command.visibility().availability();
+    if (chosen != null && !AvailabilityStatus.declarable().contains(chosen)) {
+      metrics.count(USE_CASE, INVALID);
+      throw new ValidationFailedException(List.of(new FieldViolation("availability", "INVALID")));
+    }
     CandidateProfile profile =
         CandidateProfile.create(
-            new CandidateProfileId(stamp.ids().get()),
-            command.accountId(),
-            details,
-            stamp.clock().instant());
+                new CandidateProfileId(stamp.ids().get()),
+                command.accountId(),
+                details,
+                stamp.clock().instant())
+            .chosenAtCreation(command.visibility().discoverable(), chosen);
     if (!profiles.insertIfAbsent(profile)) {
       throw stale();
     }

@@ -55,9 +55,14 @@ public class JdbcCvPersonalData implements PersonalDataPort {
     q.put(
         "experiences",
         "select coalesce(json_agg(t), '[]'::json)::text from (select e.company, e.title,"
-            + " e.start_date, e.end_date, e.description, e.term from experiences e join"
+            + " e.start_date, e.end_date, e.description, e.term, e.client_company, e.schedule, e.relationship from experiences e join"
             + " professional_profiles p on p.id = e.professional_profile_id"
             + " where p.account_id = :account order by e.start_date) t");
+    q.put(
+        "experienceProposals",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select title, company, start_date,"
+            + " status, created_at, decided_at from experience_proposals"
+            + " where account_id = :account order by created_at) t");
     q.put(
         "education",
         "select coalesce(json_agg(t), '[]'::json)::text from (select e.institution, e.degree,"
@@ -125,6 +130,18 @@ public class JdbcCvPersonalData implements PersonalDataPort {
             + " x.created_at from candidate_availability_exclusions x join candidate_profiles c"
             + " on c.id = x.candidate_profile_id where c.account_id = :account"
             + " order by x.created_at) t");
+    q.put(
+        "companyExclusions",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select x.company_name,"
+            + " x.created_at from candidate_company_exclusions x join candidate_profiles c"
+            + " on c.id = x.candidate_profile_id where c.account_id = :account"
+            + " order by x.created_at) t");
+    // La lista de un reclutador es suya; el candidato nunca recibe quién lo excluyó (ADR-0035 §4).
+    q.put(
+        "candidateExclusions",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select candidate_profile_id,"
+            + " created_at from recruiter_candidate_exclusions"
+            + " where recruiter_account_id = :account order by created_at) t");
     q.put(
         "cvFiles",
         "select coalesce(json_agg(t), '[]'::json)::text from (select f.display_name, f.file_type,"

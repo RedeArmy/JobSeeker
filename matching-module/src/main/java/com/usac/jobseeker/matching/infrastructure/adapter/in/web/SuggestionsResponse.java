@@ -1,18 +1,24 @@
 package com.usac.jobseeker.matching.infrastructure.adapter.in.web;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.CandidateIdentity;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestedCandidate;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsResult;
 import com.usac.jobseeker.matching.domain.model.CandidateCard;
 import com.usac.jobseeker.matching.domain.model.CompatibilityScore;
 import com.usac.jobseeker.matching.domain.model.DimensionScore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 /**
  * Los candidatos sugeridos de una vacante con su puntaje explicable (BR-MATCH-02, BR-VIS-04) y una
  * tarjeta enmascarada (REQ-C-07). **El coseno bruto no aparece** (ADR-0017), y tampoco nombre,
- * foto, contacto, enlaces ni la cuenta del candidato: son identificadores opacos.
+ * foto, contacto, enlaces ni la cuenta del candidato: son identificadores opacos. Con
+ * `talent-discovery-identity` se añade `identity`, sin foto ni contacto (ADR-0035).
  */
 @Schema(description = "Candidatos sugeridos para una vacante, del mejor al peor.")
 public record SuggestionsResponse(
@@ -32,7 +38,7 @@ public record SuggestionsResponse(
         boolean calibrated,
     @Schema(
             description =
-                "Los candidatos, en el orden final: porcentaje mostrado y, a igualdad, `OPEN_TO_WORK` primero (BR-MATCH-07).")
+                "Los candidatos, en el orden final: porcentaje mostrado y, a igualdad, `ACTIVELY_LOOKING` primero (BR-MATCH-07).")
         List<Candidate> candidates,
     @Schema(
             description =
@@ -42,7 +48,7 @@ public record SuggestionsResponse(
         int remainingQuota) {
 
   /** Un candidato sugerido. */
-  @Schema(description = "Un candidato sugerido, sin datos de identidad ni de contacto.")
+  @Schema(description = "Un candidato sugerido, sin datos de contacto.")
   public record Candidate(
       @Schema(description = "Posición en el ranking, desde 1.", example = "1") int rank,
       @Schema(description = "Identificador opaco del perfil de candidato.")
@@ -50,11 +56,39 @@ public record SuggestionsResponse(
       Score score,
       @Schema(
               description =
-                  "`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET`, tal como lo ve esta cuenta: `UNSET` si el candidato"
+                  "`ACTIVELY_LOOKING`, `OPEN`, `UNAVAILABLE` o `UNSET`, tal como lo ve esta cuenta: `UNSET` si el candidato"
                       + " la excluyó de ver su estado (BR-VIS-06). Solo ordena; nunca cambia el puntaje.")
           String availability,
       Profile profile,
-      Eligibility eligibility) {}
+      Eligibility eligibility,
+      @Schema(
+              description =
+                  "Nombre y perfil del candidato (BR-DISC-01), sin foto ni datos de contacto. Solo"
+                      + " aparece con `talent-discovery-identity` encendida para esta cuenta.")
+          @JsonInclude(JsonInclude.Include.NON_NULL)
+          Identity identity,
+      @Schema(description = "Tu empresa ya lo procesó; aparece solo cuando es así (D12).")
+          @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+          boolean processedByCompany) {}
+
+  /** La identidad de un sugerido. */
+  @Schema(description = "Nombre y perfil profesional, sin foto, correo, teléfono ni enlaces.")
+  public record Identity(
+      String fullName,
+      String headline,
+      @Schema(description = "Biografía, sin datos de contacto.") String about,
+      @Schema(description = "Puestos, del más reciente al más antiguo.") List<Position> experiences,
+      List<Study> education) {}
+
+  /** Un puesto. */
+  public record Position(
+      String title,
+      String company,
+      String startDate,
+      @Schema(description = "Nulo si sigue activo.") String endDate) {}
+
+  /** Una formación. */
+  public record Study(String degree, String institution, String completionDate) {}
 
   /** Las reglas de elegibilidad que incumple (BR-ELIG-12); nunca entran en el puntaje. */
   @Schema(
@@ -131,10 +165,15 @@ public record SuggestionsResponse(
       @Schema(description = "Nivel de formación terminado más alto.") String highestEducation,
       @Schema(description = "Hasta cinco habilidades.") List<String> topSkills) {}
 
-  static SuggestionsResponse from(SuggestionsResult result) {
+  static SuggestionsResponse from(
+      SuggestionsResult result, Map<UUID, CandidateIdentity> identities) {
     List<Candidate> candidates =
         IntStream.range(0, result.candidates().size())
-            .mapToObj(i -> candidate(i + 1, result.candidates().get(i)))
+            .mapToObj(
+                i -> {
+                  SuggestedCandidate suggested = result.candidates().get(i);
+                  return candidate(i + 1, suggested, identities.get(suggested.profile().value()));
+                })
             .toList();
     return new SuggestionsResponse(
         result.status().name(),
@@ -144,7 +183,8 @@ public record SuggestionsResponse(
         result.remainingQuota());
   }
 
-  private static Candidate candidate(int rank, SuggestedCandidate suggested) {
+  private static Candidate candidate(
+      int rank, SuggestedCandidate suggested, CandidateIdentity identity) {
     CandidateCard card = suggested.card();
     return new Candidate(
         rank,
@@ -157,7 +197,26 @@ public record SuggestionsResponse(
             card.yearsOfExperience(),
             card.highestEducation(),
             card.topSkills()),
-        new Eligibility(suggested.eligibility().invited(), suggested.eligibility().unmetRules()));
+        new Eligibility(suggested.eligibility().invited(), suggested.eligibility().unmetRules()),
+        identity == null ? null : identityOf(identity),
+        suggested.processedByCompany());
+  }
+
+  private static Identity identityOf(CandidateIdentity identity) {
+    return new Identity(
+        identity.fullName(),
+        identity.headline(),
+        identity.bio(),
+        identity.positions().stream()
+            .map(p -> new Position(p.title(), p.company(), text(p.startDate()), text(p.endDate())))
+            .toList(),
+        identity.studies().stream()
+            .map(s -> new Study(s.degree(), s.institution(), text(s.completionDate())))
+            .toList());
+  }
+
+  private static String text(LocalDate date) {
+    return date == null ? null : date.toString();
   }
 
   /** El puntaje con su desglose tal como sale en cualquier respuesta (sugeridos y candidato). */

@@ -20,7 +20,12 @@
 
   <ul class="card-list">
     <li class="card" th:each="c : ${candidates}">
-      <h2 th:text="|${c.rank()}. ${c.headline()}|">1. Backend</h2>
+      <h2 th:if="${c.identity() == null}" th:text="|${c.rank()}. ${c.headline()}|">1. Backend</h2>
+      <!-- BR-DISC-01: nombre y perfil, sin foto ni contacto hasta que postule. -->
+      <th:block th:if="${c.identity() != null}">
+        <h2 th:text="|${c.rank()}. ${c.identity().fullName()}|">1. Ana Ejemplo</h2>
+        <p th:if="${c.identity().headline() != null}" th:text="${c.identity().headline()}">Backend</p>
+      </th:block>
       <p><strong th:text="${c.score().overall()}">73 %</strong>
         <span class="badge" th:if="${c.availability() != null}" th:text="${c.availability()}">Abierto a oportunidades</span></p>
       <p>
@@ -29,6 +34,18 @@
         <span th:if="${c.education() != null}" th:text="|· ${c.education()}|">· Maestría</span>
       </p>
       <p th:unless="${c.skills().isEmpty()}" th:text="${#strings.listJoin(c.skills(), ', ')}">Java, SQL</p>
+      <details th:if="${c.identity() != null}">
+        <summary>Ver el perfil</summary>
+        <p th:if="${c.identity().bio() != null}" th:text="${c.identity().bio()}">Sobre la persona</p>
+        <ul th:unless="${c.identity().positions().isEmpty()}">
+          <li th:each="p : ${c.identity().positions()}"
+              th:text="|${p.title()} · ${p.company()} · ${p.startDate()} a ${p.endDate() ?: 'hoy'}|">Dev</li>
+        </ul>
+        <ul th:unless="${c.identity().studies().isEmpty()}">
+          <li th:each="s : ${c.identity().studies()}"
+              th:text="|${s.degree()} · ${s.institution()}|">Ingeniería</li>
+        </ul>
+      </details>
       <details>
         <summary>Ver el desglose</summary>
         <div th:replace="~{matching/breakdown :: breakdown(${c.score()})}"></div>
@@ -65,6 +82,20 @@
           <button type="submit">Invitar pese a las reglas</button>
         </form>
       </th:block>
+      <!-- ADR-0035 §8: guardar solo existe con el descubrimiento con identidad. -->
+      <form th:if="${c.identity() != null}" th:action="@{/app/saved-candidates}" method="post">
+        <input type="hidden" name="jobPostingId" th:value="${jobId}"/>
+        <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+        <button type="submit">Guardar candidato</button>
+      </form>
+      <form th:if="${c.identity() != null}" th:action="@{/app/excluded-candidates}" method="post">
+        <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+        <button type="submit" class="danger">No mostrarme a esta persona</button>
+      </form>
+      <p th:if="${c.processedByCompany()}">
+        Tu empresa ya procesó a esta persona.
+        <a th:href="@{/app/company-history(jobPostingId=${jobId},candidateProfileId=${c.profileId()})}">Ver historial</a>
+      </p>
       <!-- BR-VIS-12: el contacto se pide; el candidato decide si postula. -->
       <form th:action="@{/app/jobs/{id}/contact-requests(id=${jobId})}" method="post">
         <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>

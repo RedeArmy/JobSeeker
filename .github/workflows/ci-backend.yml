@@ -27,13 +27,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Java 25 (ADR-0014). La caché de Maven la gestiona la propia acción.
+      # Java 25 (ADR-0014).
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: "25"
           distribution: temurin
-          cache: maven
+
+      # Caché propia, como la del análisis (TD-R55). La de setup-java la comparte con el escaneo de
+      # dependencias, que termina antes y guarda una sin los plugins del build: este la restauraba, al
+      # coincidir la clave nunca guardaba la suya y un 429 de Maven Central lo tumbaba. La primera vez
+      # parte de la del análisis, que ya lo trae todo.
+      - name: Cache the Maven repository for the build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: build-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            build-maven-${{ runner.os }}-
+            sonar-maven-${{ runner.os }}-
 
       # Las pruebas con Testcontainers (migraciones, Postgres 17 con pgvector — ADR-0028) usan el
       # Docker que ya trae ubuntu-latest; no hace falta preparar nada más.

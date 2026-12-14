@@ -6,6 +6,7 @@ import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobQuery;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobUseCase;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsResult;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import com.usac.jobseeker.matching.infrastructure.config.MatchingProperties;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,11 +38,15 @@ public class SuggestionsController {
   private static final int DEFAULT_SIZE = 20;
 
   private final SuggestCandidatesForJobUseCase suggestCandidates;
+  private final SuggestedIdentities identities;
   private final int maxPageSize;
 
   public SuggestionsController(
-      SuggestCandidatesForJobUseCase suggestions, MatchingProperties properties) {
+      SuggestCandidatesForJobUseCase suggestions,
+      SuggestedIdentities identities,
+      MatchingProperties properties) {
     this.suggestCandidates = suggestions;
+    this.identities = identities;
     this.maxPageSize = properties.suggestions().maxPageSize();
   }
 
@@ -52,7 +57,8 @@ public class SuggestionsController {
           "Solo para reclutadores **verificados** (BR-ACCT-11) y dueños de la vacante, que debe estar"
               + " publicada. Cuenta como visto cada perfil **único** que se muestra, con un máximo por"
               + " ventana de 24 h; volver a ver uno ya visto no gasta cuota. Devuelve identificadores"
-              + " opacos en orden de cercanía, sin similitud ni datos del candidato. Una vacante en"
+              + " opacos en orden de cercanía, sin similitud; los datos del candidato (`identity`, sin"
+              + " contacto) solo con `talent-discovery-identity` encendida. Una vacante en"
               + " `REVIEWING` devuelve `PAUSED` y una sin vector, `PENDING_EMBEDDING`, ambas sin"
               + " candidatos.",
       security = @SecurityRequirement(name = "bearer"))
@@ -96,9 +102,10 @@ public class SuggestionsController {
     }
     // `sub` ya fue validado como UUID por el decodificador de la cadena (`SubjectValidator`).
     AccountId recruiter = new AccountId(UUID.fromString(principal.getName()));
-    return SuggestionsResponse.from(
+    SuggestionsResult result =
         suggestCandidates.execute(
-            new SuggestCandidatesForJobQuery(recruiter, job(jobId), pageSize)));
+            new SuggestCandidatesForJobQuery(recruiter, job(jobId), pageSize));
+    return SuggestionsResponse.from(result, identities.of(recruiter, result.candidates()));
   }
 
   // Un identificador que no es un UUID no puede ser de una vacante: es inexistente, no inválido.

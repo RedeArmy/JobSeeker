@@ -7,12 +7,19 @@ import com.usac.jobseeker.matching.domain.model.JobSignals;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
+import java.util.function.DoublePredicate;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 /** Las dimensiones de trayectoria: experiencia (25 %) y formación (15 %). Funciones puras. */
 final class ProfileDimensions {
@@ -44,16 +51,20 @@ final class ProfileDimensions {
       List<CandidateSignals.Experience> experiences,
       ToDoubleFunction<CandidateSignals.Experience> weightOf,
       LocalDate today) {
-    List<Span> spans = new ArrayList<>();
-    for (CandidateSignals.Experience experience : experiences) {
-      LocalDate start = experience.startDate();
-      // Nunca más allá de hoy: un contrato con fin futuro solo suma el tiempo ya trabajado.
-      LocalDate declared = experience.endDate();
-      LocalDate end = declared == null || declared.isAfter(today) ? today : declared;
-      if (start != null && start.isBefore(end)) {
-        spans.add(new Span(start, end, weightOf.applyAsDouble(experience)));
-      }
-    }
+    return weightedYears(experiences, weightOf, (a, b) -> false, today);
+  }
+
+  /**
+   * Como la anterior, pero los tramos simultáneos de puestos relacionados se suman (ADR-0035 D53).
+   * Sin ninguno relacionado es el tiempo de calendario, que es lo que miran la elegibilidad y la
+   * tarjeta (D64).
+   */
+  static double weightedYears(
+      List<CandidateSignals.Experience> experiences,
+      ToDoubleFunction<CandidateSignals.Experience> weightOf,
+      BiPredicate<CandidateSignals.Experience, CandidateSignals.Experience> related,
+      LocalDate today) {
+    List<Span> spans = spansOf(experiences, weightOf, today);
     TreeSet<LocalDate> boundaries = new TreeSet<>();
     spans.forEach(
         span -> {
@@ -66,12 +77,13 @@ final class ProfileDimensions {
       if (previous != null) {
         LocalDate from = previous;
         LocalDate to = boundary;
-        double weight =
+        List<Span> active =
             spans.stream()
                 .filter(span -> !span.start().isAfter(from) && !span.end().isBefore(to))
-                .mapToDouble(Span::weight)
-                .max()
-                .orElse(0);
+                .toList();
+        double weight =
+            SimultaneousWork.value(
+                active, Span::weight, (a, b) -> related.test(a.experience(), b.experience()));
         days += weight * ChronoUnit.DAYS.between(from, to);
       }
       previous = boundary;
@@ -79,7 +91,66 @@ final class ProfileDimensions {
     return days / DAYS_PER_YEAR;
   }
 
-  private record Span(LocalDate start, LocalDate end, double weight) {}
+  private static List<Span> spansOf(
+      List<CandidateSignals.Experience> experiences,
+      ToDoubleFunction<CandidateSignals.Experience> weightOf,
+      LocalDate today) {
+    List<Span> spans = new ArrayList<>();
+    for (CandidateSignals.Experience experience : experiences) {
+      LocalDate start = experience.startDate();
+      // Nunca más allá de hoy: un contrato con fin futuro solo suma el tiempo ya trabajado.
+      LocalDate declared = experience.endDate();
+      LocalDate end = declared == null || declared.isAfter(today) ? today : declared;
+      if (start != null && start.isBefore(end)) {
+        spans.add(new Span(experience, start, end, weightOf.applyAsDouble(experience)));
+      }
+    }
+    return spans;
+  }
+
+  private record Span(
+      CandidateSignals.Experience experience, LocalDate start, LocalDate end, double weight) {}
+
+  // D54: lo que coincide en el tiempo se explica: qué se sumó y qué puestos distintos hay, cada
+  // uno con su tiempo. El cargo es texto libre de la persona y va redactado.
+  private static String simultaneity(
+      List<CandidateSignals.Experience> experiences,
+      BiPredicate<CandidateSignals.Experience, CandidateSignals.Experience> related,
+      LocalDate today) {
+    List<Span> spans = spansOf(experiences, e -> 1.0, today);
+    boolean summed = false;
+    Set<Span> distinct = new LinkedHashSet<>();
+    for (int i = 0; i < spans.size(); i++) {
+      for (int j = i + 1; j < spans.size(); j++) {
+        Span a = spans.get(i);
+        Span b = spans.get(j);
+        if (a.start().isBefore(b.end()) && b.start().isBefore(a.end())) {
+          if (related.test(a.experience(), b.experience())) {
+            summed = true;
+          } else {
+            distinct.add(a);
+            distinct.add(b);
+          }
+        }
+      }
+    }
+    String sum = summed ? " Los puestos simultáneos relacionados suman su tiempo." : "";
+    if (distinct.isEmpty()) {
+      return sum;
+    }
+    return sum
+        + " Puestos simultáneos distintos (el tiempo compartido cuenta una vez): "
+        + distinct.stream()
+            .map(
+                s ->
+                    String.format(
+                        ES,
+                        "%s, %.1f años",
+                        PiiRedactor.redact(s.experience().title()).text(),
+                        ChronoUnit.DAYS.between(s.start(), s.end()) / DAYS_PER_YEAR))
+            .collect(Collectors.joining("; "))
+        + '.';
+  }
 
   /** Sin afinidades conocidas: todas las experiencias cuentan enteras (la versión 2). */
   static DimensionResult experience(CandidateSignals candidate, JobSignals job, LocalDate today) {
@@ -97,6 +168,20 @@ final class ProfileDimensions {
       LocalDate today,
       ExperienceAffinities affinities,
       DoubleUnaryOperator weightOf) {
+    return experience(candidate, job, today, affinities, weightOf, cosine -> false);
+  }
+
+  /**
+   * @param relatedAt si dos experiencias con ese coseno entre sí son del mismo rol; sin coseno
+   *     conocido se tratan como distintas (D53)
+   */
+  static DimensionResult experience(
+      CandidateSignals candidate,
+      JobSignals job,
+      LocalDate today,
+      ExperienceAffinities affinities,
+      DoubleUnaryOperator weightOf,
+      DoublePredicate relatedAt) {
     Optional<Integer> required =
         job.requirements().stream()
             .filter(r -> EXPERIENCE_TYPE.equals(r.type()) && r.minYears() != null)
@@ -110,9 +195,19 @@ final class ProfileDimensions {
     }
     int[] pending = {0};
     double total = yearsOf(candidate.experiences(), today);
-    double relevant =
-        weightedYears(
-            candidate.experiences(),
+    BiPredicate<CandidateSignals.Experience, CandidateSignals.Experience> related =
+        (a, b) ->
+            !affinities.byContentHash().isEmpty()
+                && affinities
+                    .between(
+                        ExperienceTexts.of(a).contentHash(), ExperienceTexts.of(b).contentHash())
+                    .filter(relatedAt::test)
+                    .isPresent();
+    // El peso se calcula una vez por experiencia: el recorrido de tramos lo consulta muchas.
+    Map<CandidateSignals.Experience, Double> weights = new HashMap<>();
+    candidate
+        .experiences()
+        .forEach(
             e -> {
               // Sin ninguna afinidad no hace falta redactar ni calcular el hash de cada texto.
               Optional<Double> cosine =
@@ -121,15 +216,16 @@ final class ProfileDimensions {
                       : affinities.of(ExperienceTexts.of(e).contentHash());
               if (cosine.isEmpty()) {
                 pending[0]++;
-                return 1.0;
+                weights.put(e, 1.0);
+              } else {
+                weights.put(e, weightOf.applyAsDouble(cosine.get()));
               }
-              return weightOf.applyAsDouble(cosine.get());
-            },
-            today);
+            });
+    double relevant = weightedYears(candidate.experiences(), weights::get, related, today);
     int minimum = required.get();
     double score = minimum <= 0 ? 1 : Math.min(1.0, relevant / minimum);
     String relation = relevant >= minimum ? "cumple" : "no alcanza";
-    String related =
+    String relatedYears =
         Math.abs(total - relevant) < ROUNDING
             ? ""
             : String.format(ES, ", %.1f relacionados con la vacante", relevant);
@@ -141,12 +237,13 @@ final class ProfileDimensions {
         score,
         String.format(
             ES,
-            "Acredita %.1f años de experiencia%s%s; la vacante pide %d: %s.",
+            "Acredita %.1f años de experiencia%s%s; la vacante pide %d: %s.%s",
             total,
-            related,
+            relatedYears,
             waiting,
             minimum,
-            relation));
+            relation,
+            simultaneity(candidate.experiences(), related, today)));
   }
 
   /**

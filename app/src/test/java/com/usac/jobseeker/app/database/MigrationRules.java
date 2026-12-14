@@ -226,6 +226,7 @@ final class MigrationRules {
         "account_activity",
         "recruiter_verifications",
         "company_email_domains",
+        "company_aliases",
         "recruiter_email_challenges",
         "recruiter_endorsements",
         "survey_responses",
@@ -235,6 +236,7 @@ final class MigrationRules {
         owners,
         "cv",
         "professional_profiles",
+        "experience_proposals",
         "experiences",
         "education_entries",
         "certifications",
@@ -242,6 +244,8 @@ final class MigrationRules {
         "candidate_profiles",
         "recruiter_profiles",
         "candidate_availability_exclusions",
+        "candidate_company_exclusions",
+        "recruiter_candidate_exclusions",
         "candidate_cv_files",
         "candidate_work_authorizations",
         "candidate_skills",
@@ -293,6 +297,7 @@ final class MigrationRules {
         "pipeline_substages",
         "application_substages",
         "application_notes",
+        "saved_candidates",
         "stage_messages");
     put(
         owners,

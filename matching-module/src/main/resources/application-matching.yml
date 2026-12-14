@@ -20,7 +20,7 @@ jobseeker:
       maintenance-interval: ${MATCHING_SCORING_MAINTENANCE_INTERVAL:10m}
     suggestions:
       view-quota: ${MATCHING_PROFILE_VIEW_QUOTA:200}
-      # Tolerancia (puntos) con que OPEN_TO_WORK adelanta en el orden; 1 es la resolución del porcentaje mostrado (BR-MATCH-07, ADR-0030).
+      # Tolerancia (puntos) con que ACTIVELY_LOOKING adelanta en el orden; 1 es la resolución del porcentaje mostrado (BR-MATCH-07, ADR-0030).
       tie-tolerance: ${MATCHING_SUGGESTIONS_TIE_TOLERANCE:1.0}
     embedding:
       host: ${OLLAMA_HOST:localhost}

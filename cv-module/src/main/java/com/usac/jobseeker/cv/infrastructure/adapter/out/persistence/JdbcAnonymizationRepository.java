@@ -49,6 +49,10 @@ public class JdbcAnonymizationRepository implements AnonymizationStorePort {
                     new Anonymized(rows.getObject("id", UUID.class), rows.getLong("version")))
             .optional();
     marked.ifPresent(this::deleteProfessionalChildren);
+    // Las propuestas de experiencia son del perfil y no del reclutador: se borran con él.
+    jdbc.sql("delete from experience_proposals where account_id = :account")
+        .param(ACCOUNT, accountId.value())
+        .update();
     return marked;
   }
 
@@ -135,6 +139,20 @@ public class JdbcAnonymizationRepository implements AnonymizationStorePort {
     // la cuenta *excluida* se conservan, porque no contienen datos suyos (data-model.md §4.10).
     jdbc.sql("delete from candidate_availability_exclusions where candidate_profile_id = :profile")
         .param(PROFILE, profile.profileId())
+        .update();
+    jdbc.sql("delete from candidate_company_exclusions where candidate_profile_id = :profile")
+        .param(PROFILE, profile.profileId())
+        .update();
+    // Quién lo excluyó deja de tener a quién excluir.
+    jdbc.sql("delete from recruiter_candidate_exclusions where candidate_profile_id = :profile")
+        .param(PROFILE, profile.profileId())
+        .update();
+  }
+
+  @Override
+  public void discardRecruiterExclusions(AccountId accountId) {
+    jdbc.sql("delete from recruiter_candidate_exclusions where recruiter_account_id = :account")
+        .param(ACCOUNT, accountId.value())
         .update();
   }
 }

@@ -8,8 +8,8 @@ package com.usac.jobseeker.cv.application.usecase.getvisibleavailability;
 public interface GetVisibleAvailabilityUseCase {
 
   /**
-   * El nombre del estado (`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET`), como texto y no como tipo de
-   * dominio de `cv`: el contrato entre módulos es el nombre del valor (ARCH-04). El estado real
+   * El nombre del estado (`ACTIVELY_LOOKING`, `UNAVAILABLE` o `UNSET`), como texto y no como tipo
+   * de dominio de `cv`: el contrato entre módulos es el nombre del valor (ARCH-04). El estado real
    * para el propio candidato; `UNSET` para una cuenta excluida o si el candidato aún no tiene
    * perfil. El resto del perfil no se ve afectado (BR-CAND-06).
    */

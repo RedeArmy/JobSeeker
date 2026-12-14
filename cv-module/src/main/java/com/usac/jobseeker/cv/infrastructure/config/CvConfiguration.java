@@ -22,12 +22,24 @@ import com.usac.jobseeker.cv.application.usecase.changediscoverability.ChangeDis
 import com.usac.jobseeker.cv.application.usecase.changediscoverability.ChangeDiscoverabilityUseCase;
 import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.CheckApplicationReadinessService;
 import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.CheckApplicationReadinessUseCase;
+import com.usac.jobseeker.cv.application.usecase.decideexperienceproposal.DecideExperienceProposalService;
+import com.usac.jobseeker.cv.application.usecase.decideexperienceproposal.DecideExperienceProposalUseCase;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvService;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvService;
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesService;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.GetCandidateIdentitiesService;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.GetCandidateIdentitiesUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsService;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.RecruiterCompanyPort;
+import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersService;
+import com.usac.jobseeker.cv.application.usecase.getcurrentemployers.GetCurrentEmployersUseCase;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.CompanyRegistryPort;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.GetHiddenRecruitingService;
+import com.usac.jobseeker.cv.application.usecase.gethiddenrecruiting.GetHiddenRecruitingUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileService;
 import com.usac.jobseeker.cv.application.usecase.getmycandidateprofile.GetMyCandidateProfileUseCase;
 import com.usac.jobseeker.cv.application.usecase.getmycv.GetMyCvService;
@@ -55,21 +67,30 @@ import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.Ma
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCertificationsService;
 import com.usac.jobseeker.cv.application.usecase.managecertifications.ManageCertificationsUseCase;
+import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.ManageCompanyExclusionsService;
+import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.ManageCompanyExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationService;
 import com.usac.jobseeker.cv.application.usecase.manageeducation.ManageEducationUseCase;
+import com.usac.jobseeker.cv.application.usecase.manageexperiences.EmployerDirectoryPort;
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesService;
 import com.usac.jobseeker.cv.application.usecase.manageexperiences.ManageExperiencesUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsService;
 import com.usac.jobseeker.cv.application.usecase.manageprojects.ManageProjectsUseCase;
+import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.ManageRecruiterExclusionsService;
+import com.usac.jobseeker.cv.application.usecase.managerecruiterexclusions.ManageRecruiterExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesService;
 import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesUseCase;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadService;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadUseCase;
+import com.usac.jobseeker.cv.application.usecase.proposeexperience.ProposeExperienceService;
+import com.usac.jobseeker.cv.application.usecase.proposeexperience.ProposeExperienceUseCase;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.OrphanReconciliationPolicy;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesService;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesUseCase;
 import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsService;
 import com.usac.jobseeker.cv.application.usecase.relinkcandidateskills.RelinkCandidateSkillsUseCase;
+import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.RelinkExperienceEmployersService;
+import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.RelinkExperienceEmployersUseCase;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.removeprofilephoto.RemoveProfilePhotoUseCase;
 import com.usac.jobseeker.cv.application.usecase.renderbrandedcv.RenderBrandedCvService;
@@ -103,6 +124,7 @@ import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.ProfilePhoto
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoService;
 import com.usac.jobseeker.cv.application.usecase.uploadprofilephoto.UploadProfilePhotoUseCase;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.cli.SkillTaxonomyImportRunner;
+import com.usac.jobseeker.cv.infrastructure.adapter.in.event.EmployerRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.ReportedProfileConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.event.SkillTaxonomyRelinkConsumer;
 import com.usac.jobseeker.cv.infrastructure.adapter.in.scheduled.AccountAnonymizationJob;
@@ -114,12 +136,17 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAnonymiz
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcApplicantProfileReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAvailabilityExclusionRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateCollectionsRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateIdentityReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateSkillLinksRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcContactExclusionRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCurrentEmployers;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducationRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceEmployerLinks;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceProposalRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
@@ -221,9 +248,60 @@ class CvConfiguration {
   }
 
   @Bean
-  ManageExperiencesUseCase manageExperiencesUseCase(JdbcClient jdbc, ProfileChange change) {
+  ManageExperiencesUseCase manageExperiencesUseCase(
+      JdbcClient jdbc, ProfileChange change, EmployerDirectoryPort employers) {
     return new ManageExperiencesService(
-        new JdbcExperienceRepository(jdbc), change, Clock.systemUTC());
+        new JdbcExperienceRepository(jdbc), change, Clock.systemUTC(), employers);
+  }
+
+  @Bean
+  GetCurrentEmployersUseCase getCurrentEmployersUseCase(JdbcClient jdbc) {
+    return new GetCurrentEmployersService(new JdbcCurrentEmployers(jdbc), Clock.systemUTC());
+  }
+
+  @Bean
+  RelinkExperienceEmployersUseCase relinkExperienceEmployersUseCase(
+      JdbcClient jdbc, EmployerDirectoryPort employers, UseCaseMetricsPort metrics) {
+    return new RelinkExperienceEmployersService(
+        new JdbcExperienceEmployerLinks(jdbc), employers, metrics);
+  }
+
+  // ADR-0035 D4: dos eventos de `auth` obligan a re-enlazar los empleos ya declarados.
+  @Bean
+  EmployerRelinkConsumer employerRelinkOnAliasChange(
+      RelinkExperienceEmployersUseCase relink, SkillTaxonomyProperties properties) {
+    return new EmployerRelinkConsumer(
+        "cv-relink-employers-on-alias",
+        "company.aliases_changed",
+        relink,
+        properties.relinkBatchSize());
+  }
+
+  @Bean
+  EmployerRelinkConsumer employerRelinkOnNewCompany(
+      RelinkExperienceEmployersUseCase relink, SkillTaxonomyProperties properties) {
+    return new EmployerRelinkConsumer(
+        "cv-relink-employers-on-member",
+        "company.member_joined",
+        relink,
+        properties.relinkBatchSize());
+  }
+
+  // ---- la experiencia propuesta al contratar (ADR-0035 D13) ----
+
+  @Bean
+  ProposeExperienceUseCase proposeExperienceUseCase(JdbcClient jdbc, FeatureFlagsPort flags) {
+    return new ProposeExperienceService(
+        new JdbcExperienceProposalRepository(jdbc), flags, Clock.systemUTC());
+  }
+
+  @Bean
+  DecideExperienceProposalUseCase decideExperienceProposalUseCase(
+      JdbcClient jdbc,
+      GetMyProfessionalProfileUseCase profile,
+      ManageExperiencesUseCase experiences) {
+    return new DecideExperienceProposalService(
+        new JdbcExperienceProposalRepository(jdbc), profile, experiences, Clock.systemUTC());
   }
 
   @Bean
@@ -364,6 +442,54 @@ class CvConfiguration {
   }
 
   // ---- descubribilidad, disponibilidad y lista de exclusión (sub-paso 4 del diseño de cv) ----
+
+  // ---- exclusiones del descubrimiento (ADR-0035 §4) ----
+
+  @Bean
+  JdbcContactExclusionRepository jdbcContactExclusionRepository(JdbcClient jdbc) {
+    return new JdbcContactExclusionRepository(jdbc);
+  }
+
+  @Bean
+  ManageCompanyExclusionsUseCase manageCompanyExclusionsUseCase(
+      JdbcContactExclusionRepository exclusions,
+      CandidateChange change,
+      CompanyRegistryPort registry,
+      FeatureFlagsPort flags) {
+    return new ManageCompanyExclusionsService(
+        exclusions, change, registry, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  ManageRecruiterExclusionsUseCase manageRecruiterExclusionsUseCase(
+      JdbcContactExclusionRepository exclusions,
+      RecruiterCapabilityPort recruiters,
+      FeatureFlagsPort flags) {
+    return new ManageRecruiterExclusionsService(exclusions, recruiters, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  GetContactRestrictionsUseCase getContactRestrictionsUseCase(
+      JdbcContactExclusionRepository restrictions,
+      RecruiterCompanyPort companies,
+      FeatureFlagsPort flags) {
+    return new GetContactRestrictionsService(restrictions, companies, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  GetCandidateIdentitiesUseCase getCandidateIdentitiesUseCase(
+      JdbcClient jdbc, FeatureFlagsPort flags) {
+    return new GetCandidateIdentitiesService(new JdbcCandidateIdentityReader(jdbc), flags);
+  }
+
+  @Bean
+  GetHiddenRecruitingUseCase getHiddenRecruitingUseCase(
+      JdbcContactExclusionRepository lists,
+      CompanyRegistryPort registry,
+      GetCurrentEmployersUseCase employers,
+      FeatureFlagsPort flags) {
+    return new GetHiddenRecruitingService(lists, registry, employers, flags);
+  }
 
   @Bean
   JdbcAvailabilityExclusionRepository jdbcAvailabilityExclusionRepository(JdbcClient jdbc) {

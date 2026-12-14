@@ -6,8 +6,9 @@ package com.usac.jobseeker.matching.domain.model;
  * excluida llega como `UNSET`. Aquí solo ordena; nunca toca el puntaje (BR-MATCH-07).
  */
 public enum Availability {
-  OPEN_TO_WORK,
-  NOT_LOOKING,
+  ACTIVELY_LOOKING,
+  OPEN,
+  UNAVAILABLE,
   UNSET;
 
   /** Un valor desconocido es `UNSET`: ante la duda no se da prioridad (BR-MATCH-09). */

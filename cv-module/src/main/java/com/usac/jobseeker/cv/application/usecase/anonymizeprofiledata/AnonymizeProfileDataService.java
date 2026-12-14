@@ -56,6 +56,8 @@ public class AnonymizeProfileDataService implements AnonymizeProfileDataUseCase 
     // Antes de anonimizar: después la clave de la foto ya sería nula y no se podría pedir su
     // borrado.
     Optional<String> photo = store.discardProfilePhoto(command.accountId());
+    // Va antes de mirar si hay perfil: un reclutador sin perfil también tiene su lista.
+    store.discardRecruiterExclusions(command.accountId());
     Optional<AnonymizationStorePort.Anonymized> professional =
         store.anonymizeProfessional(command.accountId(), Anonymization.PLACEHOLDER_NAME, now);
     Optional<AnonymizationStorePort.Anonymized> candidate =

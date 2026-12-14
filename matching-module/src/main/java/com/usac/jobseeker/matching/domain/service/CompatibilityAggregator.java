@@ -39,7 +39,7 @@ public final class CompatibilityAggregator {
    * la vacante (TD-038, §15). Un puntaje de una versión anterior ya no es comparable y la migración
    * por lotes lo recalcula (BR-MATCH-04).
    */
-  public static final String CODE_VERSION = "3";
+  public static final String CODE_VERSION = "4";
 
   private CompatibilityAggregator() {}
 
@@ -72,7 +72,12 @@ public final class CompatibilityAggregator {
     results.put(
         Dimension.EXPERIENCE,
         ProfileDimensions.experience(
-            candidate, job, today, experiences, calibration::experienceWeight));
+            candidate,
+            job,
+            today,
+            experiences,
+            calibration::experienceWeight,
+            calibration::relatedExperiences));
     results.put(Dimension.EDUCATION, ProfileDimensions.education(candidate, job, today));
     results.put(Dimension.LOCATION_MODALITY, FitDimensions.locationModality(candidate, job));
     results.put(Dimension.SALARY, FitDimensions.salary(candidate, job));

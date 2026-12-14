@@ -54,3 +54,4 @@ Traspasar una vacante es traspasar el acceso a los datos de sus candidatos, así
 
 Nada más cambia: la empresa sigue siendo mínima, sin equipos ni roles, y la pertenencia sigue aprobándola un operador. Los dos datos viven en `auth`, con el resto de la empresa, y se construyen junto con el paso que los usa.
 
+**Construido (12-dic-2026):** `company_aliases` (con el nombre propio de cada empresa como una fila más) y su gestión por operador (`PUT` y `DELETE /api/v1/admin/companies/{id}/aliases`, tras la bandera `talent-discovery-identity`); un cambio publica `company.aliases_changed` y `cv` vuelve a enlazar los empleos. Los dominios de correo se construyeron con la verificación (ADR-0029). Ver `tdd/auth-module.md` §8 y `tdd/cv-module.md` §15.

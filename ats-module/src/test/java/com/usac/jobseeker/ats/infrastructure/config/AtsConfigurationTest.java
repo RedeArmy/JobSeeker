@@ -100,7 +100,7 @@ class AtsConfigurationTest {
 
   @Test
   void theErasureConsumerGathersEveryErasure() {
-    assertThat(config.followUpAnswersErasureConsumer(a -> {}, a -> {}, a -> {}, a -> {}))
+    assertThat(config.followUpAnswersErasureConsumer(a -> {}, a -> {}, a -> {}, a -> {}, a -> {}))
         .isNotNull();
   }
 

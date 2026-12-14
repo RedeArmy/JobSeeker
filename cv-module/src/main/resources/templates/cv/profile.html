@@ -52,20 +52,38 @@
       <!-- Experiencia laboral -->
       <section>
         <h2>Experiencia laboral</h2>
+        <!-- ADR-0035 §3: la detección del empleador depende de lo declarado, y hay que decirlo. -->
+        <p class="notice" th:if="${discovery}">Si buscas empleo: tu empresa actual se reconoce por lo que declares aquí. Mientras ese puesto siga activo y la empresa esté registrada, no verás sus vacantes y sus reclutadores no te verán entre las sugerencias. Si no lo declaras, o no la reconocemos, podrían verte: exclúyela en <a th:href="@{/app/candidate-visibility}">Visibilidad</a>.</p>
+        <datalist id="company-options"></datalist>
         <details th:each="e : ${profile.experiences()}">
           <summary><span th:text="${e.company()}">Empresa</span> · <span th:text="${e.title()}">Puesto</span>
             (<span th:text="${e.startDate()}">2022-03-01</span> – <span th:text="${e.endDate() != null ? e.endDate() : 'actual'}">actual</span>)
-            <span class="badge" th:if="${e.term() != null}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(e.term())}">Temporal</span></summary>
+            <span class="badge" th:if="${e.term() != null}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(e.term())}">Temporal</span>
+            <span class="badge" th:if="${e.schedule() != null}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).schedule(e.schedule())}">Media jornada</span>
+            <span class="badge" th:if="${e.relationship() != null}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).relationship(e.relationship())}">Fundador</span></summary>
           <form th:attr="hx-put=@{/app/profile/experiences/{id}(id=${e.id()})}" hx-target="#profile-content" hx-swap="outerHTML">
             <input type="hidden" name="version" th:value="${profile.version()}"/>
-            <label>Empresa <input type="text" name="company" maxlength="200" required th:value="${e.company()}"/></label>
+            <label>Empresa <input type="text" name="company" maxlength="200" list="company-options" autocomplete="off" hx-get="/app/profile/company-suggestions" hx-trigger="input changed delay:300ms" hx-target="#company-options" hx-swap="innerHTML" required th:value="${e.company()}"/></label>
             <label>Puesto <input type="text" name="title" maxlength="200" required th:value="${e.title()}"/></label>
+            <label>Empresa cliente (si trabaja para un tercero) <input type="text" name="clientCompany" maxlength="200" list="company-options" autocomplete="off" hx-get="/app/profile/company-suggestions" hx-trigger="input changed delay:300ms" hx-target="#company-options" hx-swap="innerHTML" th:value="${e.clientCompany()}"/></label>
             <label>Inicio <input type="date" name="startDate" required th:value="${e.startDate()}"/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate" th:value="${e.endDate()}"/></label>
             <label>Tipo (si deja la fecha de fin en el futuro, es temporal)
               <select name="term">
                 <option value="">Sin indicar</option>
                 <option th:each="t : ${T(com.usac.jobseeker.cv.domain.model.EmploymentTerm).values()}" th:value="${t}" th:selected="${e.term() == t.name()}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(t)}">Temporal</option>
+              </select>
+            </label>
+            <label>Jornada
+              <select name="schedule">
+                <option value="">Sin indicar</option>
+                <option th:each="v : ${T(com.usac.jobseeker.cv.domain.model.PositionSchedule).values()}" th:value="${v}" th:selected="${e.schedule() == v.name()}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).schedule(v)}">Jornada</option>
+              </select>
+            </label>
+            <label>Relación
+              <select name="relationship">
+                <option value="">Sin indicar</option>
+                <option th:each="v : ${T(com.usac.jobseeker.cv.domain.model.PositionRelationship).values()}" th:value="${v}" th:selected="${e.relationship() == v.name()}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).relationship(v)}">Relación</option>
               </select>
             </label>
             <label>Descripción <textarea name="description" rows="3" maxlength="4000" th:text="${e.description()}"></textarea></label>
@@ -78,14 +96,27 @@
           <summary>Añadir experiencia</summary>
           <form th:attr="hx-post=@{/app/profile/experiences}" hx-target="#profile-content" hx-swap="outerHTML">
             <input type="hidden" name="version" th:value="${profile.version()}"/>
-            <label>Empresa <input type="text" name="company" maxlength="200" required/></label>
+            <label>Empresa <input type="text" name="company" maxlength="200" list="company-options" autocomplete="off" hx-get="/app/profile/company-suggestions" hx-trigger="input changed delay:300ms" hx-target="#company-options" hx-swap="innerHTML" required/></label>
             <label>Puesto <input type="text" name="title" maxlength="200" required/></label>
+            <label>Empresa cliente (si trabaja para un tercero) <input type="text" name="clientCompany" maxlength="200" list="company-options" autocomplete="off" hx-get="/app/profile/company-suggestions" hx-trigger="input changed delay:300ms" hx-target="#company-options" hx-swap="innerHTML"/></label>
             <label>Inicio <input type="date" name="startDate" required/></label>
             <label>Fin (vacío si es el actual) <input type="date" name="endDate"/></label>
             <label>Tipo (si deja la fecha de fin en el futuro, es temporal)
               <select name="term">
                 <option value="">Sin indicar</option>
                 <option th:each="t : ${T(com.usac.jobseeker.cv.domain.model.EmploymentTerm).values()}" th:value="${t}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(t)}">Temporal</option>
+              </select>
+            </label>
+            <label>Jornada
+              <select name="schedule">
+                <option value="">Sin indicar</option>
+                <option th:each="v : ${T(com.usac.jobseeker.cv.domain.model.PositionSchedule).values()}" th:value="${v}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).schedule(v)}">Jornada</option>
+              </select>
+            </label>
+            <label>Relación
+              <select name="relationship">
+                <option value="">Sin indicar</option>
+                <option th:each="v : ${T(com.usac.jobseeker.cv.domain.model.PositionRelationship).values()}" th:value="${v}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).relationship(v)}">Relación</option>
               </select>
             </label>
             <label>Descripción <textarea name="description" rows="3" maxlength="4000"></textarea></label>

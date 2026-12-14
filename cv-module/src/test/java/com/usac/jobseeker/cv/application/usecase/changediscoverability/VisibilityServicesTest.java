@@ -226,26 +226,30 @@ class VisibilityServicesTest {
     aProfile();
 
     var view =
-        availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.OPEN_TO_WORK, 1));
-    var back = availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.UNSET, 2));
+        availability.execute(
+            new ChangeAvailabilityCommand(me, AvailabilityStatus.ACTIVELY_LOOKING, 1));
+    var back = availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.OPEN, 2));
 
-    assertThat(view.availability()).isEqualTo(AvailabilityStatus.OPEN_TO_WORK);
-    assertThat(back.availability()).isEqualTo(AvailabilityStatus.UNSET);
+    assertThat(view.availability()).isEqualTo(AvailabilityStatus.ACTIVELY_LOOKING);
+    assertThat(back.availability()).isEqualTo(AvailabilityStatus.OPEN);
     assertThat(back.version()).isEqualTo(3);
     assertThat(events)
         .hasSize(2)
-        .allSatisfy(e -> assertThat(e.payload()).doesNotContain("OPEN_TO_WORK", "UNSET"));
+        .allSatisfy(e -> assertThat(e.payload()).doesNotContain("ACTIVELY_LOOKING", "OPEN"));
   }
 
   @Test
   void anAbsentStatusIsRejectedByTheCommandAndTheSameStatusChangesNothing() {
+    assertThatThrownBy(() -> new ChangeAvailabilityCommand(me, AvailabilityStatus.UNSET, 1))
+        .as("UNSET lo ve quien fue excluido: no es un estado que se declare")
+        .isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> new ChangeAvailabilityCommand(me, null, 1))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> new ChangeAvailabilityCommand(me, AvailabilityStatus.UNSET, -1))
+    assertThatThrownBy(() -> new ChangeAvailabilityCommand(me, AvailabilityStatus.OPEN, -1))
         .isInstanceOf(ValidationFailedException.class);
     aProfile();
 
-    var view = availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.UNSET, 1));
+    var view = availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.OPEN, 1));
 
     assertThat(view.version()).isEqualTo(1);
     assertThat(events).isEmpty();
@@ -333,14 +337,15 @@ class VisibilityServicesTest {
   @Test
   void anExcludedAccountSeesUnsetWhileEveryoneElseAndTheOwnerSeeTheRealStatus() {
     aProfile();
-    availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.OPEN_TO_WORK, 1));
+    availability.execute(new ChangeAvailabilityCommand(me, AvailabilityStatus.ACTIVELY_LOOKING, 1));
     exclusions.add(new AddAvailabilityExclusionCommand(me, other));
     var stranger = new AccountId(UUID.randomUUID());
 
     assertThat(visible.execute(new GetVisibleAvailabilityQuery(me, other))).isEqualTo("UNSET");
     assertThat(visible.execute(new GetVisibleAvailabilityQuery(me, stranger)))
-        .isEqualTo("OPEN_TO_WORK");
-    assertThat(visible.execute(new GetVisibleAvailabilityQuery(me, me))).isEqualTo("OPEN_TO_WORK");
+        .isEqualTo("ACTIVELY_LOOKING");
+    assertThat(visible.execute(new GetVisibleAvailabilityQuery(me, me)))
+        .isEqualTo("ACTIVELY_LOOKING");
   }
 
   @Test

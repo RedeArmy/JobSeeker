@@ -73,6 +73,10 @@ public class JdbcEmbeddingRepository
           + " 1 - (embedding <=> cast(:query as vector)) as similarity"
           + " from profile_embeddings where discoverable and embedding is not null"
           + " and embedding_model = :model"
+          // Un arreglo calculado una vez y no un `not exists`: un anti-join podría sacar al plan
+          // del recorrido por el índice HNSW (TD-062).
+          + " and candidate_profile_id <> all(array(select x.candidate_profile_id"
+          + " from profile_embedding_accounts x where x.account_id = any(cast(:excluded as uuid[]))))"
           + " order by embedding <=> cast(:query as vector) limit :limit) n"
           + " join profile_embedding_accounts a on a.candidate_profile_id = n.candidate_profile_id"
           + " where a.anonymized_at is null order by n.distance";
@@ -316,6 +320,31 @@ public class JdbcEmbeddingRepository
           + " join job_embeddings j on j.embedding_model = e.embedding_model"
           + " and j.embedding is not null";
 
+  // Entre las experiencias de un mismo perfil, para saber cuáles son el mismo rol (ADR-0035 D53).
+  private static final String BETWEEN =
+      "select a.candidate_profile_id, a.content_hash, b.content_hash,"
+          + " 1 - (a.embedding <=> b.embedding) from experience_embeddings a"
+          + " join experience_embeddings b on b.candidate_profile_id = a.candidate_profile_id"
+          + " and b.embedding_model = a.embedding_model and a.content_hash < b.content_hash"
+          + " where a.candidate_profile_id = any(:profiles)";
+
+  private Map<CandidateProfileId, Map<String, Double>> betweenOf(
+      Collection<CandidateProfileId> profiles) {
+    Map<CandidateProfileId, Map<String, Double>> found = new HashMap<>();
+    jdbc.sql(BETWEEN)
+        .param(PROFILES, profiles.stream().map(CandidateProfileId::value).toArray(UUID[]::new))
+        .query(
+            (rows, n) ->
+                found
+                    .computeIfAbsent(
+                        new CandidateProfileId(rows.getObject(1, UUID.class)), k -> new HashMap<>())
+                    .put(
+                        ExperienceAffinities.pair(rows.getString(2), rows.getString(3)),
+                        rows.getDouble(4)))
+        .list();
+    return found;
+  }
+
   @Override
   public ExperienceAffinities forPair(CandidateProfileId profile, JobPostingId job) {
     return forJob(job, List.of(profile)).getOrDefault(profile, ExperienceAffinities.NONE);
@@ -341,7 +370,9 @@ public class JdbcEmbeddingRepository
                     .put(rows.getString(3), rows.getDouble(4)))
         .list();
     Map<CandidateProfileId, ExperienceAffinities> result = new HashMap<>();
-    found.forEach((k, v) -> result.put(k, new ExperienceAffinities(v)));
+    Map<CandidateProfileId, Map<String, Double>> between = betweenOf(found.keySet());
+    found.forEach(
+        (k, v) -> result.put(k, new ExperienceAffinities(v, between.getOrDefault(k, Map.of()))));
     return result;
   }
 
@@ -365,7 +396,8 @@ public class JdbcEmbeddingRepository
                     .put(rows.getString(3), rows.getDouble(4)))
         .list();
     Map<JobPostingId, ExperienceAffinities> result = new HashMap<>();
-    found.forEach((k, v) -> result.put(k, new ExperienceAffinities(v)));
+    Map<String, Double> between = betweenOf(List.of(profile)).getOrDefault(profile, Map.of());
+    found.forEach((k, v) -> result.put(k, new ExperienceAffinities(v, between)));
     return result;
   }
 
@@ -457,7 +489,8 @@ public class JdbcEmbeddingRepository
   // índice y es un filtro adicional (data-model.md §5.1). La unión con la cuenta va FUERA de la
   // consulta ordenada por distancia; una cuenta con lápida (anonimizada) no se devuelve nunca.
   @Override
-  public List<NearestProfile> nearestDiscoverable(EmbeddingVector query, String model, int limit) {
+  public List<NearestProfile> nearestDiscoverable(
+      EmbeddingVector query, String model, int limit, Set<AccountId> excluded) {
     if (limit <= 0) {
       return List.of();
     }
@@ -466,6 +499,7 @@ public class JdbcEmbeddingRepository
         () ->
             jdbc.sql(NEAREST_PROFILES_SQL)
                 .param("query", toLiteral(query))
+                .param("excluded", excluded.stream().map(AccountId::value).toArray(UUID[]::new))
                 .param(MODEL_PARAM, model)
                 .param("limit", limit)
                 .query(

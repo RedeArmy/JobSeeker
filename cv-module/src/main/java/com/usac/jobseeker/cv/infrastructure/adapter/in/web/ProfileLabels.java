@@ -2,6 +2,8 @@ package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
 import com.usac.jobseeker.cv.domain.model.EducationLevel;
 import com.usac.jobseeker.cv.domain.model.EmploymentTerm;
+import com.usac.jobseeker.cv.domain.model.PositionRelationship;
+import com.usac.jobseeker.cv.domain.model.PositionSchedule;
 
 /**
  * Los textos en español de los valores de catálogo que la pantalla muestra. El código interno
@@ -29,6 +31,30 @@ public final class ProfileLabels {
       case TEMPORARY_CONTRACT -> "Contrato temporal";
       case SEASONAL -> "Vacacionista";
     };
+  }
+
+  public static String schedule(PositionSchedule schedule) {
+    return switch (schedule) {
+      case FULL_TIME -> "Jornada completa";
+      case PART_TIME -> "Media jornada";
+      case NIGHT -> "Nocturna";
+    };
+  }
+
+  public static String relationship(PositionRelationship relationship) {
+    return switch (relationship) {
+      case EMPLOYEE -> "Empleado";
+      case FOUNDER -> "Fundador o cofundador";
+      case SELF_EMPLOYED -> "Independiente";
+    };
+  }
+
+  public static String schedule(String code) {
+    return schedule(PositionSchedule.valueOf(code));
+  }
+
+  public static String relationship(String code) {
+    return relationship(PositionRelationship.valueOf(code));
   }
 
   /** La pantalla recibe el código tal como lo da la API. */

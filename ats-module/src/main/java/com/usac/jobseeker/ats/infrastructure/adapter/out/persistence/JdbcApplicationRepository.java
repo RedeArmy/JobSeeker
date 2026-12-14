@@ -146,6 +146,19 @@ public class JdbcApplicationRepository implements ApplicationStorePort {
   }
 
   @Override
+  public List<Application> findByCandidateAndJobs(
+      AccountId candidate, Collection<UUID> jobPostingIds) {
+    return jdbc.sql(
+            SELECT
+                + " where candidate_account_id = :account"
+                + " and job_posting_id = any(cast(:jobs as uuid[])) order by applied_at, id")
+        .param(ACCOUNT, candidate.value())
+        .param("jobs", jobPostingIds.toArray(UUID[]::new))
+        .query((rows, n) -> applicationOf(rows))
+        .list();
+  }
+
+  @Override
   public List<Application> findByJob(UUID jobPostingId, int limit) {
     return jdbc.sql(
             SELECT + " where job_posting_id = :job" + " order by applied_at, id limit :limit")

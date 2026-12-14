@@ -503,3 +503,47 @@ Las siete preguntas que dejó la primera versión de este documento están resue
 - Las vistas de un candidato desde el pipeline y desde los sugeridos (TDD de `ats` y de `matching`).
 - La notificación a un candidato por cambios en su perfil: ninguna regla la pide.
 - Comparar habilidades por concepto en el puntaje, el escalón de embeddings de la taxonomía y mostrar o corregir el enlace en pantalla (§10.9, TD-038).
+
+## 14. Tres estados de disponibilidad (12-dic-2026, ADR-0035 D7)
+
+`AvailabilityStatus` pasa a `ACTIVELY_LOOKING` (antes `OPEN_TO_WORK`), `OPEN` (el inicial) y `UNAVAILABLE` (antes `NOT_LOOKING`). `UNSET` deja de ser un estado que se declare: es solo lo que ve quien el candidato excluyó (BR-VIS-06) y lo que `ck_cp_anonymized` exige tras anonimizar, así que la pantalla ofrece `declarable()` y `ChangeAvailabilityCommand` lo rechaza. La migración `V20261212100000` mapea lo existente (`OPEN_TO_WORK`→`ACTIVELY_LOOKING`, `NOT_LOOKING`→`UNAVAILABLE`, `UNSET`→`OPEN`, salvo lo anonimizado) y deja `OPEN` como valor por defecto. Es un cambio de nombre en la API (`PUT .../availability`, `GET` de sugeridos): se hace sin bandera porque no cambia a quién se muestra nada.
+
+En `matching` (`tdd/matching-module.md` §17) `SuggestionRanking` pone a `UNAVAILABLE` en un apartado final con su puntaje, da la tolerancia solo a `ACTIVELY_LOOKING` y deja a `OPEN` sin ventaja. El contacto de BR-VIS-11 sigue limitado a `ACTIVELY_LOOKING` hasta reescribir BR-VIS en el último paso.
+
+## 15. Empleador actual (12-dic-2026, ADR-0035 D3, D4, D19, D48, D49, D52)
+
+`experiences` guarda ahora `client_company` (la empresa para la que se trabaja cuando el empleador es otro, D19) y dos enlaces **derivados**, `company_id` y `client_company_id`, a las empresas registradas de `auth` (sin clave foránea: son de otro contexto, ADR-0027). La persona nunca elige el enlace: `ManageExperiencesService` lo calcula al guardar con `EmployerDirectoryPort`, que `AuthEmployerDirectory` implementa sobre `ResolveCompanyUseCase`. `auth` compara por **igualdad exacta** de una clave normalizada (sin mayúsculas, acentos, puntuación ni formas legales finales; `CompanyNameKey`) contra el nombre propio de la empresa y los alias que aprueba un operador (`company_aliases`, ADR-0024 enmienda 1), nunca parcial.
+
+- **Reenlace.** `company.aliases_changed` (un operador añade o quita un alias) y `company.member_joined` (aparece una empresa con su nombre propio) disparan `EmployerRelinkConsumer`, que recorre las experiencias por tandas con `RelinkExperienceEmployersUseCase`. No emite `profile.updated`: el puntaje no usa la empresa. Es idempotente.
+- **Activo se evalúa al consultar.** `GetCurrentEmployersUseCase` devuelve, por cuenta, las empresas (propias y cliente) donde tiene un puesto con `end_date is null or end_date >= hoy` (D52); un puesto temporal que vence se levanta solo sin que nadie lo edite. Solo salen identificadores de empresa. Lo consumirá la elegibilidad de contacto (paso siguiente).
+- **Cambiar de puesto (D48, D49; decisión del responsable, 12-dic-2026).** No hay botón ni endpoint aparte: como en LinkedIn, es actualizar el perfil con los formularios de experiencia (editar el puesto, o añadir el nuevo y ponerle fin al anterior). Cada guardado vuelve a enlazar la empresa y publica `profile.updated`.
+- Jornada, relación y sugerencias de empresa se cubren en el §17.
+
+Un independiente verificado no tiene empleador que detectar: cuenta como su propia empresa en las reglas de procesos (D61, paso de elegibilidad).
+
+## 16. Exclusiones y vacantes ocultas (12-dic-2026, ADR-0035 D3, D5, D6, D18, D19, D63)
+
+Todo detrás de `talent-discovery-identity`: apagada, los canales nuevos responden `404` y no se oculta nada.
+
+- **Empresas que excluye el candidato.** `GET|POST|DELETE /api/v1/me/candidate-profile/company-exclusions`, hasta 50. Se guarda **el nombre escrito**, no un identificador: se resuelve al consultar contra las empresas registradas (nombre y alias, igualdad exacta), así vale también para una que se registre después y el canal no sirve para sondear cuáles existen.
+- **Candidatos que excluye un reclutador.** `GET /api/v1/me/candidate-exclusions` y `PUT|DELETE .../{candidateProfileId}`, hasta 500, personales (un colega sigue viéndolo). Un perfil inexistente es `404`.
+- **Qué se oculta.** `GetHiddenRecruitingUseCase` devuelve, para un candidato, empresas (las de sus puestos vigentes y las excluidas) y cuentas de reclutador (los miembros de esas empresas, su lista por cuenta de D63 y quienes lo excluyeron). No dice por qué regla, y nunca incluye a la propia persona. Lo aplica `job` (`tdd/job-module.md` §10.10).
+- **A quién no puede contactar un reclutador.** `GetContactRestrictionsUseCase` es la pregunta inversa (`tdd/matching-module.md` §18). Cada empresa excluida guarda además la clave normalizada de su nombre (`name_key`) para poder preguntarlo en una consulta.
+- **Datos personales.** La exportación lleva al candidato sus empresas excluidas y al reclutador su lista; nadie recibe quién lo excluyó. Al anonimizar se borran las dos listas, la propia y las filas que apuntan al perfil.
+- **No cubierto:** la pantalla de estas listas y los candidatos guardados (D10) se construyen con la vista con identidad, que es la que les da uso.
+
+## 17. Jornada, relación y sugerencias de empresa (13-dic-2026, ADR-0035 D4 y D50; TD-092 pagada)
+
+- Cada experiencia admite `schedule` (`FULL_TIME`, `PART_TIME`, `NIGHT`) y `relationship` (`EMPLOYEE`, `FOUNDER`, `SELF_EMPLOYED`), opcionales y solo de presentación: no cambian quién ve a quién ni el puntaje. Están en la API, la pantalla y la descarga de datos.
+- Al escribir la empresa o la empresa cliente, el formulario sugiere nombres registrados (`suggestcompanynames` de `auth`; mínimo 2 letras, máximo 10 resultados). Elegir es escribir el nombre: el enlace lo sigue calculando el sistema.
+- Las experiencias anteriores al enlace se reenlazan una vez: la migración `V20261213120100` deja un `company.aliases_changed` en la bandeja de salida.
+
+## 18. La experiencia propuesta al contratar (13-dic-2026, ADR-0035 §10, D13 y D42)
+
+Detrás de `talent-discovery-identity`, comprobada en la cuenta del candidato.
+
+1. `ats` atiende `ats.application_status_changed` y mira el estado actual: si es `HIRED`, propone en `cv` el cargo (título de la vacante), la empresa (si la vacante es de una empresa registrada) y la fecha de contratación; si no, retira la propuesta sin contestar.
+2. `experience_proposals` guarda una por postulación; la contestada se conserva para no volver a preguntar. Se borra al anonimizar.
+3. La persona edita y confirma, o descarta (`/app/experience-proposals`, `/api/v1/me/experience-proposals`). Al confirmar dice de cada puesto activo si sigue o cuándo salió; el sistema no cierra ninguno solo. Todo en una transacción.
+
+La empresa cliente de una agencia no se conoce: la persona la añade si quiere (D14). Si al contratar la bandera está apagada para esa cuenta, no hay propuesta ni se crea después.

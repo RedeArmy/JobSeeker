@@ -18,6 +18,7 @@ import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.Repla
 import com.usac.jobseeker.cv.application.usecase.replaceworkauthorizations.ReplaceWorkAuthorizationsUseCase;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileCommand;
 import com.usac.jobseeker.cv.application.usecase.savecandidateprofile.SaveCandidateProfileUseCase;
+import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import com.usac.jobseeker.cv.domain.model.SalaryPeriod;
 import com.usac.jobseeker.cv.domain.model.WorkModality;
 import com.usac.jobseeker.cv.domain.model.WorkSchedule;
@@ -80,7 +81,9 @@ public class CandidateScreenController {
       BigDecimal salaryMax,
       String salaryCurrency,
       SalaryPeriod salaryPeriod,
-      Long version) {}
+      Long version,
+      Boolean discoverable,
+      AvailabilityStatus availability) {}
 
   /** Un conjunto como texto, con la versión que se leyó. */
   record SetForm(String text, Long version) {}
@@ -107,7 +110,9 @@ public class CandidateScreenController {
                 f.salaryMax(),
                 f.salaryCurrency(),
                 f.salaryPeriod(),
-                version(f.version())));
+                version(f.version()),
+                new SaveCandidateProfileCommand.InitialVisibility(
+                    f.discoverable(), f.availability())));
     return content(model, result.profile());
   }
 

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>Empresas sugeridas · JobSeeker</title>
+</head>
+<body>
+<th:block th:fragment="options">
+  <option th:each="name : ${companies}" th:value="${name}"></option>
+</th:block>
+</body>
+</html>

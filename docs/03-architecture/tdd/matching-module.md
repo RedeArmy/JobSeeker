@@ -330,3 +330,47 @@ Calcula los vectores del conjunto dorado con Ollama, informa NDCG@10 y P@3 del p
 ## 16. Sugerencia del vínculo de una pregunta (8-dic-2026, BR-APPQ-04)
 
 `job` pide, por `QuestionFieldSuggestionPort`, los campos del perfil parecidos al texto de una pregunta de postulación. `matching` lo responde con `suggestprofilefields`: compara el vector de la pregunta con los de unas descripciones fijas de cada campo y devuelve hasta 3 por encima de un umbral. No lee ni escribe la base. El diseño y lo construido están en `tdd/job-module.md` §10.9 (sub-paso 5); el umbral es provisional (TD-064).
+
+## 17. Recuperación con filtros restrictivos (12-dic-2026, TD-082)
+
+La recuperación de sugeridos ya fija `hnsw.iterative_scan = relaxed_order` y `ef_search` no menor que la página, local a la transacción (TD-012, TD-R68). TD-082 pedía medir su *recall* con **filtros restrictivos** antes de que ADR-0035 añada exclusiones por empresa y por reclutador. Resultado (informe `11-medicion-recuperacion-vectorial...` §2.5, 30.000 perfiles, 90 % y 98 % filtrados): con la regla la página sale **siempre completa** y el recall es 0,89 a 1,00; sin ella queda en 0,02 a 0,93 con páginas cortas. Parámetros elegidos: `relaxed_order`, `ef_search` configurable (100 por omisión) y `hnsw.max_scan_tuples` en el valor de pgvector (20.000), a revisar con más de ~100.000 perfiles. Los filtros nuevos **van dentro** de la consulta de recuperación, no después del *top-K*.
+
+Orden con tres estados (12-dic-2026, ADR-0030 enmienda 1): primero la lista principal ordenada por puntaje con la tolerancia solo para `ACTIVELY_LOOKING`; `OPEN` va detrás a puntaje similar; `UNAVAILABLE` aparece al final, con su puntaje y marcado «No disponible», sin ocultarse ni alterar nada (`SuggestionRanking`, prueba `anUnavailableCandidateComesLastEvenWithTheHighestScore`).
+
+## 18. Elegibilidad de contacto (13-dic-2026, ADR-0035 §2 y §5)
+
+`ContactRestrictions` reúne a quién no puede ver ni escribir un reclutador. La respuesta es un conjunto de cuentas: nadie sabe por qué regla se ocultó a alguien, y no se publica ningún total.
+
+| Regla | Quién la conoce | Vale con la bandera apagada |
+|---|---|---|
+| El reclutador excluyó al candidato (D6) | `cv` | Sí (el canal para excluir exige la bandera) |
+| El candidato excluyó a la empresa (D5) | `cv` | Sí (ídem) |
+| El candidato excluyó la cuenta del reclutador (D63) | `cv` | No: antes solo ocultaba la disponibilidad |
+| El candidato trabaja en la empresa o en su cliente (D3, D19) | `cv` | No |
+| Un colega de la empresa tiene un proceso activo (D11) | `ats`, con las vacantes que da `job` | No |
+| Ya tuvo un proceso en esa vacante (D12), solo en sugeridos | `ats` | No |
+
+- **Dependencias.** `matching` declara `CompanyProcessPort` y lo implementa un adaptador de entrada de `ats`, porque `matching` no puede depender de él.
+- **Dentro de la consulta.** Las cuentas restringidas se filtran en la consulta de vecinos (`NEAREST_PROFILES_SQL`), así la lista no sale más corta por ellas. Se comparan contra un arreglo calculado una vez y no con un `not exists`, para no sacar al plan del índice HNSW. Con el 97 % de las cuentas excluidas la página sigue completa (`JdbcEmbeddingRetrievalRecallTest`).
+- **Haberlo visto no basta.** `resolvesuggestedcandidate` (solicitud de contacto e invitación directa) vuelve a preguntar y responde `404`.
+- **Recontacto (BR-VIS-09 a 11).** Con la bandera encendida, a quien ya se conoce se le puede invitar aunque no sea descubrible ni esté buscando (D7, D8); las exclusiones y los procesos de colegas siguen mandando. Apagada, sigue pidiendo descubrible y «buscando activamente».
+- **Alcance de D11.** Solo restringe lo que inician los demás reclutadores (D57): el candidato puede postular a otra vacante de la empresa, y las postulaciones existentes no cambian (D56).
+- **Pendiente.** El historial de procesos terminados con sus notas internas (D12) se construye con la vista con identidad, que es donde se muestra.
+
+## 19. Sugeridos con identidad (13-dic-2026, ADR-0035 §1, BR-DISC-01)
+
+- **De dónde sale.** `matching` sigue devolviendo identificadores opacos. `SuggestedIdentities`, en el adaptador de entrada, pide a `cv` (`GetCandidateIdentitiesUseCase`) la identidad de **los que se van a mostrar**; no se guarda ni se registra.
+- **Qué incluye.** Nombre, titular, biografía, puestos (cargo, empresa, fechas) y formación. No incluye foto, correo, teléfono, enlaces ni la cuenta; las descripciones de los puestos tampoco salen. En el texto libre se quitan los datos de contacto (`PiiRedactor.redactContacts`), conservando los nombres.
+- **Quién no sale.** Quien no es descubrible según `cv` o está anonimizado queda como tarjeta enmascarada o fuera.
+- **Dónde.** La API añade `identity` (ausente con la bandera apagada, así la respuesta no cambia) y la pantalla muestra el nombre y «Ver el perfil».
+- **Antes de encender la bandera** faltan la elección de visibilidad al crear el perfil y el texto de la política de privacidad (TD-052), condiciones del ADR-0035. La alerta por patrones de consulta atípicos (§11 del ADR) no está construida; hoy actúan la verificación, la cuota de perfiles únicos, el registro de vistos y el límite de peticiones.
+
+## 20. Puestos simultáneos en la experiencia (ADR-0035 D53, D54, D64), 13-dic-2026
+
+Amplía el §15. `CODE_VERSION` pasa a **4**: los puntajes guardados se recalculan.
+
+- Cada tramo en que coinciden varias experiencias vale la suma del **grupo de mayor peso en que todas están relacionadas entre sí**. Una sola experiencia es un grupo, así que sin relaciones es el máximo de siempre; una cadena de parecidos no suma dos roles distintos y declarar una experiencia más nunca baja el puntaje (control C3).
+- «Relacionadas» es coseno entre sus *embeddings* (`experience_embeddings`, mismo modelo) **≥ 0,75**, provisional y por modelo (`experience-related`, parte del *hash* de calibración). Sin coseno, o con la vacante sin vector, se tratan como distintas. El mismo texto es el mismo rol.
+- El desglose dice cuando hubo suma y lista los puestos simultáneos distintos con su tiempo; el cargo va redactado.
+- La tarjeta del sugerido y la elegibilidad siguen con el tiempo de calendario.
+- El umbral 0,75 **no está medido** con un modelo real: se ajusta con los pares etiquetados (TD-037).

@@ -8,9 +8,11 @@ import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.job.application.support.CandidateFactsPort;
 import com.usac.jobseeker.job.application.support.CandidateNoticePort;
 import com.usac.jobseeker.job.application.support.CapabilityPort;
+import com.usac.jobseeker.job.application.support.HiddenPostingsPort;
 import com.usac.jobseeker.job.application.support.JobChange;
 import com.usac.jobseeker.job.application.support.OrphanedPostings;
 import com.usac.jobseeker.job.application.support.PostingAccess;
+import com.usac.jobseeker.job.application.support.PostingVisibility;
 import com.usac.jobseeker.job.application.support.PublishingGate;
 import com.usac.jobseeker.job.application.support.PublishingPolicy;
 import com.usac.jobseeker.job.application.support.QuestionOrigins;
@@ -42,6 +44,11 @@ import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicat
 import com.usac.jobseeker.job.application.usecase.getapplicationgate.GetApplicationGateUseCase;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsService;
 import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApplicationQuestionsUseCase;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.ColleaguePostingsPort;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsService;
+import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.getcompanypostings.GetCompanyPostingsService;
+import com.usac.jobseeker.job.application.usecase.getcompanypostings.GetCompanyPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingService;
@@ -49,6 +56,7 @@ import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUse
 import com.usac.jobseeker.job.application.usecase.getjobsignals.GetJobSignalsService;
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateService;
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateUseCase;
+import com.usac.jobseeker.job.application.usecase.getpostingemployer.GetPostingEmployerUseCase;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesService;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeService;
@@ -126,11 +134,13 @@ import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.ExecuteSchedul
 import com.usac.jobseeker.job.infrastructure.adapter.in.scheduled.RunSavedJobSearchAlertsJob;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcApplicationQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcCandidateInvitationRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcColleaguePostings;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcEligibilityRulesRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPersonalData;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcPostingEmployer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedJobSearchRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcScheduledTransitionRepository;
@@ -240,13 +250,15 @@ class JobConfiguration {
       CapabilityPort capabilities,
       FeatureFlagsPort flags,
       CandidateFactsPort facts,
+      HiddenPostingsPort hidden,
       CandidateNoticePort notices,
       UseCaseMetricsPort metrics) {
     return new RunSavedJobSearchAlertsService(
         searches,
         search,
         postings,
-        new RunSavedJobSearchAlertsService.Effects(capabilities, flags, facts, notices, metrics),
+        new RunSavedJobSearchAlertsService.Effects(
+            capabilities, flags, facts, hidden, notices, metrics),
         Clock.systemUTC(),
         200);
   }
@@ -332,15 +344,39 @@ class JobConfiguration {
   }
 
   @Bean
+  GetPostingEmployerUseCase getPostingEmployerUseCase(JdbcClient jdbc) {
+    return new JdbcPostingEmployer(jdbc);
+  }
+
+  @Bean
+  GetCompanyPostingsUseCase getCompanyPostingsUseCase(
+      ColleaguePostingsPort.Companies companies, JdbcClient jdbc) {
+    return new GetCompanyPostingsService(companies, new JdbcColleaguePostings(jdbc));
+  }
+
+  @Bean
+  GetColleaguePostingsUseCase getColleaguePostingsUseCase(
+      ColleaguePostingsPort.Companies companies, JdbcClient jdbc) {
+    return new GetColleaguePostingsService(companies, new JdbcColleaguePostings(jdbc));
+  }
+
+  @Bean
+  PostingVisibility postingVisibility(
+      JdbcJobPostingRepository postings, HiddenPostingsPort hidden) {
+    return new PostingVisibility(postings, hidden);
+  }
+
+  @Bean
   GetJobPostingUseCase getJobPostingUseCase(
       JdbcJobPostingRepository postings,
       JdbcJobRequirementsRepository requirements,
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
       PostingAccess access,
-      ValidateJobEligibilityUseCase eligibility) {
+      ValidateJobEligibilityUseCase eligibility,
+      PostingVisibility visibility) {
     return new GetJobPostingService(
-        postings, requirements, capabilities, metrics, access, eligibility);
+        postings, requirements, capabilities, metrics, access, eligibility, visibility);
   }
 
   @Bean
@@ -349,8 +385,9 @@ class JobConfiguration {
       CapabilityPort capabilities,
       UseCaseMetricsPort metrics,
       SuccessionPort succession,
-      CandidateFactsPort facts) {
-    return new ListJobPostingsService(postings, capabilities, metrics, succession, facts);
+      CandidateFactsPort facts,
+      HiddenPostingsPort hidden) {
+    return new ListJobPostingsService(postings, capabilities, metrics, succession, facts, hidden);
   }
 
   // ADR-0023: el umbral de trigramas es un valor inicial sin calibrar (TD-058).
@@ -368,14 +405,16 @@ class JobConfiguration {
       CapabilityPort capabilities,
       ObjectProvider<JobSemanticRankingPort> semantic,
       UseCaseMetricsPort metrics,
-      CandidateFactsPort facts) {
+      CandidateFactsPort facts,
+      HiddenPostingsPort hidden) {
     return new SearchJobPostingsService(
         search,
         postings,
         capabilities,
         semantic.getIfAvailable(() -> text -> Optional.empty()),
         metrics,
-        facts);
+        facts,
+        hidden);
   }
 
   // Reglas de elegibilidad (BR-ELIG-01 a 08) e invitación (BR-ELIG-10), TDD de job §6.
@@ -440,12 +479,13 @@ class JobConfiguration {
       JdbcEligibilityRulesRepository rules,
       JdbcCandidateInvitationRepository invitations,
       CandidateFactsPort facts,
+      PostingVisibility visibility,
       ObjectProvider<FeatureFlagsPort> flags,
       UseCaseMetricsPort metrics) {
     return new PrefillApplicationFormService(
         postings,
         questions,
-        new PrefillApplicationFormService.Eligibility(rules, invitations, facts),
+        new PrefillApplicationFormService.Eligibility(rules, invitations, facts, visibility),
         flags.getIfAvailable(() -> FeatureFlagsPort.NONE),
         metrics);
   }
@@ -762,8 +802,8 @@ class JobConfiguration {
   // Interna para `ats`: si una cuenta puede postular (tdd/ats-tracker-modules.md §5).
   @Bean
   GetApplicationGateUseCase getApplicationGateUseCase(
-      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics) {
-    return new GetApplicationGateService(postings, metrics);
+      JdbcJobPostingRepository postings, UseCaseMetricsPort metrics, PostingVisibility visibility) {
+    return new GetApplicationGateService(postings, metrics, visibility);
   }
 
   @Bean

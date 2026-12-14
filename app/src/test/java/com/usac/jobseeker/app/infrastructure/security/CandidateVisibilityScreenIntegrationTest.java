@@ -92,7 +92,9 @@ class CandidateVisibilityScreenIntegrationTest {
     mvc.perform(write(PAGE + "/discoverability", id).param("version", "1"))
         .andExpect(status().isOk());
     mvc.perform(
-            write(PAGE + "/availability", id).param("status", "OPEN_TO_WORK").param("version", "2"))
+            write(PAGE + "/availability", id)
+                .param("status", "ACTIVELY_LOOKING")
+                .param("version", "2"))
         .andExpect(status().isOk());
     mvc.perform(
             post(PAGE + "/exclusions")
@@ -105,7 +107,7 @@ class CandidateVisibilityScreenIntegrationTest {
     assertThat(page)
         .contains(excluded.toString())
         .contains("name=\"version\" value=\"3\"")
-        .contains("value=\"OPEN_TO_WORK\" selected")
+        .contains("value=\"ACTIVELY_LOOKING\" selected")
         .doesNotContain("checked=\"checked\"");
     mvc.perform(delete(PAGE + "/exclusions/" + excluded).with(as(id)).with(csrf()))
         .andExpect(status().isOk());
@@ -210,7 +212,7 @@ class CandidateVisibilityScreenIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    mvc.perform(write(PAGE + "/availability", id).param("status", "UNSET").param("version", "0"))
+    mvc.perform(write(PAGE + "/availability", id).param("status", "OPEN").param("version", "0"))
         .andExpect(status().isForbidden());
 
     assertThat(page).contains("no tiene habilitada").doesNotContain("<form");

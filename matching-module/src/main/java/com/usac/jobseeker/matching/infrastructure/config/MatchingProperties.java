@@ -67,7 +67,8 @@ public record MatchingProperties(
    * @param window la ventana móvil de la cuota
    * @param maxPageSize el máximo de candidatos por petición
    * @param retrievalCap cuántos candidatos recupera la etapa 1 para puntuarlos en la etapa 2
-   * @param tieTolerance puntos de ventaja con que `OPEN_TO_WORK` adelanta en el orden (BR-MATCH-07)
+   * @param tieTolerance puntos de ventaja con que `ACTIVELY_LOOKING` adelanta en el orden
+   *     (BR-MATCH-07)
    * @param viewLogRetention cuánto se conserva el registro de perfiles vistos (TD-035): bastante
    *     para reconstruir un abuso (T-N1) y nunca menos que la ventana de la cuota
    */
@@ -132,7 +133,8 @@ public record MatchingProperties(
       Double a,
       Double b,
       @DefaultValue("0.40") double experienceLow,
-      @DefaultValue("0.65") double experienceHigh) {
+      @DefaultValue("0.65") double experienceHigh,
+      @DefaultValue("0.75") double experienceRelated) {
 
     public boolean fitted() {
       return a != null && b != null;

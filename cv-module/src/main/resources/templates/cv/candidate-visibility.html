@@ -49,16 +49,40 @@
           <label>Mi estado
             <select name="status">
               <option th:each="s : ${statuses}" th:value="${s}" th:selected="${s == profile.availabilityStatus()}"
-                      th:text="${s.name() == 'OPEN_TO_WORK' ? 'Buscando activamente' : (s.name() == 'NOT_LOOKING' ? 'Conforme en mi puesto actual' : 'Sin declarar')}">Sin declarar</option>
+                      th:text="${s.name() == 'ACTIVELY_LOOKING' ? 'Buscando activamente' : (s.name() == 'OPEN' ? 'Abierto a oportunidades' : 'No disponible')}">Abierto a oportunidades</option>
             </select>
           </label>
           <button type="submit">Guardar</button>
         </form>
       </section>
 
+      <section th:if="${discovery}">
+        <h2>Empresas excluidas</h2>
+        <p>No verás sus vacantes, y sus reclutadores no te verán entre las sugerencias ni podrán escribirte. No se enteran.</p>
+        <ul th:if="${!companyExclusions.isEmpty()}">
+          <li th:each="c : ${companyExclusions}">
+            <span th:text="${c.companyName()}">Empresa</span>
+            <button type="button" class="danger" hx-confirm="¿Quitar esta empresa de la lista?" hx-target="#visibility-content" hx-swap="outerHTML"
+                    th:attr="hx-delete=@{/app/candidate-visibility/company-exclusions/{id}(id=${c.id()})}">Quitar</button>
+          </li>
+        </ul>
+        <p th:if="${companyExclusions.isEmpty()}">No has excluido ninguna empresa.</p>
+        <form th:attr="hx-post=@{/app/candidate-visibility/company-exclusions}" hx-target="#visibility-content" hx-swap="outerHTML">
+          <label>Nombre de la empresa <input type="text" name="companyName" maxlength="200" required/></label>
+          <button type="submit">Excluir empresa</button>
+        </form>
+      </section>
+
       <section>
-        <h2>Ocultar mi disponibilidad a ciertas cuentas</h2>
-        <p>Estas cuentas ven tu estado como «sin declarar». Siguen viendo el resto de tu perfil y tú puedes postular normalmente.</p>
+        <!-- BR-DISC-07: con el descubrimiento, excluir una cuenta oculta el perfil entero. -->
+        <th:block th:if="${discovery}">
+          <h2>Ocultarme de ciertas cuentas</h2>
+          <p>Estas cuentas no te verán entre sus sugerencias ni podrán contactarte, y tú no verás sus vacantes. No se enteran. Las postulaciones que ya hiciste no cambian.</p>
+        </th:block>
+        <th:block th:unless="${discovery}">
+          <h2>Ocultar mi disponibilidad a ciertas cuentas</h2>
+          <p>Estas cuentas ven tu estado como «sin declarar». Siguen viendo el resto de tu perfil y tú puedes postular normalmente.</p>
+        </th:block>
         <ul th:if="${!exclusions.isEmpty()}">
           <li th:each="e : ${exclusions}">
             <code th:text="${e.accountId()}">00000000-0000-0000-0000-000000000000</code>

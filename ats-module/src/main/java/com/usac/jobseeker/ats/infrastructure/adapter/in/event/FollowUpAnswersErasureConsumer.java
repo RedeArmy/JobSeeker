@@ -5,6 +5,7 @@ import com.usac.jobseeker.ats.application.usecase.eraseapplicationanswers.EraseA
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationnotes.EraseApplicationNotesUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersCommand;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
+import com.usac.jobseeker.ats.application.usecase.erasesavedcandidates.EraseSavedCandidatesUseCase;
 import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.application.outbox.OutboxEventConsumer;
 import com.usac.jobseeker.common.domain.model.AccountId;
@@ -29,6 +30,7 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
   private final EraseApplicationAnswersUseCase eraseForms;
   private final EraseAnswerFilesUseCase eraseFiles;
   private final EraseApplicationNotesUseCase eraseNotes;
+  private final EraseSavedCandidatesUseCase eraseSaved;
 
   // Un solo consumidor para las respuestas y sus archivos: se vacían por el mismo motivo y cada
   // paso es idempotente, así que una reentrega no hace daño.
@@ -36,7 +38,9 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
       EraseFollowUpAnswersUseCase erase,
       EraseApplicationAnswersUseCase eraseForms,
       EraseAnswerFilesUseCase eraseFiles,
-      EraseApplicationNotesUseCase eraseNotes) {
+      EraseApplicationNotesUseCase eraseNotes,
+      EraseSavedCandidatesUseCase eraseSaved) {
+    this.eraseSaved = eraseSaved;
     this.eraseNotes = eraseNotes;
     this.erase = erase;
     this.eraseForms = eraseForms;
@@ -65,6 +69,7 @@ public class FollowUpAnswersErasureConsumer implements OutboxEventConsumer {
     eraseFiles.execute(account.get());
     // REQ-R-02: las notas del reclutador hablan de la persona; se vacían igual (BR-DATA-05).
     eraseNotes.execute(account.get());
+    eraseSaved.execute(account.get());
   }
 
   private static Optional<AccountId> accountOf(String payload) {

@@ -99,21 +99,40 @@ class CandidateCardsAndRankingTest {
 
   @Test
   void aHigherDisplayedPercentageAlwaysWinsEvenOverOpenToWork() {
-    var high = entry(80.4, Availability.NOT_LOOKING);
-    var lowOpen = entry(70.0, Availability.OPEN_TO_WORK);
+    var high = entry(80.4, Availability.OPEN);
+    var lowOpen = entry(70.0, Availability.ACTIVELY_LOOKING);
 
     assertThat(sorted(lowOpen, high)).containsExactly(high, lowOpen);
   }
 
-  // BR-MATCH-07: entre quienes muestran el mismo porcentaje, OPEN_TO_WORK va primero.
+  // BR-MATCH-07: entre quienes muestran el mismo porcentaje, ACTIVELY_LOOKING va primero.
   @Test
   void openToWorkBreaksTiesAtTheDisplayedPercentage() {
     var unset = entry(78.4, Availability.UNSET);
-    var open = entry(77.6, Availability.OPEN_TO_WORK);
-    var notLooking = entry(78.0, Availability.NOT_LOOKING);
+    var open = entry(77.6, Availability.ACTIVELY_LOOKING);
+    var notLooking = entry(78.0, Availability.UNAVAILABLE);
 
     // 78,4 → 78; 77,6 → 78; 78,0 → 78: los tres muestran 78 %.
     assertThat(sorted(unset, notLooking, open).get(0)).isEqualTo(open);
+  }
+
+  // ADR-0030 enmienda 1: «No disponible» aparece, con su puntaje, pero en un apartado final aparte.
+  @Test
+  void anUnavailableCandidateComesLastEvenWithTheHighestScore() {
+    var unavailable = entry(95.0, Availability.UNAVAILABLE);
+    var low = entry(40.0, Availability.OPEN);
+    var lowActive = entry(41.0, Availability.ACTIVELY_LOOKING);
+
+    assertThat(sorted(unavailable, low, lowActive)).containsExactly(lowActive, low, unavailable);
+  }
+
+  @Test
+  void openRanksBehindActivelyLookingAtASimilarScoreButNeverAheadOnItsOwn() {
+    var open = entry(78.2, Availability.OPEN);
+    var active = entry(77.6, Availability.ACTIVELY_LOOKING);
+    var farActive = entry(70.0, Availability.ACTIVELY_LOOKING);
+
+    assertThat(sorted(open, active, farActive)).containsExactly(active, open, farActive);
   }
 
   @Test
@@ -127,13 +146,14 @@ class CandidateCardsAndRankingTest {
     assertThat(sorted(twinB, twinA)).containsExactly(twinA, twinB);
   }
 
-  // La tolerancia (ADR-0030): con 3 puntos un OPEN_TO_WORK cercano adelanta a uno de mayor puntaje,
+  // La tolerancia (ADR-0030): con 3 puntos un ACTIVELY_LOOKING cercano adelanta a uno de mayor
+  // puntaje,
   // pero no a uno lejano.
   @Test
   void aWiderToleranceLetsOpenToWorkOvertakeANearbyScoreButNotADistantOne() {
     var higherUnset = entry(78.0, Availability.UNSET);
-    var closeOpen = entry(76.0, Availability.OPEN_TO_WORK);
-    var distantOpen = entry(60.0, Availability.OPEN_TO_WORK);
+    var closeOpen = entry(76.0, Availability.ACTIVELY_LOOKING);
+    var distantOpen = entry(60.0, Availability.ACTIVELY_LOOKING);
 
     var narrow = sorted(closeOpen, higherUnset);
     var wide =
@@ -150,7 +170,7 @@ class CandidateCardsAndRankingTest {
   @Test
   void theToleranceIsContinuousSoTheOrderIsTransitive() {
     var a = entry(77.4, Availability.UNSET);
-    var b = entry(77.6, Availability.OPEN_TO_WORK);
+    var b = entry(77.6, Availability.ACTIVELY_LOOKING);
     var c = entry(77.9, Availability.UNSET);
 
     // b adelanta a a y a c: la diferencia (0,3 como máximo) cabe en la tolerancia de un punto.
@@ -163,8 +183,8 @@ class CandidateCardsAndRankingTest {
   @Test
   void aDifferenceExactlyEqualToTheToleranceDoesNotOvertake() {
     var higher = entry(78.0, Availability.UNSET);
-    var exactly = entry(77.0, Availability.OPEN_TO_WORK);
-    var justInside = entry(77.2, Availability.OPEN_TO_WORK);
+    var exactly = entry(77.0, Availability.ACTIVELY_LOOKING);
+    var justInside = entry(77.2, Availability.ACTIVELY_LOOKING);
 
     assertThat(sorted(exactly, higher)).containsExactly(higher, exactly);
     assertThat(sorted(higher, justInside)).containsExactly(justInside, higher);
@@ -173,7 +193,7 @@ class CandidateCardsAndRankingTest {
   @Test
   void aZeroToleranceMeansNoPriorityAtAll() {
     var higher = entry(70.001, Availability.UNSET);
-    var open = entry(70.0, Availability.OPEN_TO_WORK);
+    var open = entry(70.0, Availability.ACTIVELY_LOOKING);
 
     assertThat(java.util.stream.Stream.of(open, higher).sorted(SuggestionRanking.order(0)).toList())
         .containsExactly(higher, open);

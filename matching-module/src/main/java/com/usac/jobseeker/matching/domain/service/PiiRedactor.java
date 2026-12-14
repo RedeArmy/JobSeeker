@@ -91,15 +91,29 @@ public final class PiiRedactor {
       return new Result("", 0);
     }
     int[] count = {0};
+    // TD-027: los nombres de persona, al final, cuando ya no quedan correos ni enlaces que los
+    // contengan.
+    String text = PersonNames.redact(contacts(raw, count), count);
+    return new Result(text, count[0]);
+  }
+
+  /**
+   * Solo lo que permite contactar o identificar un documento, dejando los nombres: para mostrar a
+   * un reclutador el texto de un sugerido con identidad (BR-DISC-01).
+   */
+  public static String redactContacts(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    return contacts(raw, new int[1]);
+  }
+
+  private static String contacts(String raw, int[] count) {
     String text = replace(EMAIL_PATTERN, raw.replace('\u0000', ' '), count, m -> EMAIL);
     text = replace(LINK_WITH_SCHEME, text, count, m -> LINK);
     text = replace(LINK_TO_PROFILE, text, count, m -> LINK);
     text = replace(USER_PATTERN, text, count, m -> USER);
-    text = replace(NUMBER_PATTERN, text, count, PiiRedactor::numberReplacement);
-    // TD-027: los nombres de persona, al final, cuando ya no quedan correos ni enlaces que los
-    // contengan.
-    text = PersonNames.redact(text, count);
-    return new Result(text, count[0]);
+    return replace(NUMBER_PATTERN, text, count, PiiRedactor::numberReplacement);
   }
 
   private static String replace(

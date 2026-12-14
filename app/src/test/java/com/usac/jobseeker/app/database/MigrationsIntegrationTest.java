@@ -7,6 +7,8 @@ import com.usac.jobseeker.app.infrastructure.security.ManualOutboxIntegrationTes
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -15,8 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 /**
  * Aplica TODAS las migraciones desde una base vacía de Postgres 17 con pgvector y comprueba el
@@ -43,6 +47,34 @@ class MigrationsIntegrationTest extends ManualOutboxIntegrationTest {
             jdbc.queryForObject(
                 "select count(*) from pg_extension where extname = 'vector'", Integer.class))
         .isEqualTo(1);
+  }
+
+  // ADR-0035 D4: lo escrito antes del enlace con empresas se detecta sin esperar otro evento. Se
+  // ejecuta el script y se deshace, porque otras pruebas vacían la bandeja de la base compartida.
+  @Test
+  void theRelinkMigrationAsksToReprocessExistingExperiences() throws SQLException {
+    var script =
+        new ClassPathResource(
+            "db/migration/V20261213120100__app_request_initial_employer_relink.sql");
+    try (Connection connection = dataSource.getConnection()) {
+      connection.setAutoCommit(false);
+      try (Statement query = connection.createStatement()) {
+        String count =
+            "select count(*) from outbox_events where event_type = 'company.aliases_changed'";
+        long before = single(query, count);
+        ScriptUtils.executeSqlScript(connection, script);
+        assertThat(single(query, count)).isEqualTo(before + 1);
+      } finally {
+        connection.rollback();
+      }
+    }
+  }
+
+  private static long single(Statement query, String sql) throws SQLException {
+    try (var rows = query.executeQuery(sql)) {
+      rows.next();
+      return rows.getLong(1);
+    }
   }
 
   @Test

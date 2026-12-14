@@ -141,8 +141,8 @@ class ScoringTypesTest {
 
   @Test
   void anUnknownAvailabilityIsUnset() {
-    assertThat(Availability.of("OPEN_TO_WORK")).isEqualTo(Availability.OPEN_TO_WORK);
-    assertThat(Availability.of("NOT_LOOKING")).isEqualTo(Availability.NOT_LOOKING);
+    assertThat(Availability.of("ACTIVELY_LOOKING")).isEqualTo(Availability.ACTIVELY_LOOKING);
+    assertThat(Availability.of("UNAVAILABLE")).isEqualTo(Availability.UNAVAILABLE);
     assertThat(Availability.of("lo-que-sea")).isEqualTo(Availability.UNSET);
     assertThat(Availability.of(null)).isEqualTo(Availability.UNSET);
   }

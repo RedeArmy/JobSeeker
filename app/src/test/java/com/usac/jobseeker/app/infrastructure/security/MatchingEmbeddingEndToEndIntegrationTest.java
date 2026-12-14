@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -273,7 +275,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
             "select candidate_profile_id from profile_embedding_accounts where account_id = ?",
             UUID.class,
             id);
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("antes: sí es sugerible")
         .contains(profileId);
@@ -286,7 +288,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     assertThat(discoverableCopy(id)).isFalse();
     assertThat(hasVector(id)).isTrue();
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("después: ya no")
         .doesNotContain(profileId);
@@ -344,7 +346,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     float[] query = new float[1024];
     query[0] = 1f;
     var queryVector = com.usac.jobseeker.matching.domain.model.EmbeddingVector.of(query);
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("antes: sí es sugerible")
         .contains(profileId);
@@ -361,7 +363,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
                 id))
         .as("la elección de la persona no cambia")
         .isTrue();
-    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000))
+    assertThat(embeddings.nearestDiscoverable(queryVector, "qwen3-embedding:0.6b", 1000, Set.of()))
         .extracting(n -> n.candidate().value())
         .as("después: ya no es sugerible")
         .doesNotContain(profileId);
@@ -880,6 +882,49 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
         .isEqualTo(1);
   }
 
+  // ADR-0035 D1 y D16, con `cv` y `matching` reales: la bandera del reclutador añade nombre y
+  // perfil
+  // a la API y a la pantalla, sin el contacto que la persona escribió en texto libre.
+  @Test
+  void withTalentDiscoveryTheRecruiterSeesNameAndProfileButNoContact() throws Exception {
+    World world = worldWithAVerifiedOwner();
+    String flag = "/api/v1/admin/feature-flags/talent-discovery-identity";
+    mvc.perform(json(put(flag), OPERATOR, "{\"state\":\"PILOT\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(authed(put(flag + "/accounts/" + world.owner()), OPERATOR))
+        .andExpect(status().isNoContent());
+
+    // BR-DISC-01: con la persona fuera del piloto sigue anónima.
+    assertThat(suggestionsBody(world.owner(), world.jobId())).doesNotContain(SECRET_NAME);
+    UUID person =
+        jdbc.queryForObject(
+            "select account_id from candidate_profiles where id = ?::uuid",
+            UUID.class,
+            world.profileId());
+    mvc.perform(authed(put(flag + "/accounts/" + person), OPERATOR))
+        .andExpect(status().isNoContent());
+
+    String body = suggestionsBody(world.owner(), world.jobId());
+    String identity = candidateOf(world.profileId()) + ".identity";
+    assertThat(first(body, identity + ".fullName")).isEqualTo(SECRET_NAME);
+    assertThat(first(body, identity + ".experiences[0].company"))
+        .isEqualTo("Empresa Confidencial SA");
+    assertThat(body).doesNotContain(SECRET_EMAIL).doesNotContain(SECRET_PHONE);
+
+    String page =
+        mvc.perform(
+                get("/app/jobs/" + world.jobId() + "/suggestions")
+                    .with(oidcLogin().idToken(t -> t.subject(world.owner().toString()))))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(page)
+        .contains(SECRET_NAME, "Empresa Confidencial SA", "Ver el perfil")
+        .doesNotContain(SECRET_EMAIL)
+        .doesNotContain(SECRET_PHONE);
+  }
+
   private static String candidateOf(UUID profileId) {
     return "$.candidates[?(@.candidateProfileId=='" + profileId + "')]";
   }
@@ -916,12 +961,13 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     return found;
   }
 
-  // BR-MATCH-07: entre porcentajes iguales, OPEN_TO_WORK primero; el estado no cambia el puntaje.
+  // BR-MATCH-07: entre porcentajes iguales, ACTIVELY_LOOKING primero; el estado no cambia el
+  // puntaje.
   @Test
   void anOpenToWorkCandidateComesFirstAmongEqualScoresWithoutChangingTheScore() throws Exception {
     UUID plain = candidateWithEverything();
     UUID open = candidateWithEverything();
-    declareAvailability(open, "OPEN_TO_WORK", 2);
+    declareAvailability(open, "ACTIVELY_LOOKING", 2);
     UUID owner = recruiterWith("VERIFIED");
     String jobId = publishedJob(owner, "Backend");
     deliverEvents();
@@ -931,9 +977,9 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
 
     String openProfile = profileOf(open).toString();
     assertThat(first(body, "$.candidates[0].candidateProfileId")).isEqualTo(openProfile);
-    assertThat(first(body, "$.candidates[0].availability")).isEqualTo("OPEN_TO_WORK");
+    assertThat(first(body, "$.candidates[0].availability")).isEqualTo("ACTIVELY_LOOKING");
     UUID plainProfile = profileOf(plain);
-    assertThat(first(body, candidateOf(plainProfile) + ".availability")).isEqualTo("UNSET");
+    assertThat(first(body, candidateOf(plainProfile) + ".availability")).isEqualTo("OPEN");
     assertThat(first(body, candidateOf(plainProfile) + ".score.overall"))
         .isEqualTo(first(body, candidateOf(profileOf(open)) + ".score.overall"));
   }
@@ -944,7 +990,7 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
   void aCandidateWhoExcludedTheRecruiterAppearsAsUnsetWithTheSameScore() throws Exception {
     UUID owner = recruiterWith("VERIFIED");
     UUID excluding = candidateWithEverything();
-    declareAvailability(excluding, "OPEN_TO_WORK", 2);
+    declareAvailability(excluding, "ACTIVELY_LOOKING", 2);
     mvc.perform(
             json(
                 post(CANDIDATE + "/availability-exclusions"),

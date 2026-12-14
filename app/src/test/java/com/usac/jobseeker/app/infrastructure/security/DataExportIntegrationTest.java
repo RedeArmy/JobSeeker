@@ -249,6 +249,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("candidate_languages", List.of("languages")),
             Map.entry("candidate_work_authorizations", List.of("workAuthorizations")),
             Map.entry("candidate_availability_exclusions", List.of("availabilityExclusions")),
+            Map.entry("candidate_company_exclusions", List.of("companyExclusions")),
+            Map.entry("recruiter_candidate_exclusions", List.of("candidateExclusions")),
             Map.entry("candidate_cv_files", List.of("cvFiles")),
             Map.entry("job_postings", List.of("jobPostings")),
             Map.entry("job_requirements", List.of("jobPostings")),
@@ -266,6 +268,8 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry("application_follow_up_items", List.of("followUps")),
             Map.entry("application_answers", List.of("answers")),
             Map.entry("answer_files", List.of("answerFiles")),
+            Map.entry("saved_candidates", List.of("savedCandidates")),
+            Map.entry("experience_proposals", List.of("experienceProposals")),
             Map.entry("compatibility_scores_current", List.of("compatibilityScores")),
             Map.entry("compatibility_score_snapshots", List.of("compatibilityScoreHistory")),
             Map.entry("profile_view_log", List.of("shownInSuggestions", "suggestionsISaw")),
@@ -304,6 +308,9 @@ class DataExportIntegrationTest extends SharedIssuerIntegrationTest {
             Map.entry(
                 "job_posting_scheduled_transitions",
                 "programaciones de una vacante del reclutador, sin datos de una persona; la vacante ya se exporta"),
+            Map.entry(
+                "company_aliases",
+                "nombres de una empresa que aprueba un operador, sin datos de una persona"),
             Map.entry(
                 "company_email_domains",
                 "dominios de una empresa que aprueba un operador, sin datos de una persona"),

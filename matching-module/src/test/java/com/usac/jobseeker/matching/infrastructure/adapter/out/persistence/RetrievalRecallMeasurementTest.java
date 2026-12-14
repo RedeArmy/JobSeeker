@@ -89,7 +89,9 @@ class RetrievalRecallMeasurementTest {
           forcedIndex(
               () ->
                   rule
-                      ? ids(repository.nearestDiscoverable(query, RetrievalCorpus.MODEL, page))
+                      ? ids(
+                          repository.nearestDiscoverable(
+                              query, RetrievalCorpus.MODEL, page, Set.of()))
                       : plain(query, page, ef));
       times.add((System.nanoTime() - t0) / 1e6);
       Set<UUID> hit = new HashSet<>(found);

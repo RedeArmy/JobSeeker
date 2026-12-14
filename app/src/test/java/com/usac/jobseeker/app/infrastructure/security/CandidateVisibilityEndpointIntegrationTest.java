@@ -136,9 +136,9 @@ class CandidateVisibilityEndpointIntegrationTest extends SharedIssuerIntegration
             json(
                 put(CANDIDATE + "/availability"),
                 id,
-                "{\"status\":\"OPEN_TO_WORK\",\"version\":1}"))
+                "{\"status\":\"ACTIVELY_LOOKING\",\"version\":1}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.availabilityStatus").value("OPEN_TO_WORK"))
+        .andExpect(jsonPath("$.availabilityStatus").value("ACTIVELY_LOOKING"))
         .andExpect(jsonPath("$.contactEmail").value("ana@example.test"))
         .andExpect(jsonPath("$.discoverable").value(true))
         .andExpect(jsonPath("$.version").value(2));
@@ -170,7 +170,7 @@ class CandidateVisibilityEndpointIntegrationTest extends SharedIssuerIntegration
     for (MockHttpServletRequestBuilder request :
         List.of(
             json(put(CANDIDATE + "/discoverability"), id, "{\"discoverable\":false,\"version\":1}"),
-            json(put(CANDIDATE + "/availability"), id, "{\"status\":\"UNSET\",\"version\":1}"),
+            json(put(CANDIDATE + "/availability"), id, "{\"status\":\"OPEN\",\"version\":1}"),
             authed(get(EXCL), id),
             json(post(EXCL), id, account(UUID.randomUUID())),
             authed(delete(EXCL + "/" + UUID.randomUUID()), id))) {
@@ -283,7 +283,7 @@ class CandidateVisibilityEndpointIntegrationTest extends SharedIssuerIntegration
             json(
                 put(CANDIDATE + "/availability"),
                 id,
-                "{\"status\":\"OPEN_TO_WORK\",\"version\":1}"))
+                "{\"status\":\"ACTIVELY_LOOKING\",\"version\":1}"))
         .andExpect(status().isOk());
     mvc.perform(json(post(EXCL), id, account(excluded))).andExpect(status().isCreated());
 
@@ -301,7 +301,7 @@ class CandidateVisibilityEndpointIntegrationTest extends SharedIssuerIntegration
                 new com.usac.jobseeker.common.domain.model.AccountId(other)));
 
     assertThat(asExcluded).isEqualTo("UNSET");
-    assertThat(asOther).isEqualTo("OPEN_TO_WORK");
+    assertThat(asOther).isEqualTo("ACTIVELY_LOOKING");
   }
 
   @Test

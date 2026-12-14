@@ -3,6 +3,7 @@ package com.usac.jobseeker.matching.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.NearestProfile;
 import com.usac.jobseeker.matching.domain.model.EmbeddingVector;
 import com.usac.jobseeker.matching.infrastructure.MatchingPostgres;
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,6 +31,8 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   private static final int PROFILES = 4000;
   private static final int PAGE = 50;
+  private static final int RESTRICTIVE_PAGE = 20;
+  private static final double RESTRICTIVE_OTHER_SHARE = 0.97;
   private static final int QUERIES = 12;
   private static final int JOBS = 600;
   // El tope de recuperación de los sugeridos (`retrieval-cap`) y la página de la búsqueda.
@@ -134,7 +138,8 @@ class JdbcEmbeddingRetrievalRecallTest {
       EmbeddingVector query = corpus.query();
 
       List<NearestProfile> found =
-          withIndexForced(() -> repository.nearestDiscoverable(query, RetrievalCorpus.MODEL, PAGE));
+          withIndexForced(
+              () -> repository.nearestDiscoverable(query, RetrievalCorpus.MODEL, PAGE, Set.of()));
 
       assertThat(found).as("la página completa, no menos filas que `limit`").hasSize(PAGE);
       total += recall(ids(found), exact(query, PAGE));
@@ -143,13 +148,106 @@ class JdbcEmbeddingRetrievalRecallTest {
     assertThat(total / QUERIES).as("recall@50 medio frente al exacto").isGreaterThanOrEqualTo(0.95);
   }
 
+  // TD-082 / ADR-0035: un filtro muy restrictivo (aquí 97 % de otro modelo, que queda fuera del
+  // índice igual que lo estarán las exclusiones por empresa o por reclutador) no debe acortar la
+  // página: una lista corta delataría el filtro. Mide 0,89 a 0,98 con 30.000 perfiles
+  // (`11-medicion-recuperacion-vectorial...` §2.5).
+  @Test
+  void aVeryRestrictiveFilterStillReturnsAFullPageWithGoodRecall() {
+    corpus.load(DATA_SOURCE, PROFILES, RESTRICTIVE_OTHER_SHARE, 0.2);
+    try {
+      var repository = new JdbcEmbeddingRepository(JDBC, TX);
+      double total = 0;
+      for (int q = 0; q < QUERIES; q++) {
+        EmbeddingVector query = corpus.query();
+
+        List<NearestProfile> found =
+            withIndexForced(
+                () ->
+                    repository.nearestDiscoverable(
+                        query, RetrievalCorpus.MODEL, RESTRICTIVE_PAGE, Set.of()));
+
+        assertThat(found)
+            .as("página completa aunque casi todo quede filtrado")
+            .hasSize(RESTRICTIVE_PAGE);
+        total += recall(ids(found), exact(query, RESTRICTIVE_PAGE));
+      }
+
+      assertThat(total / QUERIES)
+          .as("recall medio con el 97 % filtrado")
+          .isGreaterThanOrEqualTo(0.85);
+    } finally {
+      corpus.load(DATA_SOURCE, PROFILES, 0.3, 0.2);
+    }
+  }
+
+  // ADR-0035 §2 (condición de TD-082): con la mayoría de las cuentas excluidas, la página sigue
+  // completa y casi igual a la exacta de quienes quedan.
+  @Test
+  void excludingMostAccountsStillReturnsAFullPageWithGoodRecall() {
+    var repository = new JdbcEmbeddingRepository(JDBC, TX);
+    Set<AccountId> excluded =
+        JDBC
+            .sql("select account_id from profile_embedding_accounts order by account_id limit :n")
+            .param("n", (int) (PROFILES * RESTRICTIVE_OTHER_SHARE))
+            .query(UUID.class)
+            .list()
+            .stream()
+            .map(AccountId::new)
+            .collect(Collectors.toSet());
+    double total = 0;
+    for (int q = 0; q < QUERIES; q++) {
+      EmbeddingVector query = corpus.query();
+
+      List<NearestProfile> found =
+          withIndexForced(
+              () ->
+                  repository.nearestDiscoverable(
+                      query, RetrievalCorpus.MODEL, RESTRICTIVE_PAGE / 2, excluded));
+
+      assertThat(found).hasSize(RESTRICTIVE_PAGE / 2);
+      assertThat(found).extracting(NearestProfile::account).doesNotContainAnyElementsOf(excluded);
+      total += recall(ids(found), exactExcluding(query, RESTRICTIVE_PAGE / 2, excluded));
+    }
+
+    assertThat(total / QUERIES)
+        .as("recall medio con el 97 % de las cuentas excluidas")
+        .isGreaterThanOrEqualTo(0.85);
+  }
+
+  private static Set<UUID> exactExcluding(
+      EmbeddingVector query, int limit, Set<AccountId> excluded) {
+    return TX.execute(
+        status -> {
+          JDBC.sql("set local enable_indexscan = off").update();
+          JDBC.sql("set local enable_bitmapscan = off").update();
+          return new HashSet<>(
+              JDBC.sql(
+                      "select e.candidate_profile_id from profile_embeddings e"
+                          + " join profile_embedding_accounts a"
+                          + " on a.candidate_profile_id = e.candidate_profile_id"
+                          + " where e.discoverable and e.embedding is not null"
+                          + " and e.embedding_model = :model"
+                          + " and a.account_id <> all(cast(:excluded as uuid[]))"
+                          + " order by e.embedding <=> cast(:q as vector) limit :limit")
+                  .param("model", RetrievalCorpus.MODEL)
+                  .param("excluded", excluded.stream().map(AccountId::value).toArray(UUID[]::new))
+                  .param("q", RetrievalCorpus.literal(query.values()))
+                  .param("limit", limit)
+                  .query(UUID.class)
+                  .list());
+        });
+  }
+
   @Test
   void theResultsAreOrderedByDescendingSimilarity() {
     var repository = new JdbcEmbeddingRepository(JDBC, TX);
 
     List<NearestProfile> found =
         withIndexForced(
-            () -> repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, PAGE));
+            () ->
+                repository.nearestDiscoverable(
+                    corpus.query(), RetrievalCorpus.MODEL, PAGE, Set.of()));
 
     assertThat(found)
         .extracting(NearestProfile::cosineSimilarity)
@@ -194,7 +292,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
       tx.executeWithoutResult(
           status -> {
-            repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 10);
+            repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 10, Set.of());
             assertThat(setting(jdbc, "hnsw.ef_search")).isEqualTo("200");
             assertThat(setting(jdbc, "hnsw.iterative_scan")).isEqualTo("relaxed_order");
           });
@@ -212,7 +310,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
     TX.executeWithoutResult(
         status -> {
-          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 50);
+          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 50, Set.of());
           assertThat(setting(JDBC, "hnsw.ef_search")).isEqualTo("50");
         });
   }
@@ -234,7 +332,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
     TX.executeWithoutResult(
         status -> {
-          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 2000);
+          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, 2000, Set.of());
           assertThat(setting(JDBC, "hnsw.ef_search")).isEqualTo("1000");
         });
   }
@@ -263,7 +361,28 @@ class JdbcEmbeddingRetrievalRecallTest {
 
   private static java.util.Map<String, Object> profileParams() {
     return java.util.Map.of(
-        "query", RetrievalCorpus.literal(corpus.query().values()), "model", RetrievalCorpus.MODEL);
+        "query",
+        RetrievalCorpus.literal(corpus.query().values()),
+        "model",
+        RetrievalCorpus.MODEL,
+        "excluded",
+        new UUID[0]);
+  }
+
+  // Las exclusiones de contacto (ADR-0035) no pueden sacar la consulta del índice.
+  @Test
+  void theSuggestionsRetrievalKeepsTheIndexWithManyExclusions() {
+    var params = new java.util.HashMap<>(profileParams());
+    params.put(
+        "excluded",
+        JDBC.sql("select account_id from profile_embedding_accounts limit :n")
+            .param("n", PROFILES / 2)
+            .query(UUID.class)
+            .list()
+            .toArray(UUID[]::new));
+
+    assertThat(planOf(200, JdbcEmbeddingRepository.NEAREST_PROFILES_SQL, RETRIEVAL_CAP, params))
+        .contains(HNSW_PROFILES);
   }
 
   // TD-062: la estimación de pgvector no es monótona en `ef_search`; el plan tiene que usar el
@@ -343,7 +462,7 @@ class JdbcEmbeddingRetrievalRecallTest {
 
     TX.executeWithoutResult(
         status -> {
-          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, PAGE);
+          repository.nearestDiscoverable(corpus.query(), RetrievalCorpus.MODEL, PAGE, Set.of());
           assertThat(setting(JDBC, "enable_sort")).isEqualTo("on");
           assertThat(setting(JDBC, "hnsw.iterative_scan")).isEqualTo("relaxed_order");
         });

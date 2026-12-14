@@ -135,7 +135,7 @@ class CvEventsAndSnapshotIntegrationTest extends ManualOutboxIntegrationTest {
             json(
                 put(CANDIDATE + "/availability"),
                 id,
-                "{\"status\":\"OPEN_TO_WORK\",\"version\":2}"))
+                "{\"status\":\"ACTIVELY_LOOKING\",\"version\":2}"))
         .andExpect(status().isOk());
     mvc.perform(
             json(put(CANDIDATE + "/discoverability"), id, "{\"discoverable\":false,\"version\":3}"))
@@ -200,7 +200,8 @@ class CvEventsAndSnapshotIntegrationTest extends ManualOutboxIntegrationTest {
       assertThat(event.eventVersion()).isEqualTo(1);
       assertThat(event.aggregateType()).isIn("professional_profile", "candidate_profile");
       assertThat(event.payload())
-          .doesNotContain(SECRET_NAME, SECRET_EMAIL, SECRET_COMPANY, "OPEN_TO_WORK", "Java", "GT");
+          .doesNotContain(
+              SECRET_NAME, SECRET_EMAIL, SECRET_COMPANY, "ACTIVELY_LOOKING", "Java", "GT");
     }
     assertThat(
             jdbc.queryForObject(
@@ -251,7 +252,7 @@ class CvEventsAndSnapshotIntegrationTest extends ManualOutboxIntegrationTest {
             SECRET_COMPANY,
             "Mi biografia privada",
             "+502 5555-0000",
-            "OPEN_TO_WORK");
+            "ACTIVELY_LOOKING");
   }
 
   @Test

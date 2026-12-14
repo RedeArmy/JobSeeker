@@ -28,16 +28,16 @@ class CvVisibleAvailabilityTest {
       new CvVisibleAvailability(
           query -> {
             single.add(query);
-            return query.candidate().equals(excluding) ? "UNSET" : "OPEN_TO_WORK";
+            return query.candidate().equals(excluding) ? "UNSET" : "ACTIVELY_LOOKING";
           },
           query -> {
             batch.add(query);
-            return Map.of(open, "OPEN_TO_WORK", excluding, "UNSET");
+            return Map.of(open, "ACTIVELY_LOOKING", excluding, "UNSET");
           });
 
   @Test
   void theSingleAnswerIsTheNameCvGivesTranslated() {
-    assertThat(adapter.visibleTo(viewer, open)).isEqualTo(Availability.OPEN_TO_WORK);
+    assertThat(adapter.visibleTo(viewer, open)).isEqualTo(Availability.ACTIVELY_LOOKING);
     assertThat(adapter.visibleTo(viewer, excluding)).isEqualTo(Availability.UNSET);
     assertThat(single).extracting(GetVisibleAvailabilityQuery::viewer).containsOnly(viewer);
   }
@@ -49,7 +49,7 @@ class CvVisibleAvailabilityTest {
     var all = adapter.visibleToAll(viewer, List.of(open, excluding));
 
     assertThat(all)
-        .containsEntry(open, Availability.OPEN_TO_WORK)
+        .containsEntry(open, Availability.ACTIVELY_LOOKING)
         .containsEntry(excluding, Availability.UNSET);
     assertThat(batch)
         .singleElement()

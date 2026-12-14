@@ -105,7 +105,9 @@ public class CompanyController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Elegir mi reclutador de respaldo",
-      description = "Un colega de la misma empresa; vale cuando lo acepta (BR-ACCT-13).",
+      description =
+          "Un colega de la misma empresa; vale cuando lo acepta (BR-ACCT-13). Quien designa debe"
+              + " estar verificado; si no, `422` con `verification` `REQUIRED` (ADR-0029).",
       security = @SecurityRequirement(name = BEARER))
   @ApiResponse(responseCode = DONE, description = "Designado, pendiente de que acepte.")
   @CompanyResponses

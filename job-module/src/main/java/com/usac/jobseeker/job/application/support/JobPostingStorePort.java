@@ -59,12 +59,16 @@ public interface JobPostingStorePort {
   /**
    * Una página del listado general (BR-JOB-11): solo `PUBLISHED` y `CLOSED`, las publicadas primero
    * y cada grupo de la publicación más reciente a la más vieja, sin las propias de `viewer` ni las
-   * que una regla le oculta según `facts`, salvo invitación (BR-ELIG-04, BR-VIS-08).
+   * que una regla le oculta según `facts`, salvo invitación (BR-ELIG-04, BR-VIS-08), ni las de
+   * quien figura en `hidden` (ADR-0035).
    */
   List<JobPosting> findVisibleToCandidates(
-      AccountId viewer, CandidateFacts facts, long offset, int limit);
+      AccountId viewer, CandidateFacts facts, HiddenPostings hidden, long offset, int limit);
 
-  long countVisibleToCandidates(AccountId viewer, CandidateFacts facts);
+  long countVisibleToCandidates(AccountId viewer, CandidateFacts facts, HiddenPostings hidden);
+
+  /** Si esa vacante es de una cuenta o empresa de `hidden`. */
+  boolean isHidden(JobPostingId posting, HiddenPostings hidden);
 
   /**
    * Hasta `limit` vacantes `CLOSED` cerradas en `cutoff` o antes, las más antiguas primero: las que

@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.application.usecase.searchjobpostings;
 
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.JobPostingId;
 import java.util.List;
@@ -20,6 +21,11 @@ public interface JobSearchStorePort {
    * @param semantic vecinos por significado, en orden; vacío si no hay
    * @param facts los datos del perfil de quien busca, para ocultar lo que una regla le oculta
    *     (BR-ELIG-04)
+   * @param hidden de quién no ve vacantes (ADR-0035)
    */
-  Hits search(SearchJobPostingsQuery criteria, List<UUID> semantic, CandidateFacts facts);
+  Hits search(
+      SearchJobPostingsQuery criteria,
+      List<UUID> semantic,
+      CandidateFacts facts,
+      HiddenPostings hidden);
 }

@@ -282,7 +282,7 @@ class AuthConfigurationTest {
                 configuration.listPendingMembershipsUseCase(account -> false, companies),
                 configuration.leaveCompanyUseCase(departure, metrics),
                 configuration.getMyCompanyUseCase(companies, recruiters, eligibility),
-                configuration.configureBackupUseCase(companies, eligibility, metrics),
+                configuration.configureBackupUseCase(companies, eligibility, recruiters, metrics),
                 configuration.removeBackupUseCase(companies, metrics),
                 configuration.acceptBackupUseCase(companies, eligibility, metrics),
                 configuration.getSuccessionPlanUseCase(companies, eligibility),

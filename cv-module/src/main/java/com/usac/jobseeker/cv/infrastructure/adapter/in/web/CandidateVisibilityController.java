@@ -101,7 +101,8 @@ public class CandidateVisibilityController {
   @GetMapping(EXCLUSIONS_PATH)
   @Operation(
       summary = "Consultar mi lista de exclusión de disponibilidad",
-      description = "Las cuentas, de cualquier rol, a las que se oculta mi estado `OPEN_TO_WORK`.",
+      description =
+          "Las cuentas, de cualquier rol, a las que se oculta mi estado `ACTIVELY_LOOKING`.",
       security = @SecurityRequirement(name = BEARER))
   @ApiResponse(
       responseCode = ApiDocs.OK,
@@ -116,7 +117,7 @@ public class CandidateVisibilityController {
   @Operation(
       summary = "Excluir a una cuenta de mi disponibilidad",
       description =
-          "La cuenta deja de ver mi estado `OPEN_TO_WORK` y lo ve como `UNSET`; sigue viendo el resto"
+          "La cuenta deja de ver mi estado `ACTIVELY_LOOKING` y lo ve como `UNSET`; sigue viendo el resto"
               + " de mi perfil y yo puedo seguir postulando (BR-CAND-06). Hasta 500 cuentas. `409"
               + " ALREADY_EXISTS` si ya estaba y `404` si la cuenta no existe.",
       security = @SecurityRequirement(name = BEARER))

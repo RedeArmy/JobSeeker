@@ -1,5 +1,6 @@
 package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.JobSearchStorePort;
 import com.usac.jobseeker.job.application.usecase.searchjobpostings.SearchJobPostingsQuery;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
@@ -38,6 +39,8 @@ public class JdbcJobSearchRepository implements JobSearchStorePort {
           from job_postings p
           where p.status in ('PUBLISHED', 'CLOSED') and p.recruiter_account_id <> :viewer
               and"""
+          + HiddenSql.NOT_HIDDEN
+          + " and"
           + EligibilitySql.VISIBLE_TO_VIEWER
           + """
               and (not cast(:onlyOpen as boolean) or p.status = 'PUBLISHED')
@@ -93,9 +96,10 @@ public class JdbcJobSearchRepository implements JobSearchStorePort {
   private record Row(long total, UUID id) {}
 
   @Override
-  public Hits search(SearchJobPostingsQuery q, List<UUID> semantic, CandidateFacts facts) {
+  public Hits search(
+      SearchJobPostingsQuery q, List<UUID> semantic, CandidateFacts facts, HiddenPostings hidden) {
     List<Row> rows =
-        jdbc.sql(SEARCH_SQL)
+        HiddenSql.bind(jdbc.sql(SEARCH_SQL), hidden)
             .param("text", q.text())
             .param("viewer", q.viewer().value())
             .param("eligibilityFacts", EligibilityJson.facts(facts))

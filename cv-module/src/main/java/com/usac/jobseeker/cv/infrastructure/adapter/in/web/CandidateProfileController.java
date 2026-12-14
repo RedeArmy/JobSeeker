@@ -109,7 +109,9 @@ public class CandidateProfileController {
                 body.salaryMax(),
                 body.salaryCurrency(),
                 body.salaryPeriod(),
-                version(body.version())));
+                version(body.version()),
+                new SaveCandidateProfileCommand.InitialVisibility(
+                    body.discoverable(), body.availability())));
     return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
         .body(CandidateProfileResponse.from(result.profile()));
   }

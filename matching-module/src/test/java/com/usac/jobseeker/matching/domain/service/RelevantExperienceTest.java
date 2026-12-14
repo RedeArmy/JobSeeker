@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.usac.jobseeker.matching.domain.model.Calibration;
 import com.usac.jobseeker.matching.domain.model.CandidateSignals;
+import com.usac.jobseeker.matching.domain.model.DimensionResult;
 import com.usac.jobseeker.matching.domain.model.ExperienceAffinities;
 import com.usac.jobseeker.matching.domain.model.JobSignals;
 import java.time.LocalDate;
@@ -107,6 +108,46 @@ class RelevantExperienceTest {
 
     assertThat(result.score()).isCloseTo(1.0, within(0.01));
     assertThat(result.explanation()).contains("afinidad pendiente en 1");
+  }
+
+  // ADR-0035 D53 y D54: relacionados a la vez suman; distintos cuentan una vez y se muestran.
+  @Test
+  void simultaneousRelatedPositionsAddUpAndDistinctOnesAreShownApart() {
+    CandidateSignals candidate =
+        Signals.candidate()
+            .experience("Backend", LocalDate.of(2022, 1, 1), LocalDate.of(2024, 1, 1))
+            .experience("Desarrollador", LocalDate.of(2022, 1, 1), LocalDate.of(2024, 1, 1))
+            .build();
+    Map<String, Double> cosines =
+        Map.of(hashOf(candidate, "Backend"), 0.9, hashOf(candidate, "Desarrollador"), 0.9);
+    String pair =
+        ExperienceAffinities.pair(hashOf(candidate, "Backend"), hashOf(candidate, "Desarrollador"));
+
+    var alike = simultaneous(candidate, new ExperienceAffinities(cosines, Map.of(pair, 0.8)));
+    var distinct = simultaneous(candidate, new ExperienceAffinities(cosines, Map.of(pair, 0.5)));
+    var unknown = simultaneous(candidate, new ExperienceAffinities(cosines));
+
+    assertThat(alike.score()).isCloseTo(1.0, within(0.01));
+    assertThat(alike.explanation()).contains("4,0 relacionados").contains("suman su tiempo");
+    assertThat(distinct.score()).isCloseTo(0.5, within(0.01));
+    assertThat(distinct.explanation())
+        .contains("Backend, 2,0 años")
+        .contains("Desarrollador, 2,0 años");
+    assertThat(unknown.score()).isEqualTo(distinct.score());
+    // La tarjeta y la elegibilidad miran el calendario (D64).
+    assertThat(ProfileDimensions.yearsOf(candidate.experiences(), TODAY))
+        .isCloseTo(2.0, within(0.01));
+  }
+
+  private static DimensionResult simultaneous(
+      CandidateSignals candidate, ExperienceAffinities affinities) {
+    return ProfileDimensions.experience(
+        candidate,
+        JOB,
+        TODAY,
+        affinities,
+        CALIBRATION::experienceWeight,
+        CALIBRATION::relatedExperiences);
   }
 
   // Control C3: declarar una experiencia más, con cualquier afinidad, nunca baja el puntaje.

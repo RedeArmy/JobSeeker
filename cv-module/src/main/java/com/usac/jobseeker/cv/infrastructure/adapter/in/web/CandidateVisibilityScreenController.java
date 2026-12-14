@@ -4,12 +4,15 @@ import static com.usac.jobseeker.cv.infrastructure.adapter.in.web.WebInputs.acco
 import static com.usac.jobseeker.cv.infrastructure.adapter.in.web.WebInputs.caller;
 import static com.usac.jobseeker.cv.infrastructure.adapter.in.web.WebInputs.version;
 
+import com.usac.jobseeker.common.application.features.FeatureFlags;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.common.domain.rules.IdentifierRules;
 import com.usac.jobseeker.cv.application.usecase.changeavailability.ChangeAvailabilityCommand;
 import com.usac.jobseeker.cv.application.usecase.changeavailability.ChangeAvailabilityUseCase;
 import com.usac.jobseeker.cv.application.usecase.changediscoverability.ChangeDiscoverabilityCommand;
@@ -21,6 +24,7 @@ import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.Ad
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ListAvailabilityExclusionsQuery;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.ManageAvailabilityExclusionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.manageavailabilityexclusions.RemoveAvailabilityExclusionCommand;
+import com.usac.jobseeker.cv.application.usecase.managecompanyexclusions.ManageCompanyExclusionsUseCase;
 import com.usac.jobseeker.cv.domain.model.AvailabilityStatus;
 import java.security.Principal;
 import java.util.List;
@@ -57,12 +61,18 @@ public class CandidateVisibilityScreenController {
   private final ChangeDiscoverabilityUseCase discoverability;
   private final ChangeAvailabilityUseCase availability;
   private final ManageAvailabilityExclusionsUseCase exclusions;
+  private final ManageCompanyExclusionsUseCase companies;
+  private final FeatureFlagsPort flags;
 
   public CandidateVisibilityScreenController(
       GetMyCandidateProfileUseCase getProfile,
       ChangeDiscoverabilityUseCase discoverability,
       ChangeAvailabilityUseCase availability,
-      ManageAvailabilityExclusionsUseCase exclusions) {
+      ManageAvailabilityExclusionsUseCase exclusions,
+      ManageCompanyExclusionsUseCase companies,
+      FeatureFlagsPort flags) {
+    this.companies = companies;
+    this.flags = flags;
     this.getProfile = getProfile;
     this.discoverability = discoverability;
     this.availability = availability;
@@ -74,6 +84,8 @@ public class CandidateVisibilityScreenController {
   record AvailabilityForm(AvailabilityStatus status, Long version) {}
 
   record ExclusionForm(String accountId) {}
+
+  record CompanyForm(String companyName) {}
 
   @GetMapping(BASE)
   String page(Principal principal, Model model) {
@@ -109,6 +121,20 @@ public class CandidateVisibilityScreenController {
   String removeExclusion(Principal principal, Model model, @PathVariable String accountId) {
     AccountId account = caller(principal);
     exclusions.remove(new RemoveAvailabilityExclusionCommand(account, accountOf(accountId)));
+    return content(model, account);
+  }
+
+  @PostMapping(BASE + "/company-exclusions")
+  String excludeCompany(Principal principal, Model model, @ModelAttribute CompanyForm f) {
+    AccountId account = caller(principal);
+    companies.add(account, f.companyName());
+    return content(model, account);
+  }
+
+  @DeleteMapping(BASE + "/company-exclusions/{id}")
+  String includeCompany(Principal principal, Model model, @PathVariable String id) {
+    AccountId account = caller(principal);
+    companies.remove(account, IdentifierRules.uuidOrNotFound(id));
     return content(model, account);
   }
 
@@ -176,6 +202,10 @@ public class CandidateVisibilityScreenController {
             : AvailabilityExclusionsResponse.from(
                     exclusions.list(new ListAvailabilityExclusionsQuery(account)))
                 .exclusions());
-    model.addAttribute("statuses", AvailabilityStatus.values());
+    model.addAttribute("statuses", AvailabilityStatus.declarable());
+    boolean discovery = flags.isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, account);
+    model.addAttribute("discovery", discovery);
+    model.addAttribute(
+        "companyExclusions", discovery && view.isPresent() ? companies.list(account) : List.of());
   }
 }

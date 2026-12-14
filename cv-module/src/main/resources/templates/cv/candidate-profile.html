@@ -60,6 +60,25 @@
             </select>
           </label>
         </fieldset>
+        <!-- ADR-0035 §7: antes de existir, la persona decide si quiere que la encuentren. -->
+        <fieldset th:unless="${profile.created()}">
+          <legend>Quién puede verme</legend>
+          <p>Si apareces en las sugerencias, los reclutadores verificados podrán ver tu compatibilidad con sus vacantes y, cuando el descubrimiento con identidad esté activo, tu nombre y tu perfil profesional, sin tu contacto. Puedes cambiarlo cuando quieras y excluir empresas concretas.</p>
+          <label>Aparecer en las sugerencias a reclutadores
+            <select name="discoverable" required>
+              <option value="">Elige una opción</option>
+              <option value="true">Sí</option>
+              <option value="false">No</option>
+            </select>
+          </label>
+          <label>Mi estado
+            <select name="availability">
+              <option value="OPEN">Abierto a oportunidades</option>
+              <option value="ACTIVELY_LOOKING">Buscando activamente</option>
+              <option value="UNAVAILABLE">No disponible</option>
+            </select>
+          </label>
+        </fieldset>
         <button type="submit" th:text="${profile.created() ? 'Guardar' : 'Crear mi perfil de candidato'}">Guardar</button>
       </form>
     </section>

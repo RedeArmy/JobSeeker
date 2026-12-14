@@ -188,3 +188,19 @@ tests:
             exp_annotations:
               summary: "Una dependencia agota su límite de llamadas simultáneas"
               description: "Durante 5 minutos se rechazaron llamadas por tener el máximo en curso (etiqueta dependency): la dependencia está lenta o el tráfico supera el límite configurado en jobseeker.resilience."
+
+  - interval: 1m
+    input_series:
+      - series: 'jobseeker_usecase_total{job="jobseeker", use_case="suggest_candidates_for_job", outcome="ok"}'
+        values: "0+10x120"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SuggestionsUnusualVolume
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: SuggestionsUnusualVolume
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Volumen atípico de consultas de sugeridos"
+              description: "Más de 300 consultas de sugeridos en la última hora: revisa qué cuentas vieron más perfiles (auditoría y vistas) y suspende a quien esté raspando. El umbral es provisional, para el piloto."

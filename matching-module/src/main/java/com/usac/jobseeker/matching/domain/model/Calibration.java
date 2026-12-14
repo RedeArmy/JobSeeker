@@ -16,14 +16,24 @@ import java.util.Objects;
  * @param experienceLow coseno experiencia-vacante por debajo del cual una experiencia no cuenta
  *     (TD-038, `tdd/matching-module.md` §15.2); también es por modelo
  * @param experienceHigh coseno por encima del cual una experiencia cuenta entera
+ * @param experienceRelated coseno entre dos experiencias a partir del cual son el mismo rol o uno
+ *     relacionado y sus tiempos simultáneos se suman (ADR-0035 D53); ante la duda, distintas
  */
 public record Calibration(
-    String model, Kind kind, double a, double b, double experienceLow, double experienceHigh) {
+    String model,
+    Kind kind,
+    double a,
+    double b,
+    double experienceLow,
+    double experienceHigh,
+    double experienceRelated) {
 
   /** Provisionales para `qwen3-embedding:0.6b` (doc 08 §4.3) hasta el protocolo de 300 pares. */
   public static final double DEFAULT_EXPERIENCE_LOW = 0.40;
 
   public static final double DEFAULT_EXPERIENCE_HIGH = 0.65;
+
+  public static final double DEFAULT_EXPERIENCE_RELATED = 0.75;
 
   public enum Kind {
     UNCALIBRATED,
@@ -40,6 +50,15 @@ public record Calibration(
     if (!(experienceLow >= -1 && experienceLow < experienceHigh && experienceHigh <= 1)) {
       throw new IllegalArgumentException("los umbrales de experiencia deben cumplir bajo < alto");
     }
+    if (!(experienceRelated > -1 && experienceRelated <= 1)) {
+      throw new IllegalArgumentException("el umbral de puestos relacionados no es un coseno");
+    }
+  }
+
+  /** Con el umbral de puestos relacionados provisional. */
+  public Calibration(
+      String model, Kind kind, double a, double b, double experienceLow, double experienceHigh) {
+    this(model, kind, a, b, experienceLow, experienceHigh, DEFAULT_EXPERIENCE_RELATED);
   }
 
   /** Con los umbrales de experiencia provisionales. */
@@ -79,8 +98,25 @@ public record Calibration(
     return Math.clamp((cosine - experienceLow) / (experienceHigh - experienceLow), 0.0, 1.0);
   }
 
+  /** Si dos experiencias con ese coseno se tratan como relacionadas. */
+  public boolean relatedExperiences(double cosine) {
+    return cosine >= experienceRelated;
+  }
+
   public String hash() {
     return Weights.sha256(
-        model + "|" + kind + "|" + a + "|" + b + "|" + experienceLow + "|" + experienceHigh);
+        model
+            + "|"
+            + kind
+            + "|"
+            + a
+            + "|"
+            + b
+            + "|"
+            + experienceLow
+            + "|"
+            + experienceHigh
+            + "|"
+            + experienceRelated);
   }
 }

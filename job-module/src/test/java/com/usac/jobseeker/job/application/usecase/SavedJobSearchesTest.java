@@ -145,7 +145,7 @@ class SavedJobSearchesTest {
       new ListSavedJobSearchesService(capabilities, store, flags);
 
   private final JobSearchStorePort search =
-      (criteria, semantic, facts) -> new JobSearchStorePort.Hits(found, found.size());
+      (criteria, semantic, facts, hidden) -> new JobSearchStorePort.Hits(found, found.size());
 
   private RunSavedJobSearchAlertsService runner(Instant at) {
     return new RunSavedJobSearchAlertsService(
@@ -156,6 +156,7 @@ class SavedJobSearchesTest {
             capabilities,
             flags,
             account -> CandidateFacts.NONE,
+            f.store.hiding,
             (account, type) -> notices.add(type + ":" + account.value()),
             (u, o) -> metrics.add(o)),
         Clock.fixed(at, ZoneOffset.UTC),
@@ -323,7 +324,12 @@ class SavedJobSearchesTest {
   void aBatchSizeThatIsNotPositiveIsRejected() {
     var effects =
         new RunSavedJobSearchAlertsService.Effects(
-            capabilities, flags, a -> CandidateFacts.NONE, (a, t) -> {}, (u, o) -> {});
+            capabilities,
+            flags,
+            a -> CandidateFacts.NONE,
+            f.store.hiding,
+            (a, t) -> {},
+            (u, o) -> {});
     var fixed2 = Clock.fixed(NOW, ZoneOffset.UTC);
     assertThatThrownBy(
             () -> new RunSavedJobSearchAlertsService(store, search, f.store, effects, fixed2, 0))

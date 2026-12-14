@@ -51,6 +51,10 @@ class AnonymizeProfileDataServiceTest {
               calls.add("photo");
               return photoKey;
             }
+
+            public void discardRecruiterExclusions(AccountId id) {
+              // Sin estado que comprobar: el borrado real lo cubre la prueba del adaptador JDBC.
+            }
           },
           events::add,
           (useCase, outcome) -> metrics.add(useCase + ":" + outcome),

@@ -113,4 +113,12 @@ public final class InMemoryApplications implements ApplicationStorePort {
     }
     return found;
   }
+
+  @Override
+  public List<Application> findByCandidateAndJobs(
+      AccountId candidate, java.util.Collection<java.util.UUID> jobPostingIds) {
+    return findByCandidate(candidate, Integer.MAX_VALUE, 0).stream()
+        .filter(a -> jobPostingIds.contains(a.jobPostingId()))
+        .toList();
+  }
 }

@@ -70,7 +70,8 @@ class ProfileScreenControllerTest {
           },
           (ManageEducationUseCase) null,
           (ManageCertificationsUseCase) null,
-          (ManageProjectsUseCase) null);
+          (ManageProjectsUseCase) null,
+          com.usac.jobseeker.common.application.features.FeatureFlagsPort.NONE);
 
   private Principal who() {
     return caller::toString;

@@ -39,6 +39,9 @@ import com.usac.jobseeker.auth.application.usecase.expirerecruiteremailchallenge
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataService;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataUseCase;
 import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
+import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersService;
+import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersUseCase;
+import com.usac.jobseeker.auth.application.usecase.getcompanyname.GetCompanyNameUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountService;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyService;
@@ -47,6 +50,8 @@ import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.Ge
 import com.usac.jobseeker.auth.application.usecase.getnotificationpreferences.GetNotificationPreferencesUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterbadge.GetRecruiterBadgeUseCase;
+import com.usac.jobseeker.auth.application.usecase.getrecruitercompany.GetRecruiterCompanyService;
+import com.usac.jobseeker.auth.application.usecase.getrecruitercompany.GetRecruiterCompanyUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationService;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverification.GetRecruiterVerificationUseCase;
 import com.usac.jobseeker.auth.application.usecase.getrecruiterverificationstatus.GetRecruiterVerificationStatusService;
@@ -67,8 +72,12 @@ import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPe
 import com.usac.jobseeker.auth.application.usecase.listpendingmemberships.ListPendingMembershipsUseCase;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersService;
 import com.usac.jobseeker.auth.application.usecase.listrecruiters.ListRecruitersUseCase;
+import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCompanyAliasesService;
+import com.usac.jobseeker.auth.application.usecase.managecompanyaliases.ManageCompanyAliasesUseCase;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsService;
 import com.usac.jobseeker.auth.application.usecase.managecompanyemaildomains.ManageCompanyEmailDomainsUseCase;
+import com.usac.jobseeker.auth.application.usecase.normalizecompanyname.NormalizeCompanyNameService;
+import com.usac.jobseeker.auth.application.usecase.normalizecompanyname.NormalizeCompanyNameUseCase;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountService;
 import com.usac.jobseeker.auth.application.usecase.notifyaccount.NotifyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.provisionaccount.ProvisionAccountService;
@@ -93,6 +102,8 @@ import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorServ
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorUseCase;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsService;
 import com.usac.jobseeker.auth.application.usecase.resolveactor.ResolveActorsUseCase;
+import com.usac.jobseeker.auth.application.usecase.resolvecompany.ResolveCompanyService;
+import com.usac.jobseeker.auth.application.usecase.resolvecompany.ResolveCompanyUseCase;
 import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresService;
 import com.usac.jobseeker.auth.application.usecase.retrypendingidentityerasures.RetryPendingIdentityErasuresUseCase;
 import com.usac.jobseeker.auth.application.usecase.reviewcompanymembership.ReviewCompanyMembershipService;
@@ -105,6 +116,8 @@ import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.S
 import com.usac.jobseeker.auth.application.usecase.sendrecruiteremailchallenge.SendRecruiterEmailChallengeUseCase;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceService;
 import com.usac.jobseeker.auth.application.usecase.setnotificationpreference.SetNotificationPreferenceUseCase;
+import com.usac.jobseeker.auth.application.usecase.suggestcompanynames.SuggestCompanyNamesService;
+import com.usac.jobseeker.auth.application.usecase.suggestcompanynames.SuggestCompanyNamesUseCase;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsService;
 import com.usac.jobseeker.auth.application.usecase.unsubscribefromnotifications.UnsubscribeFromNotificationsUseCase;
 import com.usac.jobseeker.auth.application.usecase.verifyindependentrecruiter.VerifyIndependentRecruiterService;
@@ -125,7 +138,9 @@ import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccoun
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountDeletionRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAccountRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcAuthPersonalData;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyAliasRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyEmailDomainRepository;
+import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyNames;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcCompanyRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcIdentityStateRepository;
 import com.usac.jobseeker.auth.infrastructure.adapter.out.persistence.JdbcLegalAcceptanceRepository;
@@ -350,6 +365,60 @@ class AuthConfiguration {
     return new RecruiterEmailComposer(
         hasKey && hasUrl ? notifications.baseUrl() : "",
         RecruiterEmailConfirmScreenController.PATH);
+  }
+
+  @Bean
+  JdbcCompanyAliasRepository jdbcCompanyAliasRepository(JdbcClient jdbc) {
+    return new JdbcCompanyAliasRepository(jdbc);
+  }
+
+  @Bean
+  ManageCompanyAliasesUseCase manageCompanyAliasesUseCase(
+      OperatorPolicyPort operators,
+      JdbcCompanyAliasRepository aliases,
+      FeatureFlagsPort flags,
+      AuditPort audit,
+      DomainEventPublisherPort events,
+      UseCaseMetricsPort metrics) {
+    return new ManageCompanyAliasesService(
+        operators,
+        aliases,
+        flags,
+        new ManageCompanyAliasesService.Trail(audit, events),
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
+  }
+
+  @Bean
+  ResolveCompanyUseCase resolveCompanyUseCase(JdbcCompanyAliasRepository aliases) {
+    return new ResolveCompanyService(aliases);
+  }
+
+  @Bean
+  SuggestCompanyNamesUseCase suggestCompanyNamesUseCase(JdbcClient jdbc) {
+    return new SuggestCompanyNamesService(new JdbcCompanyNames(jdbc));
+  }
+
+  @Bean
+  GetCompanyNameUseCase getCompanyNameUseCase(JdbcClient jdbc) {
+    return new JdbcCompanyNames(jdbc);
+  }
+
+  @Bean
+  GetRecruiterCompanyUseCase getRecruiterCompanyUseCase(
+      JdbcCompanyRepository companies, JdbcCompanyAliasRepository aliases) {
+    return new GetRecruiterCompanyService(companies, aliases);
+  }
+
+  @Bean
+  NormalizeCompanyNameUseCase normalizeCompanyNameUseCase() {
+    return new NormalizeCompanyNameService();
+  }
+
+  @Bean
+  GetCompanyMembersUseCase getCompanyMembersUseCase(JdbcCompanyRepository companies) {
+    return new GetCompanyMembersService(companies);
   }
 
   @Bean
@@ -770,9 +839,12 @@ class AuthConfiguration {
 
   @Bean
   ConfigureBackupUseCase configureBackupUseCase(
-      JdbcCompanyRepository companies, BackupEligibility eligibility, UseCaseMetricsPort metrics) {
+      JdbcCompanyRepository companies,
+      BackupEligibility eligibility,
+      JdbcRecruiterVerificationRepository recruiters,
+      UseCaseMetricsPort metrics) {
     return new ConfigureBackupService(
-        companies, companies, eligibility, metrics, Clock.systemUTC());
+        companies, companies, eligibility, recruiters, metrics, Clock.systemUTC());
   }
 
   @Bean

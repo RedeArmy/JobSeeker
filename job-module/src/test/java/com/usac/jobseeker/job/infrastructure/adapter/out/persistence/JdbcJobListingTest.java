@@ -3,6 +3,7 @@ package com.usac.jobseeker.job.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.job.application.support.HiddenPostings;
 import com.usac.jobseeker.job.domain.model.CandidateFacts;
 import com.usac.jobseeker.job.domain.model.Initiator;
 import com.usac.jobseeker.job.domain.model.JobDetails;
@@ -93,7 +94,8 @@ class JdbcJobListingTest {
   // BR-JOB-11: borrador, archivada y eliminada nunca aparecen; las cerradas van detrás.
   @Test
   void theOpenListingHasOnlyPublishedThenClosedAndNeverTheViewersOwn() {
-    long before = postings.countVisibleToCandidates(viewer, CandidateFacts.NONE);
+    long before =
+        postings.countVisibleToCandidates(viewer, CandidateFacts.NONE, HiddenPostings.NONE);
     JobPosting older = published(owner, "vieja", FUTURE);
     JobPosting newer = published(owner, "nueva", FUTURE.plusSeconds(10));
     JobPosting closed =
@@ -110,18 +112,23 @@ class JdbcJobListingTest {
     moved(archived, JobStatus.ARCHIVED, FUTURE.plusSeconds(42));
     JobPosting own = published(viewer, "propia", FUTURE.plusSeconds(50));
 
-    assertThat(postings.countVisibleToCandidates(viewer, CandidateFacts.NONE))
+    assertThat(postings.countVisibleToCandidates(viewer, CandidateFacts.NONE, HiddenPostings.NONE))
         .isEqualTo(before + 3);
-    assertThat(postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, 0, 2))
+    assertThat(
+            postings.findVisibleToCandidates(
+                viewer, CandidateFacts.NONE, HiddenPostings.NONE, 0, 2))
         .extracting(JobPosting::id)
         .containsExactly(newer.id(), older.id());
     // Las cerradas van al final del listado, detrás de toda publicada de cualquier prueba.
-    assertThat(postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, 0, (int) before + 3))
+    assertThat(
+            postings.findVisibleToCandidates(
+                viewer, CandidateFacts.NONE, HiddenPostings.NONE, 0, (int) before + 3))
         .extracting(JobPosting::id)
         .contains(closed.id())
         .doesNotContain(own.id(), archived.id());
     // Para otra cuenta, la propia de `viewer` sí aparece.
-    assertThat(postings.findVisibleToCandidates(owner, CandidateFacts.NONE, 0, 1))
+    assertThat(
+            postings.findVisibleToCandidates(owner, CandidateFacts.NONE, HiddenPostings.NONE, 0, 1))
         .extracting(JobPosting::id)
         .containsExactly(own.id());
   }
@@ -138,6 +145,34 @@ class JdbcJobListingTest {
     assertThat(postings.findPublishedOwnedBy(owner))
         .extracting(JobPosting::id)
         .containsExactly(published.id());
+  }
+
+  // ADR-0035 D5 y D18: lo oculto no sale en la consulta ni cuenta en el total.
+  @Test
+  void postingsOfAHiddenRecruiterOrCompanyLeaveTheListingAndTheTotal() {
+    UUID company = UUID.randomUUID();
+    JobPosting ofCompany = published(owner, "de la empresa oculta", CREATED);
+    postings.tagCompany(ofCompany.id(), company);
+    JobPosting personal = published(owner, "personal del mismo", CREATED);
+    var byCompany = new HiddenPostings(java.util.Set.of(company), java.util.Set.of());
+    var byRecruiter = new HiddenPostings(java.util.Set.of(), java.util.Set.of(owner));
+    long all = postings.countVisibleToCandidates(viewer, CandidateFacts.NONE, HiddenPostings.NONE);
+
+    assertThat(postings.countVisibleToCandidates(viewer, CandidateFacts.NONE, byCompany))
+        .isEqualTo(all - 1);
+    assertThat(
+            postings.findVisibleToCandidates(viewer, CandidateFacts.NONE, byCompany, 0, (int) all))
+        .extracting(JobPosting::id)
+        .contains(personal.id())
+        .doesNotContain(ofCompany.id());
+    assertThat(
+            postings.findVisibleToCandidates(
+                viewer, CandidateFacts.NONE, byRecruiter, 0, (int) all))
+        .extracting(JobPosting::id)
+        .doesNotContain(personal.id(), ofCompany.id());
+    assertThat(postings.isHidden(ofCompany.id(), byCompany)).isTrue();
+    assertThat(postings.isHidden(personal.id(), byCompany)).isFalse();
+    assertThat(postings.isHidden(personal.id(), byRecruiter)).isTrue();
   }
 
   // BR-JOB-24 y 25: pasan las publicadas y cerradas de la empresa, y vuelven al cancelar.

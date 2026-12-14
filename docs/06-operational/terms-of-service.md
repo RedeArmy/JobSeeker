@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🔴 Borrador técnico — **no publicar sin revisión legal profesional** |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 — 14-dic-2026: se añaden las obligaciones del reclutador; sigue sin revisión legal |
 | **Fecha** | Agosto 2026 |
 | **Documentos relacionados** | Business Rules, PRD-MVP, Privacy Policy |
 
@@ -33,6 +33,13 @@ Una plataforma que calcula un score de compatibilidad explicable entre perfiles 
 - No está permitido: crear perfiles falsos, publicar vacantes que no correspondan a una oportunidad real, usar la plataforma para recolectar datos de otros usuarios fuera de su propósito (scraping, extracción masiva), ni intentar eludir los límites de tasa o las reglas de elegibilidad configuradas por un reclutador.
 - Las reglas de elegibilidad que un reclutador configure para su vacante (país, autorización de trabajo, modalidad, etc.) nunca pueden basarse en edad, género u otras categorías protegidas — la plataforma no lo permite técnicamente, y tampoco está permitido intentar sortear esa restricción por otro medio.
 - Nos reservamos el derecho de suspender cuentas que incumplan estas reglas.
+
+### 4.1 Si actúas como reclutador (borrador)
+
+- Usa los datos de candidatos **solo para tus procesos de selección en la plataforma**: no los copies a otras bases, no los cedas ni los uses para publicidad.
+- Las notas internas deben ser hechos relativos al proceso, sin datos de categorías protegidas ni juicios discriminatorios. Las comparten los reclutadores de tu empresa.
+- Los candidatos sugeridos y la publicación sin tope exigen estar **verificado**. No te hagas pasar por una empresa, no avales a quien no conozcas y avisa si dejas la empresa.
+- Si dejas la empresa, pierdes el acceso a sus vacantes, postulaciones y candidatos.
 
 ## 5. Postulaciones y CV de marca
 

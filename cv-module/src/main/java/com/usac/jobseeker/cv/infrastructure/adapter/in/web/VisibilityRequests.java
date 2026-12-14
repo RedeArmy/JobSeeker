@@ -20,14 +20,16 @@ interface VisibilityRequests {
 
   @Schema(description = "Declarar el estado de disponibilidad (BR-CAND-04).")
   record Availability(
-      @Schema(description = "`OPEN_TO_WORK`, `NOT_LOOKING` o `UNSET` para retirar la declaración.")
+      @Schema(
+              description =
+                  "`ACTIVELY_LOOKING`, `OPEN` (el inicial, también para retirar la declaración) o `UNAVAILABLE`.")
           AvailabilityStatus status,
       @Schema(
               description = "La versión del perfil de candidato que se leyó. Obligatoria.",
               example = "3")
           Long version) {}
 
-  @Schema(description = "Excluir a una cuenta: no verá tu estado `OPEN_TO_WORK` (BR-CAND-05).")
+  @Schema(description = "Excluir a una cuenta: no verá tu estado `ACTIVELY_LOOKING` (BR-CAND-05).")
   record Exclusion(
       @Schema(description = "Identificador de la cuenta a excluir, de cualquier rol.")
           String accountId) {}

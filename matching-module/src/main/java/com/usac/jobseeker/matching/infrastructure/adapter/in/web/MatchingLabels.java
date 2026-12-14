@@ -64,8 +64,9 @@ final class MatchingLabels {
   /** `UNSET` no se pinta: es también lo que ve quien el candidato excluyó (BR-VIS-06). */
   static String availability(Availability availability) {
     return switch (availability) {
-      case OPEN_TO_WORK -> "Abierto a oportunidades";
-      case NOT_LOOKING -> "No busca empleo";
+      case ACTIVELY_LOOKING -> "Buscando activamente";
+      case OPEN -> "Abierto a oportunidades";
+      case UNAVAILABLE -> "No disponible";
       case UNSET -> null;
     };
   }

@@ -27,6 +27,7 @@ import com.usac.jobseeker.matching.application.usecase.explainscore.CandidateAcc
 import com.usac.jobseeker.matching.application.usecase.explainscore.CandidateJobAccess;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreService;
 import com.usac.jobseeker.matching.application.usecase.explainscore.ExplainScoreUseCase;
+import com.usac.jobseeker.matching.application.usecase.explainscore.HiddenPostingPort;
 import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreService;
 import com.usac.jobseeker.matching.application.usecase.explainscore.WhatIfScoreUseCase;
 import com.usac.jobseeker.matching.application.usecase.getapplicantscores.GetApplicantScoresService;
@@ -50,6 +51,9 @@ import com.usac.jobseeker.matching.application.usecase.resolvesuggestedcandidate
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileService;
 import com.usac.jobseeker.matching.application.usecase.snapshotapplicationprofile.SnapshotApplicationProfileUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.AvailabilityPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CompanyProcessPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictionPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictions;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.OwnedJobPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.RecruiterTrustPort;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ScoringModel;
@@ -251,7 +255,14 @@ class MatchingConfiguration {
   }
 
   @Bean
+  ContactRestrictions contactRestrictions(
+      ContactRestrictionPort candidates, CompanyProcessPort processes) {
+    return new ContactRestrictions(candidates, processes);
+  }
+
+  @Bean
   SuggestCandidatesForJobUseCase suggestCandidatesForJobUseCase(
+      ContactRestrictions restrictions,
       RecruiterTrustPort trust,
       OwnedJobPort ownedJobs,
       JdbcEmbeddingRepository embeddings,
@@ -276,7 +287,8 @@ class MatchingConfiguration {
             availability,
             scoreStore,
             eligibility,
-            embeddings),
+            embeddings,
+            restrictions),
         views,
         new SuggestionsPolicy(
             s.viewQuota(), s.window(), s.maxPageSize(), s.retrievalCap(), s.tieTolerance()),
@@ -303,9 +315,21 @@ class MatchingConfiguration {
     Calibration calibration =
         c.fitted()
             ? new Calibration(
-                model, Calibration.Kind.PLATT, c.a(), c.b(), c.experienceLow(), c.experienceHigh())
+                model,
+                Calibration.Kind.PLATT,
+                c.a(),
+                c.b(),
+                c.experienceLow(),
+                c.experienceHigh(),
+                c.experienceRelated())
             : new Calibration(
-                model, Calibration.Kind.UNCALIBRATED, 0, 0, c.experienceLow(), c.experienceHigh());
+                model,
+                Calibration.Kind.UNCALIBRATED,
+                0,
+                0,
+                c.experienceLow(),
+                c.experienceHigh(),
+                c.experienceRelated());
     return new ScoringModel(
         new Weights(weights, scoring.alpha(), scoring.minCompleteness(), scoring.mandatoryFactor()),
         calibration);
@@ -384,10 +408,16 @@ class MatchingConfiguration {
   ResolveSuggestedCandidateUseCase resolveSuggestedCandidateUseCase(
       RecruiterTrustPort trust,
       JdbcSuggestionLookup lookup,
+      ContactRestrictions restrictions,
       UseCaseMetricsPort metrics,
       MatchingProperties properties) {
     return new ResolveSuggestedCandidateService(
-        trust, lookup, metrics, properties.suggestions().viewLogRetention(), Clock.systemUTC());
+        trust,
+        lookup,
+        restrictions,
+        metrics,
+        properties.suggestions().viewLogRetention(),
+        Clock.systemUTC());
   }
 
   // BR-MATCH-11: valorar un puntaje que se vio; nunca es una etiqueta (TD-037).
@@ -459,8 +489,11 @@ class MatchingConfiguration {
 
   @Bean
   CandidateJobAccess candidateJobAccess(
-      CandidateAccessPort access, OwnedJobPort owned, JobSignalsReader jobs) {
-    return new CandidateJobAccess(access, owned, jobs);
+      CandidateAccessPort access,
+      OwnedJobPort owned,
+      JobSignalsReader jobs,
+      HiddenPostingPort hidden) {
+    return new CandidateJobAccess(access, owned, jobs, hidden);
   }
 
   @Bean

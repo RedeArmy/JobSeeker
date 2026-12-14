@@ -21,7 +21,14 @@ public final class CandidateJobAccess {
   private final OwnedJobPort owned;
   private final JobSignalsReader jobs;
 
-  public CandidateJobAccess(CandidateAccessPort access, OwnedJobPort owned, JobSignalsReader jobs) {
+  private final HiddenPostingPort hidden;
+
+  public CandidateJobAccess(
+      CandidateAccessPort access,
+      OwnedJobPort owned,
+      JobSignalsReader jobs,
+      HiddenPostingPort hidden) {
+    this.hidden = Objects.requireNonNull(hidden, "hidden");
     this.access = Objects.requireNonNull(access, "access");
     this.owned = Objects.requireNonNull(owned, "owned");
     this.jobs = Objects.requireNonNull(jobs, "jobs");
@@ -32,7 +39,9 @@ public final class CandidateJobAccess {
       throw new ForbiddenCapabilityException();
     }
     JobSignals signals = jobs.read(job).orElseThrow(NotFoundException::new);
-    if (!signals.visibleToCandidates() || owned.find(candidate, job).isPresent()) {
+    if (!signals.visibleToCandidates()
+        || owned.find(candidate, job).isPresent()
+        || hidden.isHidden(candidate, job)) {
       throw new NotFoundException();
     }
     return signals;

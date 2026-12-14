@@ -6,6 +6,7 @@ import com.usac.jobseeker.ats.application.support.ApplicantScoresPort;
 import com.usac.jobseeker.ats.application.support.ApplicationCvPort;
 import com.usac.jobseeker.ats.application.support.ApplicationSnapshotPort;
 import com.usac.jobseeker.ats.application.support.BrandedCvPort;
+import com.usac.jobseeker.ats.application.support.CompanyPostingsPort;
 import com.usac.jobseeker.ats.application.support.ContactableCandidatesPort;
 import com.usac.jobseeker.ats.application.support.FollowUpStorePort;
 import com.usac.jobseeker.ats.application.support.OwnedJobPort;
@@ -31,12 +32,19 @@ import com.usac.jobseeker.ats.application.usecase.eraseapplicationnotes.EraseApp
 import com.usac.jobseeker.ats.application.usecase.eraseapplicationnotes.EraseApplicationNotesUseCase;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersService;
 import com.usac.jobseeker.ats.application.usecase.erasefollowupanswers.EraseFollowUpAnswersUseCase;
+import com.usac.jobseeker.ats.application.usecase.erasesavedcandidates.EraseSavedCandidatesService;
+import com.usac.jobseeker.ats.application.usecase.erasesavedcandidates.EraseSavedCandidatesUseCase;
 import com.usac.jobseeker.ats.application.usecase.generatebrandedcv.GenerateBrandedCvService;
 import com.usac.jobseeker.ats.application.usecase.generatebrandedcv.GenerateBrandedCvUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationService;
 import com.usac.jobseeker.ats.application.usecase.getapplication.GetApplicationUseCase;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvService;
 import com.usac.jobseeker.ats.application.usecase.getapplicationcv.GetApplicationCvUseCase;
+import com.usac.jobseeker.ats.application.usecase.getcompanyhistory.GetCompanyHistoryService;
+import com.usac.jobseeker.ats.application.usecase.getcompanyhistory.GetCompanyHistoryUseCase;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.ColleaguePostingsPort;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.GetCompanyProcessesService;
+import com.usac.jobseeker.ats.application.usecase.getcompanyprocesses.GetCompanyProcessesUseCase;
 import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageService;
 import com.usac.jobseeker.ats.application.usecase.getstagemessage.GetStageMessageUseCase;
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.DirectInvitationPort;
@@ -66,6 +74,8 @@ import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesSer
 import com.usac.jobseeker.ats.application.usecase.listsubstages.ListSubstagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesService;
 import com.usac.jobseeker.ats.application.usecase.manageapplicationnotes.ManageApplicationNotesUseCase;
+import com.usac.jobseeker.ats.application.usecase.managesavedcandidates.ManageSavedCandidatesService;
+import com.usac.jobseeker.ats.application.usecase.managesavedcandidates.ManageSavedCandidatesUseCase;
 import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesService;
 import com.usac.jobseeker.ats.application.usecase.managestagemessages.ManageStageMessagesUseCase;
 import com.usac.jobseeker.ats.application.usecase.managesubstages.ManageSubstagesService;
@@ -103,8 +113,10 @@ import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplica
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationNotesRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcApplicationRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcAtsPersonalData;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcCompanyProcessRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcFollowUpRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcInvitationRepository;
+import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcSavedCandidateRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcStageMessageRepository;
 import com.usac.jobseeker.ats.infrastructure.adapter.out.persistence.JdbcSubstageRepository;
 import com.usac.jobseeker.common.application.audit.AuditPort;
@@ -137,6 +149,16 @@ class AtsConfiguration {
   @Bean
   JdbcApplicationRepository jdbcApplicationRepository(JdbcClient jdbc) {
     return new JdbcApplicationRepository(jdbc);
+  }
+
+  @Bean
+  GetCompanyProcessesUseCase getCompanyProcessesUseCase(
+      ColleaguePostingsPort postings,
+      CompanyPostingsPort companyPostings,
+      JdbcClient jdbc,
+      FeatureFlagsPort flags) {
+    return new GetCompanyProcessesService(
+        postings, companyPostings, new JdbcCompanyProcessRepository(jdbc), flags);
   }
 
   @Bean
@@ -584,6 +606,65 @@ class AtsConfiguration {
     return new EraseApplicationNotesService(notes, metrics, Clock.systemUTC());
   }
 
+  // ---- candidatos guardados e historial de la empresa (ADR-0035 §5 y §8) ----
+
+  @Bean
+  JdbcSavedCandidateRepository jdbcSavedCandidateRepository(JdbcClient jdbc) {
+    return new JdbcSavedCandidateRepository(jdbc);
+  }
+
+  @Bean
+  EraseSavedCandidatesUseCase eraseSavedCandidatesUseCase(JdbcSavedCandidateRepository store) {
+    return new EraseSavedCandidatesService(store);
+  }
+
+  @Bean
+  ManageSavedCandidatesUseCase manageSavedCandidatesUseCase(
+      ActorCapabilityPort capabilities,
+      FeatureFlagsPort flags,
+      SuggestedCandidatePort suggested,
+      JdbcApplicationRepository applications,
+      OwnedJobPort jobs,
+      ContactableCandidatesPort contactable,
+      JdbcSavedCandidateRepository store) {
+    return new ManageSavedCandidatesService(
+        new ManageSavedCandidatesService.Access(capabilities, flags),
+        new ManageSavedCandidatesService.Sources(suggested, applications, jobs, contactable),
+        store,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  GetCompanyHistoryUseCase getCompanyHistoryUseCase(
+      GetCompanyHistoryService.Access access,
+      GetCompanyHistoryService.Targets targets,
+      GetCompanyHistoryService.Records records) {
+    return new GetCompanyHistoryService(access, targets, records);
+  }
+
+  @Bean
+  GetCompanyHistoryService.Access companyHistoryAccess(
+      ActorCapabilityPort capabilities, FeatureFlagsPort flags, AuditPort audit) {
+    return new GetCompanyHistoryService.Access(capabilities, flags, audit);
+  }
+
+  @Bean
+  GetCompanyHistoryService.Targets companyHistoryTargets(
+      SuggestedCandidatePort suggested,
+      JdbcSavedCandidateRepository saved,
+      ContactableCandidatesPort contactable) {
+    return new GetCompanyHistoryService.Targets(suggested, saved, contactable);
+  }
+
+  @Bean
+  GetCompanyHistoryService.Records companyHistoryRecords(
+      CompanyPostingsPort postings,
+      JdbcApplicationRepository applications,
+      JdbcApplicationNotesRepository notes,
+      ApplicantProfilesPort names) {
+    return new GetCompanyHistoryService.Records(postings, applications, notes, names);
+  }
+
   @Bean
   EraseApplicationAnswersUseCase eraseApplicationAnswersUseCase(
       JdbcApplicationAnswersRepository answers, UseCaseMetricsPort metrics) {
@@ -595,8 +676,10 @@ class AtsConfiguration {
       EraseFollowUpAnswersUseCase erase,
       EraseApplicationAnswersUseCase eraseForms,
       EraseAnswerFilesUseCase eraseFiles,
-      EraseApplicationNotesUseCase eraseNotes) {
-    return new FollowUpAnswersErasureConsumer(erase, eraseForms, eraseFiles, eraseNotes);
+      EraseApplicationNotesUseCase eraseNotes,
+      EraseSavedCandidatesUseCase eraseSaved) {
+    return new FollowUpAnswersErasureConsumer(
+        erase, eraseForms, eraseFiles, eraseNotes, eraseSaved);
   }
 
   // ---- archivos de respuesta (BR-APPQ-01, ADR-0021, sub-paso 6 del TDD de job §10.9) ----

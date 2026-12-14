@@ -14,9 +14,11 @@ import com.usac.jobseeker.ats.application.usecase.listjobapplications.PipelinePa
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationCommand;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
 import com.usac.jobseeker.ats.domain.model.RejectionReason;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import com.usac.jobseeker.common.domain.model.AccountId;
 import java.net.URI;
 import java.security.Principal;
 import java.time.Instant;
@@ -28,6 +30,19 @@ import org.springframework.ui.ExtendedModelMap;
 
 /** La pantalla del pipeline solo traduce: tablero por columnas, etiquetas y mensajes en español. */
 class PipelineScreenControllerTest {
+
+  private static final FeatureFlagsPort NO_FLAGS =
+      new FeatureFlagsPort() {
+        @Override
+        public boolean isEnabled(String flag) {
+          return false;
+        }
+
+        @Override
+        public boolean isEnabledFor(String flag, AccountId account) {
+          return false;
+        }
+      };
 
   private static final Instant AT = Instant.parse("2026-11-28T10:00:00Z");
 
@@ -127,7 +142,7 @@ class PipelineScreenControllerTest {
           command -> moved(command),
           command -> moved(command),
           query -> URI.create("https://almacen.example/firmada"),
-          query -> labels());
+          new PipelineBoardExtras(query -> labels(), NO_FLAGS));
 
   private MovedApplication moved(Object command) {
     received.add(command);

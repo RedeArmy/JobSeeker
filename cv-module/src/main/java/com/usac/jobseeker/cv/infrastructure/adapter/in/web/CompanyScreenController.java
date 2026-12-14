@@ -54,7 +54,8 @@ public class CompanyScreenController {
           "name", "Escribe el nombre de tu empresa (hasta 120 caracteres).",
           "state", "Esa acción no aplica a tu situación actual en la empresa.",
           "backup", "Esa persona no puede ser tu respaldo.",
-          "gone", "Eso ya no está disponible. Revisa la página.");
+          "gone", "Eso ya no está disponible. Revisa la página.",
+          "unverified", "Para designar un respaldo necesitas estar verificado.");
 
   private final GetMyCompanyUseCase mine;
   private final Membership membership;
@@ -124,8 +125,9 @@ public class CompanyScreenController {
       Principal principal, @RequestParam(name = "backupAccountId", required = false) String raw) {
     try {
       backups.configure().execute(new ConfigureBackupCommand(caller(principal), account(raw)));
-    } catch (ValidationFailedException _) {
-      return BACK + "?error=backup";
+    } catch (ValidationFailedException e) {
+      boolean unverified = e.violations().stream().anyMatch(v -> "verification".equals(v.field()));
+      return BACK + (unverified ? "?error=unverified" : "?error=backup");
     }
     return BACK;
   }

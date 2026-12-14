@@ -3,6 +3,7 @@ package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -33,6 +34,19 @@ import org.springframework.ui.ConcurrentModel;
 /** Los dos adaptadores solo traducen: la identidad sale del token o la sesión, nunca del cuerpo. */
 @SuppressWarnings("unchecked")
 class CandidateVisibilityControllersTest {
+
+  private static final FeatureFlagsPort NO_FLAGS =
+      new FeatureFlagsPort() {
+        @Override
+        public boolean isEnabled(String flag) {
+          return false;
+        }
+
+        @Override
+        public boolean isEnabledFor(String flag, AccountId account) {
+          return false;
+        }
+      };
 
   private static final Instant T0 = Instant.parse("2026-11-24T10:00:00Z");
 
@@ -93,7 +107,9 @@ class CandidateVisibilityControllersTest {
             commands.add(c);
             return view;
           },
-          exclusionsUseCase);
+          exclusionsUseCase,
+          null,
+          NO_FLAGS);
 
   // ---- API JSON ----
 
@@ -101,13 +117,13 @@ class CandidateVisibilityControllersTest {
   void theApiPassesTheCallerAndEveryFieldToItsCommand() {
     api.changeDiscoverability(principal, new VisibilityRequests.Discoverability(false, 4L));
     api.changeAvailability(
-        principal, new VisibilityRequests.Availability(AvailabilityStatus.OPEN_TO_WORK, 5L));
+        principal, new VisibilityRequests.Availability(AvailabilityStatus.ACTIVELY_LOOKING, 5L));
 
     assertThat(commands)
         .containsExactly(
             new ChangeDiscoverabilityCommand(new AccountId(caller), false, 4),
             new ChangeAvailabilityCommand(
-                new AccountId(caller), AvailabilityStatus.OPEN_TO_WORK, 5));
+                new AccountId(caller), AvailabilityStatus.ACTIVELY_LOOKING, 5));
   }
 
   @Test
@@ -167,8 +183,12 @@ class CandidateVisibilityControllersTest {
         .extracting(CandidateProfileResponse::created)
         .isEqualTo(false);
     assertThat((List<?>) filled.getAttribute("exclusions")).hasSize(1);
-    assertThat((AvailabilityStatus[]) filled.getAttribute("statuses"))
-        .contains(AvailabilityStatus.OPEN_TO_WORK);
+    assertThat(filled.getAttribute("statuses"))
+        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+        .containsExactly(
+            AvailabilityStatus.ACTIVELY_LOOKING,
+            AvailabilityStatus.OPEN,
+            AvailabilityStatus.UNAVAILABLE);
   }
 
   @Test
@@ -186,7 +206,7 @@ class CandidateVisibilityControllersTest {
                 principal,
                 model,
                 new CandidateVisibilityScreenController.AvailabilityForm(
-                    AvailabilityStatus.NOT_LOOKING, 4L)),
+                    AvailabilityStatus.UNAVAILABLE, 4L)),
             screen.addExclusion(
                 principal,
                 model,
@@ -197,7 +217,7 @@ class CandidateVisibilityControllersTest {
     assertThat(commands)
         .contains(
             new ChangeDiscoverabilityCommand(new AccountId(caller), false, 4),
-            new ChangeAvailabilityCommand(new AccountId(caller), AvailabilityStatus.NOT_LOOKING, 4),
+            new ChangeAvailabilityCommand(new AccountId(caller), AvailabilityStatus.UNAVAILABLE, 4),
             new AddAvailabilityExclusionCommand(new AccountId(caller), new AccountId(other)),
             new RemoveAvailabilityExclusionCommand(new AccountId(caller), new AccountId(other)));
   }

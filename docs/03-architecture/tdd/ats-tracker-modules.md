@@ -361,3 +361,15 @@ Rutas: `POST /api/v1/ats/applications/{id}/branded-cv` y `GET .../branded-cv/tem
 - La generación del CV de marca desde el pipeline (Ola 3).
 - Analítica del embudo (REQ-R-09).
 - Organizaciones y equipos de reclutadores: hoy el dueño de la vacante es una cuenta (ADR-0024, sin escribir).
+
+## 13. Candidatos guardados e historial de la empresa (ADR-0035 §5 y §8), 13-dic-2026
+
+Los dos van detrás de `talent-discovery-identity` (apagada, `404`).
+
+| Caso de uso | Qué hace | API y pantalla |
+|---|---|---|
+| `managesavedcandidates` | Guarda desde un sugerido mostrado o una postulación propia; lista nombre y titular; quita. Tope de 500; guardar es idempotente. Quien hoy está oculto no se lista ni se cuenta | `/api/v1/ats/saved-candidates`, `/app/saved-candidates` |
+| `getcompanyhistory` | Postulaciones del candidato a vacantes de la empresa (o propias, si es independiente), con quién las llevó, cambios, motivo de descarte y notas. Se llega por un sugerido, un guardado o una postulación; cada lectura queda auditada (`COMPANY_HISTORY_VIEWED`) | `/api/v1/ats/company-history`, `/app/company-history` |
+| `erasesavedcandidates` | Al anonimizar, borra lo que la cuenta guardó y lo que guardaron de ella | evento `profile.anonymized` |
+
+Tabla `saved_candidates`: solo identificadores de las dos cuentas y la fecha. Las vacantes de la empresa salen de `job` (`getcompanypostings`). El sugerido lleva `processedByCompany` cuando la empresa ya lo procesó.

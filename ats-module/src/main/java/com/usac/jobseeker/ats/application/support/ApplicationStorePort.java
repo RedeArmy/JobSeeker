@@ -47,6 +47,9 @@ public interface ApplicationStorePort {
    */
   List<Application> findByJob(UUID jobPostingId, int limit);
 
+  /** Las postulaciones de un candidato a cualquiera de esas vacantes, en cualquier estado. */
+  List<Application> findByCandidateAndJobs(AccountId candidate, Collection<UUID> jobPostingIds);
+
   /** El historial de cada postulación pedida, en orden, con una sola consulta. */
   Map<ApplicationId, List<StatusChange>> historyOf(Collection<ApplicationId> ids);
 }

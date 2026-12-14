@@ -8,6 +8,8 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.common.domain.model.RecruiterVerification;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CompanyProcessPort;
+import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.ContactRestrictions;
 import com.usac.jobseeker.matching.domain.model.CandidateProfileId;
 import com.usac.jobseeker.matching.domain.model.JobPostingId;
 import java.time.Clock;
@@ -15,8 +17,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +38,27 @@ class ResolveSuggestedCandidateServiceTest {
       Optional.of(RecruiterVerification.VERIFIED);
   private boolean shown = true;
   private boolean contactable = true;
+  private Set<AccountId> restricted = new HashSet<>();
+  private final Set<AccountId> withColleagues = new HashSet<>();
+
+  private CompanyProcessPort processes() {
+    return new CompanyProcessPort() {
+      @Override
+      public Set<AccountId> inProcessWithColleagues(AccountId of) {
+        return withColleagues;
+      }
+
+      @Override
+      public Set<AccountId> alreadyApplied(AccountId of, UUID posting) {
+        return Set.of();
+      }
+
+      @Override
+      public Set<AccountId> processedBefore(AccountId asker, Set<AccountId> among) {
+        return Set.of();
+      }
+    };
+  }
 
   private final SuggestionLookupPort lookup =
       new SuggestionLookupPort() {
@@ -56,6 +81,7 @@ class ResolveSuggestedCandidateServiceTest {
       new ResolveSuggestedCandidateService(
           account -> verification,
           lookup,
+          new ContactRestrictions(of -> restricted, processes()),
           (u, o) -> {},
           Duration.ofDays(90),
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -96,5 +122,16 @@ class ResolveSuggestedCandidateServiceTest {
     verification = Optional.empty();
     assertThatThrownBy(() -> resolve(job, profile))
         .isInstanceOf(ForbiddenCapabilityException.class);
+  }
+
+  // ADR-0035 §2: haberlo visto antes no alcanza, y la respuesta no dice por qué.
+  @Test
+  void aCandidateLaterExcludedOrInProcessWithAColleagueIsNotFound() {
+    restricted = Set.of(ana);
+    assertThatThrownBy(() -> resolve(job, profile)).isInstanceOf(NotFoundException.class);
+
+    restricted = Set.of();
+    withColleagues.add(ana);
+    assertThatThrownBy(() -> resolve(job, profile)).isInstanceOf(NotFoundException.class);
   }
 }

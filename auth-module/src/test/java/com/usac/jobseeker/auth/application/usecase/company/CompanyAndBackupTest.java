@@ -78,7 +78,7 @@ class CompanyAndBackupTest {
           UUID::randomUUID);
   private final ConfigureBackupService configure =
       new ConfigureBackupService(
-          store, store, eligibility, (u, o) -> metrics.add(u + ":" + o), clock);
+          store, store, eligibility, verification, (u, o) -> metrics.add(u + ":" + o), clock);
   private final AcceptBackupService accept =
       new AcceptBackupService(store, store, eligibility, (u, o) -> metrics.add(u + ":" + o), clock);
   private final LeaveCompanyService leave =
@@ -98,6 +98,7 @@ class CompanyAndBackupTest {
     AccountId id = recruiter();
     request.execute(new RequestCompanyMembershipCommand(id, company));
     review.execute(new ReviewCompanyMembershipCommand(operator, id, Decision.APPROVE));
+    recruiters.put(id, RecruiterVerification.VERIFIED);
     return id;
   }
 
@@ -190,6 +191,25 @@ class CompanyAndBackupTest {
   }
 
   // ---- respaldo ----
+
+  // ADR-0029 enmienda 1: quien no está verificado no designa, ni siquiera al mismo de antes.
+  @Test
+  void onlyAVerifiedRecruiterDesignatesABackup() {
+    AccountId ana = member("Acme");
+    AccountId beto = member("Acme");
+    var command = new ConfigureBackupCommand(ana, beto);
+
+    for (var status :
+        new RecruiterVerification[] {
+          RecruiterVerification.UNVERIFIED, RecruiterVerification.SUSPENDED
+        }) {
+      recruiters.put(ana, status);
+      assertThatThrownBy(() -> configure.execute(command))
+          .isInstanceOf(ValidationFailedException.class)
+          .hasMessageContaining("verification");
+    }
+    assertThat(store.backups).doesNotContainKey(ana);
+  }
 
   @Test
   void theBackupIsAColleagueWhoHasToAccept() {

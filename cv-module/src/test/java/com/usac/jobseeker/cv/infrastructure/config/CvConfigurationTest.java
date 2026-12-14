@@ -72,7 +72,12 @@ class CvConfigurationTest {
             event -> {},
             (useCase, outcome) -> {});
 
-    assertThat(config.manageExperiencesUseCase(jdbc, change)).isNotNull();
+    var employers =
+        com.usac.jobseeker.cv.application.usecase.manageexperiences.EmployerDirectoryPort.NONE;
+    assertThat(config.manageExperiencesUseCase(jdbc, change, employers)).isNotNull();
+    assertThat(config.getCurrentEmployersUseCase(jdbc)).isNotNull();
+    assertThat(config.relinkExperienceEmployersUseCase(jdbc, employers, (useCase, outcome) -> {}))
+        .isNotNull();
   }
 
   @Test

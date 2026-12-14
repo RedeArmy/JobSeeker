@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Candidatos guardados · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Candidatos guardados</h1>
+  <p class="notice" th:if="${message != null}" th:text="${message}">mensaje</p>
+  <p th:if="${candidates.isEmpty()}">No tienes candidatos guardados.</p>
+  <ul class="card-list">
+    <li class="card" th:each="c : ${candidates}">
+      <strong th:text="${c.fullName()}">Ana</strong>
+      <p th:if="${c.headline() != null}" th:text="${c.headline()}">Backend</p>
+      <p><a th:href="@{/app/company-history(savedId=${c.id()})}">Historial en mi empresa</a></p>
+      <form th:action="@{/app/saved-candidates/{id}/removal(id=${c.id()})}" method="post">
+        <button type="submit">Quitar</button>
+      </form>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

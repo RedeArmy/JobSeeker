@@ -104,7 +104,7 @@ class GetProfileSnapshotServiceTest {
                 "usd",
                 SalaryPeriod.MONTH),
             false,
-            com.usac.jobseeker.cv.domain.model.AvailabilityStatus.OPEN_TO_WORK,
+            com.usac.jobseeker.cv.domain.model.AvailabilityStatus.ACTIVELY_LOOKING,
             3,
             T0);
     items =
@@ -275,7 +275,7 @@ class GetProfileSnapshotServiceTest {
   void theAvailabilityStatusIsNotPartOfTheSnapshotBecauseWhoMaySeeItDependsOnWhoIsAsking() {
     aFullProfile();
 
-    assertThat(snapshot().toString()).doesNotContain("OPEN_TO_WORK", "availability");
+    assertThat(snapshot().toString()).doesNotContain("ACTIVELY_LOOKING", "availability");
   }
 
   @Test
