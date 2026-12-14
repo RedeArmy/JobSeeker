@@ -1,5 +1,7 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.common.application.features.FeatureFlags;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.StaleStateException;
@@ -72,6 +74,7 @@ public class ProfileScreenController {
   private final ManageEducationUseCase education;
   private final ManageCertificationsUseCase certifications;
   private final ManageProjectsUseCase projects;
+  private final FeatureFlagsPort flags;
 
   public ProfileScreenController(
       GetMyProfessionalProfileUseCase getProfile,
@@ -79,13 +82,20 @@ public class ProfileScreenController {
       ManageExperiencesUseCase experiences,
       ManageEducationUseCase education,
       ManageCertificationsUseCase certifications,
-      ManageProjectsUseCase projects) {
+      ManageProjectsUseCase projects,
+      FeatureFlagsPort flags) {
     this.getProfile = getProfile;
     this.saveProfile = saveProfile;
     this.experiences = experiences;
     this.education = education;
     this.certifications = certifications;
     this.projects = projects;
+    this.flags = flags;
+  }
+
+  @ModelAttribute("discovery")
+  boolean discovery(Principal principal) {
+    return flags.isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, caller(principal));
   }
 
   @GetMapping(BASE)
@@ -304,6 +314,7 @@ public class ProfileScreenController {
   @ExceptionHandler(StaleStateException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
   String stale(Principal principal, Model model) {
+    model.addAttribute("discovery", discovery(principal));
     model.addAttribute(PROFILE_ATTRIBUTE, currentProfile(principal));
     model.addAttribute(
         "notice",
@@ -315,6 +326,7 @@ public class ProfileScreenController {
   @ExceptionHandler(NotFoundException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
   String notFound(Principal principal, Model model) {
+    model.addAttribute("discovery", discovery(principal));
     model.addAttribute(PROFILE_ATTRIBUTE, currentProfile(principal));
     model.addAttribute("notice", "Ese elemento ya no existe. Recargamos tu perfil.");
     return CONTENT_FRAGMENT;

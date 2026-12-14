@@ -34,7 +34,7 @@ class JdbcCandidateIdentityReaderTest {
     var found = reader.discoverable(List.of(visible, hidden, UUID.randomUUID()));
 
     assertThat(found).containsOnlyKeys(visible);
-    CandidateIdentity identity = found.get(visible);
+    CandidateIdentity identity = found.get(visible).identity();
     assertThat(identity.fullName()).isEqualTo("Ana Ejemplo");
     assertThat(identity.positions())
         .extracting(CandidateIdentity.Position::title)

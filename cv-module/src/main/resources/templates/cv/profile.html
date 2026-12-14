@@ -52,6 +52,8 @@
       <!-- Experiencia laboral -->
       <section>
         <h2>Experiencia laboral</h2>
+        <!-- ADR-0035 §3: la detección del empleador depende de lo declarado, y hay que decirlo. -->
+        <p class="notice" th:if="${discovery}">Si buscas empleo: tu empresa actual se reconoce por lo que declares aquí. Mientras ese puesto siga activo y la empresa esté registrada, no verás sus vacantes y sus reclutadores no te verán entre las sugerencias. Si no lo declaras, o no la reconocemos, podrían verte: exclúyela en <a th:href="@{/app/candidate-visibility}">Visibilidad</a>.</p>
         <datalist id="company-options"></datalist>
         <details th:each="e : ${profile.experiences()}">
           <summary><span th:text="${e.company()}">Empresa</span> · <span th:text="${e.title()}">Puesto</span>

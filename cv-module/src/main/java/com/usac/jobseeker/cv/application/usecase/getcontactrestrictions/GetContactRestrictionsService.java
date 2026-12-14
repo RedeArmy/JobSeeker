@@ -36,11 +36,15 @@ public class GetContactRestrictionsService implements GetContactRestrictionsUseC
     var company = companies.companyOf(recruiter);
     Set<AccountId> restricted = new HashSet<>(restrictions.excludedByRecruiter(recruiter));
     company.ifPresent(c -> restricted.addAll(restrictions.whoExcludedCompany(c.nameKeys())));
-    if (discovery) {
-      restricted.addAll(restrictions.whoExcludedAccount(recruiter));
-      company.ifPresent(
-          c -> restricted.addAll(restrictions.employedAt(c.id(), LocalDate.now(clock))));
+    Set<AccountId> byDiscovery = new HashSet<>(restrictions.whoExcludedAccount(recruiter));
+    company.ifPresent(
+        c -> byDiscovery.addAll(restrictions.employedAt(c.id(), LocalDate.now(clock))));
+    // En `PILOT` basta con que uno de los dos la tenga: a quien está en el piloto se le prometió no
+    // aparecer, lo mire quien lo mire.
+    if (!discovery) {
+      byDiscovery.removeIf(c -> !flags.isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, c));
     }
+    restricted.addAll(byDiscovery);
     restricted.remove(recruiter);
     return restricted;
   }

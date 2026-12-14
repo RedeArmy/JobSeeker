@@ -107,6 +107,11 @@ public class GetCompanyHistoryService implements GetCompanyHistoryUseCase {
         postings.isEmpty()
             ? List.of()
             : records.applications().findByCandidateAndJobs(candidate, postings.keySet());
+    // Sin procesos y fuera del piloto no hay nada que justifique mostrar su nombre.
+    if (found.isEmpty()
+        && !access.flags().isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, candidate)) {
+      throw new NotFoundException();
+    }
     var changes = records.applications().historyOf(found.stream().map(Application::id).toList());
     Map<UUID, List<ApplicationNote>> notes =
         found.stream()

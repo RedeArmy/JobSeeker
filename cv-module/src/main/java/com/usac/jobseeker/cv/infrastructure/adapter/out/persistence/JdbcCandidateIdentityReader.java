@@ -1,5 +1,6 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.out.persistence;
 
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.CandidateIdentity;
 import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.CandidateIdentityReadPort;
 import java.time.LocalDate;
@@ -31,14 +32,14 @@ public class JdbcCandidateIdentityReader implements CandidateIdentityReadPort {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
   }
 
-  private record Person(UUID id, String fullName, String headline, String bio) {}
+  private record Person(UUID id, UUID account, String fullName, String headline, String bio) {}
 
   @Override
-  public Map<UUID, CandidateIdentity> discoverable(Collection<UUID> candidateProfileIds) {
+  public Map<UUID, Found> discoverable(Collection<UUID> candidateProfileIds) {
     UUID[] ids = candidateProfileIds.toArray(UUID[]::new);
     List<Person> people =
         jdbc.sql(
-                "select c.id as candidate_id, p.full_name, p.headline, p.bio"
+                "select c.id as candidate_id, c.account_id, p.full_name, p.headline, p.bio"
                     + " from candidate_profiles c"
                     + VISIBLE)
             .param(IDS, ids)
@@ -46,22 +47,25 @@ public class JdbcCandidateIdentityReader implements CandidateIdentityReadPort {
                 (rows, n) ->
                     new Person(
                         rows.getObject(CANDIDATE, UUID.class),
+                        rows.getObject("account_id", UUID.class),
                         rows.getString("full_name"),
                         rows.getString("headline"),
                         rows.getString("bio")))
             .list();
     Map<UUID, List<CandidateIdentity.Position>> positions = positions(ids);
     Map<UUID, List<CandidateIdentity.Study>> studies = studies(ids);
-    Map<UUID, CandidateIdentity> found = new HashMap<>();
+    Map<UUID, Found> found = new HashMap<>();
     for (Person person : people) {
       found.put(
           person.id(),
-          new CandidateIdentity(
-              person.fullName(),
-              person.headline(),
-              person.bio(),
-              positions.getOrDefault(person.id(), List.of()),
-              studies.getOrDefault(person.id(), List.of())));
+          new Found(
+              new AccountId(person.account()),
+              new CandidateIdentity(
+                  person.fullName(),
+                  person.headline(),
+                  person.bio(),
+                  positions.getOrDefault(person.id(), List.of()),
+                  studies.getOrDefault(person.id(), List.of()))));
     }
     return found;
   }

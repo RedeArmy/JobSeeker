@@ -477,8 +477,9 @@ class CvConfiguration {
   }
 
   @Bean
-  GetCandidateIdentitiesUseCase getCandidateIdentitiesUseCase(JdbcClient jdbc) {
-    return new GetCandidateIdentitiesService(new JdbcCandidateIdentityReader(jdbc));
+  GetCandidateIdentitiesUseCase getCandidateIdentitiesUseCase(
+      JdbcClient jdbc, FeatureFlagsPort flags) {
+    return new GetCandidateIdentitiesService(new JdbcCandidateIdentityReader(jdbc), flags);
   }
 
   @Bean

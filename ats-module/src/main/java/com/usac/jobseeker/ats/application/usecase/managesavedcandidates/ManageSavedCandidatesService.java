@@ -53,8 +53,12 @@ public class ManageSavedCandidatesService implements ManageSavedCandidatesUseCas
   @Transactional
   public UUID saveSuggested(AccountId recruiter, UUID jobPostingId, UUID candidateProfileId) {
     require(recruiter);
-    return save(
-        recruiter, sources.suggested().resolve(recruiter, jobPostingId, candidateProfileId));
+    AccountId candidate = sources.suggested().resolve(recruiter, jobPostingId, candidateProfileId);
+    // Un sugerido que sigue anónimo para este reclutador no se guarda: la lista muestra nombres.
+    if (!access.flags().isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, candidate)) {
+      throw new NotFoundException();
+    }
+    return save(recruiter, candidate);
   }
 
   @Override

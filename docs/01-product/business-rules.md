@@ -300,7 +300,7 @@ Estas reglas salen del análisis del 11-dic-2026 (ADR-0034, ADR-0035, ADR-0036, 
 
 | ID | Regla | Razón |
 |---|---|---|
-| BR-DISC-01 | El reclutador ve del sugerido **nombre, perfil y puntaje**; nunca foto, correo, teléfono ni enlaces hasta que el candidato postule o responda (D1, D9) | BR-VIS-13 |
+| BR-DISC-01 | El reclutador ve del sugerido **nombre, perfil y puntaje**; nunca foto, correo, teléfono ni enlaces hasta que el candidato postule o responda (D1, D9). En `PILOT`, el nombre exige la bandera en el reclutador **y** en el candidato; las exclusiones rigen con que la tenga uno de los dos | BR-VIS-13 |
 | BR-DISC-02 | El candidato es **visible con nombre por omisión**. Apagar «descubrible» solo lo saca de los sugeridos: quien ya lo conoce puede escribirle y él puede postular a cualquier vacante (D8). Al crear el perfil se le muestra esta elección | Una elección explícita |
 | BR-DISC-03 | Un candidato **no aparece ni se le puede escribir** si: excluyó la cuenta del reclutador; trabaja en la empresa del reclutador o en su empresa cliente; excluyó a esa empresa; el reclutador lo excluyó; o otro reclutador de la empresa tiene un proceso activo con él; la primera regla que lo oculta gana y **no se delata ni con totales ni con contadores** (D3, D5, D6, D11, D63) | Defiende a quien trabaja en una empresa con reclutadores aquí |
 | BR-DISC-04 | El empleador actual se detecta por el empleo declarado: catálogo de empresas, o texto normalizado frente al nombre y los alias que aprueba un operador. Un puesto está activo sin fecha de fin o con fecha futura; vale **cada** empresa con un puesto activo, también con varios puestos a la vez, y se levanta solo al terminar el último (D3, D4, D49 a D52, D61) | Sin aprobación manual |

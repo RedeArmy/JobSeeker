@@ -74,8 +74,15 @@
       </section>
 
       <section>
-        <h2>Ocultar mi disponibilidad a ciertas cuentas</h2>
-        <p>Estas cuentas ven tu estado como «sin declarar». Siguen viendo el resto de tu perfil y tú puedes postular normalmente.</p>
+        <!-- BR-DISC-07: con el descubrimiento, excluir una cuenta oculta el perfil entero. -->
+        <th:block th:if="${discovery}">
+          <h2>Ocultarme de ciertas cuentas</h2>
+          <p>Estas cuentas no te verán entre sus sugerencias ni podrán contactarte, y tú no verás sus vacantes. No se enteran. Las postulaciones que ya hiciste no cambian.</p>
+        </th:block>
+        <th:block th:unless="${discovery}">
+          <h2>Ocultar mi disponibilidad a ciertas cuentas</h2>
+          <p>Estas cuentas ven tu estado como «sin declarar». Siguen viendo el resto de tu perfil y tú puedes postular normalmente.</p>
+        </th:block>
         <ul th:if="${!exclusions.isEmpty()}">
           <li th:each="e : ${exclusions}">
             <code th:text="${e.accountId()}">00000000-0000-0000-0000-000000000000</code>

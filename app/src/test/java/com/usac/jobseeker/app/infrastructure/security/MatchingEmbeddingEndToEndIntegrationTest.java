@@ -894,6 +894,16 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
     mvc.perform(authed(put(flag + "/accounts/" + world.owner()), OPERATOR))
         .andExpect(status().isNoContent());
 
+    // BR-DISC-01: con la persona fuera del piloto sigue anónima.
+    assertThat(suggestionsBody(world.owner(), world.jobId())).doesNotContain(SECRET_NAME);
+    UUID person =
+        jdbc.queryForObject(
+            "select account_id from candidate_profiles where id = ?::uuid",
+            UUID.class,
+            world.profileId());
+    mvc.perform(authed(put(flag + "/accounts/" + person), OPERATOR))
+        .andExpect(status().isNoContent());
+
     String body = suggestionsBody(world.owner(), world.jobId());
     String identity = candidateOf(world.profileId()) + ".identity";
     assertThat(first(body, identity + ".fullName")).isEqualTo(SECRET_NAME);
