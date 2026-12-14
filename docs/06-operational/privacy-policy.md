@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🔴 Borrador técnico — **no publicar sin revisión legal profesional** |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 — 14-dic-2026: se pone al día con lo construido; sigue sin revisión legal |
 | **Fecha** | Agosto 2026 |
 | **Documentos relacionados** | Business Rules (sección 8, BR-DATA-01 a 06), Security Architecture, ADR-0013, Terms of Service |
 
@@ -27,6 +27,9 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 | Perfil profesional | Nombre, titular profesional, biografía, foto, experiencia laboral, formación académica, certificaciones, proyectos | Los cargas directamente o los extraemos del CV que subes |
 | Datos de postulación (candidatos) | CV cargado, habilidades, país de residencia, autorización de trabajo, modalidad e idioma preferidos, disposición a reubicarte, expectativa salarial, respuestas a preguntas de postulación | Los declaras en tu perfil o al postular a una vacante específica |
 | Datos de reclutador | Empresa/agencia que representas, áreas de especialización, vacantes publicadas | Los proporcionas al usar la capacidad de reclutador |
+| Verificación de reclutador | Si estás verificado, por qué vía, quién te avaló o verificó y, si usas correo corporativo, esa dirección solo hasta enviarte el enlace | La pides tú o la decide un operador |
+| Exclusiones y preferencias de visibilidad | Empresas (el nombre que escribes) y cuentas que excluyes; candidatos que un reclutador excluye o guarda | Los declaras en la plataforma |
+| Notas y decisiones de un proceso | Etapas, cambios de estado, motivo de descarte y notas internas que escribe el reclutador sobre una postulación | Los generan los reclutadores que te evalúan |
 | Uso del producto | Qué días hiciste alguna acción y de qué tipo (por ejemplo «CV» o «postulación»), sin el contenido; y, si la contestas, tu encuesta de usabilidad y recomendación, sin tu nombre ni texto libre | Se generan al usar la plataforma o al contestar la encuesta, que es voluntaria |
 | Registro de actividad sensible | Quién cambió el estado de una vacante o una postulación, vio los datos de un candidato, invitó, o pidió eliminar su cuenta; solo identificadores | Generados automáticamente |
 | Datos técnicos | Dirección IP, identificador de sesión, registros de acceso (sin contenido de tu CV ni contraseña — BR-DATA-01) | Generados automáticamente al usar la plataforma |
@@ -42,9 +45,12 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 - Seguridad de la cuenta: detectar accesos indebidos, aplicar límites de uso razonables (rate limiting), prevenir fraude.
 - Nunca usamos tus datos para entrenar modelos de terceros ni los vendemos.
 
+El score de compatibilidad lo calcula un sistema automático, con modelos que corren en nuestra infraestructura; antes de procesar el texto de tu perfil quitamos los datos de contacto. Es una estimación orientativa y todavía **preliminar** (sin calibrar), y no decide por sí solo: las decisiones de un proceso las toman personas.
+
 ## 4. Con quién compartimos tus datos
 
-- **Reclutadores**, solo cuando postulas a su vacante, o si tu perfil es descubrible y eres sugerido como candidato compatible — nunca con reclutadores de vacantes en las que no participas.
+- **Reclutadores**: cuando postulas a su vacante, o si tu perfil es descubrible y eres sugerido como compatible (ver 4.1). Además, los reclutadores de una misma empresa comparten lo que la empresa sabe de tus procesos, y si quien lleva una vacante deja la empresa, ella y sus postulaciones pasan a su respaldo o a quien asigne un operador. Quien ya no las gestiona conserva solo tu nombre y titular actuales, para poder invitarte.
+- **Otros usuarios**, si eres reclutador: quien consulta una de tus vacantes publicadas puede ver tu nombre, foto, titular, biografía, empresa, especialización, experiencia y formación.
 - **Clavaris** (proveedor de identidad), como encargado del tratamiento exclusivamente para gestionar tu autenticación.
 - **Resend** (envío de correo transaccional), como encargado del tratamiento exclusivamente para entregarte los avisos de la plataforma, que pueden implicar transferir tu dirección de correo y el texto del aviso a su infraestructura. No enviamos publicidad.
 - **Proveedores de infraestructura**: Supabase (base de datos en producción), y el proveedor de cómputo donde corra Ollama, si aplica — ambos como encargados del tratamiento, nunca como terceros con acceso independiente a tus datos.
@@ -55,7 +61,7 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 Cuando el descubrimiento con identidad está activo y tu perfil es descubrible, un reclutador verificado puede ver **tu nombre, tu perfil profesional y tu compatibilidad** con su vacante aunque no hayas postulado. No ve tu foto, tu correo, tu teléfono ni tus enlaces hasta que postules o respondas.
 
 - Puede **guardarte en su lista personal**. No se te avisa y la lista no se comparte con sus colegas; se borra si eliminas tu cuenta. Tu descarga de datos no dice quién te guardó.
-- Los reclutadores de **una misma empresa** comparten el historial de las postulaciones que hiciste a sus vacantes, con sus notas internas. No ven el de otras empresas.
+- Los reclutadores de **una misma empresa** comparten el historial de las postulaciones que hiciste a sus vacantes, con el motivo de un descarte y sus notas internas, que tú no ves. No ven el de otras empresas. Cada consulta queda registrada.
 - Si te **contratan** por la plataforma, te proponemos añadir ese empleo a tu perfil; no entra hasta que lo confirmes.
 - Puedes dejar de aparecer, **excluir empresas** concretas y ocultar tu perfil a cuentas concretas. No ves ni puedes postular a las vacantes de la empresa donde declaras trabajar, y ella no te ve.
 

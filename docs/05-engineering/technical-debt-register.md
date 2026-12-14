@@ -165,6 +165,7 @@ Corte: 9-dic-2026.
 - **Disparador:** la revisión legal de los textos, antes de tener usuarios reales. La política de privacidad debe decir además que el perfil de un reclutador (nombre, foto, experiencia y formación) se muestra a quien consulta una de sus vacantes publicadas (BR-ACCT-08): hasta entonces la bandera `recruiter-public-profile` queda apagada.
 - **Remediación propuesta:** publicar los textos revisados y configurar `LEGAL_TERMS_VERSION`/`_URL` y `LEGAL_PRIVACY_VERSION`/`_URL` en cada entorno. No hace falta cambiar código.
 - **Criterio de cierre:** textos revisados publicados y sus versiones configuradas en producción.
+- **Avance (14-dic-2026):** los borradores se pusieron al día con lo construido y las preguntas para quien revise están en `docs/06-operational/legal-review-checklist.md`. La revisión sigue pendiente.
 - **Referencias:** `docs/06-operational/`, `docs/03-architecture/tdd/account-lifecycle.md` §9
 
 #### TD-063 — NFR-SCAL-01 sin verificar fuera de la VM de desarrollo
