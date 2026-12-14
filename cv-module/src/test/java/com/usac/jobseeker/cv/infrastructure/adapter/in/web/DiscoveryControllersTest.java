@@ -84,7 +84,8 @@ class DiscoveryControllersTest {
     assertThat(((ConfirmExperienceCommand) calls.get(0)).ended())
         .isEqualTo(Map.of(item, LocalDate.of(2026, 11, 30)));
     var broken = Map.of("ended_" + item, "ayer");
-    assertThatThrownBy(() -> screen.confirm(principal, item.toString(), form, broken))
+    String proposal = item.toString();
+    assertThatThrownBy(() -> screen.confirm(principal, proposal, form, broken))
         .isInstanceOf(NotFoundException.class);
     assertThat(screen.dismiss(principal, item.toString())).startsWith("redirect:");
   }

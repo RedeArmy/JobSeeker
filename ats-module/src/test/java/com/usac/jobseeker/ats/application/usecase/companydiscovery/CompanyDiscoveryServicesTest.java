@@ -170,14 +170,15 @@ class CompanyDiscoveryServicesTest {
 
   @Test
   void withoutTheFlagOrTheCapabilityThereIsNoList() {
+    UUID anyId = UUID.randomUUID();
     isRecruiter = false;
     assertThatThrownBy(() -> saved.list(recruiter))
         .isInstanceOf(ForbiddenCapabilityException.class);
-    assertThatThrownBy(() -> history.ofSaved(recruiter, UUID.randomUUID()))
+    assertThatThrownBy(() -> history.ofSaved(recruiter, anyId))
         .isInstanceOf(ForbiddenCapabilityException.class);
     flagged.remove(recruiter);
     assertThatThrownBy(() -> saved.list(recruiter)).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> history.ofApplicant(recruiter, UUID.randomUUID()))
+    assertThatThrownBy(() -> history.ofApplicant(recruiter, anyId))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -208,10 +209,11 @@ class CompanyDiscoveryServicesTest {
   void anApplicationOutsideTheCompanyIsNotFound() {
     Application application = applied(candidate, UUID.randomUUID());
     UUID id = application.id().value();
+    UUID unknown = UUID.randomUUID();
 
     assertThatThrownBy(() -> history.ofApplicant(recruiter, id))
         .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> history.ofApplicant(recruiter, UUID.randomUUID()))
+    assertThatThrownBy(() -> history.ofApplicant(recruiter, unknown))
         .isInstanceOf(NotFoundException.class);
   }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.ExperienceEmployerLinksPort.Link;
+import com.usac.jobseeker.cv.application.usecase.relinkexperienceemployers.ExperienceEmployerLinksPort.Row;
 import com.usac.jobseeker.cv.domain.model.Experience;
 import com.usac.jobseeker.cv.domain.model.ProfessionalIdentity;
 import com.usac.jobseeker.cv.domain.model.ProfessionalProfile;
@@ -159,7 +160,7 @@ class JdbcEmployerLinksTest {
     assertThat(first).hasSize(2);
     assertThat(next)
         .isNotEmpty()
-        .extracting(r -> r.id())
-        .doesNotContainAnyElementsOf(first.stream().map(r -> r.id()).toList());
+        .extracting(Row::id)
+        .doesNotContainAnyElementsOf(first.stream().map(Row::id).toList());
   }
 }
