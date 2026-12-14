@@ -15,4 +15,7 @@ public interface CompanyProcessPort {
 
   /** Candidatos que ya tuvieron un proceso en esa vacante. */
   Set<AccountId> alreadyApplied(AccountId recruiter, UUID jobPostingId);
+
+  /** De esos candidatos, a quiénes la empresa ya procesó alguna vez (D12). */
+  Set<AccountId> processedBefore(AccountId recruiter, Set<AccountId> candidates);
 }

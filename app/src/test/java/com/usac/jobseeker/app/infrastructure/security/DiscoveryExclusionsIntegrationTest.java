@@ -1,6 +1,8 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -112,6 +114,115 @@ class DiscoveryExclusionsIntegrationTest extends SharedIssuerIntegrationTest {
         .containsExactly(new AccountId(candidate));
     assertThat(companyProcesses.alreadyApplied(new AccountId(recruiter), UUID.fromString(mine)))
         .isEmpty();
+  }
+
+  // ADR-0035 §5 y §8 de punta a punta: guardar a quien postuló, verlo y leer el historial que la
+  // empresa comparte, nunca fuera de ella.
+  @Test
+  void savedCandidatesAndCompanyHistoryExistOnlyWithDiscoveryAndInsideTheCompany()
+      throws Exception {
+    UUID recruiter = account(false, true);
+    UUID colleague = account(false, true);
+    UUID outsider = account(false, true);
+    UUID company = companyOf(recruiter);
+    jdbc.update(
+        "insert into company_memberships (id, account_id, company_id, requested_name, status,"
+            + " requested_at, decided_at) values (?, ?, ?, 'x', 'ACTIVE', now(), now())",
+        UUID.randomUUID(),
+        colleague,
+        company);
+    String theirs = published(colleague);
+    UUID candidate = candidate();
+    applied(candidate, theirs);
+    String application =
+        jdbc.queryForObject(
+            "select id::text from applications where candidate_account_id = ?",
+            String.class,
+            candidate);
+    jdbc.update(
+        "insert into application_notes (id, application_id, author_account_id, body, created_at,"
+            + " updated_at) values (?, ?::uuid, ?, 'Buena entrevista', now(), now())",
+        UUID.randomUUID(),
+        application,
+        colleague);
+    String saved = "/api/v1/ats/saved-candidates";
+    String history = "/api/v1/ats/company-history?applicationId=" + application;
+    String body = "{\"applicationId\":\"" + application + "\"}";
+
+    mvc.perform(authed(get(saved), colleague)).andExpect(status().isNotFound());
+    pilot(recruiter, colleague, outsider);
+
+    String stored =
+        mvc.perform(json(post(saved), colleague, body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(stored, "$.id");
+    assertThat(read(saved, colleague)).contains("Ana Ejemplo").doesNotContain("ana@example.test");
+    // D12: el colega comparte el historial; el de fuera no llega a él ni puede guardar.
+    assertThat(read(history, recruiter))
+        .contains("Ana Ejemplo", "Buena entrevista", "Exclusiones")
+        .doesNotContain("ana@example.test");
+    mvc.perform(authed(get(history), outsider)).andExpect(status().isNotFound());
+    mvc.perform(json(post(saved), outsider, body)).andExpect(status().isNotFound());
+    mvc.perform(authed(delete(saved + "/" + id), recruiter)).andExpect(status().isNotFound());
+    mvc.perform(authed(delete(saved + "/" + id), colleague)).andExpect(status().isNoContent());
+
+    // Las pantallas, con los mismos casos de uso.
+    assertThat(screen("/app/company-history?applicationId=" + application, recruiter))
+        .contains("Buena entrevista");
+    assertThat(screen("/app/saved-candidates", colleague)).contains("Candidatos guardados");
+  }
+
+  // Las dos listas de exclusión también se manejan desde la web.
+  @Test
+  void bothExclusionListsHaveScreens() throws Exception {
+    UUID recruiter = account(false, true);
+    UUID candidate = candidate();
+    String profile =
+        jdbc.queryForObject(
+            "select id::text from candidate_profiles where account_id = ?",
+            String.class,
+            candidate);
+    mvc.perform(web(get("/app/excluded-candidates"), recruiter)).andExpect(status().isNotFound());
+    pilot(recruiter, candidate);
+
+    mvc.perform(
+            web(post("/app/excluded-candidates"), recruiter).param("candidateProfileId", profile))
+        .andExpect(status().is3xxRedirection());
+    assertThat(screen("/app/excluded-candidates", recruiter))
+        .contains("Ana Ejemplo", "Volver a incluir");
+    mvc.perform(web(post("/app/excluded-candidates/" + profile + "/removal"), recruiter))
+        .andExpect(status().is3xxRedirection());
+    assertThat(screen("/app/excluded-candidates", recruiter)).contains("No has excluido a nadie");
+
+    String visibility = "/app/candidate-visibility";
+    mvc.perform(
+            web(post(visibility + "/company-exclusions"), candidate)
+                .param("companyName", "Acme Guatemala"))
+        .andExpect(status().isOk());
+    assertThat(screen(visibility, candidate)).contains("Acme Guatemala");
+  }
+
+  private MockHttpServletRequestBuilder web(MockHttpServletRequestBuilder request, UUID account) {
+    return request.with(oidcLogin().idToken(t -> t.subject(account.toString()))).with(csrf());
+  }
+
+  private String read(String path, UUID account) throws Exception {
+    return mvc.perform(authed(get(path), account))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private String screen(String path, UUID account) throws Exception {
+    return mvc.perform(get(path).with(oidcLogin().idToken(t -> t.subject(account.toString()))))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private void applied(UUID candidate, String job) {

@@ -365,6 +365,12 @@ class SubmitApplicationServiceTest {
     }
 
     @Override
+    public List<Application> findByCandidateAndJobs(
+        AccountId candidate, java.util.Collection<UUID> jobPostingIds) {
+      return List.of();
+    }
+
+    @Override
     public List<Application> findByJob(UUID jobPostingId, int limit) {
       throw new UnsupportedOperationException();
     }

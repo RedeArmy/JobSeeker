@@ -122,6 +122,11 @@ class SuggestCandidatesForJobServiceTest {
       public Set<AccountId> alreadyApplied(AccountId asker, UUID posting) {
         return applied;
       }
+
+      @Override
+      public Set<AccountId> processedBefore(AccountId asker, Set<AccountId> among) {
+        return Set.of();
+      }
     };
   }
 

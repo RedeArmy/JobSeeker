@@ -39,6 +39,11 @@ class CvContactableCandidatesTest {
         public Set<AccountId> alreadyApplied(AccountId of, UUID posting) {
           return Set.of();
         }
+
+        @Override
+        public Set<AccountId> processedBefore(AccountId of, Set<AccountId> among) {
+          return Set.of();
+        }
       };
 
   private final FeatureFlagsPort flags =

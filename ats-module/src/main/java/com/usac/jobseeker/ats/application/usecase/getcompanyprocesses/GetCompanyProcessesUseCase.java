@@ -14,4 +14,6 @@ public interface GetCompanyProcessesUseCase {
   Set<AccountId> inProcessWithColleagues(AccountId recruiter);
 
   Set<AccountId> alreadyApplied(AccountId recruiter, UUID jobPostingId);
+
+  Set<AccountId> processedBefore(AccountId recruiter, Set<AccountId> candidates);
 }

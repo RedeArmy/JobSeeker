@@ -82,6 +82,20 @@
           <button type="submit">Invitar pese a las reglas</button>
         </form>
       </th:block>
+      <!-- ADR-0035 §8: guardar solo existe con el descubrimiento con identidad. -->
+      <form th:if="${c.identity() != null}" th:action="@{/app/saved-candidates}" method="post">
+        <input type="hidden" name="jobPostingId" th:value="${jobId}"/>
+        <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+        <button type="submit">Guardar candidato</button>
+      </form>
+      <form th:if="${c.identity() != null}" th:action="@{/app/excluded-candidates}" method="post">
+        <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>
+        <button type="submit" class="danger">No mostrarme a esta persona</button>
+      </form>
+      <p th:if="${c.processedByCompany()}">
+        Tu empresa ya procesó a esta persona.
+        <a th:href="@{/app/company-history(jobPostingId=${jobId},candidateProfileId=${c.profileId()})}">Ver historial</a>
+      </p>
       <!-- BR-VIS-12: el contacto se pide; el candidato decide si postula. -->
       <form th:action="@{/app/jobs/{id}/contact-requests(id=${jobId})}" method="post">
         <input type="hidden" name="candidateProfileId" th:value="${c.profileId()}"/>

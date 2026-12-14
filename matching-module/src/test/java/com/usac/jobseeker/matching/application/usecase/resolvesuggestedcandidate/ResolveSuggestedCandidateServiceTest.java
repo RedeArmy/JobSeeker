@@ -52,6 +52,11 @@ class ResolveSuggestedCandidateServiceTest {
       public Set<AccountId> alreadyApplied(AccountId of, UUID posting) {
         return Set.of();
       }
+
+      @Override
+      public Set<AccountId> processedBefore(AccountId asker, Set<AccountId> among) {
+        return Set.of();
+      }
     };
   }
 

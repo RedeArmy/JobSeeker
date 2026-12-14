@@ -173,7 +173,8 @@ public class SuggestionsScreenController {
       ScoreView score,
       boolean invited,
       List<String> unmetRules,
-      CandidateIdentity identity) {
+      CandidateIdentity identity,
+      boolean processedByCompany) {
 
     static Card of(int rank, SuggestedCandidate suggested, CandidateIdentity identity) {
       var card = suggested.card();
@@ -192,7 +193,8 @@ public class SuggestionsScreenController {
           suggested.eligibility().unmetRules().stream()
               .map(MatchingLabels::eligibilityRule)
               .toList(),
-          identity);
+          identity,
+          suggested.processedByCompany());
     }
   }
 }

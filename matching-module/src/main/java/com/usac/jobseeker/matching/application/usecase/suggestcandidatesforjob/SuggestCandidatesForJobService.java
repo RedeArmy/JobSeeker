@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
@@ -159,7 +160,11 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
                             c.profile(), query.job(), c.score(), ScoreReason.SUGGESTED, now))
                 .toList());
     return served(
-        SuggestionsResult.Status.OK, shown, allowance.remaining(), recovered.size(), incomplete);
+        SuggestionsResult.Status.OK,
+        withHistory(query.recruiter(), shown, accountOf(recovered)),
+        allowance.remaining(),
+        recovered.size(),
+        incomplete);
   }
 
   // BR-ELIG-12: solo los mostrados, en una llamada; las reglas nunca reordenan ni puntúan.
@@ -180,6 +185,22 @@ public class SuggestCandidatesForJobService implements SuggestCandidatesForJobUs
             c ->
                 c.withEligibility(
                     checked.getOrDefault(accounts.get(c.profile()), SuggestedEligibility.ELIGIBLE)))
+        .toList();
+  }
+
+  // ADR-0035 §5: solo se avisa de que hay historial; leerlo es de `ats` y queda auditado.
+  private List<SuggestedCandidate> withHistory(
+      AccountId recruiter,
+      List<SuggestedCandidate> shown,
+      Map<CandidateProfileId, AccountId> accounts) {
+    Set<AccountId> processed =
+        sources
+            .restrictions()
+            .processedBefore(
+                recruiter,
+                shown.stream().map(c -> accounts.get(c.profile())).collect(Collectors.toSet()));
+    return shown.stream()
+        .map(c -> processed.contains(accounts.get(c.profile())) ? c.asProcessedByCompany() : c)
         .toList();
   }
 

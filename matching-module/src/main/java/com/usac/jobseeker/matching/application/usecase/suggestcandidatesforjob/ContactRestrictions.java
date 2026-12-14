@@ -28,6 +28,11 @@ public class ContactRestrictions {
             public Set<AccountId> alreadyApplied(AccountId recruiter, UUID jobPostingId) {
               return Set.of();
             }
+
+            @Override
+            public Set<AccountId> processedBefore(AccountId recruiter, Set<AccountId> among) {
+              return Set.of();
+            }
           });
 
   private final ContactRestrictionPort candidates;
@@ -50,5 +55,10 @@ public class ContactRestrictions {
     Set<AccountId> restricted = new HashSet<>(candidates.restrictedFor(recruiter));
     restricted.addAll(processes.inProcessWithColleagues(recruiter));
     return restricted;
+  }
+
+  /** A cuáles de los mostrados la empresa ya procesó, para avisarlo (ADR-0035 §5). */
+  public Set<AccountId> processedBefore(AccountId recruiter, Set<AccountId> shown) {
+    return shown.isEmpty() ? Set.of() : processes.processedBefore(recruiter, shown);
   }
 }

@@ -76,6 +76,9 @@ final class ActivityCatalog {
           // ADR-0035 D6: excluir a un candidato es trabajo del reclutador con candidatos.
           counts("/api/v1/me/candidate-exclusions", ActivityCategory.PIPELINE),
           counts("/api/v1/ats", ActivityCategory.PIPELINE),
+          counts("/app/saved-candidates", ActivityCategory.PIPELINE),
+          ignored("/app/company-history"),
+          counts("/app/excluded-candidates", ActivityCategory.PIPELINE),
           counts("/app/invitations", ActivityCategory.INVITATION),
           counts("/app/recontact", ActivityCategory.INVITATION),
           counts("/app/company", ActivityCategory.COMPANY),

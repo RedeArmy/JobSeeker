@@ -47,6 +47,8 @@ import com.usac.jobseeker.job.application.usecase.getapplicationquestions.GetApp
 import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.ColleaguePostingsPort;
 import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsService;
 import com.usac.jobseeker.job.application.usecase.getcolleaguepostings.GetColleaguePostingsUseCase;
+import com.usac.jobseeker.job.application.usecase.getcompanypostings.GetCompanyPostingsService;
+import com.usac.jobseeker.job.application.usecase.getcompanypostings.GetCompanyPostingsUseCase;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesService;
 import com.usac.jobseeker.job.application.usecase.geteligibilityrules.GetEligibilityRulesUseCase;
 import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingService;
@@ -337,6 +339,12 @@ class JobConfiguration {
   @Bean
   UpdateJobPostingUseCase updateJobPostingUseCase(JobChange change) {
     return new UpdateJobPostingService(change, Clock.systemUTC());
+  }
+
+  @Bean
+  GetCompanyPostingsUseCase getCompanyPostingsUseCase(
+      ColleaguePostingsPort.Companies companies, JdbcClient jdbc) {
+    return new GetCompanyPostingsService(companies, new JdbcColleaguePostings(jdbc));
   }
 
   @Bean

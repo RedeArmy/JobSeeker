@@ -55,6 +55,12 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
           + " size_bytes, uploaded_at, application_id, erased_at is not null as erased"
           + " from answer_files where owner_account_id = :account order by uploaded_at) t";
 
+  // La lista propia del reclutador, sin decir de quién es cada fila. Quien fue guardado no recibe
+  // quién lo guardó (BR-DISC-10).
+  private static final String SAVED =
+      "select coalesce(json_agg(t), '[]'::json)::text from (select id, created_at"
+          + " from saved_candidates where recruiter_account_id = :account order by created_at) t";
+
   private final JdbcClient jdbc;
 
   public JdbcAtsPersonalData(JdbcClient jdbc) {
@@ -69,6 +75,7 @@ public class JdbcAtsPersonalData implements PersonalDataPort {
     sections.put("followUps", json(FOLLOW_UPS, account));
     sections.put("answers", json(ANSWERS, account));
     sections.put("answerFiles", json(ANSWER_FILES, account));
+    sections.put("savedCandidates", json(SAVED, account));
     return sections;
   }
 

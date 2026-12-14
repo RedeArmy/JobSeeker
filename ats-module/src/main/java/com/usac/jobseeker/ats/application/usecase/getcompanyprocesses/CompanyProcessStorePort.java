@@ -12,4 +12,7 @@ public interface CompanyProcessStorePort {
 
   /** Cualquier estado: también quien se retiró ya tuvo su proceso en esa vacante. */
   Set<AccountId> candidatesOf(UUID jobPostingId);
+
+  /** De esas cuentas, las que tienen una postulación, en cualquier estado, a esas vacantes. */
+  Set<AccountId> candidatesAmong(Collection<UUID> jobPostingIds, Set<AccountId> accounts);
 }

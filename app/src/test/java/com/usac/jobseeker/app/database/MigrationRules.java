@@ -296,6 +296,7 @@ final class MigrationRules {
         "pipeline_substages",
         "application_substages",
         "application_notes",
+        "saved_candidates",
         "stage_messages");
     put(
         owners,

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Historial en mi empresa · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a></p>
+  <h1>Historial en mi empresa</h1>
+  <h2 th:text="${history.candidateName()}">Ana</h2>
+  <p>Solo lo ven los reclutadores de tu empresa. El candidato no ve las notas ni el motivo de un descarte.</p>
+  <p th:if="${history.processes().isEmpty()}">Tu empresa no ha procesado a esta persona.</p>
+  <ul class="card-list">
+    <li class="card" th:each="p : ${history.processes()}">
+      <strong th:text="${p.jobTitle()}">Backend</strong>
+      <p th:text="|Lo llevó ${p.handledBy()} · ${p.status()} · etapa ${p.stage()}|">estado</p>
+      <p th:if="${p.rejectionReason() != null}" th:text="|Motivo del descarte: ${p.rejectionReason()}|">motivo</p>
+      <ul>
+        <li th:each="c : ${p.changes()}" th:text="|${c.at()} · ${c.status()} · ${c.stage()}|">cambio</li>
+      </ul>
+      <th:block th:unless="${p.notes().isEmpty()}">
+        <p>Notas internas</p>
+        <ul>
+          <li th:each="n : ${p.notes()}" th:text="|${n.author()}: ${n.body()}|">nota</li>
+        </ul>
+      </th:block>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

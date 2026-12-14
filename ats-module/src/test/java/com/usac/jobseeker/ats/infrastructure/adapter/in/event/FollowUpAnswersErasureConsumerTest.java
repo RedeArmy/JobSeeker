@@ -17,9 +17,10 @@ class FollowUpAnswersErasureConsumerTest {
   private final List<AccountId> formsErased = new ArrayList<>();
   private final List<AccountId> filesErased = new ArrayList<>();
   private final List<AccountId> notesErased = new ArrayList<>();
+  private final List<AccountId> savedErased = new ArrayList<>();
   private final FollowUpAnswersErasureConsumer consumer =
       new FollowUpAnswersErasureConsumer(
-          erased::add, formsErased::add, filesErased::add, notesErased::add);
+          erased::add, formsErased::add, filesErased::add, notesErased::add, savedErased::add);
 
   @Test
   void itHandlesOnlyTheAnonymizationEvent() {
@@ -39,6 +40,7 @@ class FollowUpAnswersErasureConsumerTest {
     assertThat(filesErased).containsExactly(new AccountId(account));
     // Y las notas internas del reclutador sobre sus postulaciones (REQ-R-02).
     assertThat(notesErased).containsExactly(new AccountId(account));
+    assertThat(savedErased).containsExactly(new AccountId(account));
   }
 
   @Test

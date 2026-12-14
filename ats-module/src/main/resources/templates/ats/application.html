@@ -34,6 +34,14 @@
       <dt>Correo</dt><dd th:text="${candidate.contactEmail() ?: '—'}">ana@example.test</dd>
       <dt>Teléfono</dt><dd th:text="${candidate.contactPhone() ?: '—'}">+502</dd>
     </dl>
+    <!-- ADR-0035 §5 y §8: guardar y ver el historial de la empresa. -->
+    <th:block th:if="${discovery and (candidate == null or !candidate.anonymized())}">
+      <p><a th:href="@{/app/company-history(applicationId=${app.id()})}">Historial en mi empresa</a></p>
+      <form th:action="@{/app/saved-candidates}" method="post">
+        <input type="hidden" name="applicationId" th:value="${app.id()}"/>
+        <button type="submit">Guardar candidato</button>
+      </form>
+    </th:block>
     <p th:if="${candidate == null or !candidate.anonymized()}">
       <a th:href="@{/app/pipeline/applications/{id}/cv(id=${app.id()})}">Descargar el CV con que postuló</a>
     </p>

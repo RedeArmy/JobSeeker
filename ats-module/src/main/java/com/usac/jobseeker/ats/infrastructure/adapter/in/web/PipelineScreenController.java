@@ -22,6 +22,8 @@ import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplic
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
 import com.usac.jobseeker.ats.domain.model.PipelineStage;
 import com.usac.jobseeker.ats.domain.model.RejectionReason;
+import com.usac.jobseeker.common.application.features.FeatureFlags;
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.GoneException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
@@ -74,6 +76,7 @@ public class PipelineScreenController {
   private final GetApplicationUseCase get;
   private final PipelineController.Moves moves;
   private final ListSubstagesUseCase substages;
+  private final FeatureFlagsPort flags;
 
   public PipelineScreenController(
       ListJobApplicationsUseCase list,
@@ -82,7 +85,9 @@ public class PipelineScreenController {
       DecideApplicationUseCase decide,
       ReopenApplicationUseCase reopen,
       GetApplicationCvUseCase cv,
-      ListSubstagesUseCase substages) {
+      ListSubstagesUseCase substages,
+      FeatureFlagsPort flags) {
+    this.flags = flags;
     this.substages = substages;
     this.list = list;
     this.get = get;
@@ -311,6 +316,8 @@ public class PipelineScreenController {
     ApplicationDetail d = get.execute(new GetApplicationQuery(recruiter, application));
     ApplicantProfilesPort.Profile who = d.candidate();
     model.addAttribute("app", Detail.of(d));
+    model.addAttribute(
+        "discovery", flags.isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, recruiter));
     model.addAttribute("candidate", who);
     model.addAttribute("score", PipelineLabels.score(d.score()));
     model.addAttribute("dimensions", dimensions(d.score().breakdown()));

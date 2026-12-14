@@ -66,7 +66,10 @@ public record SuggestionsResponse(
                   "Nombre y perfil del candidato (BR-DISC-01), sin foto ni datos de contacto. Solo"
                       + " aparece con `talent-discovery-identity` encendida para esta cuenta.")
           @JsonInclude(JsonInclude.Include.NON_NULL)
-          Identity identity) {}
+          Identity identity,
+      @Schema(description = "Tu empresa ya lo procesó; aparece solo cuando es así (D12).")
+          @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+          boolean processedByCompany) {}
 
   /** La identidad de un sugerido. */
   @Schema(description = "Nombre y perfil profesional, sin foto, correo, teléfono ni enlaces.")
@@ -195,7 +198,8 @@ public record SuggestionsResponse(
             card.highestEducation(),
             card.topSkills()),
         new Eligibility(suggested.eligibility().invited(), suggested.eligibility().unmetRules()),
-        identity == null ? null : identityOf(identity));
+        identity == null ? null : identityOf(identity),
+        suggested.processedByCompany());
   }
 
   private static Identity identityOf(CandidateIdentity identity) {

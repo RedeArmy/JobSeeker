@@ -33,6 +33,17 @@ public class JdbcCompanyProcessRepository implements CompanyProcessStorePort {
             .param("posting", jobPostingId));
   }
 
+  @Override
+  public Set<AccountId> candidatesAmong(Collection<UUID> jobPostingIds, Set<AccountId> among) {
+    return accounts(
+        jdbc.sql(
+                "select candidate_account_id from applications"
+                    + " where job_posting_id = any(cast(:postings as uuid[]))"
+                    + " and candidate_account_id = any(cast(:among as uuid[]))")
+            .param("postings", jobPostingIds.toArray(UUID[]::new))
+            .param("among", among.stream().map(AccountId::value).toArray(UUID[]::new)));
+  }
+
   private static Set<AccountId> accounts(JdbcClient.StatementSpec statement) {
     return Set.copyOf(
         statement

@@ -26,4 +26,9 @@ public class AtsCompanyProcesses implements CompanyProcessPort {
   public Set<AccountId> alreadyApplied(AccountId recruiter, UUID jobPostingId) {
     return processes.alreadyApplied(recruiter, jobPostingId);
   }
+
+  @Override
+  public Set<AccountId> processedBefore(AccountId recruiter, Set<AccountId> candidates) {
+    return processes.processedBefore(recruiter, candidates);
+  }
 }

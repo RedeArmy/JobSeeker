@@ -16,7 +16,8 @@ public record SuggestedCandidate(
     CompatibilityScore score,
     Availability availability,
     CandidateCard card,
-    SuggestedEligibility eligibility) {
+    SuggestedEligibility eligibility,
+    boolean processedByCompany) {
 
   public SuggestedCandidate {
     Objects.requireNonNull(profile, "profile");
@@ -32,10 +33,14 @@ public record SuggestedCandidate(
       CompatibilityScore score,
       Availability availability,
       CandidateCard card) {
-    this(profile, score, availability, card, SuggestedEligibility.ELIGIBLE);
+    this(profile, score, availability, card, SuggestedEligibility.ELIGIBLE, false);
   }
 
   public SuggestedCandidate withEligibility(SuggestedEligibility checked) {
-    return new SuggestedCandidate(profile, score, availability, card, checked);
+    return new SuggestedCandidate(profile, score, availability, card, checked, processedByCompany);
+  }
+
+  public SuggestedCandidate asProcessedByCompany() {
+    return new SuggestedCandidate(profile, score, availability, card, eligibility, true);
   }
 }
