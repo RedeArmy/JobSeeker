@@ -40,7 +40,7 @@ class EmployerLinkingServicesTest {
   private final Map<String, UUID> registered = new HashMap<>(Map.of("Acme", acme, "Banco", bank));
   private final EmployerDirectoryPort directory = name -> Optional.ofNullable(registered.get(name));
 
-  private List<Experience> experiencesOf(Fixture f, ProfessionalProfileView view) {
+  private List<Experience> experiencesOf(ProfessionalProfileView view) {
     return view.collections().experiences();
   }
 
@@ -59,7 +59,7 @@ class EmployerLinkingServicesTest {
 
     var view = addJob(f, service, "Acme", "Banco", 1);
 
-    assertThat(experiencesOf(f, view))
+    assertThat(experiencesOf(view))
         .singleElement()
         .satisfies(
             e -> {
@@ -77,7 +77,7 @@ class EmployerLinkingServicesTest {
 
     var view = addJob(f, service, "Taller propio", null, 1);
 
-    assertThat(experiencesOf(f, view))
+    assertThat(experiencesOf(view))
         .singleElement()
         .satisfies(
             e -> {

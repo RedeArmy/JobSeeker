@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "cv", description = "Perfil profesional y de candidato (módulo cv).")
 public class ContactExclusionController {
 
-  private static final String COMPANIES = "/api/v1/me/candidate-profile/company-exclusions";
-  private static final String CANDIDATES = "/api/v1/me/candidate-exclusions";
+  private static final String COMPANIES_PATH = "/api/v1/me/candidate-profile/company-exclusions";
+  private static final String CANDIDATES_PATH = "/api/v1/me/candidate-exclusions";
 
   private final ManageCompanyExclusionsUseCase companies;
   private final ManageRecruiterExclusionsUseCase candidates;
@@ -46,7 +46,7 @@ public class ContactExclusionController {
 
   record CandidateList(List<RecruiterExclusion> exclusions) {}
 
-  @GetMapping(COMPANIES)
+  @GetMapping(COMPANIES_PATH)
   @Operation(
       summary = "Consultar las empresas que excluí",
       security = @SecurityRequirement(name = ApiDocs.BEARER))
@@ -56,7 +56,7 @@ public class ContactExclusionController {
     return new CompanyList(companies.list(caller(principal)));
   }
 
-  @PostMapping(COMPANIES)
+  @PostMapping(COMPANIES_PATH)
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(
       summary = "Excluir una empresa",
@@ -71,7 +71,7 @@ public class ContactExclusionController {
     return new CompanyList(companies.add(caller(principal), body.companyName()));
   }
 
-  @DeleteMapping(COMPANIES + "/{id}")
+  @DeleteMapping(COMPANIES_PATH + "/{id}")
   @Operation(
       summary = "Quitar una empresa de mi lista de exclusión",
       security = @SecurityRequirement(name = ApiDocs.BEARER))
@@ -81,7 +81,7 @@ public class ContactExclusionController {
     return new CompanyList(companies.remove(caller(principal), id));
   }
 
-  @GetMapping(CANDIDATES)
+  @GetMapping(CANDIDATES_PATH)
   @Operation(
       summary = "Consultar los candidatos que excluí como reclutador",
       security = @SecurityRequirement(name = ApiDocs.BEARER))
@@ -93,7 +93,7 @@ public class ContactExclusionController {
     return new CandidateList(candidates.list(caller(principal)));
   }
 
-  @PutMapping(CANDIDATES + "/{candidateProfileId}")
+  @PutMapping(CANDIDATES_PATH + "/{candidateProfileId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Excluir a un candidato",
@@ -107,7 +107,7 @@ public class ContactExclusionController {
     candidates.add(caller(principal), candidateProfileId);
   }
 
-  @DeleteMapping(CANDIDATES + "/{candidateProfileId}")
+  @DeleteMapping(CANDIDATES_PATH + "/{candidateProfileId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Quitar a un candidato de mi lista de exclusión",

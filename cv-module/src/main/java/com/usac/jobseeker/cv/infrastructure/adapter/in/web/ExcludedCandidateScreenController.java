@@ -34,6 +34,8 @@ public class ExcludedCandidateScreenController {
 
   private static final String PATH = "/app/excluded-candidates";
   private static final String BACK = "redirect:/app/excluded-candidates";
+  private static final String VIEW = "cv/excluded-candidates";
+  private static final String CANDIDATES = "candidates";
 
   private final ManageRecruiterExclusionsUseCase exclusions;
   private final GetCandidateIdentitiesUseCase identities;
@@ -52,7 +54,7 @@ public class ExcludedCandidateScreenController {
     Map<UUID, CandidateIdentity> names =
         identities.execute(found.stream().map(RecruiterExclusion::candidateProfileId).toList());
     model.addAttribute(
-        "candidates",
+        CANDIDATES,
         found.stream()
             .map(
                 e -> {
@@ -63,7 +65,7 @@ public class ExcludedCandidateScreenController {
                       LocalDate.ofInstant(e.createdAt(), ZoneOffset.UTC));
                 })
             .toList());
-    return "cv/excluded-candidates";
+    return VIEW;
   }
 
   @PostMapping(PATH)
@@ -81,17 +83,17 @@ public class ExcludedCandidateScreenController {
   @ExceptionHandler(ValidationFailedException.class)
   @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
   String full(Model model) {
-    model.addAttribute("candidates", List.of());
+    model.addAttribute(CANDIDATES, List.of());
     model.addAttribute("message", "Tu lista está llena: quita a alguien antes de excluir a otro.");
-    return "cv/excluded-candidates";
+    return VIEW;
   }
 
   @ExceptionHandler(NotFoundException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
   String notFound(Model model) {
-    model.addAttribute("candidates", List.of());
+    model.addAttribute(CANDIDATES, List.of());
     model.addAttribute("message", "No encontramos ese perfil.");
-    return "cv/excluded-candidates";
+    return VIEW;
   }
 
   @ExceptionHandler(ForbiddenCapabilityException.class)

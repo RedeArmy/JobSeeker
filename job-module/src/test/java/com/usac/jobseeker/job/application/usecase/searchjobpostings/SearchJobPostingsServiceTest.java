@@ -74,7 +74,7 @@ class SearchJobPostingsServiceTest {
           },
           (useCase, outcome) -> outcomes.add(outcome),
           account -> com.usac.jobseeker.job.domain.model.CandidateFacts.NONE,
-          candidate -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE);
+          viewer -> com.usac.jobseeker.job.application.support.HiddenPostings.NONE);
 
   private static SearchJobPostingsQuery query(
       String text, String country, BigDecimal salary, String currency, SalaryPeriod period) {

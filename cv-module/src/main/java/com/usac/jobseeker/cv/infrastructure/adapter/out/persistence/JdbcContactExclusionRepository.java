@@ -31,6 +31,8 @@ public class JdbcContactExclusionRepository
   private static final String RECRUITER = "recruiter";
   private static final String CANDIDATE = "candidate";
   private static final String ID = "id";
+  private static final String ACCOUNT_ID = "account_id";
+  private static final String OF_CANDIDATE = " where c.account_id = :candidate";
 
   private final JdbcClient jdbc;
 
@@ -112,7 +114,7 @@ public class JdbcContactExclusionRepository
   public Optional<AccountId> ownerOf(UUID candidateProfileId) {
     return jdbc.sql("select account_id from candidate_profiles where id = :profile")
         .param(PROFILE, candidateProfileId)
-        .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
+        .query((rows, n) -> new AccountId(rows.getObject(ACCOUNT_ID, UUID.class)))
         .optional();
   }
 
@@ -146,7 +148,7 @@ public class JdbcContactExclusionRepository
     return jdbc.sql(
             "select x.company_name from candidate_company_exclusions x"
                 + JOIN_PROFILE
-                + " where c.account_id = :candidate")
+                + OF_CANDIDATE)
         .param(CANDIDATE, candidate.value())
         .query(String.class)
         .list();
@@ -159,9 +161,9 @@ public class JdbcContactExclusionRepository
                 "select x.excluded_account_id as account_id"
                     + " from candidate_availability_exclusions x"
                     + JOIN_PROFILE
-                    + " where c.account_id = :candidate")
+                    + OF_CANDIDATE)
             .param(CANDIDATE, candidate.value())
-            .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
+            .query((rows, n) -> new AccountId(rows.getObject(ACCOUNT_ID, UUID.class)))
             .list());
   }
 
@@ -171,7 +173,7 @@ public class JdbcContactExclusionRepository
         jdbc.sql(
                 "select x.recruiter_account_id from recruiter_candidate_exclusions x"
                     + JOIN_PROFILE
-                    + " where c.account_id = :candidate")
+                    + OF_CANDIDATE)
             .param(CANDIDATE, candidate.value())
             .query((rows, n) -> new AccountId(rows.getObject("recruiter_account_id", UUID.class)))
             .list());
@@ -226,8 +228,6 @@ public class JdbcContactExclusionRepository
 
   private static Set<AccountId> accounts(JdbcClient.StatementSpec statement) {
     return Set.copyOf(
-        statement
-            .query((rows, n) -> new AccountId(rows.getObject("account_id", UUID.class)))
-            .list());
+        statement.query((rows, n) -> new AccountId(rows.getObject(ACCOUNT_ID, UUID.class))).list());
   }
 }

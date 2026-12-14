@@ -147,9 +147,9 @@ class ExplainScoreAndWhatIfServicesTest {
     assertThat(explain(c, closed).status()).isEqualTo(ExplainScoreResult.Status.OK);
 
     for (String status : List.of("DRAFT", "ARCHIVED", "DELETED", "RARO")) {
-      var hidden = world.job(status);
-      world.similar(c, hidden, 0.5);
-      assertThatThrownBy(() -> explain(c, hidden)).isInstanceOf(NotFoundException.class);
+      var unseen = world.job(status);
+      world.similar(c, unseen, 0.5);
+      assertThatThrownBy(() -> explain(c, unseen)).isInstanceOf(NotFoundException.class);
     }
   }
 

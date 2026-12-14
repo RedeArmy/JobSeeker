@@ -45,7 +45,8 @@ class CompanyNameKeyTest {
     assertThatThrownBy(() -> CompanyNameKey.of("a")).isInstanceOf(ValidationFailedException.class);
     assertThatThrownBy(() -> CompanyNameKey.of("!!!"))
         .isInstanceOf(ValidationFailedException.class);
-    assertThatThrownBy(() -> CompanyNameKey.of("x".repeat(121)))
+    String tooLong = "x".repeat(121);
+    assertThatThrownBy(() -> CompanyNameKey.of(tooLong))
         .isInstanceOf(ValidationFailedException.class);
   }
 }

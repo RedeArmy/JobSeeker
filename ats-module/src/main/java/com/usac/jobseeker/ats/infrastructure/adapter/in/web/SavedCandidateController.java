@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SavedCandidateController {
 
   private static final String BEARER = "bearer";
-  private static final String SAVED = "/api/v1/ats/saved-candidates";
+  private static final String SAVED_PATH = "/api/v1/ats/saved-candidates";
   private static final String COMPANY_HISTORY = "/api/v1/ats/company-history";
 
   private final ManageSavedCandidatesUseCase saved;
@@ -52,7 +52,7 @@ public class SavedCandidateController {
 
   public record SavedList(List<SavedCandidate> candidates) {}
 
-  @PostMapping(SAVED)
+  @PostMapping(SAVED_PATH)
   @SavedResponses
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(
@@ -73,7 +73,7 @@ public class SavedCandidateController {
             recruiter, id(request.jobPostingId()), id(request.candidateProfileId())));
   }
 
-  @GetMapping(SAVED)
+  @GetMapping(SAVED_PATH)
   @SavedResponses
   @Operation(
       summary = "Mis candidatos guardados",
@@ -83,7 +83,7 @@ public class SavedCandidateController {
     return new SavedList(saved.list(caller(principal)));
   }
 
-  @DeleteMapping(SAVED + "/{savedId}")
+  @DeleteMapping(SAVED_PATH + "/{savedId}")
   @SavedResponses
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Quitar un guardado", security = @SecurityRequirement(name = BEARER))

@@ -110,8 +110,7 @@ class CompanyAliasesTest {
             account -> isOperator,
             store,
             flags,
-            audits::add,
-            events::add,
+            new ManageCompanyAliasesService.Trail(audits::add, events::add),
             (useCase, outcome) -> outcomes.add(outcome),
             Clock.systemUTC(),
             UUID::randomUUID);
@@ -155,10 +154,11 @@ class CompanyAliasesTest {
   void anAliasOfAnotherCompanyIsAConflictAndAnUnknownCompanyIsNotFound() {
     manage.execute(add(acme, "Acme GT"));
 
-    assertThatThrownBy(() -> manage.execute(add(other, "Acme GT")))
-        .isInstanceOf(AlreadyExistsException.class);
-    assertThatThrownBy(() -> manage.execute(add(UUID.randomUUID(), "Nueva")))
-        .isInstanceOf(NotFoundException.class);
+    var taken = add(other, "Acme GT");
+    var unknown = add(UUID.randomUUID(), "Nueva");
+
+    assertThatThrownBy(() -> manage.execute(taken)).isInstanceOf(AlreadyExistsException.class);
+    assertThatThrownBy(() -> manage.execute(unknown)).isInstanceOf(NotFoundException.class);
   }
 
   @Test
@@ -168,27 +168,26 @@ class CompanyAliasesTest {
 
     assertThat(manage.execute(remove)).extracting(Alias::key).doesNotContain("acme gt");
     assertThatThrownBy(() -> manage.execute(remove)).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(
-            () -> manage.execute(new ManageCompanyAliasesCommand(operator, acme, "Acme", false)))
-        .isInstanceOf(NotFoundException.class);
+    var ownName = new ManageCompanyAliasesCommand(operator, acme, "Acme", false);
+    assertThatThrownBy(() -> manage.execute(ownName)).isInstanceOf(NotFoundException.class);
   }
 
   @Test
   void aNonOperatorOrAnOffFlagSeeNothing() {
+    var command = add(acme, "Acme GT");
     isOperator = false;
-    assertThatThrownBy(() -> manage.execute(add(acme, "Acme GT")))
-        .isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> manage.execute(command)).isInstanceOf(NotFoundException.class);
     isOperator = true;
     flagOn = false;
-    assertThatThrownBy(() -> manage.execute(add(acme, "Acme GT")))
-        .isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> manage.execute(command)).isInstanceOf(NotFoundException.class);
     assertThat(owners).doesNotContainKey("acme gt");
   }
 
   @Test
   void anInvalidAliasIsRejected() {
-    assertThatThrownBy(() -> manage.execute(add(acme, "  ")))
-        .isInstanceOf(ValidationFailedException.class);
+    var blank = add(acme, "  ");
+
+    assertThatThrownBy(() -> manage.execute(blank)).isInstanceOf(ValidationFailedException.class);
   }
 
   @Test

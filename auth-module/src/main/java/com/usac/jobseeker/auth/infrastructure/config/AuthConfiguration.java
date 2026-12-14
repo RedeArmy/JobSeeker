@@ -381,7 +381,13 @@ class AuthConfiguration {
       DomainEventPublisherPort events,
       UseCaseMetricsPort metrics) {
     return new ManageCompanyAliasesService(
-        operators, aliases, flags, audit, events, metrics, Clock.systemUTC(), UUID::randomUUID);
+        operators,
+        aliases,
+        flags,
+        new ManageCompanyAliasesService.Trail(audit, events),
+        metrics,
+        Clock.systemUTC(),
+        UUID::randomUUID);
   }
 
   @Bean

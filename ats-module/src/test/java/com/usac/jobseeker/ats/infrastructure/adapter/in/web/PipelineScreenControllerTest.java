@@ -142,8 +142,7 @@ class PipelineScreenControllerTest {
           command -> moved(command),
           command -> moved(command),
           query -> URI.create("https://almacen.example/firmada"),
-          query -> labels(),
-          NO_FLAGS);
+          new PipelineBoardExtras(query -> labels(), NO_FLAGS));
 
   private MovedApplication moved(Object command) {
     received.add(command);

@@ -43,20 +43,22 @@ public class ManageCompanyAliasesService implements ManageCompanyAliasesUseCase 
   private final Clock clock;
   private final Supplier<UUID> ids;
 
+  /** Lo que un cambio deja escrito; agrupado para no pasar de siete parámetros. */
+  public record Trail(AuditPort audit, DomainEventPublisherPort events) {}
+
   public ManageCompanyAliasesService(
       OperatorPolicyPort operators,
       CompanyAliasStorePort aliases,
       FeatureFlagsPort flags,
-      AuditPort audit,
-      DomainEventPublisherPort events,
+      Trail trail,
       UseCaseMetricsPort metrics,
       Clock clock,
       Supplier<UUID> ids) {
     this.operators = Objects.requireNonNull(operators, "operators");
     this.aliases = Objects.requireNonNull(aliases, "aliases");
     this.flags = Objects.requireNonNull(flags, "flags");
-    this.audit = Objects.requireNonNull(audit, "audit");
-    this.events = Objects.requireNonNull(events, "events");
+    this.audit = Objects.requireNonNull(trail.audit(), "audit");
+    this.events = Objects.requireNonNull(trail.events(), "events");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.ids = Objects.requireNonNull(ids, "ids");

@@ -100,7 +100,7 @@ public class ExperienceProposalScreenController {
               ended.put(
                   IdentifierRules.uuidOrNotFound(name.substring(ENDED.length())),
                   LocalDate.parse(value));
-            } catch (DateTimeParseException invalid) {
+            } catch (DateTimeParseException _) {
               throw new NotFoundException();
             }
           }

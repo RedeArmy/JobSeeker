@@ -152,7 +152,7 @@ public class JdbcAnonymizationRepository implements AnonymizationStorePort {
   @Override
   public void discardRecruiterExclusions(AccountId accountId) {
     jdbc.sql("delete from recruiter_candidate_exclusions where recruiter_account_id = :account")
-        .param("account", accountId.value())
+        .param(ACCOUNT, accountId.value())
         .update();
   }
 }

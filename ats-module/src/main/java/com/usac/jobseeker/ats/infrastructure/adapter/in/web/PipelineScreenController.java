@@ -85,10 +85,9 @@ public class PipelineScreenController {
       DecideApplicationUseCase decide,
       ReopenApplicationUseCase reopen,
       GetApplicationCvUseCase cv,
-      ListSubstagesUseCase substages,
-      FeatureFlagsPort flags) {
-    this.flags = flags;
-    this.substages = substages;
+      PipelineBoardExtras extras) {
+    this.flags = extras.flags();
+    this.substages = extras.substages();
     this.list = list;
     this.get = get;
     this.moves = new PipelineController.Moves(stage, decide, reopen, cv);

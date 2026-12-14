@@ -1,5 +1,6 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.in.web;
 
+import com.usac.jobseeker.ats.application.usecase.getcompanyhistory.CompanyHistory;
 import com.usac.jobseeker.ats.application.usecase.getcompanyhistory.GetCompanyHistoryUseCase;
 import com.usac.jobseeker.ats.application.usecase.managesavedcandidates.ManageSavedCandidatesUseCase;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -81,17 +82,22 @@ public class SavedCandidateScreenController {
       @RequestParam(name = "applicationId", required = false) String application,
       Model model) {
     AccountId recruiter = caller(principal);
-    var found =
-        savedId != null
-            ? companyHistory.ofSaved(recruiter, IdentifierRules.uuidOrNotFound(savedId))
-            : application != null
-                ? companyHistory.ofApplicant(recruiter, IdentifierRules.uuidOrNotFound(application))
-                : companyHistory.ofSuggested(
-                    recruiter,
-                    IdentifierRules.uuidOrNotFound(job),
-                    IdentifierRules.uuidOrNotFound(profile));
+    var found = historyFor(recruiter, savedId, application, job, profile);
     model.addAttribute("history", found);
     return "ats/company-history";
+  }
+
+  // Se llega desde un guardado, desde una postulación propia o desde un sugerido, en ese orden.
+  private CompanyHistory historyFor(
+      AccountId recruiter, String savedId, String application, String job, String profile) {
+    if (savedId != null) {
+      return companyHistory.ofSaved(recruiter, IdentifierRules.uuidOrNotFound(savedId));
+    }
+    if (application != null) {
+      return companyHistory.ofApplicant(recruiter, IdentifierRules.uuidOrNotFound(application));
+    }
+    return companyHistory.ofSuggested(
+        recruiter, IdentifierRules.uuidOrNotFound(job), IdentifierRules.uuidOrNotFound(profile));
   }
 
   @ExceptionHandler(ValidationFailedException.class)

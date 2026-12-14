@@ -158,6 +158,7 @@ class JdbcEmployerLinksTest {
 
     assertThat(first).hasSize(2);
     assertThat(next)
+        .isNotEmpty()
         .extracting(r -> r.id())
         .doesNotContainAnyElementsOf(first.stream().map(r -> r.id()).toList());
   }
