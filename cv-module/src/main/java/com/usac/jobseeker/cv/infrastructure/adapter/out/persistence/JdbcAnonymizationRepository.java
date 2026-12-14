@@ -49,6 +49,10 @@ public class JdbcAnonymizationRepository implements AnonymizationStorePort {
                     new Anonymized(rows.getObject("id", UUID.class), rows.getLong("version")))
             .optional();
     marked.ifPresent(this::deleteProfessionalChildren);
+    // Las propuestas de experiencia son del perfil y no del reclutador: se borran con él.
+    jdbc.sql("delete from experience_proposals where account_id = :account")
+        .param(ACCOUNT, accountId.value())
+        .update();
     return marked;
   }
 

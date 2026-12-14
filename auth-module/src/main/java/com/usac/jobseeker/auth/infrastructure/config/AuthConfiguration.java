@@ -41,6 +41,7 @@ import com.usac.jobseeker.auth.application.usecase.exportmydata.ExportMyDataUseC
 import com.usac.jobseeker.auth.application.usecase.exportmydata.PersonalDataPort;
 import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersService;
 import com.usac.jobseeker.auth.application.usecase.getcompanymembers.GetCompanyMembersUseCase;
+import com.usac.jobseeker.auth.application.usecase.getcompanyname.GetCompanyNameUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountService;
 import com.usac.jobseeker.auth.application.usecase.getmyaccount.GetMyAccountUseCase;
 import com.usac.jobseeker.auth.application.usecase.getmycompany.GetMyCompanyService;
@@ -391,6 +392,11 @@ class AuthConfiguration {
   @Bean
   SuggestCompanyNamesUseCase suggestCompanyNamesUseCase(JdbcClient jdbc) {
     return new SuggestCompanyNamesService(new JdbcCompanyNames(jdbc));
+  }
+
+  @Bean
+  GetCompanyNameUseCase getCompanyNameUseCase(JdbcClient jdbc) {
+    return new JdbcCompanyNames(jdbc);
   }
 
   @Bean

@@ -22,6 +22,8 @@ import com.usac.jobseeker.cv.application.usecase.changediscoverability.ChangeDis
 import com.usac.jobseeker.cv.application.usecase.changediscoverability.ChangeDiscoverabilityUseCase;
 import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.CheckApplicationReadinessService;
 import com.usac.jobseeker.cv.application.usecase.checkapplicationreadiness.CheckApplicationReadinessUseCase;
+import com.usac.jobseeker.cv.application.usecase.decideexperienceproposal.DecideExperienceProposalService;
+import com.usac.jobseeker.cv.application.usecase.decideexperienceproposal.DecideExperienceProposalUseCase;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvService;
 import com.usac.jobseeker.cv.application.usecase.downloadmycv.DownloadMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvService;
@@ -80,6 +82,8 @@ import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.Manage
 import com.usac.jobseeker.cv.application.usecase.managerecruitertemplates.ManageRecruiterTemplatesUseCase;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadService;
 import com.usac.jobseeker.cv.application.usecase.presigncvdownload.PresignCvDownloadUseCase;
+import com.usac.jobseeker.cv.application.usecase.proposeexperience.ProposeExperienceService;
+import com.usac.jobseeker.cv.application.usecase.proposeexperience.ProposeExperienceUseCase;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.OrphanReconciliationPolicy;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesService;
 import com.usac.jobseeker.cv.application.usecase.reconcileorphancvfiles.ReconcileOrphanCvFilesUseCase;
@@ -142,6 +146,7 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvFileRe
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCvPersonalData;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcEducationRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceEmployerLinks;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceProposalRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcExperienceRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfessionalProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcProfileCollectionsRepository;
@@ -280,6 +285,23 @@ class CvConfiguration {
         "company.member_joined",
         relink,
         properties.relinkBatchSize());
+  }
+
+  // ---- la experiencia propuesta al contratar (ADR-0035 D13) ----
+
+  @Bean
+  ProposeExperienceUseCase proposeExperienceUseCase(JdbcClient jdbc, FeatureFlagsPort flags) {
+    return new ProposeExperienceService(
+        new JdbcExperienceProposalRepository(jdbc), flags, Clock.systemUTC());
+  }
+
+  @Bean
+  DecideExperienceProposalUseCase decideExperienceProposalUseCase(
+      JdbcClient jdbc,
+      GetMyProfessionalProfileUseCase profile,
+      ManageExperiencesUseCase experiences) {
+    return new DecideExperienceProposalService(
+        new JdbcExperienceProposalRepository(jdbc), profile, experiences, Clock.systemUTC());
   }
 
   @Bean

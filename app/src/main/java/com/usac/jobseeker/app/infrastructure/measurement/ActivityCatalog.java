@@ -89,6 +89,8 @@ final class ActivityCatalog {
           counts("/api/v1/me/notification-preferences", ActivityCategory.ACCOUNT),
           counts("/api/v1/me/recruiter-capability", ActivityCategory.ACCOUNT),
           counts("/app/profile", ActivityCategory.PROFILE),
+          counts("/app/experience-proposals", ActivityCategory.PROFILE),
+          counts("/api/v1/me/experience-proposals", ActivityCategory.PROFILE),
           counts("/app/candidate-profile", ActivityCategory.PROFILE),
           counts("/app/candidate-visibility", ActivityCategory.PROFILE),
           counts("/app/recruiter-profile", ActivityCategory.PROFILE),

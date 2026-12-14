@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.usac.jobseeker.ats.infrastructure.adapter.in.event.HiredExperienceConsumer;
+import com.usac.jobseeker.common.application.outbox.OutboxEvent;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.CompanyProcessPort;
 import java.time.Instant;
@@ -35,6 +37,7 @@ class DiscoveryExclusionsIntegrationTest extends SharedIssuerIntegrationTest {
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private CompanyProcessPort companyProcesses;
+  @Autowired private HiredExperienceConsumer hired;
 
   @Test
   void aRecruiterExclusionACompanyExclusionAndTheEmployerHideTheirPostings() throws Exception {
@@ -203,6 +206,95 @@ class DiscoveryExclusionsIntegrationTest extends SharedIssuerIntegrationTest {
                 .param("companyName", "Acme Guatemala"))
         .andExpect(status().isOk());
     assertThat(screen(visibility, candidate)).contains("Acme Guatemala");
+  }
+
+  // ADR-0035 D13 y D42: contratar propone la experiencia, con la empresa de la vacante; entra solo
+  // al confirmarla y solo se cierra el puesto que la persona da por terminado.
+  @Test
+  void beingHiredProposesTheExperienceAndThePersonDecides() throws Exception {
+    UUID recruiter = account(false, true);
+    UUID company = companyOf(recruiter);
+    String name =
+        jdbc.queryForObject("select name from companies where id = ?", String.class, company);
+    String job = published(recruiter);
+    jdbc.update("update job_postings set company_id = ? where id = ?::uuid", company, job);
+    UUID candidate = candidate();
+    mvc.perform(
+            json(
+                post("/api/v1/me/professional-profile/experiences"),
+                candidate,
+                "{\"company\":\"Anterior\",\"title\":\"Analista\",\"startDate\":\"2020-01-01\","
+                    + "\"schedule\":\"PART_TIME\",\"relationship\":\"FOUNDER\",\"version\":1}"))
+        .andExpect(status().isCreated());
+    applied(candidate, job);
+    String application =
+        jdbc.queryForObject(
+            "select id::text from applications where candidate_account_id = ?",
+            String.class,
+            candidate);
+    pilot(candidate);
+
+    String proposals = "/api/v1/me/experience-proposals";
+    deliverStatusChange(application);
+    assertThat(read(proposals, candidate)).contains("\"proposals\":[]");
+    mvc.perform(
+            json(
+                post("/api/v1/ats/applications/" + application + "/decision"),
+                recruiter,
+                "{\"decision\":\"HIRED\",\"version\":1}"))
+        .andExpect(status().isOk());
+    deliverStatusChange(application);
+    deliverStatusChange(application);
+
+    String pending = read(proposals, candidate);
+    assertThat(JsonPath.<List<String>>read(pending, "$.proposals[*].title"))
+        .containsExactly("Exclusiones");
+    assertThat(pending).contains(name, "Analista");
+    assertThat(screen("/app/home", candidate)).contains("Tienes un empleo por confirmar");
+    assertThat(screen("/app/experience-proposals", candidate))
+        .contains("Añadir a mi perfil", "Analista en Anterior");
+    String proposal = JsonPath.read(pending, "$.proposals[0].id");
+    String previous = JsonPath.read(pending, "$.activePositions[0].id");
+    mvc.perform(
+            web(post("/app/experience-proposals/" + proposal + "/confirmation"), candidate)
+                .param("company", name)
+                .param("title", "Desarrolladora")
+                .param("startDate", "2026-01-15")
+                .param("schedule", "FULL_TIME")
+                .param("relationship", "EMPLOYEE")
+                .param("ended_" + previous, "2025-12-31"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(
+            jdbc.queryForList(
+                "select e.title || ' ' || coalesce(e.end_date::text, 'actual') || ' '"
+                    + " || e.schedule || ' ' || e.relationship from experiences e join"
+                    + " professional_profiles p on p.id = e.professional_profile_id"
+                    + " where p.account_id = ? order by e.start_date",
+                String.class,
+                candidate))
+        .containsExactly(
+            "Analista 2025-12-31 PART_TIME FOUNDER", "Desarrolladora actual FULL_TIME EMPLOYEE");
+    assertThat(screen("/app/profile", candidate))
+        .contains("Media jornada", "Fundador o cofundador");
+    // Contestada, no vuelve aunque el evento se entregue otra vez.
+    deliverStatusChange(application);
+    assertThat(read(proposals, candidate)).contains("\"proposals\":[]");
+    mvc.perform(authed(delete(proposals + "/" + proposal), candidate))
+        .andExpect(status().isNotFound());
+  }
+
+  private void deliverStatusChange(String application) {
+    hired.consume(
+        new OutboxEvent(
+            UUID.randomUUID(),
+            "APPLICATION",
+            UUID.fromString(application),
+            1,
+            "ats.application_status_changed",
+            1,
+            "{\"applicationId\":\"" + application + "\"}",
+            "t"));
   }
 
   private MockHttpServletRequestBuilder web(MockHttpServletRequestBuilder request, UUID account) {

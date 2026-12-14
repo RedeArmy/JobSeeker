@@ -59,6 +59,11 @@ public class JdbcCvPersonalData implements PersonalDataPort {
             + " professional_profiles p on p.id = e.professional_profile_id"
             + " where p.account_id = :account order by e.start_date) t");
     q.put(
+        "experienceProposals",
+        "select coalesce(json_agg(t), '[]'::json)::text from (select title, company, start_date,"
+            + " status, created_at, decided_at from experience_proposals"
+            + " where account_id = :account order by created_at) t");
+    q.put(
         "education",
         "select coalesce(json_agg(t), '[]'::json)::text from (select e.institution, e.degree,"
             + " e.level, e.completion_date from education_entries e join professional_profiles p"

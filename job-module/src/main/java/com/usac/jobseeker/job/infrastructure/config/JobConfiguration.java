@@ -56,6 +56,7 @@ import com.usac.jobseeker.job.application.usecase.getjobposting.GetJobPostingUse
 import com.usac.jobseeker.job.application.usecase.getjobsignals.GetJobSignalsService;
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateService;
 import com.usac.jobseeker.job.application.usecase.getownedjobstate.GetOwnedJobStateUseCase;
+import com.usac.jobseeker.job.application.usecase.getpostingemployer.GetPostingEmployerUseCase;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesService;
 import com.usac.jobseeker.job.application.usecase.getpostingsummaries.GetPostingSummariesUseCase;
 import com.usac.jobseeker.job.application.usecase.getrecontactscope.GetRecontactScopeService;
@@ -139,6 +140,7 @@ import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPers
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobPostingRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobRequirementsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcJobSearchRepository;
+import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcPostingEmployer;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedJobSearchRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcSavedQuestionsRepository;
 import com.usac.jobseeker.job.infrastructure.adapter.out.persistence.JdbcScheduledTransitionRepository;
@@ -339,6 +341,11 @@ class JobConfiguration {
   @Bean
   UpdateJobPostingUseCase updateJobPostingUseCase(JobChange change) {
     return new UpdateJobPostingService(change, Clock.systemUTC());
+  }
+
+  @Bean
+  GetPostingEmployerUseCase getPostingEmployerUseCase(JdbcClient jdbc) {
+    return new JdbcPostingEmployer(jdbc);
   }
 
   @Bean

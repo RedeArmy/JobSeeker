@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Empleo por confirmar · JobSeeker</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<main>
+  <p><a th:href="@{/app/home}">Inicio</a> · <a th:href="@{/app/profile}">Mi perfil profesional</a></p>
+  <h1>Empleo por confirmar</h1>
+  <p class="notice" th:if="${param.confirmed != null}">La experiencia ya está en tu perfil.</p>
+  <ul class="errors" th:if="${errors != null}">
+    <li th:each="message : ${errors}" th:text="${message}">error</li>
+  </ul>
+  <p th:if="${proposals.isEmpty()}">No tienes nada por confirmar.</p>
+  <section th:each="p : ${proposals}">
+    <h2 th:text="${p.title()}">Puesto</h2>
+    <p>Te contrataron. Revisa los datos: nada entra en tu perfil hasta que lo confirmes.</p>
+    <form th:action="@{/app/experience-proposals/{id}/confirmation(id=${p.id()})}" method="post">
+      <label>Empresa <input type="text" name="company" maxlength="200" required th:value="${p.company()}"/></label>
+      <label>Puesto <input type="text" name="title" maxlength="200" required th:value="${p.title()}"/></label>
+      <label>Empresa cliente (si trabaja para un tercero) <input type="text" name="clientCompany" maxlength="200"/></label>
+      <label>Inicio <input type="date" name="startDate" required th:value="${p.startDate()}"/></label>
+      <label>Fin (vacío si no tiene) <input type="date" name="endDate"/></label>
+      <label>Tipo
+        <select name="term"><option value="">Sin indicar</option>
+          <option th:each="v : ${terms}" th:value="${v}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).term(v)}">Temporal</option>
+        </select>
+      </label>
+      <label>Jornada
+        <select name="schedule"><option value="">Sin indicar</option>
+          <option th:each="v : ${schedules}" th:value="${v}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).schedule(v)}">Completa</option>
+        </select>
+      </label>
+      <label>Relación
+        <select name="relationship"><option value="">Sin indicar</option>
+          <option th:each="v : ${relationships}" th:value="${v}" th:text="${T(com.usac.jobseeker.cv.infrastructure.adapter.in.web.ProfileLabels).relationship(v)}">Empleado</option>
+        </select>
+      </label>
+      <label>Descripción <textarea name="description" rows="3" maxlength="4000" th:text="${p.description()}"></textarea></label>
+      <fieldset th:unless="${active.isEmpty()}">
+        <legend>¿Sigues en estos puestos?</legend>
+        <p>Si alguno ya terminó, pon la fecha de salida. Si lo dejas vacío, sigue activo.</p>
+        <label th:each="e : ${active}">
+          <span th:text="|${e.title()} en ${e.company()}: fecha de salida|">Puesto</span>
+          <input type="date" th:name="|ended_${e.id()}|"/>
+        </label>
+      </fieldset>
+      <button type="submit">Añadir a mi perfil</button>
+    </form>
+    <form th:action="@{/app/experience-proposals/{id}/dismissal(id=${p.id()})}" method="post">
+      <button type="submit" class="danger">No añadir</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

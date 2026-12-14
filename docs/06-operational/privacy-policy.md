@@ -50,6 +50,15 @@ JobSeeker es una plataforma que calcula compatibilidad entre perfiles profesiona
 - **Proveedores de infraestructura**: Supabase (base de datos en producción), y el proveedor de cómputo donde corra Ollama, si aplica — ambos como encargados del tratamiento, nunca como terceros con acceso independiente a tus datos.
 - No vendemos ni cedemos tus datos a terceros con fines publicitarios.
 
+### 4.1 Si apareces en las sugerencias (borrador, pendiente de revisión legal)
+
+Cuando el descubrimiento con identidad está activo y tu perfil es descubrible, un reclutador verificado puede ver **tu nombre, tu perfil profesional y tu compatibilidad** con su vacante aunque no hayas postulado. No ve tu foto, tu correo, tu teléfono ni tus enlaces hasta que postules o respondas.
+
+- Puede **guardarte en su lista personal**. No se te avisa y la lista no se comparte con sus colegas; se borra si eliminas tu cuenta. Tu descarga de datos no dice quién te guardó.
+- Los reclutadores de **una misma empresa** comparten el historial de las postulaciones que hiciste a sus vacantes, con sus notas internas. No ven el de otras empresas.
+- Si te **contratan** por la plataforma, te proponemos añadir ese empleo a tu perfil; no entra hasta que lo confirmes.
+- Puedes dejar de aparecer, **excluir empresas** concretas y ocultar tu perfil a cuentas concretas. No ves ni puedes postular a las vacantes de la empresa donde declaras trabajar, y ella no te ve.
+
 ## 5. Cuánto tiempo conservamos tus datos
 
 Mientras tu cuenta esté activa, con una excepción: el registro de qué perfiles de candidato mostró la plataforma a cada reclutador (solo identificadores, sin tus datos de contacto) se conserva **90 días** y después se borra. Sirve para limitar cuántos perfiles puede ver un reclutador y para investigar un uso abusivo.

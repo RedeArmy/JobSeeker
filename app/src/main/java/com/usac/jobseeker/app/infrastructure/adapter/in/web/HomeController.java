@@ -13,6 +13,7 @@ import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.application.security.OperatorPolicyPort;
 import com.usac.jobseeker.common.domain.model.Actor;
 import com.usac.jobseeker.common.domain.model.Capability;
+import com.usac.jobseeker.cv.application.usecase.decideexperienceproposal.DecideExperienceProposalUseCase;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.Map;
@@ -88,13 +89,16 @@ class HomeController {
   private final GetSurveyStateUseCase survey;
   private final ClavarisProperties clavaris;
   private final FeatureFlagsPort flags;
+  private final DecideExperienceProposalUseCase proposals;
 
   HomeController(
       ListMyNoticesUseCase notices,
       OperatorPolicyPort operators,
       GetSurveyStateUseCase survey,
       ClavarisProperties clavaris,
-      FeatureFlagsPort flags) {
+      FeatureFlagsPort flags,
+      DecideExperienceProposalUseCase proposals) {
+    this.proposals = proposals;
     this.flags = flags;
     this.notices = notices;
     this.operators = operators;
@@ -127,6 +131,7 @@ class HomeController {
     model.addAttribute("recruiter", actor.capabilities().contains(Capability.RECRUITER));
     model.addAttribute(
         "discovery", flags.isEnabledFor(FeatureFlags.TALENT_DISCOVERY_IDENTITY, actor.id()));
+    model.addAttribute("hired", !proposals.pending(actor.id()).proposals().isEmpty());
     boolean operator = operators.isOperator(actor.id());
     model.addAttribute("operator", operator);
     // REQ-P-07: la invitación solo cuando toca; a los operadores no se les pregunta.

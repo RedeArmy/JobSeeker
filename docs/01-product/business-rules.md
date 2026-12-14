@@ -296,7 +296,7 @@ Estas reglas salen del análisis del 11-dic-2026 (ADR-0034, ADR-0035, ADR-0036, 
 
 ### 10.2 Descubrimiento con identidad (ADR-0035)
 
-**Estado (13-dic-2026), todo detrás de `talent-discovery-identity`:** construidas BR-DISC-01, 03 a 07, 09 y 16. A medias: BR-DISC-02 (falta mostrar la elección al crear el perfil), 08 y 15 (falta el historial de la empresa). El resto sigue siendo propuesta.
+**Estado (13-dic-2026), todo detrás de `talent-discovery-identity`:** construidas BR-DISC-01 a 12 y 14 a 16 (la 12 rige también con la bandera apagada). La 13 propone la experiencia al contratar y solo entra al confirmarla (`/app/experience-proposals`). La 14 se cumple al editar el puesto, sin una acción aparte. Falta la revisión legal del texto de privacidad (TD-052) antes de encender la bandera para usuarios reales.
 
 | ID | Regla | Razón |
 |---|---|---|

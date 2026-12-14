@@ -236,6 +236,7 @@ final class MigrationRules {
         owners,
         "cv",
         "professional_profiles",
+        "experience_proposals",
         "experiences",
         "education_entries",
         "certifications",

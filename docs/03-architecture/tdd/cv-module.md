@@ -537,3 +537,13 @@ Todo detrás de `talent-discovery-identity`: apagada, los canales nuevos respond
 - Cada experiencia admite `schedule` (`FULL_TIME`, `PART_TIME`, `NIGHT`) y `relationship` (`EMPLOYEE`, `FOUNDER`, `SELF_EMPLOYED`), opcionales y solo de presentación: no cambian quién ve a quién ni el puntaje. Están en la API, la pantalla y la descarga de datos.
 - Al escribir la empresa o la empresa cliente, el formulario sugiere nombres registrados (`suggestcompanynames` de `auth`; mínimo 2 letras, máximo 10 resultados). Elegir es escribir el nombre: el enlace lo sigue calculando el sistema.
 - Las experiencias anteriores al enlace se reenlazan una vez: la migración `V20261213120100` deja un `company.aliases_changed` en la bandeja de salida.
+
+## 18. La experiencia propuesta al contratar (13-dic-2026, ADR-0035 §10, D13 y D42)
+
+Detrás de `talent-discovery-identity`, comprobada en la cuenta del candidato.
+
+1. `ats` atiende `ats.application_status_changed` y mira el estado actual: si es `HIRED`, propone en `cv` el cargo (título de la vacante), la empresa (si la vacante es de una empresa registrada) y la fecha de contratación; si no, retira la propuesta sin contestar.
+2. `experience_proposals` guarda una por postulación; la contestada se conserva para no volver a preguntar. Se borra al anonimizar.
+3. La persona edita y confirma, o descarta (`/app/experience-proposals`, `/api/v1/me/experience-proposals`). Al confirmar dice de cada puesto activo si sigue o cuándo salió; el sistema no cierra ninguno solo. Todo en una transacción.
+
+La empresa cliente de una agencia no se conoce: la persona la añade si quiere (D14). Si al contratar la bandera está apagada para esa cuenta, no hay propuesta ni se crea después.
