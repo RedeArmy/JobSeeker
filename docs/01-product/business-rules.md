@@ -206,7 +206,7 @@ Después de recibida una postulación, si la información recolectada no fue suf
 | BR-VIS-01 | El candidato solo ve el score y desglose de las vacantes que él mismo consulta o a las que postula | Privacidad — no expone comparación con otros candidatos |
 | BR-VIS-02 | El reclutador ve el score y desglose de todos los candidatos que postularon a sus propias vacantes | Necesario para priorización del pipeline |
 | BR-VIS-03 | Un reclutador no puede ver el score de un candidato en una vacante de otro reclutador | Aislamiento de datos entre reclutadores |
-| BR-VIS-04 | El reclutador puede ver el score y el desglose completo de compatibilidad de candidatos que **no han postulado** a su vacante, siempre que el perfil del candidato esté marcado como descubrible (BR-DATA-03) — mismo nivel de detalle que BR-VIS-02 | Habilita la sugerencia proactiva de BR-MATCH-06 (modelo de descubrimiento de talento similar a LinkedIn), sin exigir postulación previa como condición de visibilidad |
+| BR-VIS-04 | El reclutador puede ver el score y el desglose completo de compatibilidad de candidatos que **no han postulado** a su vacante, siempre que el perfil del candidato esté marcado como descubrible (BR-DATA-03) — mismo nivel de detalle que BR-VIS-02. Con `talent-discovery-identity` encendida para el reclutador se añaden nombre y perfil, sin foto ni contacto (BR-DISC-01) | Habilita la sugerencia proactiva de BR-MATCH-06 (modelo de descubrimiento de talento similar a LinkedIn), sin exigir postulación previa como condición de visibilidad |
 
 | BR-VIS-05 | El estado de disponibilidad del candidato (BR-CAND-04) es visible al reclutador en cualquier contexto donde el perfil del candidato ya sea visible — tanto por postulación directa (BR-VIS-02, independientemente del valor de `discoverable`) como por sugerencia (BR-VIS-04, sujeto a `discoverable`) — **excepto** para una cuenta en la lista de exclusión del candidato (BR-VIS-06) | Es información de contexto sobre un perfil ya visible, no una vía adicional de exposición de datos |
 | BR-VIS-06 | Una cuenta incluida en la lista de exclusión de un candidato (BR-CAND-05) — sea reclutador u otro candidato — nunca ve el estado `OPEN_TO_WORK` de ese candidato en ningún canal; lo ve como `UNSET`. Esa cuenta sigue viendo el resto del perfil, score y desglose con normalidad si de otro modo tendría acceso a ellos (p. ej. por BR-VIS-02/04) — solo el estado de disponibilidad se oculta específicamente para ella | Aísla la exclusión de disponibilidad de toda otra regla de visibilidad (BR-VIS-01 a 04); excluir a alguien de ver el estado no debe, ni debe poder confundirse con, restringir su acceso al perfil o al score |
@@ -295,6 +295,8 @@ Estas reglas salen del análisis del 11-dic-2026 (ADR-0034, ADR-0035, ADR-0036, 
 | BR-MSG-16 | Toda la mensajería está detrás de la bandera `direct-messaging` (`OFF`); apagada, ninguna ruta existe | ADR-0033 |
 
 ### 10.2 Descubrimiento con identidad (ADR-0035)
+
+**Estado (13-dic-2026), todo detrás de `talent-discovery-identity`:** construidas BR-DISC-01, 03 a 07, 09 y 16. A medias: BR-DISC-02 (falta mostrar la elección al crear el perfil), 08 y 15 (falta el historial de la empresa). El resto sigue siendo propuesta.
 
 | ID | Regla | Razón |
 |---|---|---|

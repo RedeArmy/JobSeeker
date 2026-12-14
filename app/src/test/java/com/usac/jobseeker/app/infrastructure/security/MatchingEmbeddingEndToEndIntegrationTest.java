@@ -1,6 +1,7 @@
 package com.usac.jobseeker.app.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -879,6 +880,39 @@ class MatchingEmbeddingEndToEndIntegrationTest extends ManualOutboxIntegrationTe
                 world.profileId(),
                 world.jobId()))
         .isEqualTo(1);
+  }
+
+  // ADR-0035 D1 y D16, con `cv` y `matching` reales: la bandera del reclutador añade nombre y
+  // perfil
+  // a la API y a la pantalla, sin el contacto que la persona escribió en texto libre.
+  @Test
+  void withTalentDiscoveryTheRecruiterSeesNameAndProfileButNoContact() throws Exception {
+    World world = worldWithAVerifiedOwner();
+    String flag = "/api/v1/admin/feature-flags/talent-discovery-identity";
+    mvc.perform(json(put(flag), OPERATOR, "{\"state\":\"PILOT\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(authed(put(flag + "/accounts/" + world.owner()), OPERATOR))
+        .andExpect(status().isNoContent());
+
+    String body = suggestionsBody(world.owner(), world.jobId());
+    String identity = candidateOf(world.profileId()) + ".identity";
+    assertThat(first(body, identity + ".fullName")).isEqualTo(SECRET_NAME);
+    assertThat(first(body, identity + ".experiences[0].company"))
+        .isEqualTo("Empresa Confidencial SA");
+    assertThat(body).doesNotContain(SECRET_EMAIL).doesNotContain(SECRET_PHONE);
+
+    String page =
+        mvc.perform(
+                get("/app/jobs/" + world.jobId() + "/suggestions")
+                    .with(oidcLogin().idToken(t -> t.subject(world.owner().toString()))))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(page)
+        .contains(SECRET_NAME, "Empresa Confidencial SA", "Ver el perfil")
+        .doesNotContain(SECRET_EMAIL)
+        .doesNotContain(SECRET_PHONE);
   }
 
   private static String candidateOf(UUID profileId) {

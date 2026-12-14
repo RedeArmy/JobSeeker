@@ -6,6 +6,7 @@ import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.SuggestionsDeniedException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
 import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.CandidateIdentity;
 import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackCommand;
 import com.usac.jobseeker.matching.application.usecase.recordmatchfeedback.RecordMatchFeedbackUseCase;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobQuery;
@@ -18,6 +19,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.http.HttpStatus;
@@ -56,12 +58,15 @@ public class SuggestionsScreenController {
 
   private final SuggestCandidatesForJobUseCase suggestCandidates;
   private final RecordMatchFeedbackUseCase feedback;
+  private final SuggestedIdentities identities;
   private final int pageSize;
 
   public SuggestionsScreenController(
       SuggestCandidatesForJobUseCase suggestCandidates,
       RecordMatchFeedbackUseCase feedback,
+      SuggestedIdentities identities,
       MatchingProperties properties) {
+    this.identities = identities;
     this.suggestCandidates = suggestCandidates;
     this.feedback = feedback;
     this.pageSize = Math.min(PAGE_SIZE, properties.suggestions().maxPageSize());
@@ -84,9 +89,12 @@ public class SuggestionsScreenController {
     model.addAttribute("state", result.status().name());
     model.addAttribute("remaining", result.remainingQuota());
     model.addAttribute("preliminary", !result.calibrated());
+    Map<UUID, CandidateIdentity> known = identities.of(recruiter, found);
     model.addAttribute(
         "candidates",
-        IntStream.range(0, found.size()).mapToObj(i -> Card.of(i + 1, found.get(i))).toList());
+        IntStream.range(0, found.size())
+            .mapToObj(i -> Card.of(i + 1, found.get(i), known.get(found.get(i).profile().value())))
+            .toList());
     return "matching/suggestions";
   }
 
@@ -150,8 +158,8 @@ public class SuggestionsScreenController {
   }
 
   /**
-   * La tarjeta enmascarada (REQ-C-07): solo contexto profesional, sin nombre, contacto ni
-   * identificadores.
+   * La tarjeta de un sugerido: contexto profesional (REQ-C-07) y, con `talent-discovery-identity`,
+   * su identidad; nunca foto ni contacto (BR-DISC-01).
    */
   record Card(
       String profileId,
@@ -164,9 +172,10 @@ public class SuggestionsScreenController {
       String availability,
       ScoreView score,
       boolean invited,
-      List<String> unmetRules) {
+      List<String> unmetRules,
+      CandidateIdentity identity) {
 
-    static Card of(int rank, SuggestedCandidate suggested) {
+    static Card of(int rank, SuggestedCandidate suggested, CandidateIdentity identity) {
       var card = suggested.card();
       return new Card(
           suggested.profile().value().toString(),
@@ -182,7 +191,8 @@ public class SuggestionsScreenController {
           suggested.eligibility().invited(),
           suggested.eligibility().unmetRules().stream()
               .map(MatchingLabels::eligibilityRule)
-              .toList());
+              .toList(),
+          identity);
     }
   }
 }

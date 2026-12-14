@@ -128,7 +128,10 @@ class MatchingScreenControllersTest {
   void aRefusalSaysWhyAndOnlyTheQuotaAsksToRetryLater() {
     var controller =
         new SuggestionsScreenController(
-            query -> null, rated::add, SuggestionsControllerTest.properties());
+            query -> null,
+            rated::add,
+            SuggestionsControllerTest.identities(false, java.util.Map.of()),
+            SuggestionsControllerTest.properties());
     var statuses = new ArrayList<Object>();
     var response =
         (HttpServletResponse)
@@ -170,6 +173,7 @@ class MatchingScreenControllersTest {
                     score(false).version(),
                     false),
             rated::add,
+            SuggestionsControllerTest.identities(false, java.util.Map.of()),
             SuggestionsControllerTest.properties());
     var model = new ExtendedModelMap();
 
@@ -277,7 +281,10 @@ class MatchingScreenControllersTest {
   void theRecruiterRatesASuggestionByItsOpaqueIdAndGoesBackToTheList() {
     var controller =
         new SuggestionsScreenController(
-            query -> null, rated::add, SuggestionsControllerTest.properties());
+            query -> null,
+            rated::add,
+            SuggestionsControllerTest.identities(false, java.util.Map.of()),
+            SuggestionsControllerTest.properties());
     String profile = UUID.randomUUID().toString();
 
     assertThat(controller.rate(principal, job, profile, "USEFUL", ""))

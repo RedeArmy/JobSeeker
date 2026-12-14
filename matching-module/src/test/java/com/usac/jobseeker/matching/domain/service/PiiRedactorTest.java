@@ -225,4 +225,12 @@ class PiiRedactorTest {
       assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
     }
   }
+
+  @Test
+  void redactingOnlyContactsKeepsTheNames() {
+    assertThat(PiiRedactor.redactContacts("Juan Pérez, juan@example.test, +502 5555-1234"))
+        .contains("Juan Pérez")
+        .doesNotContain("juan@example.test", "5555-1234");
+    assertThat(PiiRedactor.redactContacts(null)).isNull();
+  }
 }

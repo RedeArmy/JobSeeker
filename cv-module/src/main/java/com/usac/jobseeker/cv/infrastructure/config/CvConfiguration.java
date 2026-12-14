@@ -28,6 +28,8 @@ import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvServic
 import com.usac.jobseeker.cv.application.usecase.generatemycv.GenerateMyCvUseCase;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesService;
 import com.usac.jobseeker.cv.application.usecase.getapplicantprofiles.GetApplicantProfilesUseCase;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.GetCandidateIdentitiesService;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.GetCandidateIdentitiesUseCase;
 import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsService;
 import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.GetContactRestrictionsUseCase;
 import com.usac.jobseeker.cv.application.usecase.getcontactrestrictions.RecruiterCompanyPort;
@@ -130,6 +132,7 @@ import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAnonymiz
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcApplicantProfileReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcAvailabilityExclusionRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateCollectionsRepository;
+import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateIdentityReader;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateProfileRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCandidateSkillLinksRepository;
 import com.usac.jobseeker.cv.infrastructure.adapter.out.persistence.JdbcCertificationRepository;
@@ -449,6 +452,11 @@ class CvConfiguration {
       RecruiterCompanyPort companies,
       FeatureFlagsPort flags) {
     return new GetContactRestrictionsService(restrictions, companies, flags, Clock.systemUTC());
+  }
+
+  @Bean
+  GetCandidateIdentitiesUseCase getCandidateIdentitiesUseCase(JdbcClient jdbc) {
+    return new GetCandidateIdentitiesService(new JdbcCandidateIdentityReader(jdbc));
   }
 
   @Bean

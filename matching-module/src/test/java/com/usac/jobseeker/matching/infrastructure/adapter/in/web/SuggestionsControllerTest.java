@@ -3,8 +3,11 @@ package com.usac.jobseeker.matching.infrastructure.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.usac.jobseeker.common.application.features.FeatureFlagsPort;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.error.ValidationFailedException;
+import com.usac.jobseeker.common.domain.model.AccountId;
+import com.usac.jobseeker.cv.application.usecase.getcandidateidentities.CandidateIdentity;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestCandidatesForJobQuery;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestedCandidate;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.SuggestionsResult;
@@ -20,8 +23,10 @@ import com.usac.jobseeker.matching.domain.model.ScoreBreakdown;
 import com.usac.jobseeker.matching.infrastructure.config.MatchingProperties;
 import java.security.Principal;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +60,23 @@ class SuggestionsControllerTest {
         profile, new CompatibilityScore(overall, breakdown, VERSION, false), availability, card);
   }
 
+  /** Identidades con la bandera encendida o no; `stored` es lo que `cv` devolvería. */
+  static SuggestedIdentities identities(boolean enabled, Map<UUID, CandidateIdentity> stored) {
+    return new SuggestedIdentities(
+        ids -> stored,
+        new FeatureFlagsPort() {
+          @Override
+          public boolean isEnabled(String flag) {
+            return enabled;
+          }
+
+          @Override
+          public boolean isEnabledFor(String flag, AccountId account) {
+            return enabled;
+          }
+        });
+  }
+
   static MatchingProperties properties() {
     return new MatchingProperties(
         null,
@@ -78,6 +100,7 @@ class SuggestionsControllerTest {
                 VERSION,
                 false);
           },
+          identities(false, Map.of()),
           properties());
 
   @Test
@@ -130,7 +153,10 @@ class SuggestionsControllerTest {
     List<String> names = new ArrayList<>();
     for (Class<?> type : SuggestionsResponse.class.getDeclaredClasses()) {
       for (var component : type.getRecordComponents()) {
-        names.add(component.getName().toLowerCase(java.util.Locale.ROOT));
+        // BR-DISC-01: el nombre es la única excepción, y solo dentro de la identidad.
+        if (type != SuggestionsResponse.Identity.class || !"fullName".equals(component.getName())) {
+          names.add(component.getName().toLowerCase(java.util.Locale.ROOT));
+        }
       }
     }
 
@@ -142,6 +168,9 @@ class SuggestionsControllerTest {
                     || n.contains("account")
                     || n.contains("email")
                     || n.contains("phone")
+                    || n.contains("photo")
+                    || n.contains("link")
+                    || n.contains("url")
                     || n.contains("name"));
   }
 
@@ -167,6 +196,7 @@ class SuggestionsControllerTest {
         new SuggestionsController(
             query ->
                 new SuggestionsResult(SuggestionsResult.Status.PAUSED, List.of(), 3, null, false),
+            identities(true, Map.of()),
             new MatchingProperties(
                 null,
                 null,
@@ -180,5 +210,47 @@ class SuggestionsControllerTest {
     assertThat(response.status()).isEqualTo("PAUSED");
     assertThat(response.algorithmVersion()).isNull();
     assertThat(response.candidates()).isEmpty();
+  }
+
+  // ADR-0035 D1 y BR-DISC-01: con la bandera sale la identidad, sin datos de contacto ni en el
+  // texto
+  // libre; quien `cv` no entrega sigue enmascarado.
+  @Test
+  void withDiscoveryTheIdentityComesWithoutContactData() {
+    var identity =
+        new CandidateIdentity(
+            "Ana Ejemplo",
+            "Backend",
+            "Escríbeme a ana@example.test o al +502 5555-1234",
+            List.of(new CandidateIdentity.Position("Dev", "Acme", LocalDate.of(2020, 1, 1), null)),
+            List.of(new CandidateIdentity.Study("Ingeniería", "USAC", null)));
+    var discovering =
+        new SuggestionsController(
+            query ->
+                new SuggestionsResult(
+                    SuggestionsResult.Status.OK,
+                    List.of(
+                        suggested(first, 78.4, Availability.ACTIVELY_LOOKING),
+                        suggested(second, 51.6, Availability.UNSET)),
+                    7,
+                    VERSION,
+                    false),
+            identities(true, Map.of(first.value(), identity)),
+            properties());
+
+    var candidates = discovering.suggestions(principal, job.toString(), 5).candidates();
+
+    var shown = candidates.get(0).identity();
+    assertThat(shown.fullName()).isEqualTo("Ana Ejemplo");
+    assertThat(shown.about()).isEqualTo("Escríbeme a [correo] o al [teléfono]");
+    assertThat(shown.experiences())
+        .singleElement()
+        .satisfies(
+            p -> {
+              assertThat(p.startDate()).isEqualTo("2020-01-01");
+              assertThat(p.endDate()).isNull();
+            });
+    assertThat(shown.education()).extracting("institution").containsExactly("USAC");
+    assertThat(candidates.get(1).identity()).isNull();
   }
 }

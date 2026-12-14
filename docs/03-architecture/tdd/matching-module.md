@@ -356,3 +356,11 @@ Orden con tres estados (12-dic-2026, ADR-0030 enmienda 1): primero la lista prin
 - **Recontacto (BR-VIS-09 a 11).** Con la bandera encendida, a quien ya se conoce se le puede invitar aunque no sea descubrible ni esté buscando (D7, D8); las exclusiones y los procesos de colegas siguen mandando. Apagada, sigue pidiendo descubrible y «buscando activamente».
 - **Alcance de D11.** Solo restringe lo que inician los demás reclutadores (D57): el candidato puede postular a otra vacante de la empresa, y las postulaciones existentes no cambian (D56).
 - **Pendiente.** El historial de procesos terminados con sus notas internas (D12) se construye con la vista con identidad, que es donde se muestra.
+
+## 19. Sugeridos con identidad (13-dic-2026, ADR-0035 §1, BR-DISC-01)
+
+- **De dónde sale.** `matching` sigue devolviendo identificadores opacos. `SuggestedIdentities`, en el adaptador de entrada, pide a `cv` (`GetCandidateIdentitiesUseCase`) la identidad de **los que se van a mostrar**; no se guarda ni se registra.
+- **Qué incluye.** Nombre, titular, biografía, puestos (cargo, empresa, fechas) y formación. No incluye foto, correo, teléfono, enlaces ni la cuenta; las descripciones de los puestos tampoco salen. En el texto libre se quitan los datos de contacto (`PiiRedactor.redactContacts`), conservando los nombres.
+- **Quién no sale.** Quien no es descubrible según `cv` o está anonimizado queda como tarjeta enmascarada o fuera.
+- **Dónde.** La API añade `identity` (ausente con la bandera apagada, así la respuesta no cambia) y la pantalla muestra el nombre y «Ver el perfil».
+- **Antes de encender la bandera** faltan la elección de visibilidad al crear el perfil y el texto de la política de privacidad (TD-052), condiciones del ADR-0035. La alerta por patrones de consulta atípicos (§11 del ADR) no está construida; hoy actúan la verificación, la cuota de perfiles únicos, el registro de vistos y el límite de peticiones.
