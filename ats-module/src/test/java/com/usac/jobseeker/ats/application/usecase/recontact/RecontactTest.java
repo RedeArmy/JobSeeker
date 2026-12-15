@@ -13,6 +13,9 @@ import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidat
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.PastCandidate;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactLedgerPort;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactQuota;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactQuotaPolicy;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactCommand;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
@@ -20,11 +23,13 @@ import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvit
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -64,6 +69,9 @@ class RecontactTest {
   private final List<String> metrics = new ArrayList<>();
   private boolean isRecruiter = true;
   private boolean isCandidate = true;
+  private boolean independent;
+  private boolean unavailable;
+  private int alreadySent;
   private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC);
 
   private final InvitationStorePort store =
@@ -190,18 +198,68 @@ class RecontactTest {
   private final RequestCandidateContactService contact =
       new RequestCandidateContactService(
           capabilities,
-          (who, job, profile) -> {
-            if (!profile.equals(anaProfile)) {
-              throw new NotFoundException();
-            }
-            return ana;
-          },
-          scope,
+          new RequestCandidateContactService.Reach(
+              (who, job, profile) -> {
+                if (!profile.equals(anaProfile)) {
+                  throw new NotFoundException();
+                }
+                return ana;
+              },
+              scope,
+              new ContactQuota(
+                  new ContactQuotaPolicy(
+                      new ContactQuotaPolicy.Limit(30, 5),
+                      new ContactQuotaPolicy.Limit(10, 0),
+                      Duration.ofHours(24)),
+                  who -> independent,
+                  (candidate, who) -> unavailable,
+                  new FixedLedger(),
+                  clock)),
           new RequestCandidateContactService.Writes(
               store, (a, type) -> notices.add(type), entry -> {}),
           (u, o) -> metrics.add(u + ":" + o),
           clock,
           UUID::randomUUID);
+
+  private final class FixedLedger implements ContactLedgerPort {
+    @Override
+    public void lock(AccountId who) {
+      // Sin base no hay nada que serializar.
+    }
+
+    @Override
+    public Sent since(AccountId who, Instant from) {
+      return new Sent(alreadySent, 0);
+    }
+
+    @Override
+    public void markToUnavailable(UUID invitationId) {
+      metrics.add("to_unavailable");
+    }
+  }
+
+  // BR-MSG-04 y 06: la negativa no deja invitación ni aviso y queda contada en la métrica.
+  @Test
+  void aContactOverTheLimitLeavesNothingBehindAndIsCounted() {
+    var request = new RequestCandidateContactCommand(recruiter, ownJob, anaProfile);
+    alreadySent = 30;
+    assertThatThrownBy(() -> contact.execute(request)).isInstanceOf(ContactDeniedException.class);
+    alreadySent = 0;
+    independent = true;
+    unavailable = true;
+    assertThatThrownBy(() -> contact.execute(request)).isInstanceOf(ContactDeniedException.class);
+
+    assertThat(invitations).isEmpty();
+    assertThat(notices).isEmpty();
+    assertThat(metrics)
+        .containsExactly(
+            "request_candidate_contact:quota_exceeded",
+            "request_candidate_contact:unavailable_not_allowed");
+
+    independent = false;
+    contact.execute(request);
+    assertThat(metrics).contains("to_unavailable");
+  }
 
   private void anaIsOpen() {
     open.put(ana, new ContactableCandidatesPort.Candidate("Ana", "Backend"));

@@ -1,6 +1,7 @@
 package com.usac.jobseeker.ats.infrastructure.adapter.out.persistence;
 
 import com.usac.jobseeker.ats.application.support.InvitationStorePort;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactLedgerPort;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.sql.ResultSet;
@@ -15,7 +16,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Adaptador JDBC de `recontact_invitations` (ADR-0032). */
-public class JdbcInvitationRepository implements InvitationStorePort {
+public class JdbcInvitationRepository implements InvitationStorePort, ContactLedgerPort {
 
   private static final String ID = "id";
   private static final String CANDIDATE = "candidate";
@@ -29,6 +30,33 @@ public class JdbcInvitationRepository implements InvitationStorePort {
 
   public JdbcInvitationRepository(JdbcClient jdbc) {
     this.jdbc = jdbc;
+  }
+
+  @Override
+  public void lock(AccountId recruiter) {
+    jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
+        .param("key", "contact-quota:" + recruiter.value())
+        .query()
+        .singleRow();
+  }
+
+  @Override
+  public Sent since(AccountId recruiter, Instant from) {
+    return jdbc.sql(
+            "select count(*) as total, count(*) filter (where to_unavailable) as unavailable"
+                + " from recontact_invitations where recruiter_account_id = :recruiter"
+                + " and origin = 'SUGGESTION' and created_at > :from")
+        .param("recruiter", recruiter.value())
+        .param("from", utc(from))
+        .query((rs, row) -> new Sent(rs.getInt("total"), rs.getInt("unavailable")))
+        .single();
+  }
+
+  @Override
+  public void markToUnavailable(UUID invitationId) {
+    jdbc.sql("update recontact_invitations set to_unavailable = true where id = :id")
+        .param(ID, invitationId)
+        .update();
   }
 
   @Override

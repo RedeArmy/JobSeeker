@@ -5,6 +5,7 @@ import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
 import com.usac.jobseeker.common.domain.error.ApplicationDeniedException;
 import com.usac.jobseeker.common.domain.error.ApplicationNotEligibleException;
 import com.usac.jobseeker.common.domain.error.ApplicationRequirementsMissingException;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.GoneException;
@@ -47,6 +48,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
   // Las claves de cada elemento de `details`: un campo y un código, en todas las respuestas.
+  private static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
   private static final String DETAIL_FIELD = "field";
   private static final String DETAIL_CODE = "code";
 
@@ -146,7 +148,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
               .body(
                   ErrorEnvelope.body(
                       request,
-                      "QUOTA_EXCEEDED",
+                      QUOTA_EXCEEDED,
                       "Alcanzaste el máximo de vacantes publicadas; cierra alguna para publicar otra."));
     };
   }
@@ -179,8 +181,32 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
               .body(
                   ErrorEnvelope.body(
                       request,
-                      "QUOTA_EXCEEDED",
+                      QUOTA_EXCEEDED,
                       "Alcanzaste el máximo de perfiles que puedes ver en 24 horas; vuelve más tarde."));
+    };
+  }
+
+  /**
+   * Un contacto más no está permitido (BR-MSG-04 y 06): la cuota agotada es 429 como las demás, y
+   * escribir a «No disponible» sin poder hacerlo es 403.
+   */
+  @ExceptionHandler(ContactDeniedException.class)
+  ResponseEntity<Object> contactDenied(ContactDeniedException denied, HttpServletRequest request) {
+    return switch (denied.reason()) {
+      case QUOTA_EXCEEDED ->
+          ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+              .body(
+                  ErrorEnvelope.body(
+                      request,
+                      QUOTA_EXCEEDED,
+                      "Alcanzaste el máximo de contactos nuevos de las últimas 24 horas."));
+      case UNAVAILABLE_NOT_ALLOWED ->
+          ResponseEntity.status(HttpStatus.FORBIDDEN)
+              .body(
+                  ErrorEnvelope.body(
+                      request,
+                      "CONTACT_NOT_ALLOWED",
+                      "Tu tipo de verificación no permite escribir a quien no está disponible."));
     };
   }
 

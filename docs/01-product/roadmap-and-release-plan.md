@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | **Estado** | 🟡 En revisión |
-| **Versión** | 2.4 — estado real a 11-dic-2026 (§2.1); antes 2.3 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026; el archivado automático se adelantó y las Olas 1 y 2 se cerraron el 11-dic-2026 |
+| **Versión** | 2.5 — descubrimiento con identidad construido (14-dic-2026); antes 2.4 — estado real a 11-dic-2026 (§2.1); antes 2.3 — reestructurado en olas de entrega de valor; Sprint 0 y ajuste por la revisión de arquitectura de noviembre de 2026 (§12); mensajería directa añadida a la Ola 3 el 10-dic-2026; el archivado automático se adelantó y las Olas 1 y 2 se cerraron el 11-dic-2026 |
 | **Fecha** | Agosto 2026 · actualizado el 11-dic-2026 |
 | **Documentos relacionados** | PRD-MVP, Project Charter (marco de tiempo ajustado, §6) |
 
@@ -92,9 +92,9 @@ Al final de la Ola 2, el producto es funcionalmente completo frente a un ATS rea
 | Endurecimiento operativo | Calibración de políticas de rate limiting y pesos de scoring con tráfico real, ajuste de dashboards/alertas, revisión de retención y respaldo de datos | 2 |
 | ✅ Mensajería directa — análisis *(añadido el 10-dic-2026; hecho el 11-dic-2026: ADR-0034, 0035 y 0036 revisados y aprobados con condiciones; reglas y amenazas escritas)* | ADR del módulo `messaging`, diseño detallado, reglas `BR-MSG-*`, reescritura de las reglas de visibilidad que cambian y ampliación del modelo de amenazas | 1 |
 | ✅ Verificación del reclutador | Correo corporativo, aval entre colegas con límite, insignia de empresa verificada y de independiente verificado (BR-VER-01 a 12), construido el 11-dic-2026 tras la bandera `recruiter-email-verification` | 1.5 |
-| Descubrimiento con identidad | Estados de disponibilidad nuevos que ordenan los sugeridos, detección del empleador actual, exclusión por empresa del candidato y por candidato del reclutador, vista con nombre y perfil, procesos activos y terminados compartidos por la empresa, candidatos guardados | 3.5 |
+| ✅ Descubrimiento con identidad | Estados de disponibilidad que ordenan los sugeridos, detección del empleador actual, exclusión por empresa del candidato y por candidato del reclutador, vista con nombre y perfil, procesos compartidos por la empresa, candidatos guardados y cuota de contactos; construido el 14-dic-2026 tras la bandera `talent-discovery-identity`, nacida `OFF`; antes de encenderla faltan la revisión legal (TD-052) y revisar las pantallas en un navegador | 3.5 |
 | Mensajería directa | Conversaciones en ambos sentidos, botón «Mensaje directo» en la vacante, mensaje de contacto, bandeja, avisos por correo, bloquear y reportar, moderación, retención; todo tras una bandera nacida `OFF` (ADR-0033) | 2.5 |
-| Contratado → experiencia | Al contratar se propone la experiencia en el perfil y el candidato la confirma | 0.5 |
+| ✅ Contratado → experiencia | Al contratar se propone la experiencia en el perfil y el candidato la confirma (bandera `talent-discovery-identity`) | 0.5 |
 | Notas de perfil | Notas de reclutadores fijadas al perfil, con alcance amplio o de empresa, que el candidato no ve | 0.5 |
 
 Leyenda del estado: 🛠 en construcción · ✅ construido · sin marca, sin empezar.

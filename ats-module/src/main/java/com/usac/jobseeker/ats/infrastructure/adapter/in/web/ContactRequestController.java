@@ -49,6 +49,9 @@ public class ContactRequestController {
               + " contacto en el pipeline. Una por candidato y vacante.",
       security = @SecurityRequirement(name = "bearer"))
   @ApiResponse(responseCode = "201", description = "Solicitud enviada.")
+  @ApiResponse(
+      responseCode = "429",
+      description = "Cuota de contactos de las últimas 24 horas agotada (`QUOTA_EXCEEDED`).")
   @MoveResponses
   public Sent requestContact(
       Principal principal, @PathVariable UUID jobId, @RequestBody Body body) {

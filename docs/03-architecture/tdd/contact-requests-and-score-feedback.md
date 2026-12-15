@@ -47,6 +47,8 @@ Cualquier fallo de las cuatro primeras responde igual (`404`), sin confirmar nad
 
 **Superficies.** `POST /api/v1/ats/jobs/{jobId}/contact-requests` con `{"candidateProfileId"}`, y el botón «Solicitar contacto» en la tarjeta de cada sugerido (`POST /app/jobs/{id}/contact-requests`). Se audita `CONTACT_REQUESTED` con la vacante, sin datos personales.
 
+**Cuota (BR-MSG-04 y 06, 14-dic-2026).** En una ventana móvil de 24 horas, un reclutador de empresa envía hasta 30 solicitudes, 5 de ellas a candidatos «No disponible»; un independiente verificado, hasta 10 y ninguna a «No disponible». Los valores están en `jobseeker.ats.contact-quota.*`. La cuota agotada es `429 QUOTA_EXCEEDED`; el independiente ante un «No disponible», `403 CONTACT_NOT_ALLOWED`. Se cuenta con un candado por reclutador, para que dos envíos simultáneos no usen el mismo cupo, y se guarda en la invitación si el candidato estaba «No disponible» al enviarla. La disponibilidad es la que `cv` deja ver a ese reclutador (BR-VIS-06). Las invitaciones a candidatos de procesos anteriores (BR-VIS-09) no consumen cuota.
+
 ## 4. Valoración del puntaje
 
 **Tabla `match_feedback` (de `matching`):**
