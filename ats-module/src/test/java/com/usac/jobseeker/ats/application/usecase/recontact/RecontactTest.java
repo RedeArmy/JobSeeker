@@ -23,6 +23,7 @@ import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvit
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmitApplicationCommand;
 import com.usac.jobseeker.ats.application.usecase.submitapplication.SubmittedApplication;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -68,6 +69,9 @@ class RecontactTest {
   private final List<String> metrics = new ArrayList<>();
   private boolean isRecruiter = true;
   private boolean isCandidate = true;
+  private boolean independent;
+  private boolean unavailable;
+  private int alreadySent;
   private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC);
 
   private final InvitationStorePort store =
@@ -207,9 +211,9 @@ class RecontactTest {
                       new ContactQuotaPolicy.Limit(30, 5),
                       new ContactQuotaPolicy.Limit(10, 0),
                       Duration.ofHours(24)),
-                  who -> false,
-                  (candidate, who) -> false,
-                  new EmptyLedger(),
+                  who -> independent,
+                  (candidate, who) -> unavailable,
+                  new FixedLedger(),
                   clock)),
           new RequestCandidateContactService.Writes(
               store, (a, type) -> notices.add(type), entry -> {}),
@@ -217,7 +221,7 @@ class RecontactTest {
           clock,
           UUID::randomUUID);
 
-  private static final class EmptyLedger implements ContactLedgerPort {
+  private final class FixedLedger implements ContactLedgerPort {
     @Override
     public void lock(AccountId who) {
       // Sin base no hay nada que serializar.
@@ -225,13 +229,36 @@ class RecontactTest {
 
     @Override
     public Sent since(AccountId who, Instant from) {
-      return new Sent(0, 0);
+      return new Sent(alreadySent, 0);
     }
 
     @Override
     public void markToUnavailable(UUID invitationId) {
-      throw new AssertionError("nadie está «No disponible» en estas pruebas");
+      metrics.add("to_unavailable");
     }
+  }
+
+  // BR-MSG-04 y 06: la negativa no deja invitación ni aviso y queda contada en la métrica.
+  @Test
+  void aContactOverTheLimitLeavesNothingBehindAndIsCounted() {
+    var request = new RequestCandidateContactCommand(recruiter, ownJob, anaProfile);
+    alreadySent = 30;
+    assertThatThrownBy(() -> contact.execute(request)).isInstanceOf(ContactDeniedException.class);
+    alreadySent = 0;
+    independent = true;
+    unavailable = true;
+    assertThatThrownBy(() -> contact.execute(request)).isInstanceOf(ContactDeniedException.class);
+
+    assertThat(invitations).isEmpty();
+    assertThat(notices).isEmpty();
+    assertThat(metrics)
+        .containsExactly(
+            "request_candidate_contact:quota_exceeded",
+            "request_candidate_contact:unavailable_not_allowed");
+
+    independent = false;
+    contact.execute(request);
+    assertThat(metrics).contains("to_unavailable");
   }
 
   private void anaIsOpen() {

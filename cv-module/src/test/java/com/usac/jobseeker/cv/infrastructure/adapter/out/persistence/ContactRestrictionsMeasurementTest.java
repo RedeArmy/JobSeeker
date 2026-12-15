@@ -1,5 +1,7 @@
 package com.usac.jobseeker.cv.infrastructure.adapter.out.persistence;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.cv.infrastructure.CvPostgres;
 import java.time.LocalDate;
@@ -52,6 +54,7 @@ class ContactRestrictionsMeasurementTest {
       rows = query.get().size();
       times.add((System.nanoTime() - start) / 1e6);
     }
+    assertThat(rows).as(name).isPositive();
     Collections.sort(times);
     System.out.printf(
         "| %s | %d | %.1f | %.1f |%n",

@@ -48,7 +48,7 @@ public class ContactQuota {
     return new Admission(unavailable);
   }
 
-  void record(Admission admission, UUID invitationId) {
+  void settle(Admission admission, UUID invitationId) {
     if (admission.unavailable()) {
       ledger.markToUnavailable(invitationId);
     }

@@ -48,6 +48,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
   // Las claves de cada elemento de `details`: un campo y un código, en todas las respuestas.
+  private static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
   private static final String DETAIL_FIELD = "field";
   private static final String DETAIL_CODE = "code";
 
@@ -147,7 +148,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
               .body(
                   ErrorEnvelope.body(
                       request,
-                      "QUOTA_EXCEEDED",
+                      QUOTA_EXCEEDED,
                       "Alcanzaste el máximo de vacantes publicadas; cierra alguna para publicar otra."));
     };
   }
@@ -180,7 +181,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
               .body(
                   ErrorEnvelope.body(
                       request,
-                      "QUOTA_EXCEEDED",
+                      QUOTA_EXCEEDED,
                       "Alcanzaste el máximo de perfiles que puedes ver en 24 horas; vuelve más tarde."));
     };
   }
@@ -197,7 +198,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
               .body(
                   ErrorEnvelope.body(
                       request,
-                      "QUOTA_EXCEEDED",
+                      QUOTA_EXCEEDED,
                       "Alcanzaste el máximo de contactos nuevos de las últimas 24 horas."));
       case UNAVAILABLE_NOT_ALLOWED ->
           ResponseEntity.status(HttpStatus.FORBIDDEN)

@@ -57,6 +57,25 @@ class ContactQuotaTest {
           ledger,
           Clock.fixed(NOW, ZoneOffset.UTC));
 
+  @Test
+  void theLimitsMustMakeSense() {
+    var limit = new ContactQuotaPolicy.Limit(1, 1);
+    Duration day = Duration.ofHours(24);
+    Duration backwards = Duration.ofHours(-1);
+
+    assertThatThrownBy(() -> new ContactQuotaPolicy.Limit(-1, 0))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ContactQuotaPolicy.Limit(1, -1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ContactQuotaPolicy.Limit(1, 2))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ContactQuotaPolicy(limit, limit, Duration.ZERO))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ContactQuotaPolicy(limit, limit, backwards))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new ContactQuotaPolicy(limit, limit, day).window()).isEqualTo(day);
+  }
+
   private void assertDenied(ContactDeniedException.Reason reason) {
     assertThatThrownBy(() -> quota.admit(recruiter, candidate))
         .isInstanceOfSatisfying(
@@ -79,7 +98,7 @@ class ContactQuotaTest {
     sent = new ContactLedgerPort.Sent(4, 4);
     var admission = quota.admit(recruiter, candidate);
     UUID invitation = UUID.randomUUID();
-    quota.record(admission, invitation);
+    quota.settle(admission, invitation);
     assertThat(marked).containsExactly(invitation);
 
     sent = new ContactLedgerPort.Sent(5, 5);

@@ -110,11 +110,6 @@ class ApiExceptionHandlerTest {
   // BR-MSG-04 y 06: la cuota es 429 y el independiente frente a «No disponible», 403.
   @Test
   void aDeniedContactSaysWhetherItIsTheQuotaOrTheKindOfVerification() throws Exception {
-    MockMvc mvc =
-        MockMvcBuilders.standaloneSetup(new Probe())
-            .setControllerAdvice(new ApiExceptionHandler())
-            .build();
-
     mvc.perform(get("/contact-quota"))
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.error.code").value("QUOTA_EXCEEDED"));

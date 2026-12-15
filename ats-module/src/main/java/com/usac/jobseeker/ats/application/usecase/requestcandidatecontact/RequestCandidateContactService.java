@@ -95,7 +95,7 @@ public class RequestCandidateContactService implements RequestCandidateContactUs
     if (!writes.store().insert(invitation)) {
       throw already();
     }
-    reach.quota().record(admission, invitation.id());
+    reach.quota().settle(admission, invitation.id());
     writes.notices().notify(candidate, NOTICE_TYPE);
     // Sin la cuenta del candidato en los detalles: el objetivo ya es la cuenta y el detalle solo
     // dice la vacante (BR-DATA-01).
