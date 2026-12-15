@@ -155,6 +155,30 @@ insert into application_status_history (id, application_id, from_status, to_stat
 select gen_random_uuid(), id, null, 'ACTIVE', null, stage, 'CANDIDATE', now()
 from seed_applications;
 
+-- ---- exclusiones del descubrimiento (ADR-0035 §2), para medir los sugeridos con ellas ----
+
+create temp table load_company on commit drop as select gen_random_uuid() as id;
+
+insert into companies (id, name, created_at)
+select id, 'Empresa de carga', now() from load_company;
+
+insert into company_memberships (id, account_id, requested_name, company_id, status,
+                                 requested_at, decided_at)
+select gen_random_uuid(), :'recruiter', 'Empresa de carga', id, 'ACTIVE', now(), now()
+from load_company;
+
+insert into experiences (id, professional_profile_id, company, title, start_date, company_id)
+select gen_random_uuid(), c.pp_id, 'Empresa de carga', 'Desarrollador', date '2022-01-01', k.id
+from seed_candidates c, load_company k where c.n % 20 = 0;
+
+insert into candidate_company_exclusions (id, candidate_profile_id, company_name, name_key,
+                                          created_at)
+select gen_random_uuid(), cp_id, 'Empresa de carga', 'empresa de carga', now()
+from seed_candidates where n % 20 = 1;
+
+insert into recruiter_candidate_exclusions (recruiter_account_id, candidate_profile_id, created_at)
+select :'recruiter', cp_id, now() from seed_candidates where n % 20 = 2 order by n limit 200;
+
 select id as pipeline_job_id from pipeline_job \gset
 commit;
 

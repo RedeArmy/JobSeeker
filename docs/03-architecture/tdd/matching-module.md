@@ -337,6 +337,18 @@ La recuperación de sugeridos ya fija `hnsw.iterative_scan = relaxed_order` y `e
 
 Orden con tres estados (12-dic-2026, ADR-0030 enmienda 1): primero la lista principal ordenada por puntaje con la tolerancia solo para `ACTIVELY_LOOKING`; `OPEN` va detrás a puntaje similar; `UNAVAILABLE` aparece al final, con su puntaje y marcado «No disponible», sin ocultarse ni alterar nada (`SuggestionRanking`, prueba `anUnavailableCandidateComesLastEvenWithTheHighestScore`).
 
+**Repetición con la exclusión real (14-dic-2026).** La misma consulta de producción, con las cuentas que la elegibilidad de contacto excluye, sobre 30 000 perfiles del modelo vigente (20 % no descubribles), 30 consultas por fila, VM de desarrollo de 3 núcleos (`RetrievalRecallMeasurementTest.measureWithExclusions`):
+
+| Excluidas | Página | *Recall* medio | p50 ms | p95 ms |
+|---|---|---|---|---|
+| 0 % | 50 / 200 | 0,997 / 0,998 | 57 / 62 | 80 / 437 |
+| 1 % | 50 / 200 | 0,997 / 0,998 | 51 / 63 | 128 / 81 |
+| 50 % | 50 / 200 | 0,999 / 0,995 | 102 / 136 | 163 / 196 |
+| 90 % | 50 / 200 | 0,943 / 0,934 | 197 / 333 | 245 / 449 |
+| 98 % | 50 / 200 | 0,938 / 0,988 | 428 / 1 348 | 561 / 1 691 |
+
+La página sale siempre completa. Calcular el conjunto excluido cuesta poco: con 10 000 perfiles, las cuatro consultas de `cv` tardan cada una unos 23 ms de mediana y menos de 40 ms de p95, incluida la apertura de la conexión (`ContactRestrictionsMeasurementTest`, 500 a 1 000 cuentas por consulta). Límites: corpus sintético, máquina compartida y sin concurrencia; la carga de 100 personas con exclusiones se repite en el servidor real (TD-063).
+
 ## 18. Elegibilidad de contacto (13-dic-2026, ADR-0035 §2 y §5)
 
 `ContactRestrictions` reúne a quién no puede ver ni escribir un reclutador. La respuesta es un conjunto de cuentas: nadie sabe por qué regla se ocultó a alguien, y no se publica ningún total.

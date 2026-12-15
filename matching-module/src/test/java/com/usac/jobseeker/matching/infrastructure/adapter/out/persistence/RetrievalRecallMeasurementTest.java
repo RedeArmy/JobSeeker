@@ -3,6 +3,7 @@ package com.usac.jobseeker.matching.infrastructure.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.usac.jobseeker.common.domain.model.AccountId;
 import com.usac.jobseeker.matching.application.usecase.suggestcandidatesforjob.NearestProfile;
 import com.usac.jobseeker.matching.domain.model.EmbeddingVector;
 import com.usac.jobseeker.matching.infrastructure.MatchingPostgres;
@@ -73,6 +74,78 @@ class RetrievalRecallMeasurementTest {
         }
       }
     }
+  }
+
+  /**
+   * TD-082, segunda parte: la consulta de producción con las cuentas que la elegibilidad de
+   * contacto excluye (ADR-0035), con todos los perfiles del modelo vigente.
+   */
+  @Test
+  void measureWithExclusions() {
+    int count = Integer.parseInt(System.getProperty("retrieval.sizes", "30000").split(",")[0]);
+    RetrievalCorpus corpus = new RetrievalCorpus(7);
+    corpus.load(dataSource, count, 0, 0.2);
+    List<EmbeddingVector> queries = new ArrayList<>();
+    for (int i = 0; i < QUERIES; i++) {
+      queries.add(corpus.query());
+    }
+    List<AccountId> accounts =
+        jdbc.sql("select account_id from profile_embedding_accounts order by account_id")
+            .query((rs, row) -> new AccountId(rs.getObject(1, UUID.class)))
+            .list();
+    var repository = new JdbcEmbeddingRepository(jdbc, tx);
+    report(
+        "%n| Excluidas | Página | Recall medio | Filas medias | p50 ms | p95 ms |%n|---|---|---|---|---|---|%n");
+    for (double share : new double[] {0, 0.01, 0.5, 0.9, 0.98}) {
+      Set<AccountId> excluded = Set.copyOf(accounts.subList(0, (int) (count * share)));
+      for (int page : new int[] {50, 200}) {
+        List<Double> times = new ArrayList<>();
+        double recall = 0;
+        double rows = 0;
+        for (EmbeddingVector query : queries) {
+          long t0 = System.nanoTime();
+          Set<UUID> found =
+              ids(repository.nearestDiscoverable(query, RetrievalCorpus.MODEL, page, excluded));
+          times.add((System.nanoTime() - t0) / 1e6);
+          Set<UUID> exact = exactExcluding(query, page, excluded);
+          Set<UUID> hit = new HashSet<>(found);
+          hit.retainAll(exact);
+          recall += (double) hit.size() / exact.size();
+          rows += found.size();
+        }
+        times.sort(Comparator.naturalOrder());
+        report(
+            "| %.0f %% | %d | %.3f | %.1f | %.1f | %.1f |%n",
+            share * 100,
+            page,
+            recall / queries.size(),
+            rows / queries.size(),
+            times.get(times.size() / 2),
+            times.get((int) Math.ceil(times.size() * 0.95) - 1));
+      }
+    }
+  }
+
+  private Set<UUID> exactExcluding(EmbeddingVector query, int page, Set<AccountId> excluded) {
+    return tx.execute(
+        status -> {
+          jdbc.sql("set local enable_indexscan = off").update();
+          jdbc.sql("set local enable_bitmapscan = off").update();
+          return new HashSet<>(
+              jdbc.sql(
+                      "select e.candidate_profile_id from profile_embeddings e join"
+                          + " profile_embedding_accounts a using (candidate_profile_id)"
+                          + " where e.discoverable and e.embedding is not null"
+                          + " and e.embedding_model = :model"
+                          + " and a.account_id <> all(cast(:excluded as uuid[]))"
+                          + " order by e.embedding <=> cast(:q as vector) limit :limit")
+                  .param("model", RetrievalCorpus.MODEL)
+                  .param("excluded", excluded.stream().map(AccountId::value).toArray(UUID[]::new))
+                  .param("q", RetrievalCorpus.literal(query.values()))
+                  .param("limit", page)
+                  .query(UUID.class)
+                  .list());
+        });
   }
 
   /** Imprime la fila y devuelve la media de filas devueltas por consulta. */

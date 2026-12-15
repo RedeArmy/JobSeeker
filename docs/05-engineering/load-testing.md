@@ -187,3 +187,8 @@ el índice:
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-03 | Primera versión: k6, procedimiento y la medición en la VM de desarrollo. TD-062 se halla y se resuelve (TD-R68, §4.2); entra TD-063. |
+
+## 5. Exclusiones del descubrimiento con identidad
+
+`seed.sql` siembra la empresa del reclutador de la prueba y sus exclusiones (5 % de los perfiles trabaja en ella, 5 % la excluyó y el reclutador excluyó a 200). Rigen con la bandera `talent-discovery-identity` encendida para el reclutador: hay que encenderla antes de ejecutar k6. **Aún no se ha ejecutado k6 con ellas**; el costo se midió por partes (`tdd/matching-module.md` §17).
+
