@@ -13,6 +13,7 @@ import com.usac.jobseeker.cv.domain.model.ProfileItemId;
 import com.usac.jobseeker.cv.infrastructure.CvPostgres;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -127,8 +128,7 @@ class JdbcEmployerLinksTest {
     var id = add(o, "Acme", null, null, null, null);
     UUID acme = UUID.randomUUID();
 
-    var rows = links.page(null, 100);
-    assertThat(rows).anySatisfy(r -> assertThat(r.id()).isEqualTo(id.value()));
+    assertThat(everyRow()).anySatisfy(r -> assertThat(r.id()).isEqualTo(id.value()));
     assertThat(links.relink(List.of(new Link(id.value(), "Acme", null, acme, null)))).isEqualTo(1);
     assertThat(links.relink(List.of(new Link(id.value(), "Acme", null, acme, null))))
         .as("repetirlo no escribe")
@@ -145,6 +145,19 @@ class JdbcEmployerLinksTest {
                 .getFirst()
                 .companyId())
         .isEqualTo(acme);
+  }
+
+  // La base la comparten las pruebas del módulo y los identificadores son aleatorios: con más de
+  // una
+  // página, la fila recién creada puede no estar en la primera.
+  private List<Row> everyRow() {
+    var all = new ArrayList<Row>();
+    for (var page = links.page(null, 100);
+        !page.isEmpty();
+        page = links.page(page.getLast().id(), 100)) {
+      all.addAll(page);
+    }
+    return all;
   }
 
   @Test
