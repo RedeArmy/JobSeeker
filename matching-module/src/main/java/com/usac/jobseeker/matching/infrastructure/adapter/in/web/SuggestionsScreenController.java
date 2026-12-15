@@ -48,6 +48,9 @@ public class SuggestionsScreenController {
           "sent", "Solicitud enviada. Si el candidato acepta, postula y lo verás en el pipeline.",
           "already", "Ese candidato ya tiene una invitación o ya postuló a esta vacante.",
           "gone", "Ese candidato ya no está disponible para contactar.",
+          "quota", "Alcanzaste el máximo de contactos nuevos de las últimas 24 horas.",
+          "unavailable_not_allowed",
+              "Tu tipo de verificación no permite escribir a quien no está disponible.",
           "rated", "Gracias: guardamos tu valoración del puntaje.",
           "invited",
               "Invitación enviada: ese candidato ya puede ver y postular a la vacante aunque no"

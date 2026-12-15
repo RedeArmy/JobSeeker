@@ -87,6 +87,9 @@ import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.Rec
 import com.usac.jobseeker.ats.application.usecase.reconcileorphananswerfiles.ReconcileOrphanAnswerFilesUseCase;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationService;
 import com.usac.jobseeker.ats.application.usecase.reopenapplication.ReopenApplicationUseCase;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactAvailabilityPort;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactQuota;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RecruiterKindPort;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactUseCase;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.SuggestedCandidatePort;
@@ -143,7 +146,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * los puertos propios de `ats`.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AnswerFileProperties.class)
+@EnableConfigurationProperties({AnswerFileProperties.class, ContactQuotaProperties.class})
 class AtsConfiguration {
 
   @Bean
@@ -450,11 +453,16 @@ class AtsConfiguration {
       JdbcInvitationRepository store,
       RecontactNoticePort notices,
       UseCaseMetricsPort metrics,
-      AuditPort audit) {
+      AuditPort audit,
+      RecruiterKindPort kinds,
+      ContactAvailabilityPort availability,
+      ContactQuotaProperties quota) {
     return new RequestCandidateContactService(
         capabilities,
-        suggested,
-        scope,
+        new RequestCandidateContactService.Reach(
+            suggested,
+            scope,
+            new ContactQuota(quota.policy(), kinds, availability, store, Clock.systemUTC())),
         new RequestCandidateContactService.Writes(store, notices, audit),
         metrics,
         Clock.systemUTC(),

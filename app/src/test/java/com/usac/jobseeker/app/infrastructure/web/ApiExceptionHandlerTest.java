@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.usac.jobseeker.common.domain.error.AlreadyExistsException;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.FieldViolation;
 import com.usac.jobseeker.common.domain.error.FileRejectedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
@@ -59,6 +60,16 @@ class ApiExceptionHandlerTest {
       throw new AlreadyExistsException();
     }
 
+    @GetMapping("/contact-quota")
+    String contactQuota() {
+      throw new ContactDeniedException(ContactDeniedException.Reason.QUOTA_EXCEEDED);
+    }
+
+    @GetMapping("/contact-unavailable")
+    String contactUnavailable() {
+      throw new ContactDeniedException(ContactDeniedException.Reason.UNAVAILABLE_NOT_ALLOWED);
+    }
+
     @GetMapping("/forbidden")
     String forbidden() {
       throw new ForbiddenCapabilityException();
@@ -95,6 +106,22 @@ class ApiExceptionHandlerTest {
       MockMvcBuilders.standaloneSetup(new Probe())
           .setControllerAdvice(new ApiExceptionHandler())
           .build();
+
+  // BR-MSG-04 y 06: la cuota es 429 y el independiente frente a «No disponible», 403.
+  @Test
+  void aDeniedContactSaysWhetherItIsTheQuotaOrTheKindOfVerification() throws Exception {
+    MockMvc mvc =
+        MockMvcBuilders.standaloneSetup(new Probe())
+            .setControllerAdvice(new ApiExceptionHandler())
+            .build();
+
+    mvc.perform(get("/contact-quota"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.error.code").value("QUOTA_EXCEEDED"));
+    mvc.perform(get("/contact-unavailable"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("CONTACT_NOT_ALLOWED"));
+  }
 
   @Test
   void anUnexpectedFailureIsA500WithTheEnvelopeAndNoInternalDetail() throws Exception {

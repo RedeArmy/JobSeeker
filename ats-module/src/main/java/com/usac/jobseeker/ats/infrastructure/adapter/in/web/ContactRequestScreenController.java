@@ -5,6 +5,7 @@ import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantDir
 import com.usac.jobseeker.ats.application.usecase.grantdirectinvitation.GrantedInvitation;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactCommand;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactUseCase;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -56,6 +57,12 @@ public class ContactRequestScreenController {
       return backTo(jobId, "already");
     } catch (NotFoundException _) {
       return backTo(jobId, "gone");
+    } catch (ContactDeniedException e) {
+      return backTo(
+          jobId,
+          e.reason() == ContactDeniedException.Reason.QUOTA_EXCEEDED
+              ? "quota"
+              : "unavailable_not_allowed");
     }
   }
 

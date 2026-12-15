@@ -8,6 +8,7 @@ import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
 import com.usac.jobseeker.common.application.audit.AuditEntry;
 import com.usac.jobseeker.common.application.audit.AuditPort;
 import com.usac.jobseeker.common.application.observability.UseCaseMetricsPort;
+import com.usac.jobseeker.common.domain.error.ContactDeniedException;
 import com.usac.jobseeker.common.domain.error.ForbiddenCapabilityException;
 import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
@@ -35,27 +36,28 @@ public class RequestCandidateContactService implements RequestCandidateContactUs
   private static final String USE_CASE = "request_candidate_contact";
 
   private final ActorCapabilityPort capabilities;
-  private final SuggestedCandidatePort suggested;
-  private final RecontactScopePort scope;
+  private final Reach reach;
   private final Writes writes;
   private final UseCaseMetricsPort metrics;
   private final Clock clock;
   private final Supplier<UUID> ids;
+
+  /** A quién puede llegar la solicitud y con qué cupo. */
+  public record Reach(
+      SuggestedCandidatePort suggested, RecontactScopePort scope, ContactQuota quota) {}
 
   /** Lo que la solicitud escribe. */
   public record Writes(InvitationStorePort store, RecontactNoticePort notices, AuditPort audit) {}
 
   public RequestCandidateContactService(
       ActorCapabilityPort capabilities,
-      SuggestedCandidatePort suggested,
-      RecontactScopePort scope,
+      Reach reach,
       Writes writes,
       UseCaseMetricsPort metrics,
       Clock clock,
       Supplier<UUID> ids) {
     this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
-    this.suggested = Objects.requireNonNull(suggested, "suggested");
-    this.scope = Objects.requireNonNull(scope, "scope");
+    this.reach = Objects.requireNonNull(reach, "reach");
     this.writes = Objects.requireNonNull(writes, "writes");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -69,13 +71,14 @@ public class RequestCandidateContactService implements RequestCandidateContactUs
       metrics.count(USE_CASE, "forbidden");
       throw new ForbiddenCapabilityException();
     }
-    if (!scope.canContactFor(command.recruiter(), command.jobPostingId())) {
+    if (!reach.scope().canContactFor(command.recruiter(), command.jobPostingId())) {
       metrics.count(USE_CASE, "not_found");
       throw new NotFoundException();
     }
     AccountId candidate =
-        suggested.resolve(
-            command.recruiter(), command.jobPostingId(), command.candidateProfileId());
+        reach
+            .suggested()
+            .resolve(command.recruiter(), command.jobPostingId(), command.candidateProfileId());
     RecontactInvitation invitation =
         new RecontactInvitation(
             ids.get(),
@@ -85,11 +88,14 @@ public class RequestCandidateContactService implements RequestCandidateContactUs
             RecontactInvitation.Status.PENDING,
             clock.instant(),
             RecontactInvitation.Origin.SUGGESTION);
-    if (writes.store().alreadyInProcess(candidate, command.jobPostingId())
-        || !writes.store().insert(invitation)) {
-      metrics.count(USE_CASE, "already");
-      throw new InvalidStateException();
+    if (writes.store().alreadyInProcess(candidate, command.jobPostingId())) {
+      throw already();
     }
+    ContactQuota.Admission admission = admit(command.recruiter(), candidate);
+    if (!writes.store().insert(invitation)) {
+      throw already();
+    }
+    reach.quota().record(admission, invitation.id());
     writes.notices().notify(candidate, NOTICE_TYPE);
     // Sin la cuenta del candidato en los detalles: el objetivo ya es la cuenta y el detalle solo
     // dice la vacante (BR-DATA-01).
@@ -104,5 +110,23 @@ public class RequestCandidateContactService implements RequestCandidateContactUs
                 Map.of("posting", command.jobPostingId().toString())));
     metrics.count(USE_CASE, "requested");
     return invitation.id();
+  }
+
+  private ContactQuota.Admission admit(AccountId recruiter, AccountId candidate) {
+    try {
+      return reach.quota().admit(recruiter, candidate);
+    } catch (ContactDeniedException e) {
+      metrics.count(
+          USE_CASE,
+          e.reason() == ContactDeniedException.Reason.QUOTA_EXCEEDED
+              ? "quota_exceeded"
+              : "unavailable_not_allowed");
+      throw e;
+    }
+  }
+
+  private InvalidStateException already() {
+    metrics.count(USE_CASE, "already");
+    return new InvalidStateException();
   }
 }

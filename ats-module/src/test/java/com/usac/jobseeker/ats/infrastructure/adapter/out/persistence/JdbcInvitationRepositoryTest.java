@@ -2,6 +2,7 @@ package com.usac.jobseeker.ats.infrastructure.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactLedgerPort;
 import com.usac.jobseeker.ats.domain.model.Application;
 import com.usac.jobseeker.ats.domain.model.ApplicationId;
 import com.usac.jobseeker.ats.domain.model.RecontactInvitation;
@@ -108,5 +109,33 @@ class JdbcInvitationRepositoryTest {
                     NOW)))
         .as("otra invitación al mismo par, de recontacto")
         .isFalse();
+  }
+
+  // BR-MSG-06: solo cuentan las solicitudes a sugeridos dentro de la ventana, y aparte las enviadas
+  // a
+  // quien estaba «No disponible».
+  @Test
+  void theContactLedgerCountsTheRecentSuggestionRequestsOfOneRecruiter() {
+    RecontactInvitation old = invitation(parties.job());
+    AccountId recruiter = old.recruiter();
+    var suggestion =
+        new RecontactInvitation(
+            UUID.randomUUID(),
+            recruiter,
+            old.candidate(),
+            AtsPostgres.job(jdbc, recruiter.value()),
+            RecontactInvitation.Status.PENDING,
+            NOW,
+            RecontactInvitation.Origin.SUGGESTION);
+    store.insert(old);
+    store.insert(suggestion);
+    store.lock(recruiter);
+
+    assertThat(store.since(recruiter, NOW.minusSeconds(1)))
+        .isEqualTo(new ContactLedgerPort.Sent(1, 0));
+    store.markToUnavailable(suggestion.id());
+    assertThat(store.since(recruiter, NOW.minusSeconds(1)))
+        .isEqualTo(new ContactLedgerPort.Sent(1, 1));
+    assertThat(store.since(recruiter, NOW)).isEqualTo(new ContactLedgerPort.Sent(0, 0));
   }
 }

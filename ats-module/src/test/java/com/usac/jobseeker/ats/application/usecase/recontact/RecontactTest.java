@@ -13,6 +13,9 @@ import com.usac.jobseeker.ats.application.usecase.invitecandidate.InviteCandidat
 import com.usac.jobseeker.ats.application.usecase.listmyinvitations.ListMyInvitationsService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.ListPastCandidatesService;
 import com.usac.jobseeker.ats.application.usecase.listpastcandidates.PastCandidate;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactLedgerPort;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactQuota;
+import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.ContactQuotaPolicy;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactCommand;
 import com.usac.jobseeker.ats.application.usecase.requestcandidatecontact.RequestCandidateContactService;
 import com.usac.jobseeker.ats.application.usecase.respondinvitation.RespondInvitationCommand;
@@ -25,6 +28,7 @@ import com.usac.jobseeker.common.domain.error.InvalidStateException;
 import com.usac.jobseeker.common.domain.error.NotFoundException;
 import com.usac.jobseeker.common.domain.model.AccountId;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -190,18 +194,45 @@ class RecontactTest {
   private final RequestCandidateContactService contact =
       new RequestCandidateContactService(
           capabilities,
-          (who, job, profile) -> {
-            if (!profile.equals(anaProfile)) {
-              throw new NotFoundException();
-            }
-            return ana;
-          },
-          scope,
+          new RequestCandidateContactService.Reach(
+              (who, job, profile) -> {
+                if (!profile.equals(anaProfile)) {
+                  throw new NotFoundException();
+                }
+                return ana;
+              },
+              scope,
+              new ContactQuota(
+                  new ContactQuotaPolicy(
+                      new ContactQuotaPolicy.Limit(30, 5),
+                      new ContactQuotaPolicy.Limit(10, 0),
+                      Duration.ofHours(24)),
+                  who -> false,
+                  (candidate, who) -> false,
+                  new EmptyLedger(),
+                  clock)),
           new RequestCandidateContactService.Writes(
               store, (a, type) -> notices.add(type), entry -> {}),
           (u, o) -> metrics.add(u + ":" + o),
           clock,
           UUID::randomUUID);
+
+  private static final class EmptyLedger implements ContactLedgerPort {
+    @Override
+    public void lock(AccountId who) {
+      // Sin base no hay nada que serializar.
+    }
+
+    @Override
+    public Sent since(AccountId who, Instant from) {
+      return new Sent(0, 0);
+    }
+
+    @Override
+    public void markToUnavailable(UUID invitationId) {
+      throw new AssertionError("nadie está «No disponible» en estas pruebas");
+    }
+  }
 
   private void anaIsOpen() {
     open.put(ana, new ContactableCandidatesPort.Candidate("Ana", "Backend"));
