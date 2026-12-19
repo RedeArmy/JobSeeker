@@ -55,7 +55,7 @@
 
         <!-- Pruebas de mutación (perfil `mutation`, fuera del build normal). Versiones con más de dos
              semanas de publicadas, como el resto de las herramientas. -->
-        <pitest-maven.version>1.30.2</pitest-maven.version>
+        <pitest-maven.version>1.31.0</pitest-maven.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 
         <!-- SonarCloud: se ejecuta desde el CI (job «SonarCloud analysis»); el token llega como secreto. -->
