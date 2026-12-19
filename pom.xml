@@ -27,7 +27,7 @@
              classpath hasta que un módulo la declare como dependencia. -->
         <testcontainers.version>2.0.5</testcontainers.version>
         <archunit.version>1.5.1</archunit.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- La que trae springdoc 3.2.1 (swagger-core 3, sobre Jackson 3). Se fija aquí, y no solo las
              anotaciones, porque otra dependencia que arrastre swagger-core 2.x ganaría la mediación de
              Maven y la aplicación no arrancaría (falta io.swagger.v3.core.util.MapperCustomizer). -->
