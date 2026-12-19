@@ -134,7 +134,7 @@ services:
     # credenciales obligatorias, para que las URLs firmadas se validen como en producción. La
     # identidad se genera desde .env al arrancar: no hay credenciales escritas en el repositorio.
     profiles: ["files"]
-    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     # Opcionales para Compose: un .env anterior a este perfil no debe impedir levantar el resto del
     # stack (Compose exige las variables de todos los servicios, aunque su perfil esté inactivo).
     # Si se arranca el perfil sin credenciales, el contenedor se detiene con un mensaje claro.
